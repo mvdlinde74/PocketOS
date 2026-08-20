@@ -114,6 +114,8 @@ TEST(Resources_ComponentIconsArePacked32x32OneBppMasks) {
                 pocket_os_icon(PocketOSIcon::Audio).surface);
     EXPECT_TRUE(pocket_os_app_icon("STORAGE").surface ==
                 pocket_os_icon(PocketOSIcon::Storage).surface);
+    EXPECT_TRUE(pocket_os_app_icon("FOUNTAIN").surface ==
+                pocket_os_icon(PocketOSIcon::Animation).surface);
 }
 
 TEST(Resources_CrownKeepsNestedRGB565SurfaceAndRenders) {

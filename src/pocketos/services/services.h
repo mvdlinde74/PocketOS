@@ -26,8 +26,9 @@
 // `service set` access for newly compiled public service controls.
 //
 // ORIENT mirrors ax/ay/az/gx/gy/gz for diagnostic applications and publishes
-// roll, pitch, landscape, mode and locked. Writing locked freezes only the
-// classified portrait/landscape mode; live angles and raw values continue.
+// roll, pitch, portrait/landscape booleans, rotation (0/90/180/270), a coarse
+// mode string and a detailed direction string. Writing locked freezes only the
+// classified orientation; live angles and raw values continue.
 // ============================================================================
 
 namespace pocketos {

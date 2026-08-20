@@ -155,6 +155,9 @@ public:
     void fill_triangle(int x0,int y0,int x1,int y1,int x2,int y2,uint16_t color);
     void text(int x,int y,PocketOSTextSize size,uint16_t color,const char* value);
     void center_text(const char* value,int y,PocketOSTextSize size,uint16_t color);
+    void draw_icon_chip(const PocketOSImage& image,int cx,int cy,int radius,
+                        uint16_t circle_color,uint16_t icon_color,
+                        int icon_size=32);
     void draw_image(const PocketOSImage& image,int x,int y,int scale=1,uint16_t mono_color=0xFFFF);
     void draw_image_scaled(const PocketOSImage& image,int x,int y,int width,int height,uint16_t mono_color=0xFFFF);
 

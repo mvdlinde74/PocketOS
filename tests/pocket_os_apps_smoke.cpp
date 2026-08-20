@@ -9,7 +9,8 @@ TEST(DefaultApps_ContainsAndRendersCompleteCatalogue) {
     constexpr const char* EXPECTED_IDS[] = {
         "LAUNCHER", "CORE", "VIDEO", "INPUT", "AUDIO", "STORAGE", "TIME",
         "LEVEL", "GYROACCEL", "ORIENTATION", "POWER", "AIR", "PERF",
-        "REGISTRY", "LOG", "APPMGR", "THEME", "ANIMATION", "REPL", "HELLO"
+        "REGISTRY", "LOG", "APPMGR", "THEME", "ANIMATION", "FOUNTAIN",
+        "REPL", "HELLO"
     };
 
     EXPECT_EQ(count, sizeof(EXPECTED_IDS) / sizeof(EXPECTED_IDS[0]));

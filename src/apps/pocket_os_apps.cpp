@@ -73,10 +73,9 @@ static void launcher_update(PocketOSAppContext& c) {
         const int x = 18 + column * 172;
         const int y = 78 + row * 116;
         c.gui_panel(x, y, CARD_WIDTH, CARD_HEIGHT, 22, true);
-        c.fill_circle(x + CARD_WIDTH / 2, y + 38, 29,
-                      c.theme_color(ACC1));
-        c.draw_image_scaled(pocket_os_app_icon(id),
-                            x + CARD_WIDTH / 2 - 16, y + 22, 32, 32);
+        c.draw_icon_chip(pocket_os_app_icon(id),
+                         x + CARD_WIDTH / 2, y + 38, 29,
+                         c.theme_color(ACC1), c.theme_color(BG0));
         const char* label = launcher_label(id);
         c.text(x + (CARD_WIDTH - c.text_width(
                    label, PocketOSTextSize::Small)) / 2,
@@ -545,23 +544,38 @@ static void orientation_update(PocketOSAppContext& c) {
     const bool landscape = c.service_bool("ORIENT", "landscape");
     const bool locked = c.service_bool("ORIENT", "locked");
     const char* mode = c.service_string("ORIENT", "mode", "PORTRAIT");
+    const char* detail = c.service_string("ORIENT", "detail", "PORTRAIT UP");
+    const int rotation = c.service_int("ORIENT", "rotation", 0);
 
-    c.center_text(mode, 88, PocketOSTextSize::Normal,
+    c.center_text(mode, 72, PocketOSTextSize::Normal,
                   c.theme_color(STD1));
+    c.center_text(detail, 116, PocketOSTextSize::Small,
+                  c.theme_color(STD0));
 
-    // Device outline stays portrait while the blue plane shows the result.
-    c.fill_rect(106, 150, 156, 238, 24, c.theme_color(STD0));
-    c.fill_rect(115, 159, 138, 220, 18, c.theme_color(BG0));
+    c.gui_panel(22, 146, c.width() - 44, 214, 28, true);
+    c.fill_rect(38, 164, c.width() - 76, 178, 24,
+                c.theme_color(BG0));
+
     if (landscape) {
-        c.fill_rect(48, 222, 272, 116, 18, ORIENTATION_ACCENT);
+        c.fill_rect(56, 216, c.width() - 112, 74, 20,
+                    ORIENTATION_ACCENT);
+        c.rect(86, 196, c.width() - 172, 114, c.theme_color(STD0));
+        c.line(86, 253, c.width() - 86, 253, c.theme_color(STD0));
     } else {
-        c.fill_rect(124, 158, 120, 222, 18, ORIENTATION_ACCENT);
+        c.fill_rect(132, 174, 104, 158, 20, ORIENTATION_ACCENT);
+        c.rect(118, 164, 132, 178, c.theme_color(STD0));
+        c.line(118, 196, 250, 196, c.theme_color(STD0));
     }
+
+    char rotation_text[12];
+    snprintf(rotation_text, sizeof(rotation_text), "%d DEG", rotation);
+    c.center_text(rotation_text, 378, PocketOSTextSize::Small,
+                  ORIENTATION_ACCENT);
 
     const char* status = locked ? "LOCKED" : "AUTO";
     c.text((c.width() - c.text_width(
                status, PocketOSTextSize::Small)) / 2,
-           408, PocketOSTextSize::Small,
+           412, PocketOSTextSize::Small,
            locked ? ORIENTATION_ACCENT : c.theme_color(STD0), status);
 }
 #endif
@@ -989,6 +1003,129 @@ static bool animation_event(PocketOSAppContext& c,
 #endif
 
 // ----------------------------------------------------------------------------
+// FOUNTAIN
+// ----------------------------------------------------------------------------
+#if POCKET_OS_APP_FOUNTAIN
+#if defined(ARDUINO_ARCH_ESP32)
+constexpr int FOUNTAIN_PARTICLE_COUNT = 20;
+#else
+constexpr int FOUNTAIN_PARTICLE_COUNT = 28;
+#endif
+constexpr float FOUNTAIN_GRAVITY = 0.14f;
+constexpr float FOUNTAIN_MIN_LAUNCH_VY = 8.6f;
+constexpr float FOUNTAIN_MAX_LAUNCH_VY = 12.0f;
+constexpr int FOUNTAIN_FLOOR_Y_OFFSET = 60;
+constexpr int FOUNTAIN_AREA_TOP = 78;
+
+struct FountainParticle {
+    float x = 0.0f;
+    float y = 0.0f;
+    float vx = 0.0f;
+    float vy = 0.0f;
+    int radius = 14;
+    int icon_size = 18;
+    int icon_index = 0;
+    uint16_t circle = 0;
+    uint16_t icon = 0;
+};
+
+static FountainParticle FOUNTAIN_PARTICLES[FOUNTAIN_PARTICLE_COUNT] = {};
+static uint32_t FOUNTAIN_LAST_MS = 0;
+static uint32_t FOUNTAIN_TICK = 0;
+
+static const PocketOSIcon FOUNTAIN_ICONS[] = {
+    PocketOSIcon::Video, PocketOSIcon::Audio, PocketOSIcon::Input,
+    PocketOSIcon::Sensors, PocketOSIcon::Storage, PocketOSIcon::Network,
+    PocketOSIcon::DateTime, PocketOSIcon::Orientation, PocketOSIcon::Power,
+    PocketOSIcon::Performance, PocketOSIcon::Registry, PocketOSIcon::Theme,
+    PocketOSIcon::Animation, PocketOSIcon::Hello
+};
+
+static uint32_t fountain_hash(uint32_t value) {
+    value ^= value >> 16;
+    value *= 0x7feb352du;
+    value ^= value >> 15;
+    value *= 0x846ca68bu;
+    value ^= value >> 16;
+    return value;
+}
+
+static void fountain_reset_particle(PocketOSAppContext& c, int index,
+                                    uint32_t tick, bool staggered) {
+    FountainParticle& particle = FOUNTAIN_PARTICLES[index];
+    const uint32_t seed = fountain_hash(
+        tick * 131u + static_cast<uint32_t>(index * 17 + 3));
+    particle.x = c.width() * 0.5f +
+        static_cast<float>(static_cast<int>(seed % 121u) - 60);
+    particle.y = static_cast<float>(
+        c.height() + (staggered ? static_cast<int>((seed >> 8) % 140u) : 0));
+    particle.vx = static_cast<float>(
+        static_cast<int>((seed >> 9) % 81u) - 40) * 0.20f;
+    particle.vy = -FOUNTAIN_MIN_LAUNCH_VY -
+        static_cast<float>((seed >> 18) % 58u) *
+        ((FOUNTAIN_MAX_LAUNCH_VY - FOUNTAIN_MIN_LAUNCH_VY) / 58.0f);
+#if defined(ARDUINO_ARCH_ESP32)
+    particle.radius = 11 + static_cast<int>((seed >> 23) % 7u);
+    particle.icon_size = particle.radius + 5;
+#else
+    particle.radius = 13 + static_cast<int>((seed >> 23) % 9u);
+    particle.icon_size = particle.radius + 7;
+#endif
+    particle.icon_index = static_cast<int>(
+        seed % (sizeof(FOUNTAIN_ICONS) / sizeof(FOUNTAIN_ICONS[0])));
+    particle.circle = c.rgb565(
+        static_cast<uint8_t>(70 + (seed & 0x7Fu)),
+        static_cast<uint8_t>(70 + ((seed >> 7) & 0x7Fu)),
+        static_cast<uint8_t>(70 + ((seed >> 14) & 0x7Fu)));
+    particle.icon = ((seed >> 22) & 1u)
+        ? c.theme_color(BG0)
+        : c.rgb565(255, 255, 255);
+}
+
+static void fountain_init(PocketOSAppContext& c) {
+    FOUNTAIN_LAST_MS = c.millis();
+    FOUNTAIN_TICK = 1;
+    for (int i = 0; i < FOUNTAIN_PARTICLE_COUNT; ++i) {
+        fountain_reset_particle(c, i, FOUNTAIN_TICK + static_cast<uint32_t>(i),
+                                true);
+    }
+}
+
+static void fountain_update(PocketOSAppContext& c) {
+    c.gui_page("FOUNTAIN", "ICONS");
+    const uint32_t now = c.millis();
+    float dt = static_cast<float>(now - FOUNTAIN_LAST_MS) / 16.0f;
+    if (dt < 0.25f) dt = 0.25f;
+    if (dt > 2.5f) dt = 2.5f;
+    FOUNTAIN_LAST_MS = now;
+    ++FOUNTAIN_TICK;
+
+    c.fill_rect(18, FOUNTAIN_AREA_TOP, c.width() - 36, c.height() - 118, 0,
+                c.theme_color(BG1));
+    c.line(30, c.height() - FOUNTAIN_FLOOR_Y_OFFSET,
+           c.width() - 30, c.height() - FOUNTAIN_FLOOR_Y_OFFSET,
+           c.theme_color(STD0));
+
+    for (int i = 0; i < FOUNTAIN_PARTICLE_COUNT; ++i) {
+        FountainParticle& particle = FOUNTAIN_PARTICLES[i];
+        particle.x += particle.vx * dt;
+        particle.y += particle.vy * dt;
+        particle.vy += FOUNTAIN_GRAVITY * dt;
+        if (particle.y < -44.0f || particle.x < -44.0f ||
+            particle.x > c.width() + 44.0f || particle.y > c.height() + 12.0f) {
+            fountain_reset_particle(c, i,
+                                    FOUNTAIN_TICK + static_cast<uint32_t>(i),
+                                    false);
+        }
+        c.draw_icon_chip(
+            pocket_os_icon(FOUNTAIN_ICONS[particle.icon_index]),
+            static_cast<int>(particle.x), static_cast<int>(particle.y),
+            particle.radius, particle.circle, particle.icon, particle.icon_size);
+    }
+}
+#endif
+
+// ----------------------------------------------------------------------------
 // HELLO
 // ----------------------------------------------------------------------------
 #if POCKET_OS_APP_HELLO
@@ -1107,6 +1244,11 @@ static PocketOSApp APPS[] = {
      animation_update, nullptr, animation_event, nullptr, 0,
      ANIMATION_SETTINGS, 1,
      ANIMATION_ACCENT, false},
+#endif
+#if POCKET_OS_APP_FOUNTAIN
+    {"FOUNTAIN", "Icon fountain performance demo", pocket_os_app_icon("FOUNTAIN"),
+     fountain_init, fountain_update, nullptr, nullptr, nullptr, 0,
+     nullptr, 0, 0x3DD7, false},
 #endif
 #if POCKET_OS_APP_REPL
     {"REPL", "Kernel command interface", pocket_os_app_icon("REPL"), nullptr,

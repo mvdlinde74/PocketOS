@@ -981,11 +981,12 @@ bool execute_command(PocketOS& os, const PocketOSReplCommandInfo& command,
         return true;
     }
     if (equal_ci(name, "orientation get")) {
-        write_format(os, "%s, %s, roll %.1f, pitch %.1f",
+        write_format(os, "%s, %s, %d deg, roll %.1f, pitch %.1f",
                      state->service_registry.get_string(
-                         "/ORIENT/mode", "PORTRAIT"),
+                         "/ORIENT/detail", "PORTRAIT UP"),
                      state->service_registry.get_bool("/ORIENT/locked")
                          ? "locked" : "auto",
+                     state->service_registry.get_int("/ORIENT/rotation", 0),
                      state->service_registry.get_float("/ORIENT/roll"),
                      state->service_registry.get_float("/ORIENT/pitch"));
         return true;

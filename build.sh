@@ -12,7 +12,7 @@ if [ "$#" -eq 0 ]; then
     echo "PocketOS [2/3] build and run performance target"
     (cd "$ROOT/src/platform/performance" && sh ./build.sh) || exit $?
     echo
-    echo "PocketOS [3/3] build and run Linux SDL (20-app catalogue)"
+    echo "PocketOS [3/3] build and run Linux SDL (21-app catalogue)"
     cd "$ROOT/src/platform/linux_sdl" || exit 2
     exec sh ./build.sh
 fi

@@ -120,5 +120,5 @@ TEST(REPL_RoutesVideoAndApplicationControls) {
     EXPECT_STREQ(os->state_->apps[os->state_->current_app].id, "REPL");
 
     EXPECT_TRUE(pocket_os_repl_execute(*os, "core status"));
-    EXPECT_TRUE(repl_has(*os, "drivers 7, services 10, apps 20"));
+    EXPECT_TRUE(repl_has(*os, "drivers 7, services 10, apps 21"));
 }

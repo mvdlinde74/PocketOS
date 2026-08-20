@@ -95,8 +95,9 @@ public:
                          SHELL_TEXT,
                          context.theme_color(3), number);
         } else if (action_->icon.surface) {
-            context.draw_image_scaled(action_->icon, center_x - 14,
-                                      center_y - 14, 28, 28);
+            context.draw_icon_chip(action_->icon, center_x, center_y, 28,
+                                   base, context.theme_color(0), 28);
+            context.circle(center_x, center_y, 36, accent);
         } else {
             const char symbol[2] = {action_->id[0], 0};
             context.text(center_x - context.text_width(symbol, SHELL_TEXT) / 2,

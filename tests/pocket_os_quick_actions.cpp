@@ -113,7 +113,7 @@ TEST(CoreQuickActions_ControlKernelTelemetrySettings) {
     os->state_->graphics.begin_frame();
     app.update(context);
     EXPECT_TRUE(os->state_->graphics.damage().valid);
-    EXPECT_EQ(os->state_->service_registry.get_int("/SYSINFO/app_count"), 20);
+    EXPECT_EQ(os->state_->service_registry.get_int("/SYSINFO/app_count"), 21);
 }
 
 TEST(AudioQuickActions_RouteMuteVolumeAndTone) {

@@ -6,6 +6,46 @@ constexpr float RADIANS_TO_DEGREES = 57.2957795f;
 constexpr float MIN_ORIENTATION_GRAVITY = 0.35f;
 constexpr float ORIENTATION_HYSTERESIS = 1.15f;
 
+struct OrientationSample {
+    bool landscape = false;
+    int rotation = 0;
+    const char* mode = "PORTRAIT";
+    const char* detail = "PORTRAIT UP";
+};
+
+OrientationSample classify_orientation(float ax, float ay,
+                                       bool previous_landscape,
+                                       int previous_rotation) {
+    OrientationSample sample;
+    sample.landscape = previous_landscape;
+    sample.rotation = previous_rotation;
+    sample.mode = previous_landscape ? "LANDSCAPE" : "PORTRAIT";
+    sample.detail = previous_rotation == 180 ? "PORTRAIT DOWN"
+        : previous_rotation == 90 ? "LANDSCAPE RIGHT"
+        : previous_rotation == 270 ? "LANDSCAPE LEFT"
+        : "PORTRAIT UP";
+
+    const float abs_x = fabsf(ax);
+    const float abs_y = fabsf(ay);
+    if (abs_x < MIN_ORIENTATION_GRAVITY &&
+        abs_y < MIN_ORIENTATION_GRAVITY) {
+        return sample;
+    }
+
+    if (abs_x > abs_y * ORIENTATION_HYSTERESIS) {
+        sample.landscape = true;
+        sample.rotation = ax >= 0.0f ? 90 : 270;
+        sample.mode = "LANDSCAPE";
+        sample.detail = ax >= 0.0f ? "LANDSCAPE RIGHT" : "LANDSCAPE LEFT";
+    } else if (abs_y > abs_x * ORIENTATION_HYSTERESIS) {
+        sample.landscape = false;
+        sample.rotation = ay >= 0.0f ? 0 : 180;
+        sample.mode = "PORTRAIT";
+        sample.detail = ay >= 0.0f ? "PORTRAIT UP" : "PORTRAIT DOWN";
+    }
+    return sample;
+}
+
 } // namespace
 
 namespace pocketos {
@@ -19,8 +59,11 @@ bool service_orientation_init(ServiceContext& c) {
     c.push("gz", PocketOSValue::real(0.0f));
     c.push("roll", PocketOSValue::real(0.0f));
     c.push("pitch", PocketOSValue::real(0.0f));
+    c.push("rotation", PocketOSValue::integer(0));
     c.push("landscape", PocketOSValue::boolean(false));
+    c.push("portrait", PocketOSValue::boolean(true));
     c.push("mode", PocketOSValue::string("PORTRAIT"));
+    c.push("detail", PocketOSValue::string("PORTRAIT UP"));
     c.push("locked", PocketOSValue::boolean(false));
     return true;
 }
@@ -34,19 +77,23 @@ void service_orientation_update(ServiceContext& c) {
     const float gz = c.driver_float("SENSORS", "gz");
     auto* state = S(c.os());
     const bool locked = state->service_registry.get_bool("/ORIENT/locked");
-    bool landscape = state->service_registry.get_bool(
-        "/ORIENT/landscape");
-
-    if (!locked) {
-        const float abs_x = fabsf(ax);
-        const float abs_y = fabsf(ay);
-        if (abs_x >= MIN_ORIENTATION_GRAVITY &&
-            abs_x > abs_y * ORIENTATION_HYSTERESIS) {
-            landscape = true;
-        } else if (abs_y >= MIN_ORIENTATION_GRAVITY &&
-                   abs_y > abs_x * ORIENTATION_HYSTERESIS) {
-            landscape = false;
-        }
+    const bool previous_landscape =
+        state->service_registry.get_bool("/ORIENT/landscape");
+    const int previous_rotation =
+        state->service_registry.get_int("/ORIENT/rotation", 0);
+    OrientationSample sample = classify_orientation(
+        ax, ay, previous_landscape, previous_rotation);
+    if (locked) {
+        sample.landscape = previous_landscape;
+        sample.rotation = previous_rotation;
+        sample.mode = sample.landscape ? "LANDSCAPE" : "PORTRAIT";
+        sample.detail = sample.rotation == 180 ? "PORTRAIT DOWN"
+            : sample.rotation == 90 ? "LANDSCAPE RIGHT"
+            : sample.rotation == 270 ? "LANDSCAPE LEFT"
+            : "PORTRAIT UP";
+    } else {
+        c.os()->app_service_set("VIDEO", "orientation",
+                                PocketOSValue::integer(sample.rotation));
     }
 
     c.push("ax", PocketOSValue::real(ax));
@@ -59,9 +106,11 @@ void service_orientation_update(ServiceContext& c) {
         atan2f(ay, az) * RADIANS_TO_DEGREES));
     c.push("pitch", PocketOSValue::real(
         atan2f(-ax, sqrtf(ay * ay + az * az)) * RADIANS_TO_DEGREES));
-    c.push("landscape", PocketOSValue::boolean(landscape));
-    c.push("mode", PocketOSValue::string(
-        landscape ? "LANDSCAPE" : "PORTRAIT"));
+    c.push("rotation", PocketOSValue::integer(sample.rotation));
+    c.push("landscape", PocketOSValue::boolean(sample.landscape));
+    c.push("portrait", PocketOSValue::boolean(!sample.landscape));
+    c.push("mode", PocketOSValue::string(sample.mode));
+    c.push("detail", PocketOSValue::string(sample.detail));
     c.push("locked", PocketOSValue::boolean(locked));
 }
 
