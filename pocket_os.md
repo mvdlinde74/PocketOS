@@ -522,6 +522,7 @@ PocketGUI uses only Core graphics primitives. This means GUI tests render entire
 - `PocketGUIContainer` aligns and dispatches to a fixed-capacity child list;
 - `PocketGUILabel`, `PocketGUIButton`, `PocketGUIToggle` and
   `PocketGUISlider` provide reusable controls;
+- `PocketGUIChoice` provides a fixed-capacity segmented selection control;
 - callback functions keep controls independent from applications and services.
 
 The layer deliberately uses no dynamic allocation, STL containers or external
@@ -653,7 +654,8 @@ complete default catalogue in this order:
 9. `LOG` - logging-service monitor
 10. `APPMGR` - installed-application catalogue
 11. `THEME` - light/dark theme selector and palette
-12. `HELLO` - Press Me demo and five-second notification
+12. `ANIMATION` - direct, smoothstep and disabled crown-image transitions
+13. `HELLO` - Press Me demo and five-second notification
 
 `LAUNCHER` is entry zero and starts after the boot animation. Horizontal swipes
 and hardware Left/Right buttons move through the catalogue with wraparound. A
@@ -682,6 +684,7 @@ Important test areas include:
 - service transformations
 - GUI using Core graphics only
 - object layout and toggle/slider event dispatch
+- segmented choice rendering and selection
 - list scrolling
 - complete app-catalogue selection and per-app rendering
 - swipe and hardware-button catalogue navigation with wraparound
@@ -690,6 +693,7 @@ Important test areas include:
 - property animation timing and disabled-animation behavior
 - touch gesture recognition and shell precedence
 - launcher selection, Core restart and notification lifetime
+- ANIMATION app linear, smoothstep and immediate rendering positions
 - every platform settings combination and negative dependency validation
 - scheduler/presentation loop
 
@@ -772,10 +776,9 @@ This builds the same three target libraries (`pocket_os.o`,
 `pocket_os_platform.o`, `pocket_os_apps.o`), links a native desktop executable
 and launches PocketOS in an exact **368x448 RGB565** SDL window. On graphical
 Linux desktops, it also opens a `PocketOS Console` live-log window that follows
-`build/PocketOS.log` while the SDL process runs independently. Zenity is used
-when available to avoid terminal-server/D-Bus coupling. The invoking shell
-mirrors the same log, so a missing desktop viewer does not delay the simulator
-or hide its output.
+`build/PocketOS.log` in a normal terminal on the left while SDL is positioned
+on the right. The invoking shell mirrors the same log, so a missing desktop
+viewer does not delay the simulator or hide its output.
 
 The platform implementation is `src/platform/linux_sdl/platform_sdl.cpp`.
 PocketOS Core remains unaware of SDL. Core graphics rasterizes into the RGB565
@@ -790,7 +793,7 @@ Desktop mappings:
 - host clock -> RTC
 - host free disk -> storage
 - stdout -> serial logging
-- swipe down/up -> open/close the current app's quick actions
+- top-edge swipe down/up -> open/close the current app's quick actions
 - SDL audio queue/capture -> audio
 - simulated asynchronous scan -> network
 - Esc/Q -> hosted process quit

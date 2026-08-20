@@ -25,7 +25,7 @@ and simulated asynchronous network discovery. The launcher opens a dedicated
 desktop terminal for serial/log output when one is available. SDL2 is loaded
 dynamically, so SDL development headers are not required.
 
-The SDL, GTest and Waveshare profiles enable the same 12-app catalogue with
+The SDL, GTest and Waveshare profiles enable the same 13-app catalogue with
 `LAUNCHER` first. Left/Right buttons or horizontal swipes navigate apps; a
 top-edge downward swipe opens the round quick-action controls.
 

@@ -41,6 +41,11 @@ struct SDL_Renderer;
 struct SDL_Texture;
 
 struct SDL_Rect { int x,y,w,h; };
+struct SDL_DisplayMode {
+    Uint32 format;
+    int w,h,refresh_rate;
+    void* driverdata;
+};
 struct SDL_Keysym { int scancode; Sint32 sym; Uint16 mod; Uint32 unused; };
 struct SDL_KeyboardEvent {
     Uint32 type,timestamp,windowID;
@@ -126,6 +131,7 @@ struct SDLApi {
     void (*Delay)(Uint32) = nullptr;
 
     SDL_Window* (*CreateWindow)(const char*,int,int,int,int,Uint32) = nullptr;
+    int (*GetCurrentDisplayMode)(int,SDL_DisplayMode*) = nullptr;
     void (*DestroyWindow)(SDL_Window*) = nullptr;
     SDL_Renderer* (*CreateRenderer)(SDL_Window*,int,Uint32) = nullptr;
     void (*DestroyRenderer)(SDL_Renderer*) = nullptr;
@@ -157,6 +163,7 @@ struct SDLApi {
         LOAD_SDL(GetError,"SDL_GetError");
         LOAD_SDL(Delay,"SDL_Delay");
         LOAD_SDL(CreateWindow,"SDL_CreateWindow");
+        LOAD_SDL(GetCurrentDisplayMode,"SDL_GetCurrentDisplayMode");
         LOAD_SDL(DestroyWindow,"SDL_DestroyWindow");
         LOAD_SDL(CreateRenderer,"SDL_CreateRenderer");
         LOAD_SDL(DestroyRenderer,"SDL_DestroyRenderer");
@@ -251,7 +258,16 @@ bool platform_init(void*,PocketOSPlatformState*state){
         return false;
     }
 
-    s.window=s.sdl.CreateWindow("PocketOS - Linux SDL",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,368,448,SDL_WINDOW_SHOWN);
+    int window_x=SDL_WINDOWPOS_CENTERED;
+    int window_y=SDL_WINDOWPOS_CENTERED;
+    const char* split_layout=std::getenv("POCKETOS_SPLIT_WINDOWS");
+    SDL_DisplayMode display{};
+    if(split_layout&&split_layout[0]=='1'&&
+       s.sdl.GetCurrentDisplayMode(0,&display)==0&&display.w>=800){
+        window_x=std::max(24,display.w-368-48);
+        window_y=std::max(24,(display.h-448)/2);
+    }
+    s.window=s.sdl.CreateWindow("PocketOS - Linux SDL",window_x,window_y,368,448,SDL_WINDOW_SHOWN);
     if(!s.window){
         std::fprintf(stderr,"PocketOS SDL: CreateWindow failed: %s\n",s.sdl.GetError());
         return false;

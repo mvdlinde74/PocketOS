@@ -120,6 +120,31 @@ private:
     void* user_ = nullptr;
 };
 
+class PocketGUIChoice final : public PocketGUIObject {
+public:
+    static constexpr int MAX_OPTIONS = 6;
+    PocketGUIChoice(PocketGUIRect bounds, const char* const* options,
+                    int option_count, int selected,
+                    PocketGUIValueFn changed = nullptr, void* user = nullptr)
+        : PocketGUIObject(bounds), options_(options),
+          option_count_(option_count > MAX_OPTIONS ? MAX_OPTIONS : option_count),
+          selected_(selected),
+          changed_(changed), user_(user) {}
+
+    void render(PocketOSAppContext& context) override;
+    bool event(PocketOSAppContext& context, const PocketOSEvent& event) override;
+    int selected() const { return selected_; }
+
+private:
+    PocketGUIRect option_bounds(int index) const;
+
+    const char* const* options_ = nullptr;
+    int option_count_ = 0;
+    int selected_ = 0;
+    PocketGUIValueFn changed_ = nullptr;
+    void* user_ = nullptr;
+};
+
 class PocketGUISlider final : public PocketGUIObject {
 public:
     PocketGUISlider(PocketGUIRect bounds, float value, float minimum,

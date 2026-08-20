@@ -147,6 +147,48 @@ bool PocketGUIToggle::event(PocketOSAppContext& context,
     return true;
 }
 
+PocketGUIRect PocketGUIChoice::option_bounds(int index) const {
+    const int count = option_count_ > 0 ? option_count_ : 1;
+    int gap = 8;
+    if (count > 1 && bounds_.w < count + gap * (count - 1)) {
+        gap = (bounds_.w - count) / (count - 1);
+        if (gap < 0) gap = 0;
+    }
+    int content_width = bounds_.w - gap * (count - 1);
+    if (content_width < 0) content_width = 0;
+    const int left = bounds_.x + content_width * index / count + gap * index;
+    const int right = bounds_.x + content_width * (index + 1) / count +
+                      gap * index;
+    return {left, bounds_.y, right - left, bounds_.h};
+}
+
+void PocketGUIChoice::render(PocketOSAppContext& context) {
+    if (!visible_ || !options_ || option_count_ <= 0) return;
+    if (selected_ < 0) selected_ = 0;
+    if (selected_ >= option_count_) selected_ = option_count_ - 1;
+    for (int i = 0; i < option_count_; ++i) {
+        const PocketGUIRect option = option_bounds(i);
+        context.gui_button(option.x, option.y, option.w, option.h,
+                           options_[i] ? options_[i] : "", false,
+                           i == selected_);
+    }
+}
+
+bool PocketGUIChoice::event(PocketOSAppContext& context,
+                            const PocketOSEvent& event) {
+    if (!visible_ || !options_ || option_count_ <= 0 ||
+        event.type != PocketOSEventType::Tap ||
+        !bounds_.contains(event.x, event.y)) return false;
+    for (int i = 0; i < option_count_; ++i) {
+        if (!option_bounds(i).contains(event.x, event.y)) continue;
+        selected_ = i;
+        if (changed_) changed_(context, static_cast<float>(i), user_);
+        context.invalidate();
+        return true;
+    }
+    return false;
+}
+
 float PocketGUISlider::normalized() const {
     const float range = maximum_ - minimum_;
     if (range <= 0.0f) return 0.0f;

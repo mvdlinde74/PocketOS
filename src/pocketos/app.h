@@ -84,7 +84,7 @@ struct PocketOSQuickAction {
 };
 
 struct PocketOSApp {
-    char id[9] = {};
+    char id[12] = {};
     const char* description = nullptr;
     PocketOSImage icon = {};
     PocketOSAppInitFn init = nullptr;

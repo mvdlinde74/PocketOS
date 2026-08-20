@@ -28,11 +28,11 @@ sudo apt install libsdl2-2.0-0
 ```
 
 `build.sh` starts the SDL executable immediately and writes its output to
-`build/PocketOS.log`. On Ubuntu it opens a `PocketOS Console` live-log window
-with Zenity; a desktop terminal is only a secondary fallback. The build
-terminal mirrors the log as the final fallback. These viewers do not own the
-SDL process: closing one cannot delay, start or stop the simulator, and the
-viewer is cleaned up when SDL exits.
+`build/PocketOS.log`. On Ubuntu it opens a normal `PocketOS Console` terminal
+on the left and positions the SDL window on the right. The build terminal
+mirrors the log as the fallback. The viewer does not own the SDL process:
+closing it cannot delay, start or stop the simulator, and its log follower
+exits when SDL exits.
 
 ## Controls
 
@@ -43,10 +43,10 @@ viewer is cleaned up when SDL exits.
 - Esc / Q: close the simulator
 
 The image boots through the staged status animation into `LAUNCHER` and includes
-all 12 default apps. `VIDEO` exposes
+all 13 default apps. `VIDEO` exposes
 theme and brightness quick actions; `LEVEL` exposes angle zeroing; `AIR`
-exposes network scanning. `HELLO` remains available as the resource-rendering
-sample.
+exposes network scanning. `ANIMATION` demonstrates direct, smooth and disabled
+property transitions; `HELLO` remains the notification sample.
 
 The platform also maps the Linux system clock to RTC, free disk space to the
 storage driver, stdout to serial logging, SDL queued audio to the audio driver,

@@ -167,3 +167,74 @@ TEST(CoreQuickAction_RestartsThroughPlatform) {
     pocketos::dispatch_shell_event(*os, event);
     EXPECT_EQ(platform.restarts, 1);
 }
+
+TEST(AnimationApp_OffersDirectSmoothAndNoneMotion) {
+    TestPlatformState platform;
+    auto os = make_os(platform);
+    auto* state = os->state_;
+    EXPECT_TRUE(pocketos::shell_launch_app(*os, "ANIMATION"));
+    platform.ms += 240;
+    pocketos::update_animations(*os);
+
+    PocketOSEvent tap;
+    tap.type = PocketOSEventType::Tap;
+    tap.x = 184;
+    tap.y = 362;
+    pocketos::dispatch_shell_event(*os, tap);
+
+    pocketos::Animation* motion = nullptr;
+    for (auto& animation : state->animation_slots) {
+        if (animation.active) motion = &animation;
+    }
+    EXPECT_TRUE(motion != nullptr);
+    EXPECT_EQ(motion ? motion->duration_ms : 0u, 900u);
+
+    platform.ms += 225;
+    pocketos::update_animations(*os);
+    EXPECT_EQ(motion ? static_cast<int>(*motion->property * 100.0f) : 0, 25);
+
+    const auto& crown = pocket_os_crown_image();
+    const auto* crown_pixels = static_cast<const uint16_t*>(
+        crown.surface->data);
+    const uint16_t crown_center = crown_pixels[32 * 64 + 32];
+    PocketOSAppContext context(os.get(), "ANIMATION");
+    state->graphics.begin_frame();
+    state->apps[state->current_app].update(context);
+    const int direct_x = 32 + static_cast<int>(240.0f * 0.25f);
+    EXPECT_EQ(state->graphics.pixels()[140 * 368 + direct_x + 32],
+              crown_center);
+
+    tap.x = 184;
+    tap.y = 274;
+    pocketos::dispatch_shell_event(*os, tap);
+    tap.y = 362;
+    pocketos::dispatch_shell_event(*os, tap);
+    motion = nullptr;
+    for (auto& animation : state->animation_slots) {
+        if (animation.active) motion = &animation;
+    }
+    platform.ms += 225;
+    pocketos::update_animations(*os);
+    state->graphics.begin_frame();
+    state->apps[state->current_app].update(context);
+    const float smooth_quarter = 0.25f * 0.25f * (3.0f - 0.5f);
+    const int smooth_x = 32 + static_cast<int>(240.0f * smooth_quarter);
+    EXPECT_EQ(state->graphics.pixels()[140 * 368 + smooth_x + 32],
+              crown_center);
+    EXPECT_TRUE(smooth_x < direct_x);
+
+    tap.x = 290;
+    tap.y = 274;
+    pocketos::dispatch_shell_event(*os, tap);
+    tap.x = 184;
+    tap.y = 362;
+    pocketos::dispatch_shell_event(*os, tap);
+    for (const auto& animation : state->animation_slots) {
+        EXPECT_FALSE(animation.active);
+    }
+    state->graphics.begin_frame();
+    state->apps[state->current_app].update(context);
+    const int right_x = 272;
+    EXPECT_EQ(state->graphics.pixels()[140 * 368 + right_x + 32],
+              crown_center);
+}

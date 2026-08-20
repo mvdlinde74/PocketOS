@@ -64,3 +64,25 @@ TEST(GUIObjects_ToggleAndSliderDispatchValues) {
     EXPECT_TRUE(slider.event(context, tap));
     EXPECT_EQ(static_cast<int>(captured), 100);
 }
+
+TEST(GUIObjects_ChoiceRendersAndSelectsAnOption) {
+    TestPlatformState platform;
+    auto os = make_os(platform);
+    PocketOSAppContext context(os.get(), "ANIMATION");
+    float captured = -1.0f;
+    constexpr const char* OPTIONS[] = {"DIRECT", "SMOOTH", "NONE"};
+    pocketos::PocketGUIChoice choice({18, 80, 332, 56}, OPTIONS, 3, 0,
+                                     capture_gui_value, &captured);
+
+    os->state_->graphics.begin_frame();
+    choice.render(context);
+    EXPECT_TRUE(os->state_->graphics.damage().valid);
+
+    PocketOSEvent tap;
+    tap.type = PocketOSEventType::Tap;
+    tap.x = 184;
+    tap.y = 108;
+    EXPECT_TRUE(choice.event(context, tap));
+    EXPECT_EQ(choice.selected(), 1);
+    EXPECT_EQ(static_cast<int>(captured), 1);
+}

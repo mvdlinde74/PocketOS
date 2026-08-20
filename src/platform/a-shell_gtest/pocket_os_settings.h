@@ -35,6 +35,7 @@
 #define POCKET_OS_APP_LOG 1
 #define POCKET_OS_APP_APPMGR 1
 #define POCKET_OS_APP_THEME 1
+#define POCKET_OS_APP_ANIMATION 1
 #define POCKET_OS_APP_HELLO 1
 
 // Target identity (documentation/diagnostics only).

@@ -85,7 +85,7 @@ if [ "$RUN" -eq 1 ]; then
 
     LOG_FILE="$BUILD/PocketOS.log"
     : > "$LOG_FILE" || fail launch "cannot create $LOG_FILE"
-    "$BUILD/PocketOS" > "$LOG_FILE" 2>&1 &
+    POCKETOS_SPLIT_WINDOWS=1 "$BUILD/PocketOS" > "$LOG_FILE" 2>&1 &
     POCKETOS_PID=$!
     CONSOLE_PID=""
 
@@ -97,16 +97,10 @@ if [ "$RUN" -eq 1 ]; then
     }
     trap cleanup HUP INT TERM
 
-    if [ -n "${DISPLAY:-}" ] && command -v zenity >/dev/null 2>&1; then
-        echo "Opening the PocketOS Console log window."
-        sh "$TARGET_DIR/console_follow.sh" "$LOG_FILE" "$POCKETOS_PID" | \
-            zenity --text-info --auto-scroll --title="PocketOS Console" \
-                --width=720 --height=520 --font="Monospace 10" \
-                >/dev/null 2>&1 &
-        CONSOLE_PID=$!
-    elif [ -n "${DISPLAY:-}" ] && command -v x-terminal-emulator >/dev/null 2>&1; then
-        echo "Opening a PocketOS Console terminal viewer."
-        x-terminal-emulator --title="PocketOS Console" -- \
+    if [ -n "${DISPLAY:-}" ] && command -v x-terminal-emulator >/dev/null 2>&1; then
+        echo "Opening the PocketOS Console beside the SDL window."
+        x-terminal-emulator --geometry=72x28+24+80 \
+            --title="PocketOS Console" -- \
             sh "$TARGET_DIR/console_follow.sh" "$LOG_FILE" "$POCKETOS_PID" \
             >/dev/null 2>&1 &
         CONSOLE_PID=$!

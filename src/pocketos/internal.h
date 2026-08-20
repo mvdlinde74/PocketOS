@@ -174,7 +174,7 @@ struct PocketOS::State {
     pocketos::Theme light={{pocketos::rgb565(255,255,255),pocketos::rgb565(230,230,230),pocketos::rgb565(110,110,110),pocketos::rgb565(15,15,15),pocketos::rgb565(20,96,164),pocketos::rgb565(43,148,235)}};
     pocketos::Theme dark={{pocketos::rgb565(0,22,40),pocketos::rgb565(34,34,34),pocketos::rgb565(105,105,105),pocketos::rgb565(245,245,245),pocketos::rgb565(22,93,158),pocketos::rgb565(43,148,235)}};
     pocketos::LogRecord logs[24]={};uint32_t log_write_seq=0,log_serial_seq=0;int log_min_level=1;bool log_serial=true;
-    char alert_source[9]={},alert_title[32]={},alert_message[64]={};uint32_t alert_start=0,alert_duration=0;uint16_t alert_accent=0;bool alert_active=false;
+    char alert_source[12]={},alert_title[32]={},alert_message[64]={};uint32_t alert_start=0,alert_duration=0;uint16_t alert_accent=0;bool alert_active=false;
 };
 
 static_assert(sizeof(PocketOS::State)<=PocketOS::STATE_STORAGE_BYTES,"PocketOS state storage too small");

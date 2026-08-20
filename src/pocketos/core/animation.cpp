@@ -6,6 +6,17 @@ void animate(PocketOS& os, float* property, float target,
              uint32_t duration_ms, uint32_t delay_ms) {
     if (!property) return;
     auto* state = S(&os);
+    if (duration_ms == 0) {
+        for (auto& animation : state->animation_slots) {
+            if (animation.active && animation.property == property) {
+                animation.active = false;
+                animation.property = nullptr;
+            }
+        }
+        *property = target;
+        os.invalidate();
+        return;
+    }
     if (!state->animations) {
         *property = target;
         os.invalidate();

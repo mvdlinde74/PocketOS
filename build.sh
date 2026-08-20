@@ -9,7 +9,7 @@ if [ "$#" -eq 0 ]; then
     echo "PocketOS [1/2] build and test a-shell_gtest"
     (cd "$ROOT/src/platform/a-shell_gtest" && sh ./build.sh) || exit $?
     echo
-    echo "PocketOS [2/2] build and run Linux SDL (12-app catalogue)"
+    echo "PocketOS [2/2] build and run Linux SDL (13-app catalogue)"
     cd "$ROOT/src/platform/linux_sdl" || exit 2
     exec sh ./build.sh
 fi
