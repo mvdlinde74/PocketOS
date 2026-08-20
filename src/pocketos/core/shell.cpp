@@ -13,17 +13,18 @@ namespace {
 
 constexpr int MAX_VISIBLE_QUICK_ACTIONS = 4;
 constexpr int QUICK_COLUMNS = 2;
+constexpr PocketOSTextSize SHELL_TEXT = PocketOSTextSize::Small;
 
 void fit_shell_text(Graphics& graphics, const char* value, int max_width,
                     char* output, size_t output_size) {
     str_copy(output, output_size, value);
-    if (graphics.text_width(output, 1) <= max_width) return;
+    if (graphics.text_width(output, SHELL_TEXT) <= max_width) return;
     constexpr const char* ELLIPSIS = "...";
-    const int ellipsis_width = graphics.text_width(ELLIPSIS, 1);
+    const int ellipsis_width = graphics.text_width(ELLIPSIS, SHELL_TEXT);
     size_t length = strlen(output);
     while (length > 0) {
         output[--length] = 0;
-        if (graphics.text_width(output, 1) + ellipsis_width <= max_width) {
+        if (graphics.text_width(output, SHELL_TEXT) + ellipsis_width <= max_width) {
             strncat(output, ELLIPSIS, output_size - strlen(output) - 1);
             return;
         }
@@ -81,30 +82,34 @@ public:
 
         if (action_->kind == PocketOSQuickActionKind::Toggle) {
             const char* state = active ? "ON" : "OFF";
-            context.text(center_x - context.text_width(state, 1) / 2,
-                         center_y - context.text_height() / 2, 1,
+            context.text(center_x - context.text_width(state, SHELL_TEXT) / 2,
+                         center_y - context.text_height(SHELL_TEXT) / 2,
+                         SHELL_TEXT,
                          active ? context.rgb565(255, 255, 255)
                                 : context.theme_color(3), state);
         } else if (action_->kind == PocketOSQuickActionKind::Slider) {
             char number[12];
             snprintf(number, sizeof(number), "%.0f%%", value);
-            context.text(center_x - context.text_width(number, 1) / 2,
-                         center_y - context.text_height() / 2, 1,
+            context.text(center_x - context.text_width(number, SHELL_TEXT) / 2,
+                         center_y - context.text_height(SHELL_TEXT) / 2,
+                         SHELL_TEXT,
                          context.theme_color(3), number);
         } else if (action_->icon.surface) {
             context.draw_image_scaled(action_->icon, center_x - 14,
                                       center_y - 14, 28, 28);
         } else {
             const char symbol[2] = {action_->id[0], 0};
-            context.text(center_x - context.text_width(symbol, 1) / 2,
-                         center_y - context.text_height() / 2, 1,
+            context.text(center_x - context.text_width(symbol, SHELL_TEXT) / 2,
+                         center_y - context.text_height(SHELL_TEXT) / 2,
+                         SHELL_TEXT,
                          context.theme_color(3), symbol);
         }
 
         char label[16];
         snprintf(label, sizeof(label), "%s", action_->id);
-        context.text(center_x - context.text_width(label, 1) / 2,
-                     bounds_.y + 76, 1, context.theme_color(3), label);
+        context.text(center_x - context.text_width(label, SHELL_TEXT) / 2,
+                     bounds_.y + 76, SHELL_TEXT,
+                     context.theme_color(3), label);
 
         if (action_->kind == PocketOSQuickActionKind::Slider) {
             PocketGUISlider slider(slider_bounds(), value,
@@ -179,10 +184,10 @@ int build_quick_action_list(PocketOS& os, PocketOSQuickAction** actions) {
         if (str_eq(state->apps[i].id, "LAUNCHER")) has_launcher = true;
     }
     if (has_launcher && count < MAX_VISIBLE_QUICK_ACTIONS) {
-        GLOBAL_HOME.icon = pocket_os_crown_image();
+        GLOBAL_HOME.icon = pocket_os_icon(PocketOSIcon::Launcher);
         actions[count++] = &GLOBAL_HOME;
     }
-    GLOBAL_RESTART.icon = pocket_os_crown_image();
+    GLOBAL_RESTART.icon = pocket_os_icon(PocketOSIcon::Restart);
     actions[count++] = &GLOBAL_RESTART;
 
     PocketOSApp& app = state->apps[state->current_app];
@@ -309,8 +314,11 @@ void render_notification(PocketOS& os, bool below_actions) {
     const uint16_t text_color = mix565(base,
         os.theme_color(ThemeStandardHigh),
         static_cast<uint8_t>(opacity * 255.0f));
-    graphics.text((graphics.width() - graphics.text_width(message, 1)) / 2,
-                  y + (height - graphics.text_height()) / 2, 1,
+    graphics.text((graphics.width() - graphics.text_width(
+                      message, PocketOSTextSize::Normal)) / 2,
+                  y + (height - graphics.text_height(
+                      PocketOSTextSize::Normal)) / 2,
+                  PocketOSTextSize::Normal,
                   text_color, message);
     os.invalidate();
 }

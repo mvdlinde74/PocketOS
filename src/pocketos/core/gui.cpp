@@ -15,7 +15,8 @@ constexpr int PAGE_HEADER_Y = 14;
 constexpr int PAGE_SEPARATOR_Y = 61;
 constexpr int LIST_TOP = 78;
 constexpr int LIST_FOOTER_HEIGHT = 45;
-constexpr int NATIVE_TEXT_SCALE = 1;
+constexpr PocketOSTextSize TEXT_SMALL = PocketOSTextSize::Small;
+constexpr PocketOSTextSize TEXT_NORMAL = PocketOSTextSize::Normal;
 
 Graphics& graphics(PocketOS& os) {
     return os.state_->graphics;
@@ -25,7 +26,8 @@ uint16_t color(PocketOS& os, int slot) {
     return os.theme_color(slot);
 }
 
-void fit_text(Graphics& target, const char* value, int scale, int max_width,
+void fit_text(Graphics& target, const char* value, PocketOSTextSize size,
+              int max_width,
               char* output, size_t output_size) {
     str_copy(output, output_size, value);
     if (!output[0]) {
@@ -35,10 +37,10 @@ void fit_text(Graphics& target, const char* value, int scale, int max_width,
         output[0] = 0;
         return;
     }
-    if (target.text_width(output, scale) <= max_width) return;
+    if (target.text_width(output, size) <= max_width) return;
 
     constexpr const char* ELLIPSIS = "...";
-    const int ellipsis_width = target.text_width(ELLIPSIS, scale);
+    const int ellipsis_width = target.text_width(ELLIPSIS, size);
     if (ellipsis_width > max_width) {
         output[0] = 0;
         return;
@@ -47,7 +49,7 @@ void fit_text(Graphics& target, const char* value, int scale, int max_width,
     size_t length = strlen(output);
     while (length > 0) {
         output[--length] = 0;
-        if (target.text_width(output, scale) + ellipsis_width <= max_width) {
+        if (target.text_width(output, size) + ellipsis_width <= max_width) {
             strncat(output, ELLIPSIS, output_size - strlen(output) - 1);
             return;
         }
@@ -57,10 +59,10 @@ void fit_text(Graphics& target, const char* value, int scale, int max_width,
 
 void draw_fitted(Graphics& target, int x, int y, int max_width,
                  uint16_t text_color, const char* value,
-                 int scale = NATIVE_TEXT_SCALE) {
+                 PocketOSTextSize size = TEXT_NORMAL) {
     char fitted[64];
-    fit_text(target, value, scale, max_width, fitted, sizeof(fitted));
-    target.text(x, y, scale, text_color, fitted);
+    fit_text(target, value, size, max_width, fitted, sizeof(fitted));
+    target.text(x, y, size, text_color, fitted);
 }
 
 } // namespace
@@ -72,12 +74,14 @@ void gui_page(PocketOS& os, const char* title, const char* subtitle) {
     int title_max_width = target.width() - PAGE_MARGIN * 2;
     if (subtitle && subtitle[0]) {
         char fitted_subtitle[32];
-        fit_text(target, subtitle, NATIVE_TEXT_SCALE, target.width() / 2,
+        fit_text(target, subtitle, TEXT_SMALL, target.width() / 2,
                  fitted_subtitle, sizeof(fitted_subtitle));
         const int subtitle_width = target.text_width(fitted_subtitle,
-                                                     NATIVE_TEXT_SCALE);
+                                                     TEXT_SMALL);
         const int subtitle_x = target.width() - PAGE_MARGIN - subtitle_width;
-        target.text(subtitle_x, PAGE_HEADER_Y, NATIVE_TEXT_SCALE,
+        const int subtitle_y = PAGE_HEADER_Y +
+            (target.text_height(TEXT_NORMAL) - target.text_height(TEXT_SMALL)) / 2;
+        target.text(subtitle_x, subtitle_y, TEXT_SMALL,
                     color(os, ThemeStandardLow), fitted_subtitle);
         title_max_width = subtitle_x - PAGE_MARGIN - 10;
     }
@@ -124,14 +128,14 @@ void gui_button(PocketOS& os, int x, int y, int w, int h, const char* label,
     }
 
     char fitted[40];
-    fit_text(target, label, NATIVE_TEXT_SCALE, w - 20, fitted,
+    fit_text(target, label, TEXT_NORMAL, w - 20, fitted,
              sizeof(fitted));
     const uint16_t foreground = (pressed || selected)
         ? rgb565(255, 255, 255)
         : color(os, ThemeStandardHigh);
-    target.text(x + (w - target.text_width(fitted, NATIVE_TEXT_SCALE)) / 2,
-                y + (h - target.text_height(NATIVE_TEXT_SCALE)) / 2,
-                NATIVE_TEXT_SCALE, foreground, fitted);
+    target.text(x + (w - target.text_width(fitted, TEXT_NORMAL)) / 2,
+                y + (h - target.text_height(TEXT_NORMAL)) / 2,
+                TEXT_NORMAL, foreground, fitted);
 }
 
 void gui_toggle(PocketOS& os, int x, int y, int w, bool on) {
@@ -149,17 +153,16 @@ void gui_toggle(PocketOS& os, int x, int y, int w, bool on) {
     const uint16_t white = rgb565(255, 255, 255);
     char off[8];
     char enabled[8];
-    fit_text(target, "OFF", NATIVE_TEXT_SCALE, half - 8, off, sizeof(off));
-    fit_text(target, "ON", NATIVE_TEXT_SCALE, w - half - 8, enabled,
+    fit_text(target, "OFF", TEXT_SMALL, half - 8, off, sizeof(off));
+    fit_text(target, "ON", TEXT_SMALL, w - half - 8, enabled,
              sizeof(enabled));
-    const int text_y = y + (height - target.text_height()) / 2;
-    target.text(x + (half - target.text_width(off, NATIVE_TEXT_SCALE)) / 2,
-                text_y, NATIVE_TEXT_SCALE,
+    const int text_y = y + (height - target.text_height(TEXT_SMALL)) / 2;
+    target.text(x + (half - target.text_width(off, TEXT_SMALL)) / 2,
+                text_y, TEXT_SMALL,
                 on ? color(os, ThemeStandardLow) : white, off);
     target.text(x + half +
-                    (w - half - target.text_width(enabled,
-                                                  NATIVE_TEXT_SCALE)) / 2,
-                text_y, NATIVE_TEXT_SCALE,
+                    (w - half - target.text_width(enabled, TEXT_SMALL)) / 2,
+                text_y, TEXT_SMALL,
                 on ? white : color(os, ThemeStandardLow), enabled);
 }
 
@@ -194,13 +197,13 @@ void gui_metric(PocketOS& os, int x, int y, int w, int h,
     else if (style == 3) value_color = rgb565(235, 165, 40);
 
     draw_fitted(target, x + 14, y + 9, w - 28,
-                color(os, ThemeStandardLow), label);
+                color(os, ThemeStandardLow), label, TEXT_SMALL);
     char fitted[40];
-    fit_text(target, value, NATIVE_TEXT_SCALE, w - 28, fitted,
+    fit_text(target, value, TEXT_NORMAL, w - 28, fitted,
              sizeof(fitted));
-    const int value_y = y + h - target.text_height() - 10;
-    target.text(x + (w - target.text_width(fitted, NATIVE_TEXT_SCALE)) / 2,
-                value_y, NATIVE_TEXT_SCALE, value_color, fitted);
+    const int value_y = y + h - target.text_height(TEXT_NORMAL) - 10;
+    target.text(x + (w - target.text_width(fitted, TEXT_NORMAL)) / 2,
+                value_y, TEXT_NORMAL, value_color, fitted);
 }
 
 void gui_list_row(PocketOS& os, int x, int y, int w, const char* left,
@@ -218,15 +221,16 @@ void gui_list_row(PocketOS& os, int x, int y, int w, const char* left,
         : color(os, ThemeStandardLow);
     target.round_rect(x, y, w, height, 16, background, true);
 
-    const int text_y = y + (height - target.text_height()) / 2;
+    const int text_y = y + (height - target.text_height(TEXT_NORMAL)) / 2;
     int left_width = w - 28;
     if (right && right[0]) {
         char fitted_right[24];
-        fit_text(target, right, NATIVE_TEXT_SCALE, w / 2, fitted_right,
+        fit_text(target, right, TEXT_SMALL, w / 2, fitted_right,
                  sizeof(fitted_right));
-        const int right_width = target.text_width(fitted_right,
-                                                  NATIVE_TEXT_SCALE);
-        target.text(x + w - 14 - right_width, text_y, NATIVE_TEXT_SCALE,
+        const int right_width = target.text_width(fitted_right, TEXT_SMALL);
+        target.text(x + w - 14 - right_width,
+                    y + (height - target.text_height(TEXT_SMALL)) / 2,
+                    TEXT_SMALL,
                     secondary, fitted_right);
         left_width -= right_width + 12;
     }
@@ -238,15 +242,15 @@ void gui_status_chip(PocketOS& os, int x, int y, const char* text,
     Graphics& target = graphics(os);
     constexpr int horizontal_padding = 11;
     constexpr int height = 39;
-    const int width = target.text_width(text, NATIVE_TEXT_SCALE) +
+    const int width = target.text_width(text, TEXT_SMALL) +
                       horizontal_padding * 2;
     const uint16_t accent = good ? rgb565(35, 180, 100)
                                  : rgb565(220, 70, 70);
     target.round_rect(x, y, width, height, height / 2,
                       mix565(color(os, ThemeBackgroundHigh), accent, 90), true);
     target.text(x + horizontal_padding,
-                y + (height - target.text_height()) / 2,
-                NATIVE_TEXT_SCALE, accent, text);
+                y + (height - target.text_height(TEXT_SMALL)) / 2,
+                TEXT_SMALL, accent, text);
 }
 
 void gui_sparkline(PocketOS& os, int x, int y, int w, int h,
@@ -303,9 +307,10 @@ PocketOSListViewLayout gui_list_begin(PocketOS& os,
         state.scroll = 0.0f;
         state.target_scroll = 0.0f;
         const char* empty = "EMPTY";
-        target.text((target.width() - target.text_width(empty, 1)) / 2,
-                    (layout.top + layout.bottom - target.text_height()) / 2,
-                    NATIVE_TEXT_SCALE, color(os, ThemeStandardLow), empty);
+        target.text((target.width() - target.text_width(empty, TEXT_NORMAL)) / 2,
+                    (layout.top + layout.bottom -
+                     target.text_height(TEXT_NORMAL)) / 2,
+                    TEXT_NORMAL, color(os, ThemeStandardLow), empty);
         return layout;
     }
 
@@ -367,30 +372,33 @@ void gui_list_item(PocketOS& os, const PocketOSListViewLayout& layout,
     int badge_width = 0;
     char fitted_badge[24] = {};
     if (badge && badge[0]) {
-        fit_text(target, badge, NATIVE_TEXT_SCALE, 116, fitted_badge,
+        fit_text(target, badge, TEXT_SMALL, 116, fitted_badge,
                  sizeof(fitted_badge));
-        badge_width = target.text_width(fitted_badge, NATIVE_TEXT_SCALE) + 16;
-        const int badge_height = 39;
+        badge_width = target.text_width(fitted_badge, TEXT_SMALL) + 16;
+        const int badge_height = 27;
         const int badge_x = target.width() - 24 - badge_width;
         const int badge_y = y + (height - badge_height) / 2;
         target.round_rect(badge_x, badge_y, badge_width, badge_height,
                           badge_height / 2,
                           mix565(background, accent, 72), true);
         target.text(badge_x + 8,
-                    badge_y + (badge_height - target.text_height()) / 2,
-                    NATIVE_TEXT_SCALE, accent, fitted_badge);
+                    badge_y + (badge_height - target.text_height(TEXT_SMALL)) / 2,
+                    TEXT_SMALL, accent, fitted_badge);
     }
 
     const int text_right = target.width() - 24 -
                            (badge_width ? badge_width + 10 : 0);
     const int text_width = text_right - 28;
     if (secondary && secondary[0]) {
-        draw_fitted(target, 28, y + 2, text_width, foreground, primary);
-        draw_fitted(target, 28, y + height - target.text_height() - 2,
-                    text_width, dim, secondary);
+        draw_fitted(target, 28, y + 4, text_width, foreground, primary,
+                    TEXT_NORMAL);
+        draw_fitted(target, 28,
+                    y + height - target.text_height(TEXT_SMALL) - 5,
+                    text_width, dim, secondary, TEXT_SMALL);
     } else {
-        draw_fitted(target, 28, y + (height - target.text_height()) / 2,
-                    text_width, foreground, primary);
+        draw_fitted(target, 28,
+                    y + (height - target.text_height(TEXT_NORMAL)) / 2,
+                    text_width, foreground, primary, TEXT_NORMAL);
     }
 }
 
@@ -430,8 +438,8 @@ void gui_list_end(PocketOS& os, const PocketOSListViewLayout& layout,
     snprintf(position, sizeof(position), "%d / %d", state.selected + 1,
              layout.item_count);
     target.text(PAGE_MARGIN,
-                target.height() - target.text_height() - 5,
-                NATIVE_TEXT_SCALE, color(os, ThemeStandardLow), position);
+                target.height() - target.text_height(TEXT_SMALL) - 8,
+                TEXT_SMALL, color(os, ThemeStandardLow), position);
 }
 
 bool gui_list_event(PocketOS& os, PocketOSListViewState& state,

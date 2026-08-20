@@ -68,7 +68,8 @@ private:
 
 class PocketGUILabel final : public PocketGUIObject {
 public:
-    PocketGUILabel(PocketGUIRect bounds, const char* text, int size,
+    PocketGUILabel(PocketGUIRect bounds, const char* text,
+                   PocketOSTextSize size,
                    uint16_t color,
                    PocketGUITextAlign align = PocketGUITextAlign::Left)
         : PocketGUIObject(bounds), text_(text), size_(size), color_(color),
@@ -79,7 +80,7 @@ public:
 
 private:
     const char* text_ = nullptr;
-    int size_ = 1;
+    PocketOSTextSize size_ = PocketOSTextSize::Normal;
     uint16_t color_ = 0;
     PocketGUITextAlign align_ = PocketGUITextAlign::Left;
 };

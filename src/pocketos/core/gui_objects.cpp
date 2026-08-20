@@ -11,21 +11,22 @@
 namespace pocketos {
 namespace {
 
-void fit_label(PocketOSAppContext& context, const char* text, int scale,
+void fit_label(PocketOSAppContext& context, const char* text,
+               PocketOSTextSize size,
                int max_width, char* output, size_t output_size) {
     snprintf(output, output_size, "%s", text ? text : "");
     if (max_width <= 0) {
         output[0] = 0;
         return;
     }
-    if (context.text_width(output, scale) <= max_width) return;
+    if (context.text_width(output, size) <= max_width) return;
 
     constexpr const char* ELLIPSIS = "...";
-    const int ellipsis_width = context.text_width(ELLIPSIS, scale);
+    const int ellipsis_width = context.text_width(ELLIPSIS, size);
     size_t length = strlen(output);
     while (length > 0) {
         output[--length] = 0;
-        if (context.text_width(output, scale) + ellipsis_width <= max_width) {
+        if (context.text_width(output, size) + ellipsis_width <= max_width) {
             strncat(output, ELLIPSIS, output_size - strlen(output) - 1);
             return;
         }
@@ -235,8 +236,11 @@ void PocketGUISlider::render(PocketOSAppContext& context) {
                       bubble_h / 2, accent);
     char value[12];
     snprintf(value, sizeof(value), "%.0f%%", value_);
-    context.text(clamped_x + (bubble_w - context.text_width(value, 1)) / 2,
-                 bubble_y + (bubble_h - context.text_height()) / 2, 1,
+    context.text(clamped_x + (bubble_w - context.text_width(
+                     value, PocketOSTextSize::Small)) / 2,
+                 bubble_y + (bubble_h - context.text_height(
+                     PocketOSTextSize::Small)) / 2,
+                 PocketOSTextSize::Small,
                  context.rgb565(255, 255, 255), value);
 }
 

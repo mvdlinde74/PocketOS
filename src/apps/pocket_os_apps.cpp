@@ -26,8 +26,6 @@ namespace {
 [[maybe_unused]] constexpr int STD1 = 3;
 [[maybe_unused]] constexpr int ACC1 = 5;
 
-[[maybe_unused]] static const PocketOSImage& IMG_GENERIC = pocket_os_crown_image();
-
 // ----------------------------------------------------------------------------
 // LAUNCHER
 // ----------------------------------------------------------------------------
@@ -72,11 +70,13 @@ static void launcher_update(PocketOSAppContext& c) {
         c.gui_panel(x, y, CARD_WIDTH, CARD_HEIGHT, 22, true);
         c.fill_circle(x + CARD_WIDTH / 2, y + 38, 29,
                       c.theme_color(ACC1));
-        c.draw_image_scaled(pocket_os_crown_image(),
+        c.draw_image_scaled(pocket_os_app_icon(id),
                             x + CARD_WIDTH / 2 - 16, y + 22, 32, 32);
         const char* label = launcher_label(id);
-        c.text(x + (CARD_WIDTH - c.text_width(label, 1)) / 2,
-               y + 67, 1, c.theme_color(STD1), label);
+        c.text(x + (CARD_WIDTH - c.text_width(
+                   label, PocketOSTextSize::Small)) / 2,
+               y + 76, PocketOSTextSize::Small,
+               c.theme_color(STD1), label);
     }
 }
 
@@ -135,10 +135,10 @@ static void video_brightness_set(PocketOSAppContext& c, float value) {
 }
 
 static PocketOSQuickAction VIDEO_Q[] = {
-    {"THEME", "LIGHT / DARK", IMG_GENERIC, nullptr,
+    {"THEME", "LIGHT / DARK", pocket_os_icon(PocketOSIcon::Theme), nullptr,
      PocketOSQuickActionKind::Toggle, video_theme_value, video_theme_set,
      0.0f, 1.0f, 1.0f, ""},
-    {"BRIGHT", "BRIGHTNESS", IMG_GENERIC, nullptr,
+    {"BRIGHT", "BRIGHTNESS", pocket_os_icon(PocketOSIcon::Video), nullptr,
      PocketOSQuickActionKind::Slider, video_brightness_value,
      video_brightness_set, 5.0f, 100.0f, 5.0f, "%"}
 };
@@ -173,13 +173,16 @@ static void video_update(PocketOSAppContext& c) {
     constexpr const char* HISTORY_LABEL = "HISTORY";
     constexpr const char* MAX_LABEL = "40MS";
     pocketos::PocketGUIContainer captions(
-        {18, 199, c.width() - 36, c.text_height()});
+        {18, 204, c.width() - 36,
+         c.text_height(PocketOSTextSize::Small)});
     pocketos::PocketGUILabel history_label(
-        {0, 0, c.text_width(HISTORY_LABEL, 1), c.text_height()},
-        HISTORY_LABEL, 1, c.theme_color(STD0));
+        {0, 0, c.text_width(HISTORY_LABEL, PocketOSTextSize::Small),
+         c.text_height(PocketOSTextSize::Small)},
+        HISTORY_LABEL, PocketOSTextSize::Small, c.theme_color(STD0));
     pocketos::PocketGUILabel max_label(
-        {0, 0, c.text_width(MAX_LABEL, 1), c.text_height()},
-        MAX_LABEL, 1, c.theme_color(STD0),
+        {0, 0, c.text_width(MAX_LABEL, PocketOSTextSize::Small),
+         c.text_height(PocketOSTextSize::Small)},
+        MAX_LABEL, PocketOSTextSize::Small, c.theme_color(STD0),
         pocketos::PocketGUITextAlign::Right);
     captions.add_child(history_label, 0, 0,
                        pocketos::PocketGUIAlign::NorthWest);
@@ -196,15 +199,15 @@ static void video_update(PocketOSAppContext& c) {
 // ----------------------------------------------------------------------------
 #if POCKET_OS_APP_TIME
 constexpr uint16_t TIME_ACCENT = 0x07FF;
-static const PocketOSImage& IMG_CLOCK = pocket_os_crown_image();
 
 static void time_update(PocketOSAppContext& c) {
     c.clear(c.theme_color(BG0));
 
     const char* time = c.service_string("DATETIME", "hhmm", "--:--");
-    const int scale = c.text_width(time, 2) <= c.width() - 36 ? 2 : 1;
-    c.center_text(time, (c.height() - c.text_height(scale)) / 2,
-                  scale, c.theme_color(STD1));
+    const PocketOSTextSize size = c.text_width(time, PocketOSTextSize::Big) <=
+        c.width() - 36 ? PocketOSTextSize::Big : PocketOSTextSize::Normal;
+    c.center_text(time, (c.height() - c.text_height(size)) / 2,
+                  size, c.theme_color(STD1));
     c.fill_rect(38, c.height() - 38, c.width() - 76, 5, 3,
                 c.theme_color(ACC1));
 }
@@ -225,7 +228,8 @@ static void level_zero(PocketOSAppContext& c) {
 }
 
 static PocketOSQuickAction LEVEL_Q[] = {
-    {"ZERO", "Zero current angle", IMG_GENERIC, level_zero}
+    {"ZERO", "Zero current angle",
+     pocket_os_icon(PocketOSIcon::Orientation), level_zero}
 };
 
 static void level_update(PocketOSAppContext& c) {
@@ -297,7 +301,7 @@ static void air_scan(PocketOSAppContext& c) {
 }
 
 static PocketOSQuickAction AIR_Q[] = {
-    {"SCAN", "Scan WiFi", IMG_GENERIC, air_scan}
+    {"SCAN", "Scan WiFi", pocket_os_icon(PocketOSIcon::Network), air_scan}
 };
 
 static void air_update(PocketOSAppContext& c) {
@@ -327,7 +331,7 @@ static void air_update(PocketOSAppContext& c) {
     c.gui_panel(18, 210, c.width() - 36, 108, 24, true);
     c.center_text(count ? ssid : "Tap to scan",
                   210 + (108 - c.text_height()) / 2,
-                  1, c.theme_color(STD1));
+                  PocketOSTextSize::Normal, c.theme_color(STD1));
     c.gui_button(70, 350, 228, 58,
                  scanning ? "SCANNING" : "SCAN", scanning, false);
 }
@@ -588,7 +592,8 @@ static void hello_update(PocketOSAppContext& c) {
     c.clear(c.theme_color(BG0));
     c.draw_image(pocket_os_crown_image(), (c.width() - 64) / 2, 32);
     c.gui_panel(24, panel_y, c.width() - 48, panel_height, 28, true);
-    c.center_text("Hello World!", panel_y + 44, 1, c.theme_color(STD1));
+    c.center_text("Hello World!", panel_y + 44,
+                  PocketOSTextSize::Normal, c.theme_color(STD1));
     c.gui_button(62, panel_y + 126, c.width() - 124, 64, "Press Me",
                  HELLO_BUTTON_PRESS > 0.2f, false);
 }
@@ -611,57 +616,57 @@ static bool hello_event(PocketOSAppContext& c, const PocketOSEvent& event) {
 // ----------------------------------------------------------------------------
 static PocketOSApp APPS[] = {
 #if POCKET_OS_APP_LAUNCHER
-    {"LAUNCHER", "Application launcher", IMG_GENERIC, launcher_init,
+    {"LAUNCHER", "Application launcher", pocket_os_app_icon("LAUNCHER"), launcher_init,
      launcher_update, nullptr, launcher_event, nullptr, 0, nullptr, 0,
      LAUNCHER_ACCENT, true},
 #endif
 #if POCKET_OS_APP_VIDEO
-    {"VIDEO", "Video driver telemetry", IMG_GENERIC, video_init, video_update,
+    {"VIDEO", "Video driver telemetry", pocket_os_app_icon("VIDEO"), video_init, video_update,
      nullptr, nullptr, VIDEO_Q, 2, nullptr, 0, VIDEO_ACCENT, true},
 #endif
 #if POCKET_OS_APP_TIME
-    {"TIME", "Fullscreen time", IMG_CLOCK, nullptr, time_update, nullptr,
+    {"TIME", "Fullscreen time", pocket_os_app_icon("TIME"), nullptr, time_update, nullptr,
      nullptr, nullptr, 0, nullptr, 0, TIME_ACCENT, true},
 #endif
 #if POCKET_OS_APP_LEVEL
-    {"LEVEL", "Orientation level", IMG_GENERIC, nullptr, level_update, nullptr,
+    {"LEVEL", "Orientation level", pocket_os_app_icon("LEVEL"), nullptr, level_update, nullptr,
      nullptr, LEVEL_Q, 1, nullptr, 0, LEVEL_ACCENT, true},
 #endif
 #if POCKET_OS_APP_POWER
-    {"POWER", "Battery status", IMG_GENERIC, nullptr, power_update, nullptr,
+    {"POWER", "Battery status", pocket_os_app_icon("POWER"), nullptr, power_update, nullptr,
      nullptr, nullptr, 0, nullptr, 0, POWER_ACCENT, true},
 #endif
 #if POCKET_OS_APP_AIR
-    {"AIR", "Wireless scanner", IMG_GENERIC, nullptr, air_update, nullptr,
+    {"AIR", "Wireless scanner", pocket_os_app_icon("AIR"), nullptr, air_update, nullptr,
      air_event, AIR_Q, 1, nullptr, 0, AIR_ACCENT, true},
 #endif
 #if POCKET_OS_APP_PERF
-    {"PERF", "Performance monitor", IMG_GENERIC, nullptr, perf_update, nullptr,
+    {"PERF", "Performance monitor", pocket_os_app_icon("PERF"), nullptr, perf_update, nullptr,
      nullptr, nullptr, 0, nullptr, 0, PERF_ACCENT, false},
 #endif
 #if POCKET_OS_APP_REGISTRY
-    {"REGISTRY", "Registry inspector", IMG_GENERIC, nullptr, registry_update,
+    {"REGISTRY", "Registry inspector", pocket_os_app_icon("REGISTRY"), nullptr, registry_update,
      nullptr, registry_event, nullptr, 0, nullptr, 0, REGISTRY_ACCENT, false},
 #endif
 #if POCKET_OS_APP_LOG
-    {"LOG", "Logging monitor", IMG_GENERIC, nullptr, log_update, nullptr,
+    {"LOG", "Logging monitor", pocket_os_app_icon("LOG"), nullptr, log_update, nullptr,
      log_event, nullptr, 0, nullptr, 0, LOG_ACCENT, false},
 #endif
 #if POCKET_OS_APP_APPMGR
-    {"APPMGR", "Application manager", IMG_GENERIC, nullptr, apps_update,
+    {"APPMGR", "Application manager", pocket_os_app_icon("APPMGR"), nullptr, apps_update,
      nullptr, apps_event, nullptr, 0, nullptr, 0, APPMGR_ACCENT, false},
 #endif
 #if POCKET_OS_APP_THEME
-    {"THEME", "Theme", IMG_GENERIC, nullptr, theme_update, nullptr,
+    {"THEME", "Theme", pocket_os_app_icon("THEME"), nullptr, theme_update, nullptr,
      theme_event, nullptr, 0, nullptr, 0, THEME_ACCENT, false},
 #endif
 #if POCKET_OS_APP_ANIMATION
-    {"ANIMATION", "Animation modes", pocket_os_crown_image(), animation_init,
+    {"ANIMATION", "Animation modes", pocket_os_app_icon("ANIMATION"), animation_init,
      animation_update, nullptr, animation_event, nullptr, 0, nullptr, 0,
      ANIMATION_ACCENT, false},
 #endif
 #if POCKET_OS_APP_HELLO
-    {"HELLO", "Hello World", pocket_os_crown_image(), hello_init, hello_update, nullptr,
+    {"HELLO", "Hello World", pocket_os_app_icon("HELLO"), hello_init, hello_update, nullptr,
      hello_event, nullptr, 0, nullptr, 0, HELLO_ACCENT, false},
 #endif
 };

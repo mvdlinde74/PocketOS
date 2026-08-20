@@ -16,23 +16,27 @@ A target owns the compiler/toolchain integration and a `pocket_os_settings.h` fi
 Dependencies point downward only:
 
 ```text
-application
-    ↓ services only
-PocketGUI
-    ↓
-Core graphics engine
-    ↓
-Core / shell / registries / scheduler
-    ↓
-services
-    ↓ driver registry state
-platform-neutral drivers
-    ↓
-PocketOSPlatform ABI
-    ↓
-target implementation
-    ↓
-hardware / file / test harness / NULL
+                              PocketOSAppContext
+                               /              \
+                    service API                rendering API
+                         |                          |
+                         v                          v
+                     services                  PocketGUI
+                         |                          |
+                 driver registry                   v
+                         |                    Core graphics
+                         v                          |
+              platform-neutral drivers             v
+                         |                 Core RGB565 framebuffer
+                         +------------+-------------+
+                                      |
+                                      v
+                            PocketOSPlatform ABI
+                                      |
+                                      v
+                     hardware / SDL / file / tests / NULL
+
+Core owns lifecycle, scheduling, registries, shell state and presentation.
 ```
 
 Important consequences:
@@ -63,12 +67,13 @@ PocketOS/
     ├── pocketos/
     │   ├── pocket_os.h
     │   ├── app.h
-    │   ├── gui.h                      object-oriented PocketGUI API
+    │   ├── gui.h                    object-oriented PocketGUI API
     │   ├── platform.h
-    │   ├── resource.h                 font/image surface descriptors
+    │   ├── resource.h               typography/icon/image descriptors
     │   ├── settings.h               target-settings bridge/defaults
     │   ├── internal.h
     │   ├── core/
+    │   │   ├── core.h                 documented internal Core contract
     │   │   ├── pocket_os.cpp
     │   │   ├── animation.cpp
     │   │   ├── boot.cpp
@@ -83,9 +88,11 @@ PocketOS/
     │   │   └── contexts.cpp
     │   ├── resources/
     │   │   ├── resources.cpp          selected system resources
-    │   │   ├── fonts/                 generated bitmap font atlases
+    │   │   ├── fonts/                 16/32px 2BPP system font atlases
+    │   │   ├── icons/                 readable 32x32 1BPP icon sources
     │   │   └── images/                generated RGB565 images
     │   ├── drivers/
+    │   │   ├── drivers.h              documented internal driver contract
     │   │   ├── video.cpp
     │   │   ├── audio.cpp
     │   │   ├── input.cpp
@@ -95,6 +102,7 @@ PocketOS/
     │   │   ├── serial.cpp
     │   │   └── register.cpp
     │   └── services/
+    │       ├── services.h             documented internal service contract
     │       ├── video.cpp
     │       ├── datetime.cpp
     │       ├── orientation.cpp
@@ -508,9 +516,33 @@ struct PocketOSImage { PocketOSImageType type; const PocketOSSurface* surface; }
 
 Mask samples are packed most-significant sample first and act as alpha coverage,
 so 2BPP/4BPP/8BPP glyph edges blend into the RGB565 framebuffer. RGB565 image
-data remains one native-endian `uint16_t` per pixel. `resources.cpp` selects only
-`font_freesans_2bpp_32px` as the system font and exposes the 64x64 crown image;
-the other generated font headers remain available without increasing the image.
+data remains one native-endian `uint16_t` per pixel.
+
+PocketOS has exactly three semantic UI text sizes:
+
+```text
+Small   -> stored 16px FreeSans, 2BPP, scale 1
+Normal  -> stored 32px FreeSans, 2BPP, scale 1
+Big     -> stored 32px FreeSans, 2BPP, scale 2 (64px output)
+```
+
+Only the 16px and 32px 2BPP generated font headers are retained. The explicit
+low-level font renderer remains format-generic and is tested with synthetic
+1BPP, 2BPP, 4BPP and 8BPP atlases. Applications and PocketGUI use
+`PocketOSTextSize`, so numeric scale values cannot create undocumented system
+text sizes.
+
+Every registered driver, service and default app resolves to the same typed
+icon catalogue. `resources/icons/icons_32x32_1bpp.h` keeps each glyph as
+readable `#`/`.` ASCII source and constexpr-packs it into a 128-byte mask:
+
+```text
+32x32 ASCII source -> packed MSB-first 1BPP -> surface -> image descriptor
+```
+
+Boot status, launcher cards and quick actions consume these shared resources.
+The separate 64x64 RGB565 crown remains branding/content for boot, HELLO and
+the ANIMATION demo.
 
 ## PocketGUI
 
@@ -580,7 +612,14 @@ The app and GUI have no idea that their "screen" is a file.
 
 # Drivers
 
-Drivers are platform-neutral owners of hardware capabilities and publish `/DRIVERS/...` state.
+Drivers are platform-neutral owners of hardware capabilities and publish
+`/<id>/<key>` state into the dedicated driver registry. Their documented
+internal contract is
+`src/pocketos/drivers/drivers.h`.
+
+```text
+hardware -> PocketOSPlatform -> DriverContext -> driver registry
+```
 
 Current selectable drivers:
 
@@ -600,7 +639,12 @@ A disabled driver is not part of the target's scheduled driver set.
 
 # Services
 
-Services translate driver state/commands into semantic application APIs.
+Services translate driver state/commands into semantic application APIs. Their
+documented internal contract is `src/pocketos/services/services.h`.
+
+```text
+driver registry -> ServiceContext -> service registry -> PocketOSAppContext
+```
 
 Current selectable services:
 
@@ -617,6 +661,13 @@ Current selectable services:
 Selection happens in `src/pocketos/services/register.cpp` via target settings.
 
 Applications continue to see services, never drivers.
+
+Core lifecycle hooks are documented separately in
+`src/pocketos/core/core.h`:
+
+```text
+init -> register -> schedule -> render -> VIDEO present
+```
 
 ---
 
@@ -659,10 +710,10 @@ complete default catalogue in this order:
 
 `LAUNCHER` is entry zero and starts after the boot animation. Horizontal swipes
 and hardware Left/Right buttons move through the catalogue with wraparound. A
-top-edge downward swipe opens round quick actions; an upward swipe returns. All screens
-render through `PocketOSAppContext`, PocketGUI/Core graphics and the selected
-32px 2BPP system resource font. The minimal NULL target deliberately keeps only
-`HELLO` enabled.
+top-edge downward swipe opens round quick actions; an upward swipe returns. All
+screens render through `PocketOSAppContext`, PocketGUI/Core graphics, the three
+semantic text sizes and shared 32x32 1BPP component icons. The minimal NULL
+target deliberately keeps only `HELLO` enabled.
 
 ---
 
@@ -676,7 +727,8 @@ Important test areas include:
 - Core graphics primitives
 - readable packed 1BPP expected icon rendering
 - 1BPP/2BPP/4BPP/8BPP font coverage and 2BPP alpha blending
-- selected 32px system-font metrics and rendering
+- 16px/32px/2x-32px semantic typography metrics and rendering
+- every component icon's 32x32 1BPP descriptor and ID mapping
 - RGB565 image rendering
 - VIDEO blit boundary
 - beep routing through AUDIO service

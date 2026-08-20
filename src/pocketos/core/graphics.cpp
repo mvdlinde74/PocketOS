@@ -65,7 +65,10 @@ void Graphics::text(const PocketOSFont&font,int x,int y,int scale,uint16_t c,con
     }
 }
 
-void Graphics::text(int x,int y,int scale,uint16_t c,const char*t){if(font_)text(*font_,x,y,scale,c,t);}
+void Graphics::text(int x,int y,PocketOSTextSize size,uint16_t c,const char*t){
+    const PocketOSTextStyle style=pocket_os_text_style(size);
+    if(style.font)text(*style.font,x,y,style.scale,c,t);
+}
 
 int Graphics::text_width(const PocketOSFont&font,const char*t,int scale)const{
     if(!t)return 0;
@@ -82,9 +85,15 @@ int Graphics::text_width(const PocketOSFont&font,const char*t,int scale)const{
     return line>maximum?line:maximum;
 }
 
-int Graphics::text_width(const char*t,int scale)const{return font_?text_width(*font_,t,scale):0;}
+int Graphics::text_width(const char*t,PocketOSTextSize size)const{
+    const PocketOSTextStyle style=pocket_os_text_style(size);
+    return style.font?text_width(*style.font,t,style.scale):0;
+}
 int Graphics::text_height(const PocketOSFont&font,int scale)const{return font.cell_height*(scale<1?1:scale);}
-int Graphics::text_height(int scale)const{return font_?text_height(*font_,scale):0;}
+int Graphics::text_height(PocketOSTextSize size)const{
+    const PocketOSTextStyle style=pocket_os_text_style(size);
+    return style.font?text_height(*style.font,style.scale):0;
+}
 
 void Graphics::image(const PocketOSImage&img,int x,int y,int scale,uint16_t mono){
     const PocketOSSurface*surface=img.surface;

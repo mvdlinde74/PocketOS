@@ -16,6 +16,12 @@ bool boot_item_ok(const PocketOS::State& state, size_t index) {
     return state.service_init_ok[index - state.driver_count];
 }
 
+const PocketOSImage& boot_item_icon(const PocketOS::State& state,
+                                    size_t index) {
+    if (index < state.driver_count) return state.drivers[index].icon;
+    return state.services[index - state.driver_count].icon;
+}
+
 } // namespace
 
 void update_boot(PocketOS& os) {
@@ -74,7 +80,7 @@ void render_boot(PocketOS& os) {
         if (i < complete_count) status = boot_item_ok(*state, i) ? complete : failed;
         else if (i == complete_count && complete_count < count) status = starting;
         graphics.round_rect(x, y, 32, 32, 10, status, true);
-        graphics.image_scaled(pocket_os_crown_image(), x + 7, y + 7,
+        graphics.image_scaled(boot_item_icon(*state, i), x + 7, y + 7,
                               18, 18, 0xFFFF);
     }
 

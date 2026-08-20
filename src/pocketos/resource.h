@@ -32,6 +32,17 @@ struct PocketOSFont {
     const PocketOSSurface* atlas = nullptr;
 };
 
+// PocketOS deliberately exposes three semantic text sizes. Small uses the
+// stored 16 px face, Normal uses the stored 32 px face, and Big scales the
+// 32 px face by 2. The renderer's explicit-font overload remains generic so
+// generated or application-owned 1/2/4/8 bpp fonts can still be drawn.
+enum class PocketOSTextSize : uint8_t { Small, Normal, Big };
+
+struct PocketOSTextStyle {
+    const PocketOSFont* font = nullptr;
+    uint8_t scale = 1;
+};
+
 enum class PocketOSImageType : uint8_t { Mask = 1, RGB565 = 2 };
 
 // Images deliberately keep the small descriptor -> surface -> pixel-data
@@ -41,6 +52,38 @@ struct PocketOSImage {
     const PocketOSSurface* surface = nullptr;
 };
 
-const PocketOSFont& pocket_os_system_font();
-const PocketOSImage& pocket_os_crown_image();
+// Stable semantic icon names. Every registered driver, service and default
+// application resolves to one of these 32x32 1 bpp mask resources.
+enum class PocketOSIcon : uint8_t {
+    Launcher,
+    Video,
+    Audio,
+    Input,
+    Sensors,
+    Storage,
+    Network,
+    Serial,
+    DateTime,
+    Orientation,
+    Power,
+    Theme,
+    Log,
+    Performance,
+    Registry,
+    AppManager,
+    Animation,
+    Hello,
+    Restart,
+    Count
+};
 
+PocketOSTextStyle pocket_os_text_style(PocketOSTextSize size);
+const PocketOSFont& pocket_os_system_font(
+    PocketOSTextSize size = PocketOSTextSize::Normal);
+uint8_t pocket_os_system_font_scale(PocketOSTextSize size);
+
+const PocketOSImage& pocket_os_icon(PocketOSIcon icon);
+const PocketOSImage& pocket_os_driver_icon(const char* id);
+const PocketOSImage& pocket_os_service_icon(const char* id);
+const PocketOSImage& pocket_os_app_icon(const char* id);
+const PocketOSImage& pocket_os_crown_image();

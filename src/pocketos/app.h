@@ -117,8 +117,8 @@ public:
     uint32_t millis() const;
     uint16_t width() const;
     uint16_t height() const;
-    int text_width(const char* value,int size) const;
-    int text_height(int size=1) const;
+    int text_width(const char* value,PocketOSTextSize size) const;
+    int text_height(PocketOSTextSize size=PocketOSTextSize::Normal) const;
 
     // PocketGUI
     void gui_page(const char* title, const char* subtitle = nullptr);
@@ -146,8 +146,8 @@ public:
     void fill_circle(int x,int y,int radius,uint16_t color);
     void triangle(int x0,int y0,int x1,int y1,int x2,int y2,uint16_t color);
     void fill_triangle(int x0,int y0,int x1,int y1,int x2,int y2,uint16_t color);
-    void text(int x,int y,int size,uint16_t color,const char* value);
-    void center_text(const char* value,int y,int size,uint16_t color);
+    void text(int x,int y,PocketOSTextSize size,uint16_t color,const char* value);
+    void center_text(const char* value,int y,PocketOSTextSize size,uint16_t color);
     void draw_image(const PocketOSImage& image,int x,int y,int scale=1,uint16_t mono_color=0xFFFF);
     void draw_image_scaled(const PocketOSImage& image,int x,int y,int width,int height,uint16_t mono_color=0xFFFF);
 

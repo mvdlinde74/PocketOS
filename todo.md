@@ -20,7 +20,11 @@
 - [x] Build portable targets into `pocket_os.o`, `pocket_os_platform.o`, `pocket_os_apps.o`.
 - [x] Move graphics algorithms into Core; platform VIDEO only supplies framebuffer + RGB565 blit.
 - [x] Support packed 1BPP/2BPP/4BPP/8BPP masks and RGB565 image resources.
-- [x] Select the generated 32px 2BPP font as the system default.
+- [x] Standardize UI text on Small (16px), Normal (32px) and Big (2x 32px)
+      using only generated 2BPP system fonts.
+- [x] Add shared readable-source 32x32 1BPP icons for every driver, service and
+      default application.
+- [x] Document Core, driver and service internal contracts in layer headers.
 - [x] Keep readable 32×32 1BPP graphics tests.
 - [x] Make A-Shell/WASI unit tests portable and stack-safe.
 - [x] Make LLVM coverage optional on hosts that do not provide coverage tools.

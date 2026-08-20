@@ -20,7 +20,12 @@ TEST(DefaultApps_ContainsAndRendersCompleteCatalogue) {
     for (size_t i = 0; i < count; ++i) {
         EXPECT_STREQ(apps[i].id, EXPECTED_IDS[i]);
         EXPECT_TRUE(apps[i].description != nullptr);
-        EXPECT_TRUE(apps[i].icon.surface == pocket_os_crown_image().surface);
+        EXPECT_TRUE(apps[i].icon.surface ==
+                    pocket_os_app_icon(apps[i].id).surface);
+        EXPECT_TRUE(apps[i].icon.surface->format ==
+                    PocketOSSurfaceFormat::Mask1Bpp);
+        EXPECT_EQ(apps[i].icon.surface->width, 32);
+        EXPECT_EQ(apps[i].icon.surface->height, 32);
 
         PocketOSAppContext context(os.get(), apps[i].id);
         os->state_->graphics.begin_frame();
@@ -31,8 +36,22 @@ TEST(DefaultApps_ContainsAndRendersCompleteCatalogue) {
     }
 
     PocketOSAppContext context(os.get(), "HELLO");
-    EXPECT_EQ(context.text_width("Hello World!", 1), 157);
+    EXPECT_EQ(context.text_width("Hello World!", PocketOSTextSize::Normal),
+              157);
     EXPECT_EQ(context.text_height(), 33);
+
+    for (size_t i = 0; i < os->state_->driver_count; ++i) {
+        const auto& driver = os->state_->drivers[i];
+        EXPECT_TRUE(driver.description != nullptr);
+        EXPECT_TRUE(driver.icon.surface ==
+                    pocket_os_driver_icon(driver.id).surface);
+    }
+    for (size_t i = 0; i < os->state_->service_count; ++i) {
+        const auto& service = os->state_->services[i];
+        EXPECT_TRUE(service.description != nullptr);
+        EXPECT_TRUE(service.icon.surface ==
+                    pocket_os_service_icon(service.id).surface);
+    }
 }
 
 TEST(DefaultApps_ShellNavigationWrapsCompleteCatalogue) {

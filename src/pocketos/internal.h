@@ -5,6 +5,9 @@
 // Core code consumes feature flags only; it never names the concrete target.
 
 #include "pocketos/pocket_os.h"
+#include "pocketos/core/core.h"
+#include "pocketos/drivers/drivers.h"
+#include "pocketos/services/services.h"
 
 #include <new>
 
@@ -73,7 +76,7 @@ struct DamageRect { int x=0,y=0,w=0,h=0; bool valid=false; };
 
 class Graphics {
 public:
-    Graphics():font_(&pocket_os_system_font()){}
+    Graphics() = default;
     void attach(uint16_t*buffer,size_t capacity,int width,int height);
     bool ready()const{return pixels_&&capacity_>=(size_t)width_*height_;}
     int width()const{return width_;} int height()const{return height_;}
@@ -93,14 +96,12 @@ public:
     void fill_circle(int cx,int cy,int r,uint16_t c);
     void triangle(int x0,int y0,int x1,int y1,int x2,int y2,uint16_t c);
     void fill_triangle(int x0,int y0,int x1,int y1,int x2,int y2,uint16_t c);
-    void text(int x,int y,int scale,uint16_t c,const char*text);
+    void text(int x,int y,PocketOSTextSize size,uint16_t c,const char*text);
     void text(const PocketOSFont&font,int x,int y,int scale,uint16_t c,const char*text);
-    int text_width(const char*text,int scale)const;
+    int text_width(const char*text,PocketOSTextSize size)const;
     int text_width(const PocketOSFont&font,const char*text,int scale)const;
-    int text_height(int scale=1)const;
+    int text_height(PocketOSTextSize size=PocketOSTextSize::Normal)const;
     int text_height(const PocketOSFont&font,int scale=1)const;
-    void set_font(const PocketOSFont&font){font_=&font;}
-    const PocketOSFont* font()const{return font_;}
     void image(const PocketOSImage&img,int x,int y,int scale,uint16_t mono_color);
     void image_scaled(const PocketOSImage&img,int x,int y,int w,int h,uint16_t mono_color);
     void fade_to(uint16_t color,uint8_t amount);
@@ -109,7 +110,6 @@ private:
     void glyph(const PocketOSFont&font,int x,int y,int scale,uint16_t c,uint8_t ch);
     static uint8_t mask_sample(const PocketOSSurface&surface,int x,int y);
     uint16_t*pixels_=nullptr;size_t capacity_=0;int width_=0,height_=0;DamageRect damage_={};
-    const PocketOSFont*font_=nullptr;
 };
 
 enum ThemeSlot:uint8_t { ThemeBackgroundLow,ThemeBackgroundHigh,ThemeStandardLow,ThemeStandardHigh,ThemeAccentLow,ThemeAccentHigh,ThemeSlotCount };
@@ -126,24 +126,6 @@ struct Animation {
 
 enum class LogLevel:uint8_t{Trace,Debug,Info,Warn,Error};
 struct LogRecord{uint32_t seq=0,ms=0;LogLevel level=LogLevel::Info;char source[9]={};char message[64]={};};
-
-class DriverContext;
-class ServiceContext;
-using DriverInitFn=bool(*)(DriverContext&);using DriverUpdateFn=void(*)(DriverContext&);
-using ServiceInitFn=bool(*)(ServiceContext&);using ServiceUpdateFn=void(*)(ServiceContext&);
-struct DriverDescriptor{char id[9]={};const char*description=nullptr;DriverInitFn init=nullptr;DriverUpdateFn update=nullptr;uint16_t period_ms=100;uint32_t last_ms=0;};
-struct ServiceDescriptor{char id[9]={};const char*description=nullptr;ServiceInitFn init=nullptr;ServiceUpdateFn update=nullptr;uint16_t period_ms=100;uint32_t last_ms=0;};
-
-class DriverContext{
-public:DriverContext(PocketOS*os,const char*id):os_(os),id_(id){}
-    void push(const char*k,const PocketOSValue&v);bool own_bool(const char*k,bool fb=false)const;int own_int(const char*k,int fb=0)const;const char*own_string(const char*k,const char*fb="")const;
-    PocketOSPlatformState&hw();PocketOSPlatform&platform();PocketOS*os(){return os_;}
-private:PocketOS*os_;const char*id_;};
-class ServiceContext{
-public:ServiceContext(PocketOS*os,const char*id):os_(os),id_(id){}
-    bool driver_bool(const char*d,const char*k,bool fb=false)const;int driver_int(const char*d,const char*k,int fb=0)const;float driver_float(const char*d,const char*k,float fb=0)const;const char*driver_string(const char*d,const char*k,const char*fb="")const;
-    void driver_push(const char*d,const char*k,const PocketOSValue&v);void push(const char*k,const PocketOSValue&v);PocketOSPlatformState&hw();PocketOSPlatform&platform();PocketOS*os(){return os_;}
-private:PocketOS*os_;const char*id_;};
 
 } // namespace pocketos
 
@@ -183,20 +165,6 @@ namespace pocketos {
 inline PocketOS::State*S(PocketOS*os){return os->state_;}
 inline PocketOSPlatform&P(PocketOS*os){return os->platform_;}
 
-// Core orchestration hooks.
-void register_drivers(PocketOS&os);
-void register_services(PocketOS&os);
-void update_shell(PocketOS&os);
-void dispatch_shell_event(PocketOS&os,const PocketOSEvent&event);
-void render_shell_overlay(PocketOS&os);
-bool shell_launch_app(PocketOS&os,const char*app_id);
-void update_animations(PocketOS&os);
-void animate(PocketOS&os,float*property,float target,uint32_t duration_ms,uint32_t delay_ms=0);
-void update_boot(PocketOS&os);
-void render_boot(PocketOS&os);
-void publish_core_bridge(PocketOS&os);
-void core_log(PocketOS&os,LogLevel level,const char*source,const char*fmt,...);
-
 // GUI implementation.
 void gui_page(PocketOS&os,const char*title,const char*subtitle);
 void gui_panel(PocketOS&os,int x,int y,int w,int h,int radius,bool elevated);
@@ -213,23 +181,4 @@ void gui_list_item(PocketOS&os,const PocketOSListViewLayout&layout,int index,con
 void gui_list_end(PocketOS&os,const PocketOSListViewLayout&layout,const PocketOSListViewState&state);
 bool gui_list_event(PocketOS&os,PocketOSListViewState&state,const PocketOSEvent&e,int count);
 
-// Driver implementations.
-bool driver_video_init(DriverContext&);void driver_video_update(DriverContext&);bool driver_video_present(PocketOS&);void driver_video_frame_complete(PocketOS&,uint32_t);
-bool driver_audio_init(DriverContext&);void driver_audio_update(DriverContext&);
-bool driver_input_init(DriverContext&);void driver_input_update(DriverContext&);
-bool driver_sensors_init(DriverContext&);void driver_sensors_update(DriverContext&);
-bool driver_storage_init(DriverContext&);void driver_storage_update(DriverContext&);
-bool driver_network_init(DriverContext&);void driver_network_update(DriverContext&);
-bool driver_serial_init(DriverContext&);void driver_serial_update(DriverContext&);
-
-// Services.
-bool service_video_init(ServiceContext&);void service_video_update(ServiceContext&);
-bool service_datetime_init(ServiceContext&);void service_datetime_update(ServiceContext&);
-bool service_orientation_init(ServiceContext&);void service_orientation_update(ServiceContext&);
-bool service_power_init(ServiceContext&);void service_power_update(ServiceContext&);
-bool service_storage_init(ServiceContext&);void service_storage_update(ServiceContext&);
-bool service_network_init(ServiceContext&);void service_network_update(ServiceContext&);
-bool service_audio_init(ServiceContext&);void service_audio_update(ServiceContext&);
-bool service_theme_init(ServiceContext&);void service_theme_update(ServiceContext&);
-bool service_logging_init(ServiceContext&);void service_logging_update(ServiceContext&);
 }
