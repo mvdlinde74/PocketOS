@@ -24,16 +24,16 @@
 #define POCKET_OS_SERVICE_LOGGING 1
 
 // Default apps
-#define POCKET_OS_APP_VIDEO 0
-#define POCKET_OS_APP_TIME 0
-#define POCKET_OS_APP_LEVEL 0
-#define POCKET_OS_APP_POWER 0
-#define POCKET_OS_APP_AIR 0
-#define POCKET_OS_APP_PERF 0
-#define POCKET_OS_APP_REGISTRY 0
-#define POCKET_OS_APP_LOG 0
-#define POCKET_OS_APP_APPMGR 0
-#define POCKET_OS_APP_THEME 0
+#define POCKET_OS_APP_VIDEO 1
+#define POCKET_OS_APP_TIME 1
+#define POCKET_OS_APP_LEVEL 1
+#define POCKET_OS_APP_POWER 1
+#define POCKET_OS_APP_AIR 1
+#define POCKET_OS_APP_PERF 1
+#define POCKET_OS_APP_REGISTRY 1
+#define POCKET_OS_APP_LOG 1
+#define POCKET_OS_APP_APPMGR 1
+#define POCKET_OS_APP_THEME 1
 #define POCKET_OS_APP_HELLO 1
 
 // Target identity (documentation/diagnostics only).

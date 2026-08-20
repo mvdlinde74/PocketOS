@@ -1,3 +1,16 @@
+# TODO
+[ ] a boot "screen". This will be animation that shows the 64x64 image and below that 32x32 pixel icons of the drivers/images being started. There are faint when not starting, blue when starting and solid when started. When all services/drivers are started the bootlogo fill "fade" away.
+[ ] the OS itself knows guestures: swipe left/right swipe up/down.
+[ ] swipe from left/right right/to left will trigger button 1 or 2
+[ ] swipe from top to bottom will show the "quick_action" screen
+[ ] the quick action screen consists of round icons that can quickly be pressed (for instance reset for core or light/dark for video).
+[ ] launcher is just a application that will show a grid of 2x3 icons. 
+[ ] I love the old "ipod-touch" and android scrollable tables: just a white background, light grey panels that are rounded and centered content boxes with strings or a icon and a string.
+[ ] PocketOS will have transition effects. When pressing a button or flicking a switch a animation is added. A animation is simple; it looks like a lerp function, and basicly tells the animation system what property should change in how much time.
+[ ] Create a "hello world" application that just shows a button "Press Me". When pressed the applicatoin sends a "notification". When the notification is received, it will be shown in the center of the screen in a rounded bar. The notification fades after 5 seconds. When the quick_actions screen is pulled; the notification is visible beneath the quick actions.
+
+
+
 # PocketOS TODO / completed architecture milestones
 
 ## Completed

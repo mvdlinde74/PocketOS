@@ -2,8 +2,34 @@
 
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 namespace pocketos {
+namespace {
+
+void fit_label(PocketOSAppContext& context, const char* text, int scale,
+               int max_width, char* output, size_t output_size) {
+    snprintf(output, output_size, "%s", text ? text : "");
+    if (max_width <= 0) {
+        output[0] = 0;
+        return;
+    }
+    if (context.text_width(output, scale) <= max_width) return;
+
+    constexpr const char* ELLIPSIS = "...";
+    const int ellipsis_width = context.text_width(ELLIPSIS, scale);
+    size_t length = strlen(output);
+    while (length > 0) {
+        output[--length] = 0;
+        if (context.text_width(output, scale) + ellipsis_width <= max_width) {
+            strncat(output, ELLIPSIS, output_size - strlen(output) - 1);
+            return;
+        }
+    }
+    output[0] = 0;
+}
+
+} // namespace
 
 bool PocketGUIContainer::add_child(PocketGUIObject& object, int x_padding,
                                    int y_padding, PocketGUIAlign align) {
@@ -79,12 +105,14 @@ bool PocketGUIContainer::event(PocketOSAppContext& context,
 
 void PocketGUILabel::render(PocketOSAppContext& context) {
     if (!visible_ || !text_) return;
+    char fitted[64];
+    fit_label(context, text_, size_, bounds_.w, fitted, sizeof(fitted));
     int x = bounds_.x;
-    const int width = context.text_width(text_, size_);
+    const int width = context.text_width(fitted, size_);
     if (align_ == PocketGUITextAlign::Center) x += (bounds_.w - width) / 2;
     if (align_ == PocketGUITextAlign::Right) x += bounds_.w - width;
-    context.text(x, bounds_.y + (bounds_.h - 7 * size_) / 2,
-                 size_, color_, text_);
+    context.text(x, bounds_.y + (bounds_.h - context.text_height(size_)) / 2,
+                 size_, color_, fitted);
 }
 
 void PocketGUIButton::render(PocketOSAppContext& context) {
@@ -123,8 +151,11 @@ float PocketGUISlider::normalized() const {
 }
 
 float PocketGUISlider::value_from_x(int x) const {
-    const int usable = bounds_.w > 54 ? bounds_.w - 54 : 1;
-    float ratio = (x - bounds_.x - 27) / static_cast<float>(usable);
+    constexpr int TRACK_INSET = 42;
+    const int usable = bounds_.w > TRACK_INSET * 2
+        ? bounds_.w - TRACK_INSET * 2 : 1;
+    float ratio = (x - bounds_.x - TRACK_INSET) /
+                  static_cast<float>(usable);
     if (ratio < 0.0f) ratio = 0.0f;
     if (ratio > 1.0f) ratio = 1.0f;
     float value = minimum_ + ratio * (maximum_ - minimum_);
@@ -136,26 +167,30 @@ float PocketGUISlider::value_from_x(int x) const {
 
 void PocketGUISlider::render(PocketOSAppContext& context) {
     if (!visible_) return;
+    constexpr int TRACK_INSET = 42;
     const uint16_t track = context.theme_color(1);
     const uint16_t accent = context.theme_color(5);
-    const int track_x = bounds_.x + 27;
-    const int track_w = bounds_.w > 54 ? bounds_.w - 54 : 1;
+    const int track_x = bounds_.x + TRACK_INSET;
+    const int track_w = bounds_.w > TRACK_INSET * 2
+        ? bounds_.w - TRACK_INSET * 2 : 1;
     const int track_y = bounds_.y + (bounds_.h - 20) / 2;
     const int filled = static_cast<int>(track_w * normalized());
     context.fill_rect(track_x, track_y, track_w, 20, 10, track);
     if (filled > 0) context.fill_rect(track_x, track_y, filled, 20, 10, accent);
 
-    const int bubble_w = 58;
+    const int bubble_w = 84;
+    const int bubble_h = 40;
     const int bubble_x = track_x + filled - bubble_w / 2;
     const int clamped_x = bubble_x < bounds_.x ? bounds_.x
         : (bubble_x + bubble_w > bounds_.x + bounds_.w
                ? bounds_.x + bounds_.w - bubble_w : bubble_x);
-    context.fill_rect(clamped_x, bounds_.y + (bounds_.h - 34) / 2,
-                      bubble_w, 34, 17, accent);
+    const int bubble_y = bounds_.y + (bounds_.h - bubble_h) / 2;
+    context.fill_rect(clamped_x, bubble_y, bubble_w, bubble_h,
+                      bubble_h / 2, accent);
     char value[12];
     snprintf(value, sizeof(value), "%.0f%%", value_);
-    context.text(clamped_x + (bubble_w - context.text_width(value, 2)) / 2,
-                 bounds_.y + (bounds_.h - 14) / 2, 2,
+    context.text(clamped_x + (bubble_w - context.text_width(value, 1)) / 2,
+                 bubble_y + (bubble_h - context.text_height()) / 2, 1,
                  context.rgb565(255, 255, 255), value);
 }
 

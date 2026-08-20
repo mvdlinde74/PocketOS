@@ -90,19 +90,24 @@ static void video_update(PocketOSAppContext& c) {
     snprintf(frame_text, sizeof(frame_text), "%.1f ms", frame_ms);
 
     c.gui_metric(18, 78, 160, 112, "FPS", fps_text, 2);
-    c.gui_metric(190, 78, 160, 112, "LAST FRAME", frame_text, 1);
-    pocketos::PocketGUIContainer captions({18, 202, c.width() - 36, 26});
+    c.gui_metric(190, 78, 160, 112, "FRAME", frame_text, 1);
+    constexpr const char* HISTORY_LABEL = "HISTORY";
+    constexpr const char* MAX_LABEL = "40MS";
+    pocketos::PocketGUIContainer captions(
+        {18, 199, c.width() - 36, c.text_height()});
     pocketos::PocketGUILabel history_label(
-        {0, 0, 120, 26}, "FRAME TIME HISTORY", 1, c.theme_color(STD0));
+        {0, 0, c.text_width(HISTORY_LABEL, 1), c.text_height()},
+        HISTORY_LABEL, 1, c.theme_color(STD0));
     pocketos::PocketGUILabel max_label(
-        {0, 0, 54, 26}, "40 MS MAX", 1, c.theme_color(STD0),
+        {0, 0, c.text_width(MAX_LABEL, 1), c.text_height()},
+        MAX_LABEL, 1, c.theme_color(STD0),
         pocketos::PocketGUITextAlign::Right);
     captions.add_child(history_label, 0, 0,
                        pocketos::PocketGUIAlign::NorthWest);
     captions.add_child(max_label, 0, 0,
                        pocketos::PocketGUIAlign::NorthEast);
     captions.render(c);
-    c.gui_sparkline(18, 232, c.width() - 36, 190,
+    c.gui_sparkline(18, 238, c.width() - 36, 184,
                     graph, VIDEO_HISTORY_SIZE, VIDEO_ACCENT);
 }
 #endif
@@ -118,14 +123,8 @@ static void time_update(PocketOSAppContext& c) {
     c.clear(c.theme_color(BG0));
 
     const char* time = c.service_string("DATETIME", "hhmm", "--:--");
-    int scale = 11;
-    const int chars = static_cast<int>(strlen(time));
-    if (chars > 0 && chars * 6 * scale > c.width() - 18) {
-        scale = (c.width() - 18) / (chars * 6);
-    }
-    if (scale < 1) scale = 1;
-
-    c.center_text(time, (c.height() - 7 * scale) / 2,
+    const int scale = c.text_width(time, 2) <= c.width() - 36 ? 2 : 1;
+    c.center_text(time, (c.height() - c.text_height(scale)) / 2,
                   scale, c.theme_color(STD1));
     c.fill_rect(38, c.height() - 38, c.width() - 76, 5, 3,
                 c.theme_color(ACC1));
@@ -151,7 +150,7 @@ static PocketOSQuickAction LEVEL_Q[] = {
 };
 
 static void level_update(PocketOSAppContext& c) {
-    c.gui_page("LEVEL", "ORIENTATION");
+    c.gui_page("LEVEL", "IMU");
 
     const float roll = c.service_float("ORIENT", "roll") - LEVEL_ROLL_ZERO;
     const float pitch = c.service_float("ORIENT", "pitch") - LEVEL_PITCH_ZERO;
@@ -199,9 +198,9 @@ static void power_update(PocketOSAppContext& c) {
     c.gui_metric(18, 82, c.width() - 36, 122,
                  "BATTERY", percent_text, charging ? 3 : 2);
     c.gui_progress(42, 245, c.width() - 84, percent / 100.0f, 0, true);
-    c.gui_metric(18, 302, 160, 100, "VOLTAGE", voltage_text, 0);
+    c.gui_metric(18, 302, 160, 100, "VOLTS", voltage_text, 0);
     c.gui_metric(190, 302, 160, 100, "STATE",
-                 charging ? "CHARGE" : "BATTERY", charging ? 3 : 0);
+                 charging ? "CHARGE" : "IDLE", charging ? 3 : 0);
 }
 #endif
 
@@ -243,18 +242,19 @@ static void air_update(PocketOSAppContext& c) {
     snprintf(rssi_text, sizeof(rssi_text), "%d dBm", rssi);
 
     c.gui_metric(18, 82, 160, 100,
-                 "NETWORKS", scanning ? "..." : count_text, 1);
+                 "NETS", scanning ? "..." : count_text, 1);
     c.gui_metric(190, 82, 160, 100,
                  "SIGNAL", count ? rssi_text : "--", 0);
     c.gui_panel(18, 210, c.width() - 36, 108, 24, true);
-    c.center_text(count ? ssid : "Tap to scan", 263,
-                  count ? 2 : 3, c.theme_color(STD1));
+    c.center_text(count ? ssid : "Tap to scan",
+                  210 + (108 - c.text_height()) / 2,
+                  1, c.theme_color(STD1));
     c.gui_button(70, 350, 228, 58,
                  scanning ? "SCANNING" : "SCAN", scanning, false);
 }
 
 static bool air_event(PocketOSAppContext& c, const PocketOSEvent& event) {
-    if (event.type != PocketOSEventType::Tap) return false;
+    if (event.type != PocketOSEventType::Tap || event.y < 200) return false;
     air_scan(c);
     return true;
 }
@@ -291,14 +291,13 @@ static void perf_update(PocketOSAppContext& c) {
     snprintf(draw_text, sizeof(draw_text), "%dus", draw_us);
     snprintf(blit_text, sizeof(blit_text), "%dus", blit_us);
 
-    c.gui_metric(18, 78, 104, 92, "FPS", fps_text, 2);
-    c.gui_metric(132, 78, 104, 92, "DRAW", draw_text, 0);
-    c.gui_metric(246, 78, 104, 92, "BLIT", blit_text, 0);
-    c.gui_sparkline(18, 194, c.width() - 36, 130, ordered, 24, 0);
-
-    char line[32];
-    snprintf(line, sizeof(line), "VIDEO %d bytes", bytes);
-    c.gui_list_row(18, 350, c.width() - 36, line, "RGB565", false);
+    char bytes_text[16];
+    snprintf(bytes_text, sizeof(bytes_text), "%d", bytes);
+    c.gui_metric(18, 78, 160, 98, "FPS", fps_text, 2);
+    c.gui_metric(190, 78, 160, 98, "DRAW", draw_text, 0);
+    c.gui_metric(18, 188, 160, 98, "BLIT", blit_text, 0);
+    c.gui_metric(190, 188, 160, 98, "BYTES", bytes_text, 1);
+    c.gui_sparkline(18, 298, c.width() - 36, 124, ordered, 24, 0);
 }
 #endif
 
@@ -311,7 +310,7 @@ static PocketOSListViewState REG_LIST;
 
 static void registry_update(PocketOSAppContext& c) {
     const int count = c.service_int("SYSREG", "count");
-    auto view = c.gui_list_begin(REG_LIST, "REGISTRY", "INSPECTOR", count, 57);
+    auto view = c.gui_list_begin(REG_LIST, "REGISTRY", "SYSTEM", count, 76);
     if (count <= 0) return;
 
     c.service_set_int("SYSREG", "view_start", view.first);
@@ -345,7 +344,7 @@ static PocketOSListViewState LOG_LIST;
 
 static void log_update(PocketOSAppContext& c) {
     const int count = c.service_int("LOG", "count");
-    auto view = c.gui_list_begin(LOG_LIST, "LOG", "SERVICE", count, 55);
+    auto view = c.gui_list_begin(LOG_LIST, "LOG", "SERVICE", count, 76);
     if (count <= 0) return;
 
     c.service_set_int("LOG", "view_offset", view.first);
@@ -372,7 +371,7 @@ static PocketOSListViewState APP_LIST;
 
 static void apps_update(PocketOSAppContext& c) {
     const int count = c.service_int("APPMGR", "count");
-    auto view = c.gui_list_begin(APP_LIST, "APPS", "INSTALLED", count, 60);
+    auto view = c.gui_list_begin(APP_LIST, "APPS", "INSTALLED", count, 76);
     if (count <= 0) return;
 
     for (int i = view.first; i <= view.last; ++i) {
@@ -397,7 +396,7 @@ static bool apps_event(PocketOSAppContext& c, const PocketOSEvent& event) {
 #if POCKET_OS_APP_THEME
 constexpr uint16_t THEME_ACCENT = 0x55BF;
 static void theme_update(PocketOSAppContext& c) {
-    c.gui_page("THEME", "POCKETGUI");
+    c.gui_page("THEME", "GUI");
     const bool dark = c.service_bool("THEME", "dark");
     c.gui_button(18, 90, 156, 62, "LIGHT", false, !dark);
     c.gui_button(194, 90, 156, 62, "DARK", false, dark);

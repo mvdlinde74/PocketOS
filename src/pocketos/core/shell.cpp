@@ -9,6 +9,24 @@ namespace {
 
 constexpr int MAX_VISIBLE_QUICK_ACTIONS = 4;
 
+void fit_shell_text(Graphics& graphics, const char* value, int max_width,
+                    char* output, size_t output_size) {
+    str_copy(output, output_size, value);
+    if (graphics.text_width(output, 1) <= max_width) return;
+
+    constexpr const char* ELLIPSIS = "...";
+    const int ellipsis_width = graphics.text_width(ELLIPSIS, 1);
+    size_t length = strlen(output);
+    while (length > 0) {
+        output[--length] = 0;
+        if (graphics.text_width(output, 1) + ellipsis_width <= max_width) {
+            strncat(output, ELLIPSIS, output_size - strlen(output) - 1);
+            return;
+        }
+    }
+    output[0] = 0;
+}
+
 float quick_action_value(PocketOSAppContext& context,
                          PocketOSQuickAction& action) {
     return action.value ? action.value(context) : action.minimum;
@@ -40,11 +58,13 @@ public:
     void render(PocketOSAppContext& context) override {
         if (!visible_ || !action_) return;
         context.gui_panel(bounds_.x, bounds_.y, bounds_.w, bounds_.h, 20, true);
-        context.text(bounds_.x + 16, bounds_.y + 13, 1,
+        context.text(bounds_.x + 16, bounds_.y + 8, 1,
                      context.theme_color(2), action_->id);
         const char* description = action_->description ? action_->description : "";
-        context.text(bounds_.x + 16, bounds_.y + 34, 2,
-                     context.theme_color(3), description);
+        if (action_->kind != PocketOSQuickActionKind::Button) {
+            context.text(bounds_.x + 16, bounds_.y + 43, 1,
+                         context.theme_color(3), description);
+        }
 
         if (action_->kind == PocketOSQuickActionKind::Toggle) {
             PocketGUIToggle toggle(toggle_bounds(),
@@ -56,7 +76,7 @@ public:
             snprintf(range, sizeof(range), "%.0f - %.0f%s", action_->minimum,
                      action_->maximum, action_->units ? action_->units : "");
             context.text(bounds_.x + bounds_.w - 16 - context.text_width(range, 1),
-                         bounds_.y + 15, 1, context.theme_color(2), range);
+                         bounds_.y + 8, 1, context.theme_color(2), range);
             PocketGUISlider slider(slider_bounds(),
                                    quick_action_value(context, *action_),
                                    action_->minimum, action_->maximum,
@@ -93,15 +113,15 @@ public:
 
 private:
     PocketGUIRect toggle_bounds() const {
-        return {bounds_.x + bounds_.w - 112, bounds_.y + 29, 94, 36};
+        return {bounds_.x + 16, bounds_.y + 80, bounds_.w - 32, 36};
     }
 
     PocketGUIRect slider_bounds() const {
-        return {bounds_.x + 16, bounds_.y + 65, bounds_.w - 32, 52};
+        return {bounds_.x + 16, bounds_.y + 74, bounds_.w - 32, 54};
     }
 
     PocketGUIRect button_bounds() const {
-        return {bounds_.x + 16, bounds_.y + 58, bounds_.w - 32, 48};
+        return {bounds_.x + 16, bounds_.y + 57, bounds_.w - 32, 54};
     }
 
     PocketOSQuickAction* action_ = nullptr;
@@ -114,11 +134,11 @@ void build_quick_action_view(PocketOSAppContext& context, PocketOSApp& app,
     if (count > MAX_VISIBLE_QUICK_ACTIONS) count = MAX_VISIBLE_QUICK_ACTIONS;
     int y = 78;
     for (int i = 0; i < count; ++i) {
-        int height = 92;
+        int height = 124;
         if (app.quick_actions[i].kind == PocketOSQuickActionKind::Slider) {
-            height = 134;
+            height = 138;
         } else if (app.quick_actions[i].kind == PocketOSQuickActionKind::Button) {
-            height = 118;
+            height = 122;
         }
         cards[i].configure({0, 0, context.width() - 36, height},
                            &app.quick_actions[i]);
@@ -170,7 +190,8 @@ void render_quick_actions(PocketOS& os) {
 
     const char* hint = "SWIPE UP TO RETURN";
     context.text((context.width() - context.text_width(hint, 1)) / 2,
-                 context.height() - 17, 1, context.theme_color(2), hint);
+                 context.height() - context.text_height() - 5,
+                 1, context.theme_color(2), hint);
 }
 
 bool dispatch_quick_action_event(PocketOS& os, const PocketOSEvent& event) {
@@ -283,12 +304,19 @@ void render_shell_overlay(PocketOS& os) {
         os.theme_color(ThemeBackgroundHigh),
         state->alert_accent ? state->alert_accent
                             : os.theme_color(ThemeAccentHigh), 35);
-    graphics.round_rect(18, y, graphics.width() - 36, 92, 24,
+    constexpr int alert_height = 112;
+    graphics.round_rect(18, y, graphics.width() - 36, alert_height, 24,
                         background, true);
-    graphics.text(34, y + 16, 2, os.theme_color(ThemeStandardHigh),
-                  state->alert_title);
-    graphics.text(34, y + 48, 1, os.theme_color(ThemeStandardLow),
-                  state->alert_message);
+    char title[32];
+    char message[64];
+    fit_shell_text(graphics, state->alert_title, graphics.width() - 68,
+                   title, sizeof(title));
+    fit_shell_text(graphics, state->alert_message, graphics.width() - 68,
+                   message, sizeof(message));
+    graphics.text(34, y + 12, 1, os.theme_color(ThemeStandardHigh),
+                  title);
+    graphics.text(34, y + 61, 1, os.theme_color(ThemeStandardLow),
+                  message);
     os.invalidate();
 }
 

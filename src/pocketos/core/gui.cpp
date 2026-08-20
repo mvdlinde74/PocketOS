@@ -1,36 +1,461 @@
 #include "pocketos/internal.h"
+
+#include <stdio.h>
+#include <string.h>
+
 namespace pocketos {
-static Graphics&G(PocketOS&os){return os.state_->graphics;}static uint16_t C(PocketOS&os,int slot){return os.theme_color(slot);}
-void gui_page(PocketOS&os,const char*title,const char*subtitle){G(os).clear(C(os,ThemeBackgroundLow));G(os).text(18,18,3,C(os,ThemeStandardHigh),title);if(subtitle){int tw=G(os).text_width(subtitle,1);G(os).text(G(os).width()-18-tw,24,1,C(os,ThemeStandardLow),subtitle);}for(int i=0;i<3;++i)G(os).fill_rect(18,58+i,G(os).width()-36,1,mix565(C(os,ThemeBackgroundLow),C(os,ThemeAccentHigh),(uint8_t)(90-i*25)));}
-void gui_panel(PocketOS&os,int x,int y,int w,int h,int r,bool elevated){uint16_t base=elevated?C(os,ThemeBackgroundHigh):mix565(C(os,ThemeBackgroundLow),C(os,ThemeBackgroundHigh),180);if(elevated)G(os).round_rect(x+2,y+4,w,h,r,mix565(C(os,ThemeBackgroundLow),C(os,ThemeStandardLow),22),true);G(os).round_rect(x,y,w,h,r,base,true);G(os).round_rect(x+2,y+2,w-4,2,1,mix565(base,C(os,ThemeStandardHigh),25),true);}
-void gui_button(PocketOS&os,int x,int y,int w,int h,const char*l,bool pressed,bool selected){uint16_t fill=selected?C(os,ThemeAccentLow):(pressed?C(os,ThemeAccentHigh):C(os,ThemeBackgroundHigh));G(os).round_rect(x,y,w,h,h/2<18?h/2:18,fill,true);if(!pressed)G(os).round_rect(x+4,y+3,w-8,2,1,mix565(fill,C(os,ThemeStandardHigh),35),true);uint16_t fg=(pressed||selected)?rgb565(255,255,255):C(os,ThemeStandardHigh);int s=str_len(l)<=5?3:2;G(os).text(x+(w-G(os).text_width(l,s))/2,y+(h-7*s)/2,s,fg,l);}
-void gui_toggle(PocketOS&os,int x,int y,int w,bool on){int h=36,half=w/2;uint16_t base=mix565(C(os,ThemeBackgroundHigh),C(os,ThemeStandardLow),70),selected=on?C(os,ThemeAccentLow):C(os,ThemeStandardLow);G(os).round_rect(x,y,w,h,18,base,true);G(os).round_rect(on?x+half-2:x,y,half+2,h,18,selected,true);uint16_t white=rgb565(255,255,255);const char*off="OFF";const char*enabled="ON";G(os).text(x+(half-G(os).text_width(off,2))/2,y+11,2,on?C(os,ThemeStandardLow):white,off);G(os).text(x+half+(w-half-G(os).text_width(enabled,2))/2,y+11,2,on?white:C(os,ThemeStandardLow),enabled);}
-void gui_progress(PocketOS&os,int x,int y,int w,float v,uint16_t a,bool knob){v=clamp_float(v,0,1);if(!a)a=C(os,ThemeAccentHigh);G(os).round_rect(x,y,w,14,7,C(os,ThemeBackgroundHigh),true);int fw=(int)(w*v);if(fw>0)G(os).round_rect(x,y,fw,14,7,a,true);if(fw>4)G(os).fill_rect(x+3,y+2,fw-6,2,mix565(a,rgb565(255,255,255),55));if(knob)G(os).fill_circle(x+clamp_int(fw,7,w-7),y+7,12,a);}
-void gui_metric(PocketOS&os,int x,int y,int w,int h,const char*l,const char*v,int style){gui_panel(os,x,y,w,h,22,true);uint16_t c=C(os,ThemeStandardHigh);if(style==1)c=C(os,ThemeAccentHigh);else if(style==2)c=rgb565(35,190,95);else if(style==3)c=rgb565(235,165,40);G(os).text(x+14,y+13,1,C(os,ThemeStandardLow),l);int n=str_len(v),by_width=n?(w-28)/(n*6):1,by_height=(h-44)/7;int z=clamp_int(by_width<by_height?by_width:by_height,2,5);int th=7*z,top=y+36+(h-36-th)/2;G(os).text(x+(w-G(os).text_width(v,z))/2,top,z,c,v);}
-void gui_list_row(PocketOS&os,int x,int y,int w,const char*l,const char*r,bool selected){uint16_t bg=selected?mix565(C(os,ThemeBackgroundHigh),C(os,ThemeAccentLow),120):C(os,ThemeBackgroundHigh);G(os).round_rect(x,y,w,50,16,bg,true);G(os).text(x+14,y+17,2,selected?rgb565(255,255,255):C(os,ThemeStandardHigh),l);if(r)G(os).text(x+w-14-G(os).text_width(r,1),y+20,1,selected?rgb565(255,255,255):C(os,ThemeStandardLow),r);}
-void gui_status_chip(PocketOS&os,int x,int y,const char*t,bool good){int w=G(os).text_width(t,1)+22;uint16_t c=good?rgb565(35,180,100):rgb565(220,70,70);G(os).round_rect(x,y,w,24,12,mix565(C(os,ThemeBackgroundHigh),c,90),true);G(os).text(x+11,y+8,1,c,t);}
-void gui_sparkline(PocketOS&os,int x,int y,int w,int h,const float*v,int n,uint16_t a){if(!v||n<2)return;if(!a)a=C(os,ThemeAccentHigh);gui_panel(os,x,y,w,h,18,false);for(int i=1;i<n;++i){int x0=x+10+(i-1)*(w-20)/(n-1),x1=x+10+i*(w-20)/(n-1);int y0=y+h-10-(int)(clamp_float(v[i-1],0,1)*(h-20)),y1=y+h-10-(int)(clamp_float(v[i],0,1)*(h-20));G(os).line(x0,y0,x1,y1,a);}}
-void gui_gauge(PocketOS&os,int cx,int cy,int r,float v,uint16_t a){
-    v=clamp_float(v,0,1);if(!a)a=C(os,ThemeAccentHigh);
-    for(int deg=-140;deg<=140;deg+=8){
-        float q=deg*0.0174532925f;
-        int x1=cx+(int)(cosf(q)*(r-7));
-        int y1=cy+(int)(sinf(q)*(r-7));
-        int x2=cx+(int)(cosf(q)*r);
-        int y2=cy+(int)(sinf(q)*r);
-        float f=(deg+140)/280.0f;
-        G(os).line(x1,y1,x2,y2,f<=v?a:C(os,ThemeBackgroundHigh));
+namespace {
+
+constexpr int PAGE_MARGIN = 18;
+constexpr int PAGE_HEADER_Y = 14;
+constexpr int PAGE_SEPARATOR_Y = 61;
+constexpr int LIST_TOP = 78;
+constexpr int LIST_FOOTER_HEIGHT = 45;
+constexpr int NATIVE_TEXT_SCALE = 1;
+
+Graphics& graphics(PocketOS& os) {
+    return os.state_->graphics;
+}
+
+uint16_t color(PocketOS& os, int slot) {
+    return os.theme_color(slot);
+}
+
+void fit_text(Graphics& target, const char* value, int scale, int max_width,
+              char* output, size_t output_size) {
+    str_copy(output, output_size, value);
+    if (!output[0]) {
+        return;
+    }
+    if (max_width <= 0) {
+        output[0] = 0;
+        return;
+    }
+    if (target.text_width(output, scale) <= max_width) return;
+
+    constexpr const char* ELLIPSIS = "...";
+    const int ellipsis_width = target.text_width(ELLIPSIS, scale);
+    if (ellipsis_width > max_width) {
+        output[0] = 0;
+        return;
+    }
+
+    size_t length = strlen(output);
+    while (length > 0) {
+        output[--length] = 0;
+        if (target.text_width(output, scale) + ellipsis_width <= max_width) {
+            strncat(output, ELLIPSIS, output_size - strlen(output) - 1);
+            return;
+        }
+    }
+    str_copy(output, output_size, ELLIPSIS);
+}
+
+void draw_fitted(Graphics& target, int x, int y, int max_width,
+                 uint16_t text_color, const char* value,
+                 int scale = NATIVE_TEXT_SCALE) {
+    char fitted[64];
+    fit_text(target, value, scale, max_width, fitted, sizeof(fitted));
+    target.text(x, y, scale, text_color, fitted);
+}
+
+} // namespace
+
+void gui_page(PocketOS& os, const char* title, const char* subtitle) {
+    Graphics& target = graphics(os);
+    target.clear(color(os, ThemeBackgroundLow));
+
+    int title_max_width = target.width() - PAGE_MARGIN * 2;
+    if (subtitle && subtitle[0]) {
+        char fitted_subtitle[32];
+        fit_text(target, subtitle, NATIVE_TEXT_SCALE, target.width() / 2,
+                 fitted_subtitle, sizeof(fitted_subtitle));
+        const int subtitle_width = target.text_width(fitted_subtitle,
+                                                     NATIVE_TEXT_SCALE);
+        const int subtitle_x = target.width() - PAGE_MARGIN - subtitle_width;
+        target.text(subtitle_x, PAGE_HEADER_Y, NATIVE_TEXT_SCALE,
+                    color(os, ThemeStandardLow), fitted_subtitle);
+        title_max_width = subtitle_x - PAGE_MARGIN - 10;
+    }
+    draw_fitted(target, PAGE_MARGIN, PAGE_HEADER_Y, title_max_width,
+                color(os, ThemeStandardHigh), title);
+
+    for (int i = 0; i < 3; ++i) {
+        target.fill_rect(PAGE_MARGIN, PAGE_SEPARATOR_Y + i,
+                         target.width() - PAGE_MARGIN * 2, 1,
+                         mix565(color(os, ThemeBackgroundLow),
+                                color(os, ThemeAccentHigh),
+                                static_cast<uint8_t>(90 - i * 25)));
     }
 }
 
-PocketOSListViewLayout gui_list_begin(PocketOS&os,PocketOSListViewState&state,const char*title,const char*subtitle,int count,int row_height){
-    gui_page(os,title,subtitle);PocketOSListViewLayout l;l.top=78;l.bottom=G(os).height()-14;l.row_height=row_height<42?42:row_height;l.item_count=count<0?0:count;state.row_height=l.row_height;
-    if(l.item_count<=0){state.selected=0;state.scroll=state.target_scroll=0;G(os).text((G(os).width()-G(os).text_width("EMPTY",3))/2,(l.top+l.bottom)/2,3,C(os,ThemeStandardLow),"EMPTY");return l;}
-    state.selected=clamp_int(state.selected,0,l.item_count-1);int viewport=l.bottom-l.top;int selected_top=state.selected*l.row_height,selected_bottom=selected_top+l.row_height;float target=state.target_scroll;if(selected_top<target)target=(float)selected_top;if(selected_bottom>target+viewport)target=(float)(selected_bottom-viewport);int content=l.item_count*l.row_height,max_scroll=content>viewport?content-viewport:0;state.target_scroll=clamp_float(target,0,(float)max_scroll);float d=state.target_scroll-state.scroll;if(fabsf(d)>0.35f){state.scroll+=d*0.34f;os.invalidate();}else state.scroll=state.target_scroll;l.scroll=state.scroll;l.first=clamp_int((int)(state.scroll/l.row_height)-1,0,l.item_count-1);l.last=clamp_int((int)((state.scroll+viewport)/l.row_height)+1,0,l.item_count-1);return l;
+void gui_panel(PocketOS& os, int x, int y, int w, int h, int radius,
+               bool elevated) {
+    Graphics& target = graphics(os);
+    const uint16_t base = elevated
+        ? color(os, ThemeBackgroundHigh)
+        : mix565(color(os, ThemeBackgroundLow),
+                 color(os, ThemeBackgroundHigh), 180);
+    if (elevated) {
+        target.round_rect(x + 2, y + 4, w, h, radius,
+                          mix565(color(os, ThemeBackgroundLow),
+                                 color(os, ThemeStandardLow), 22), true);
+    }
+    target.round_rect(x, y, w, h, radius, base, true);
+    target.round_rect(x + 2, y + 2, w - 4, 2, 1,
+                      mix565(base, color(os, ThemeStandardHigh), 25), true);
 }
-void gui_list_item(PocketOS&os,const PocketOSListViewLayout&l,int index,const char*primary,const char*secondary,const char*badge,bool warning,const PocketOSListViewState*){
-    if(index<l.first||index>l.last)return;int y=l.top+index*l.row_height-(int)l.scroll,h=l.row_height-7;if(y+h<l.top||y>l.bottom)return;uint16_t bg=C(os,ThemeBackgroundHigh),fg=C(os,ThemeStandardHigh),dim=C(os,ThemeStandardLow),accent=warning?rgb565(220,75,65):C(os,ThemeAccentHigh);G(os).round_rect(15,y+3,G(os).width()-34,h,16,mix565(C(os,ThemeBackgroundLow),dim,18),true);G(os).round_rect(12,y,G(os).width()-34,h,16,bg,true);G(os).fill_rect(12,y,4,h,accent);if(primary&&*primary)G(os).text(28,y+12,2,fg,primary);if(secondary&&*secondary)G(os).text(28,y+34,1,dim,secondary);if(badge&&*badge){int bw=G(os).text_width(badge,1)+16;G(os).round_rect(G(os).width()-24-bw,y+11,bw,23,11,mix565(bg,accent,72),true);G(os).text(G(os).width()-16-bw,y+19,1,accent,badge);}
+
+void gui_button(PocketOS& os, int x, int y, int w, int h, const char* label,
+                bool pressed, bool selected) {
+    Graphics& target = graphics(os);
+    const uint16_t fill = selected
+        ? color(os, ThemeAccentLow)
+        : (pressed ? color(os, ThemeAccentHigh)
+                   : color(os, ThemeBackgroundHigh));
+    target.round_rect(x, y, w, h, h / 2 < 18 ? h / 2 : 18, fill, true);
+    if (!pressed && w > 8) {
+        target.round_rect(x + 4, y + 3, w - 8, 2, 1,
+                          mix565(fill, color(os, ThemeStandardHigh), 35), true);
+    }
+
+    char fitted[40];
+    fit_text(target, label, NATIVE_TEXT_SCALE, w - 20, fitted,
+             sizeof(fitted));
+    const uint16_t foreground = (pressed || selected)
+        ? rgb565(255, 255, 255)
+        : color(os, ThemeStandardHigh);
+    target.text(x + (w - target.text_width(fitted, NATIVE_TEXT_SCALE)) / 2,
+                y + (h - target.text_height(NATIVE_TEXT_SCALE)) / 2,
+                NATIVE_TEXT_SCALE, foreground, fitted);
 }
-void gui_list_end(PocketOS&os,const PocketOSListViewLayout&l,const PocketOSListViewState&s){if(l.item_count<=0)return;int sy=l.top+s.selected*l.row_height-(int)l.scroll,sh=l.row_height-7;if(sy+sh>=l.top&&sy<=l.bottom){G(os).round_rect(10,sy-2,G(os).width()-30,sh+4,18,C(os,ThemeAccentHigh),false);}int viewport=l.bottom-l.top,content=l.item_count*l.row_height;if(content>viewport){int x=G(os).width()-7;G(os).fill_rect(x,l.top,3,viewport,mix565(C(os,ThemeBackgroundHigh),C(os,ThemeStandardLow),45));int th=(viewport*viewport)/content;if(th<28)th=28;if(th>viewport)th=viewport;int maxs=content-viewport,travel=viewport-th,ty=l.top+(maxs>0?(int)(travel*(s.scroll/maxs)):0);G(os).round_rect(x-1,ty,5,th,3,C(os,ThemeAccentHigh),true);}char b[24];snprintf(b,sizeof(b),"%d / %d",s.selected+1,l.item_count);G(os).text(18,G(os).height()-11,1,C(os,ThemeStandardLow),b);}
-bool gui_list_event(PocketOS&os,PocketOSListViewState&s,const PocketOSEvent&e,int count){if(count<=0)return true;s.selected=clamp_int(s.selected,0,count-1);if(e.type==PocketOSEventType::SwipeUp){s.selected=clamp_int(s.selected+1,0,count-1);os.invalidate();return true;}if(e.type==PocketOSEventType::SwipeDown){s.selected=clamp_int(s.selected-1,0,count-1);os.invalidate();return true;}if(e.type==PocketOSEventType::Tap&&e.y>=78){int row=clamp_int((int)((e.y-78+s.scroll)/s.row_height),0,count-1);if(row!=s.selected){s.selected=row;os.invalidate();return true;}return false;}return false;}
+
+void gui_toggle(PocketOS& os, int x, int y, int w, bool on) {
+    Graphics& target = graphics(os);
+    constexpr int height = 36;
+    const int half = w / 2;
+    const uint16_t base = mix565(color(os, ThemeBackgroundHigh),
+                                 color(os, ThemeStandardLow), 70);
+    const uint16_t selected = on ? color(os, ThemeAccentLow)
+                                 : color(os, ThemeStandardLow);
+    target.round_rect(x, y, w, height, 18, base, true);
+    target.round_rect(on ? x + half - 2 : x, y, half + 2, height, 18,
+                      selected, true);
+
+    const uint16_t white = rgb565(255, 255, 255);
+    char off[8];
+    char enabled[8];
+    fit_text(target, "OFF", NATIVE_TEXT_SCALE, half - 8, off, sizeof(off));
+    fit_text(target, "ON", NATIVE_TEXT_SCALE, w - half - 8, enabled,
+             sizeof(enabled));
+    const int text_y = y + (height - target.text_height()) / 2;
+    target.text(x + (half - target.text_width(off, NATIVE_TEXT_SCALE)) / 2,
+                text_y, NATIVE_TEXT_SCALE,
+                on ? color(os, ThemeStandardLow) : white, off);
+    target.text(x + half +
+                    (w - half - target.text_width(enabled,
+                                                  NATIVE_TEXT_SCALE)) / 2,
+                text_y, NATIVE_TEXT_SCALE,
+                on ? white : color(os, ThemeStandardLow), enabled);
 }
+
+void gui_progress(PocketOS& os, int x, int y, int w, float value,
+                  uint16_t accent, bool knob) {
+    Graphics& target = graphics(os);
+    value = clamp_float(value, 0.0f, 1.0f);
+    if (!accent) accent = color(os, ThemeAccentHigh);
+    target.round_rect(x, y, w, 14, 7, color(os, ThemeBackgroundHigh), true);
+    const int filled_width = static_cast<int>(w * value);
+    if (filled_width > 0) {
+        target.round_rect(x, y, filled_width, 14, 7, accent, true);
+    }
+    if (filled_width > 6) {
+        target.fill_rect(x + 3, y + 2, filled_width - 6, 2,
+                         mix565(accent, rgb565(255, 255, 255), 55));
+    }
+    if (knob) {
+        target.fill_circle(x + clamp_int(filled_width, 7, w - 7), y + 7,
+                           12, accent);
+    }
+}
+
+void gui_metric(PocketOS& os, int x, int y, int w, int h,
+                const char* label, const char* value, int style) {
+    Graphics& target = graphics(os);
+    gui_panel(os, x, y, w, h, 22, true);
+
+    uint16_t value_color = color(os, ThemeStandardHigh);
+    if (style == 1) value_color = color(os, ThemeAccentHigh);
+    else if (style == 2) value_color = rgb565(35, 190, 95);
+    else if (style == 3) value_color = rgb565(235, 165, 40);
+
+    draw_fitted(target, x + 14, y + 9, w - 28,
+                color(os, ThemeStandardLow), label);
+    char fitted[40];
+    fit_text(target, value, NATIVE_TEXT_SCALE, w - 28, fitted,
+             sizeof(fitted));
+    const int value_y = y + h - target.text_height() - 10;
+    target.text(x + (w - target.text_width(fitted, NATIVE_TEXT_SCALE)) / 2,
+                value_y, NATIVE_TEXT_SCALE, value_color, fitted);
+}
+
+void gui_list_row(PocketOS& os, int x, int y, int w, const char* left,
+                  const char* right, bool selected) {
+    Graphics& target = graphics(os);
+    constexpr int height = 58;
+    const uint16_t background = selected
+        ? mix565(color(os, ThemeBackgroundHigh), color(os, ThemeAccentLow), 120)
+        : color(os, ThemeBackgroundHigh);
+    const uint16_t foreground = selected
+        ? rgb565(255, 255, 255)
+        : color(os, ThemeStandardHigh);
+    const uint16_t secondary = selected
+        ? rgb565(255, 255, 255)
+        : color(os, ThemeStandardLow);
+    target.round_rect(x, y, w, height, 16, background, true);
+
+    const int text_y = y + (height - target.text_height()) / 2;
+    int left_width = w - 28;
+    if (right && right[0]) {
+        char fitted_right[24];
+        fit_text(target, right, NATIVE_TEXT_SCALE, w / 2, fitted_right,
+                 sizeof(fitted_right));
+        const int right_width = target.text_width(fitted_right,
+                                                  NATIVE_TEXT_SCALE);
+        target.text(x + w - 14 - right_width, text_y, NATIVE_TEXT_SCALE,
+                    secondary, fitted_right);
+        left_width -= right_width + 12;
+    }
+    draw_fitted(target, x + 14, text_y, left_width, foreground, left);
+}
+
+void gui_status_chip(PocketOS& os, int x, int y, const char* text,
+                     bool good) {
+    Graphics& target = graphics(os);
+    constexpr int horizontal_padding = 11;
+    constexpr int height = 39;
+    const int width = target.text_width(text, NATIVE_TEXT_SCALE) +
+                      horizontal_padding * 2;
+    const uint16_t accent = good ? rgb565(35, 180, 100)
+                                 : rgb565(220, 70, 70);
+    target.round_rect(x, y, width, height, height / 2,
+                      mix565(color(os, ThemeBackgroundHigh), accent, 90), true);
+    target.text(x + horizontal_padding,
+                y + (height - target.text_height()) / 2,
+                NATIVE_TEXT_SCALE, accent, text);
+}
+
+void gui_sparkline(PocketOS& os, int x, int y, int w, int h,
+                   const float* values, int count, uint16_t accent) {
+    if (!values || count < 2) return;
+    Graphics& target = graphics(os);
+    if (!accent) accent = color(os, ThemeAccentHigh);
+    gui_panel(os, x, y, w, h, 18, false);
+    for (int i = 1; i < count; ++i) {
+        const int x0 = x + 10 + (i - 1) * (w - 20) / (count - 1);
+        const int x1 = x + 10 + i * (w - 20) / (count - 1);
+        const int y0 = y + h - 10 - static_cast<int>(
+            clamp_float(values[i - 1], 0.0f, 1.0f) * (h - 20));
+        const int y1 = y + h - 10 - static_cast<int>(
+            clamp_float(values[i], 0.0f, 1.0f) * (h - 20));
+        target.line(x0, y0, x1, y1, accent);
+    }
+}
+
+void gui_gauge(PocketOS& os, int cx, int cy, int radius, float value,
+               uint16_t accent) {
+    Graphics& target = graphics(os);
+    value = clamp_float(value, 0.0f, 1.0f);
+    if (!accent) accent = color(os, ThemeAccentHigh);
+    for (int degrees = -140; degrees <= 140; degrees += 8) {
+        const float angle = degrees * 0.0174532925f;
+        const int x1 = cx + static_cast<int>(cosf(angle) * (radius - 7));
+        const int y1 = cy + static_cast<int>(sinf(angle) * (radius - 7));
+        const int x2 = cx + static_cast<int>(cosf(angle) * radius);
+        const int y2 = cy + static_cast<int>(sinf(angle) * radius);
+        const float fraction = (degrees + 140) / 280.0f;
+        target.line(x1, y1, x2, y2,
+                    fraction <= value ? accent
+                                      : color(os, ThemeBackgroundHigh));
+    }
+}
+
+PocketOSListViewLayout gui_list_begin(PocketOS& os,
+                                      PocketOSListViewState& state,
+                                      const char* title,
+                                      const char* subtitle, int count,
+                                      int row_height) {
+    Graphics& target = graphics(os);
+    gui_page(os, title, subtitle);
+
+    PocketOSListViewLayout layout;
+    layout.top = LIST_TOP;
+    layout.bottom = target.height() - LIST_FOOTER_HEIGHT;
+    layout.row_height = row_height < 74 ? 74 : row_height;
+    layout.item_count = count < 0 ? 0 : count;
+    state.row_height = layout.row_height;
+    if (layout.item_count <= 0) {
+        state.selected = 0;
+        state.scroll = 0.0f;
+        state.target_scroll = 0.0f;
+        const char* empty = "EMPTY";
+        target.text((target.width() - target.text_width(empty, 1)) / 2,
+                    (layout.top + layout.bottom - target.text_height()) / 2,
+                    NATIVE_TEXT_SCALE, color(os, ThemeStandardLow), empty);
+        return layout;
+    }
+
+    state.selected = clamp_int(state.selected, 0, layout.item_count - 1);
+    const int viewport = layout.bottom - layout.top;
+    const int selected_top = state.selected * layout.row_height;
+    const int selected_bottom = selected_top + layout.row_height;
+    float target_scroll = state.target_scroll;
+    if (selected_top < target_scroll) {
+        target_scroll = static_cast<float>(selected_top);
+    }
+    if (selected_bottom > target_scroll + viewport) {
+        target_scroll = static_cast<float>(selected_bottom - viewport);
+    }
+    const int content = layout.item_count * layout.row_height;
+    const int max_scroll = content > viewport ? content - viewport : 0;
+    state.target_scroll = clamp_float(target_scroll, 0.0f,
+                                      static_cast<float>(max_scroll));
+    const float delta = state.target_scroll - state.scroll;
+    if (fabsf(delta) > 0.35f) {
+        state.scroll += delta * 0.34f;
+        os.invalidate();
+    } else {
+        state.scroll = state.target_scroll;
+    }
+
+    layout.scroll = state.scroll;
+    layout.first = clamp_int(static_cast<int>(state.scroll /
+                                              layout.row_height) - 1,
+                             0, layout.item_count - 1);
+    layout.last = clamp_int(
+        static_cast<int>((state.scroll + viewport) / layout.row_height) + 1,
+        0, layout.item_count - 1);
+    return layout;
+}
+
+void gui_list_item(PocketOS& os, const PocketOSListViewLayout& layout,
+                   int index, const char* primary, const char* secondary,
+                   const char* badge, bool warning,
+                   const PocketOSListViewState*) {
+    if (index < layout.first || index > layout.last) return;
+    Graphics& target = graphics(os);
+    const int y = layout.top + index * layout.row_height -
+                  static_cast<int>(layout.scroll);
+    const int height = layout.row_height - 8;
+    if (y < layout.top || y + height > layout.bottom) return;
+
+    const uint16_t background = color(os, ThemeBackgroundHigh);
+    const uint16_t foreground = color(os, ThemeStandardHigh);
+    const uint16_t dim = color(os, ThemeStandardLow);
+    const uint16_t accent = warning ? rgb565(220, 75, 65)
+                                    : color(os, ThemeAccentHigh);
+    target.round_rect(15, y + 3, target.width() - 34, height, 16,
+                      mix565(color(os, ThemeBackgroundLow), dim, 18), true);
+    target.round_rect(12, y, target.width() - 34, height, 16, background,
+                      true);
+    target.fill_rect(12, y, 4, height, accent);
+
+    int badge_width = 0;
+    char fitted_badge[24] = {};
+    if (badge && badge[0]) {
+        fit_text(target, badge, NATIVE_TEXT_SCALE, 116, fitted_badge,
+                 sizeof(fitted_badge));
+        badge_width = target.text_width(fitted_badge, NATIVE_TEXT_SCALE) + 16;
+        const int badge_height = 39;
+        const int badge_x = target.width() - 24 - badge_width;
+        const int badge_y = y + (height - badge_height) / 2;
+        target.round_rect(badge_x, badge_y, badge_width, badge_height,
+                          badge_height / 2,
+                          mix565(background, accent, 72), true);
+        target.text(badge_x + 8,
+                    badge_y + (badge_height - target.text_height()) / 2,
+                    NATIVE_TEXT_SCALE, accent, fitted_badge);
+    }
+
+    const int text_right = target.width() - 24 -
+                           (badge_width ? badge_width + 10 : 0);
+    const int text_width = text_right - 28;
+    if (secondary && secondary[0]) {
+        draw_fitted(target, 28, y + 2, text_width, foreground, primary);
+        draw_fitted(target, 28, y + height - target.text_height() - 2,
+                    text_width, dim, secondary);
+    } else {
+        draw_fitted(target, 28, y + (height - target.text_height()) / 2,
+                    text_width, foreground, primary);
+    }
+}
+
+void gui_list_end(PocketOS& os, const PocketOSListViewLayout& layout,
+                  const PocketOSListViewState& state) {
+    if (layout.item_count <= 0) return;
+    Graphics& target = graphics(os);
+    const int selected_y = layout.top + state.selected * layout.row_height -
+                           static_cast<int>(layout.scroll);
+    const int selected_height = layout.row_height - 8;
+    if (selected_y >= layout.top &&
+        selected_y + selected_height <= layout.bottom) {
+        target.round_rect(10, selected_y - 2, target.width() - 30,
+                          selected_height + 4, 18,
+                          color(os, ThemeAccentHigh), false);
+    }
+
+    const int viewport = layout.bottom - layout.top;
+    const int content = layout.item_count * layout.row_height;
+    if (content > viewport) {
+        const int x = target.width() - 7;
+        target.fill_rect(x, layout.top, 3, viewport,
+                         mix565(color(os, ThemeBackgroundHigh),
+                                color(os, ThemeStandardLow), 45));
+        int thumb_height = (viewport * viewport) / content;
+        thumb_height = clamp_int(thumb_height, 28, viewport);
+        const int max_scroll = content - viewport;
+        const int travel = viewport - thumb_height;
+        const int thumb_y = layout.top + (max_scroll > 0
+            ? static_cast<int>(travel * (state.scroll / max_scroll))
+            : 0);
+        target.round_rect(x - 1, thumb_y, 5, thumb_height, 3,
+                          color(os, ThemeAccentHigh), true);
+    }
+
+    char position[24];
+    snprintf(position, sizeof(position), "%d / %d", state.selected + 1,
+             layout.item_count);
+    target.text(PAGE_MARGIN,
+                target.height() - target.text_height() - 5,
+                NATIVE_TEXT_SCALE, color(os, ThemeStandardLow), position);
+}
+
+bool gui_list_event(PocketOS& os, PocketOSListViewState& state,
+                    const PocketOSEvent& event, int count) {
+    if (count <= 0) return false;
+    state.selected = clamp_int(state.selected, 0, count - 1);
+    if (event.type == PocketOSEventType::SwipeUp) {
+        state.selected = clamp_int(state.selected + 1, 0, count - 1);
+        os.invalidate();
+        return true;
+    }
+    if (event.type == PocketOSEventType::SwipeDown) {
+        state.selected = clamp_int(state.selected - 1, 0, count - 1);
+        os.invalidate();
+        return true;
+    }
+    if (event.type == PocketOSEventType::Tap && event.y >= LIST_TOP) {
+        const int row = clamp_int(static_cast<int>(
+            (event.y - LIST_TOP + state.scroll) / state.row_height),
+            0, count - 1);
+        if (row != state.selected) {
+            state.selected = row;
+            os.invalidate();
+            return true;
+        }
+        return false;
+    }
+    return false;
+}
+
+} // namespace pocketos

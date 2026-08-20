@@ -176,8 +176,9 @@ The intention is to get from `main.cpp` into reusable PocketOS code as fast as p
 
 The root `build.sh` contains no compiler flags or SDK knowledge. With no
 arguments, it first builds and executes the `a-shell_gtest` pipeline. Only
-after every mandatory test and NULL cross-check passes does it build and launch
-the SDL simulator with the target-selected HELLO app.
+after every mandatory test and NULL cross-check passes does it start the
+Waveshare ESP32-S3 PlatformIO build with the complete default app catalogue.
+`VIDEO` remains the first catalogue entry and therefore the boot application.
 
 The default development command is:
 
@@ -204,7 +205,7 @@ sh build.sh sdl32 --no-run
 Arguments after the target name are forwarded to that target. For example:
 
 ```sh
-sh build.sh waveshare -t upload -t monitor
+sh build.sh waveshare upload-monitor
 ```
 
 The root therefore remains stable as new platforms are added.
@@ -256,17 +257,17 @@ Location:
 src/platform/linux_sdl/
 ```
 
-This is the second, interactive stage of the default root pipeline. It builds
-the same modular PocketOS libraries and links a native desktop simulator at the
-exact Waveshare logical resolution: **368×448 RGB565**.
+This optional desktop target builds the same modular PocketOS libraries and
+links a native simulator at the exact Waveshare logical resolution:
+**368×448 RGB565**.
 
 Canonical command:
 
 ```sh
-sh build.sh
+sh build.sh sdl32
 ```
 
-That command tests first, then builds and launches the simulator. Build only:
+Build without launching:
 
 ```sh
 sh build.sh sdl32 --no-run
@@ -376,14 +377,14 @@ This directory is itself a PlatformIO project. Enter it and use PlatformIO norma
 cd src/platform/waveshare_esp32s3_1_8_superamoled
 pio run
 pio run -t upload
-pio run -t upload -t monitor
+pio device monitor -e esp32s3
 ```
 
 or via the root dispatcher:
 
 ```sh
 sh build.sh waveshare
-sh build.sh waveshare -t upload -t monitor
+sh build.sh waveshare upload-monitor
 ```
 
 `platformio.ini` points PlatformIO at the shared `src/` tree, includes this target directory so its `pocket_os_settings.h` is found, and filters out the NULL/A-Shell platform implementations.
@@ -623,9 +624,27 @@ and the app catalogue uses the same setting. This allows future targets to build
 
 Apps receive `PocketOSAppContext`: service access, PocketGUI, Core graphics, beep/alert semantics. They never receive the platform object.
 
-The current target composition enables only the `HELLO` app. It starts at boot,
-renders the crown image resource, creates one rounded panel and centers the
-exact text `Hello World!` on that panel using the 32px 2BPP system font.
+The service-complete A-Shell/GTest, Linux SDL and Waveshare targets enable the
+complete default catalogue in this order:
+
+1. `VIDEO` - FPS, last-frame time, frame history, theme and brightness controls
+2. `TIME` - fullscreen RTC time
+3. `LEVEL` - orientation level with a zero-angle action
+4. `POWER` - battery, voltage and charging state
+5. `AIR` - network scan status and scan action
+6. `PERF` - draw, blit and framebuffer telemetry
+7. `REGISTRY` - typed system-registry inspector
+8. `LOG` - logging-service monitor
+9. `APPMGR` - installed-application catalogue
+10. `THEME` - light/dark theme selector and palette
+11. `HELLO` - resource image, panel and centered `Hello World!` sample
+
+`VIDEO` is entry zero and starts at boot. Horizontal swipes and hardware
+Left/Right buttons move through the catalogue with wraparound. A downward swipe
+opens quick actions for the current app; an upward swipe returns. All screens
+render through `PocketOSAppContext`, PocketGUI/Core graphics and the selected
+32px 2BPP system resource font. The minimal NULL target deliberately keeps only
+`HELLO` enabled.
 
 ---
 
@@ -648,13 +667,15 @@ Important test areas include:
 - GUI using Core graphics only
 - object layout and toggle/slider event dispatch
 - list scrolling
-- single HELLO app selection and rendering
+- complete app-catalogue selection and per-app rendering
+- swipe and hardware-button catalogue navigation with wraparound
+- VIDEO quick-action rendering and driver/service control
 - scheduler/presentation loop
 
-The A-Shell target keeps broad driver/service coverage while selecting the same
-single HELLO app as the SDL image. It additionally rebuilds the NULL target
-with NULL's own minimal settings; this checks that feature selection actually
-compiles as a reduced image.
+The A-Shell target keeps broad driver/service coverage and selects the same
+complete catalogue as the SDL and Waveshare images. It additionally rebuilds
+the NULL target with NULL's own minimal settings; this checks that feature
+selection actually compiles as a reduced image.
 
 ---
 
@@ -719,11 +740,10 @@ through `-Werror`.
 
 ## Linux SDL desktop target
 
-On an Ubuntu development workstation the repository root now defaults to the
-`linux_sdl` target:
+The SDL simulator remains directly available from the repository root:
 
 ```sh
-sh build.sh
+sh build.sh sdl32
 ```
 
 This builds the same three target libraries (`pocket_os.o`,

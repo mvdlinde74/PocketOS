@@ -1,3 +1,72 @@
 #include "test.h"
 #include "fixture.h"
-TEST(DefaultApps_ContainsOnlyHelloAndRenders){TestPlatformState st;auto os=make_os(st);size_t n=0;PocketOSApp*apps=pocket_os_default_apps(n);EXPECT_EQ(n,1u);EXPECT_STREQ(apps[0].id,"HELLO");EXPECT_EQ(apps[0].quick_action_count,0);EXPECT_TRUE(apps[0].icon.surface==pocket_os_crown_image().surface);EXPECT_EQ(os->state_->current_app,0);EXPECT_STREQ(os->state_->apps[os->state_->current_app].id,"HELLO");PocketOSAppContext c(os.get(),apps[0].id);os->state_->graphics.begin_frame();if(apps[0].update)apps[0].update(c);EXPECT_TRUE(os->state_->graphics.damage().valid);EXPECT_EQ(c.text_width("Hello World!",1),157);EXPECT_EQ(c.text_height(),33);}
+
+TEST(DefaultApps_ContainsAndRendersCompleteCatalogue) {
+    TestPlatformState platform;
+    auto os = make_os(platform);
+    size_t count = 0;
+    PocketOSApp* apps = pocket_os_default_apps(count);
+    constexpr const char* EXPECTED_IDS[] = {
+        "VIDEO", "TIME", "LEVEL", "POWER", "AIR", "PERF",
+        "REGISTRY", "LOG", "APPMGR", "THEME", "HELLO"
+    };
+
+    EXPECT_EQ(count, sizeof(EXPECTED_IDS) / sizeof(EXPECTED_IDS[0]));
+    EXPECT_EQ(os->state_->app_count, count);
+    EXPECT_EQ(os->state_->current_app, 0);
+    EXPECT_STREQ(os->state_->apps[0].id, "VIDEO");
+    EXPECT_EQ(apps[0].quick_action_count, 2);
+
+    for (size_t i = 0; i < count; ++i) {
+        EXPECT_STREQ(apps[i].id, EXPECTED_IDS[i]);
+        EXPECT_TRUE(apps[i].description != nullptr);
+        EXPECT_TRUE(apps[i].icon.surface == pocket_os_crown_image().surface);
+
+        PocketOSAppContext context(os.get(), apps[i].id);
+        os->state_->graphics.begin_frame();
+        if (apps[i].init) apps[i].init(context);
+        if (apps[i].update) apps[i].update(context);
+        EXPECT_TRUE(os->state_->graphics.damage().valid);
+        if (apps[i].exit) apps[i].exit(context);
+    }
+
+    PocketOSAppContext context(os.get(), "HELLO");
+    EXPECT_EQ(context.text_width("Hello World!", 1), 157);
+    EXPECT_EQ(context.text_height(), 33);
+}
+
+TEST(DefaultApps_ShellNavigationWrapsCompleteCatalogue) {
+    TestPlatformState platform;
+    auto os = make_os(platform);
+    auto* state = os->state_;
+    PocketOSEvent event;
+    event.type = PocketOSEventType::SwipeLeft;
+
+    for (size_t i = 1; i < state->app_count; ++i) {
+        pocketos::dispatch_shell_event(*os, event);
+        EXPECT_EQ(state->current_app, static_cast<int>(i));
+    }
+    pocketos::dispatch_shell_event(*os, event);
+    EXPECT_EQ(state->current_app, 0);
+
+    event.type = PocketOSEventType::SwipeRight;
+    pocketos::dispatch_shell_event(*os, event);
+    EXPECT_EQ(state->current_app, static_cast<int>(state->app_count) - 1);
+    EXPECT_STREQ(state->apps[state->current_app].id, "HELLO");
+}
+
+TEST(DefaultApps_HardwareButtonsNavigateCatalogue) {
+    TestPlatformState platform;
+    auto os = make_os(platform);
+    auto* state = os->state_;
+
+    ++state->hw.button_right_count;
+    pocketos::update_shell(*os);
+    EXPECT_EQ(state->current_app, 1);
+    EXPECT_STREQ(state->apps[state->current_app].id, "TIME");
+
+    ++state->hw.button_left_count;
+    pocketos::update_shell(*os);
+    EXPECT_EQ(state->current_app, 0);
+    EXPECT_STREQ(state->apps[state->current_app].id, "VIDEO");
+}

@@ -1,6 +1,6 @@
 #!/bin/sh
 # PocketOS root build pipeline and target dispatcher.
-# With no arguments, tests gate the SDL32 simulator build and launch.
+# With no arguments, tests gate the Waveshare PlatformIO build.
 
 set -u
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -9,8 +9,8 @@ if [ "$#" -eq 0 ]; then
     echo "PocketOS [1/2] build and test a-shell_gtest"
     (cd "$ROOT/src/platform/a-shell_gtest" && sh ./build.sh) || exit $?
     echo
-    echo "PocketOS [2/2] build and run sdl32 (VIDEO app)"
-    cd "$ROOT/src/platform/linux_sdl" || exit 2
+    echo "PocketOS [2/2] build Waveshare ESP32-S3 (11-app catalogue)"
+    cd "$ROOT/src/platform/waveshare_esp32s3_1_8_superamoled" || exit 2
     exec sh ./build.sh
 fi
 

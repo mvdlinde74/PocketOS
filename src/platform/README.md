@@ -10,19 +10,24 @@ A target owns:
 - target-only dependencies.
 
 With no arguments, the repository-root `build.sh` runs `a-shell_gtest` first
-and launches `linux_sdl` only after the tests pass. Explicit target arguments
-still dispatch directly to one target; `sdl32` is an alias for `linux_sdl`.
+and starts the Waveshare PlatformIO build only after the tests pass. Explicit
+target arguments still dispatch directly to one target; `sdl32` remains an
+alias for `linux_sdl`.
 
 ## Current targets
 
 ### `linux_sdl`
 
-Ubuntu desktop target and second stage of the default root pipeline. Builds and launches PocketOS in a native
+Ubuntu desktop target. Builds and launches PocketOS in a native
 **368×448 RGB565** SDL2 window. It supports mouse/finger touch, Left/Right
 buttons, audio output/capture, RTC, host storage, stdout serial, simulated IMU
 and simulated asynchronous network discovery. The launcher opens a dedicated
 desktop terminal for serial/log output when one is available. SDL2 is loaded
 dynamically, so SDL development headers are not required.
+
+The SDL, GTest and Waveshare profiles enable the same 11-app catalogue with
+`VIDEO` first. Left/Right buttons or horizontal swipes navigate apps; a downward
+swipe opens quick actions where an app provides them.
 
 ### `a-shell_gtest`
 
@@ -40,16 +45,19 @@ compiler exists.
 
 ### `waveshare_esp32s3_1_8_superamoled`
 
-Arduino/PlatformIO hardware target. Enter the directory and run:
+Arduino/PlatformIO hardware target and second stage of the default test-gated
+root pipeline. It boots the complete catalogue into the `VIDEO` app. Enter the
+directory and run:
 
 ```sh
-pio run -t upload -t monitor
+pio run -t upload
+pio device monitor -e esp32s3
 ```
 
 or from the repository root:
 
 ```sh
-sh build.sh waveshare -t upload -t monitor
+sh build.sh waveshare upload-monitor
 ```
 
 ## Future screenshot target
