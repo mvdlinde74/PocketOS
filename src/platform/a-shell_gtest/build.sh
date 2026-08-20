@@ -44,6 +44,7 @@ $ROOT/src/pocketos/drivers/storage.cpp \
 $ROOT/src/pocketos/drivers/network.cpp \
 $ROOT/src/pocketos/drivers/serial.cpp \
 $ROOT/src/pocketos/drivers/register.cpp \
+$ROOT/src/pocketos/services/video.cpp \
 $ROOT/src/pocketos/services/datetime.cpp \
 $ROOT/src/pocketos/services/orientation.cpp \
 $ROOT/src/pocketos/services/power.cpp \

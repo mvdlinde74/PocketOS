@@ -9,13 +9,15 @@ A target owns:
 - its build entrypoint (`build.sh`, `platformio.ini`, or both),
 - target-only dependencies.
 
-The repository-root `build.sh` is only a dispatcher. On the Ubuntu development workstation it defaults to `linux_sdl`; `a-shell_gtest` remains the explicit portable unit-test/coverage target.
+With no arguments, the repository-root `build.sh` runs `a-shell_gtest` first
+and launches `linux_sdl` only after the tests pass. Explicit target arguments
+still dispatch directly to one target; `sdl32` is an alias for `linux_sdl`.
 
 ## Current targets
 
 ### `linux_sdl`
 
-Default Ubuntu desktop target. Builds and launches PocketOS in a native
+Ubuntu desktop target and second stage of the default root pipeline. Builds and launches PocketOS in a native
 **368×448 RGB565** SDL2 window. It supports mouse/finger touch, Left/Right
 buttons, audio output/capture, RTC, host storage, stdout serial, simulated IMU
 and simulated asynchronous network discovery. SDL2 is loaded dynamically, so
@@ -29,10 +31,10 @@ coverage tools happen to be installed.
 
 ### `null`
 
-Minimal deterministic host target. It has no hardware dependencies. VIDEO and
-SERIAL are enabled so the Core can boot and render, while the default app set is
-reduced to `HELLO`. This target is expected to remain buildable everywhere a
-C++17 compiler exists.
+Minimal deterministic host target. It has no hardware dependencies. VIDEO,
+its telemetry service, and SERIAL are enabled so the Core can boot and render,
+while the default app set is reduced to `VIDEO`. This target is expected to
+remain buildable everywhere a C++17 compiler exists.
 
 ### `waveshare_esp32s3_1_8_superamoled`
 

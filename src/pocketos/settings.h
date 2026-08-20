@@ -34,6 +34,9 @@
 #endif
 
 // Services -------------------------------------------------------------------
+#ifndef POCKET_OS_SERVICE_VIDEO
+#define POCKET_OS_SERVICE_VIDEO 0
+#endif
 #ifndef POCKET_OS_SERVICE_DATETIME
 #define POCKET_OS_SERVICE_DATETIME 0
 #endif
@@ -63,6 +66,9 @@
 // A future screenshot/PPM target can set every app to 0 except the single app
 // it wants to render.  The app ABI and the large default-app source file do not
 // need to change.
+#ifndef POCKET_OS_APP_VIDEO
+#define POCKET_OS_APP_VIDEO 0
+#endif
 #ifndef POCKET_OS_APP_TIME
 #define POCKET_OS_APP_TIME 0
 #endif
@@ -102,9 +108,14 @@
 #error "PocketOS target must enable POCKET_OS_DRIVER_VIDEO"
 #endif
 
-#if !(POCKET_OS_APP_TIME || POCKET_OS_APP_LEVEL || POCKET_OS_APP_POWER || \
+#if !(POCKET_OS_APP_VIDEO || POCKET_OS_APP_TIME || POCKET_OS_APP_LEVEL || \
+      POCKET_OS_APP_POWER || \
       POCKET_OS_APP_AIR || POCKET_OS_APP_PERF || POCKET_OS_APP_REGISTRY || \
       POCKET_OS_APP_LOG || POCKET_OS_APP_APPMGR || POCKET_OS_APP_THEME || \
       POCKET_OS_APP_HELLO)
 #error "PocketOS target must enable at least one POCKET_OS_APP_*"
+#endif
+
+#if POCKET_OS_APP_VIDEO && !POCKET_OS_SERVICE_VIDEO
+#error "POCKET_OS_APP_VIDEO requires POCKET_OS_SERVICE_VIDEO"
 #endif

@@ -244,7 +244,7 @@ bool platform_init(void*,PocketOSPlatformState*state){
         return false;
     }
 
-    s.window=s.sdl.CreateWindow("PocketOS — Linux SDL",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,368,448,SDL_WINDOW_SHOWN);
+    s.window=s.sdl.CreateWindow("PocketOS - Linux SDL",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,368,448,SDL_WINDOW_SHOWN);
     if(!s.window){
         std::fprintf(stderr,"PocketOS SDL: CreateWindow failed: %s\n",s.sdl.GetError());
         return false;

@@ -1,6 +1,6 @@
 # linux_sdl target
 
-The Linux SDL target is the default PocketOS target on a desktop workstation.
+The Linux SDL target is the interactive stage of the default PocketOS build.
 It displays the exact Waveshare logical resolution: **368 x 448 RGB565**.
 
 ## Build and run
@@ -11,10 +11,17 @@ From the repository root:
 sh build.sh
 ```
 
+This first runs the complete `a-shell_gtest` pipeline and launches SDL only
+after it passes. To build and launch SDL directly, use:
+
+```sh
+sh build.sh sdl32
+```
+
 Build without launching:
 
 ```sh
-sh build.sh linux_sdl --no-run
+sh build.sh sdl32 --no-run
 ```
 
 No SDL development headers are required. `platform_sdl.cpp` dynamically loads

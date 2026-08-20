@@ -1,6 +1,87 @@
 #include "pocketos/internal.h"
+
 namespace pocketos {
-bool driver_video_init(DriverContext&c){size_t cap=0;uint16_t*fb=c.platform().video_framebuffer?c.platform().video_framebuffer(c.platform().user,&cap):nullptr;S(c.os())->graphics.attach(fb,cap,c.platform().video_width,c.platform().video_height);bool ok=S(c.os())->graphics.ready();c.hw().video_ready=ok;c.push("ready",PocketOSValue::boolean(ok));c.push("width",PocketOSValue::integer(c.platform().video_width));c.push("height",PocketOSValue::integer(c.platform().video_height));return ok;}
-void driver_video_update(DriverContext&c){c.push("ready",PocketOSValue::boolean(c.hw().video_ready));c.push("brightness",PocketOSValue::integer(S(c.os())->display_brightness));c.push("blit_us",PocketOSValue::integer((int)c.hw().video_blit_us));c.push("bytes",PocketOSValue::integer((int)c.hw().video_bytes_last));c.push("regions",PocketOSValue::integer((int)c.hw().video_regions_last));}
-void driver_video_present(PocketOS&os){PocketOS::State*s=S(&os);if(!s->hw.video_ready||!P(&os).video_blit_rgb565)return;DamageRect d=s->graphics.damage();if(!d.valid)return;uint32_t t0=P(&os).micros?P(&os).micros(P(&os).user):0;P(&os).video_blit_rgb565(P(&os).user,d.x,d.y,d.w,d.h,s->graphics.pixels()+(size_t)d.y*s->graphics.stride()+d.x,s->graphics.stride());uint32_t t1=P(&os).micros?P(&os).micros(P(&os).user):t0;s->hw.video_blit_us=t1-t0;s->hw.video_bytes_last=(uint32_t)d.w*d.h*2u;s->hw.video_regions_last=1;}
+
+static void publish_video_telemetry(DriverContext& c) {
+    auto* s = S(c.os());
+    c.push("fps", PocketOSValue::real(s->fps));
+    c.push("frame_ms", PocketOSValue::real(s->video_frame_ms));
 }
+
+bool driver_video_init(DriverContext& c) {
+    size_t capacity = 0;
+    uint16_t* framebuffer = c.platform().video_framebuffer
+        ? c.platform().video_framebuffer(c.platform().user, &capacity)
+        : nullptr;
+    auto* s = S(c.os());
+    s->graphics.attach(framebuffer, capacity,
+                       c.platform().video_width, c.platform().video_height);
+    const bool ready = s->graphics.ready();
+    c.hw().video_ready = ready;
+    c.push("ready", PocketOSValue::boolean(ready));
+    c.push("width", PocketOSValue::integer(c.platform().video_width));
+    c.push("height", PocketOSValue::integer(c.platform().video_height));
+    publish_video_telemetry(c);
+    return ready;
+}
+
+void driver_video_update(DriverContext& c) {
+    c.push("ready", PocketOSValue::boolean(c.hw().video_ready));
+    c.push("brightness", PocketOSValue::integer(S(c.os())->display_brightness));
+    c.push("blit_us", PocketOSValue::integer((int)c.hw().video_blit_us));
+    c.push("bytes", PocketOSValue::integer((int)c.hw().video_bytes_last));
+    c.push("regions", PocketOSValue::integer((int)c.hw().video_regions_last));
+    publish_video_telemetry(c);
+}
+
+bool driver_video_present(PocketOS& os) {
+    PocketOS::State* s = S(&os);
+    if (!s->hw.video_ready || !P(&os).video_blit_rgb565) return false;
+    const DamageRect damage = s->graphics.damage();
+    if (!damage.valid) return false;
+
+    const uint32_t start_us = P(&os).micros
+        ? P(&os).micros(P(&os).user)
+        : 0;
+    P(&os).video_blit_rgb565(
+        P(&os).user, damage.x, damage.y, damage.w, damage.h,
+        s->graphics.pixels() + (size_t)damage.y * s->graphics.stride() + damage.x,
+        s->graphics.stride());
+    const uint32_t end_us = P(&os).micros
+        ? P(&os).micros(P(&os).user)
+        : start_us;
+    s->hw.video_blit_us = end_us - start_us;
+    s->hw.video_bytes_last = (uint32_t)damage.w * damage.h * 2u;
+    s->hw.video_regions_last = 1;
+    return true;
+}
+
+void driver_video_frame_complete(PocketOS& os, uint32_t now_ms) {
+    auto* s = S(&os);
+    const uint32_t present_us = P(&os).micros
+        ? P(&os).micros(P(&os).user)
+        : now_ms * 1000u;
+
+    if (s->video_frame_seen) {
+        s->video_frame_ms = (present_us - s->video_last_present_us) / 1000.0f;
+    }
+    s->video_frame_seen = true;
+    s->video_last_present_us = present_us;
+
+    ++s->frame_count;
+    if (now_ms - s->fps_epoch_ms >= 1000) {
+        const uint32_t elapsed_ms = now_ms - s->fps_epoch_ms;
+        s->fps = elapsed_ms
+            ? s->frame_count * 1000.0f / elapsed_ms
+            : 0.0f;
+        s->frame_count = 0;
+        s->fps_epoch_ms = now_ms;
+        core_log(os, LogLevel::Debug, "VIDEO",
+                 "fps %.1f frame %.1fms", s->fps, s->video_frame_ms);
+    }
+
+    DriverContext context(&os, "VIDEO");
+    publish_video_telemetry(context);
+}
+
+} // namespace pocketos

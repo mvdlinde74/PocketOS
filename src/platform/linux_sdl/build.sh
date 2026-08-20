@@ -29,7 +29,7 @@ $ROOT/src/pocketos/core/shell.cpp $ROOT/src/pocketos/core/bridge.cpp $ROOT/src/p
 $ROOT/src/pocketos/drivers/video.cpp $ROOT/src/pocketos/drivers/audio.cpp $ROOT/src/pocketos/drivers/input.cpp \
 $ROOT/src/pocketos/drivers/sensors.cpp $ROOT/src/pocketos/drivers/storage.cpp $ROOT/src/pocketos/drivers/network.cpp \
 $ROOT/src/pocketos/drivers/serial.cpp $ROOT/src/pocketos/drivers/register.cpp \
-$ROOT/src/pocketos/services/datetime.cpp $ROOT/src/pocketos/services/orientation.cpp $ROOT/src/pocketos/services/power.cpp \
+$ROOT/src/pocketos/services/video.cpp $ROOT/src/pocketos/services/datetime.cpp $ROOT/src/pocketos/services/orientation.cpp $ROOT/src/pocketos/services/power.cpp \
 $ROOT/src/pocketos/services/storage.cpp $ROOT/src/pocketos/services/network.cpp $ROOT/src/pocketos/services/audio.cpp \
 $ROOT/src/pocketos/services/theme.cpp $ROOT/src/pocketos/services/logging.cpp $ROOT/src/pocketos/services/register.cpp"
 

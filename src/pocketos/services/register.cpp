@@ -9,6 +9,9 @@ void register_services(PocketOS& os) {
     auto* s = S(&os);
     size_t n = 0;
 
+#if POCKET_OS_SERVICE_VIDEO
+    s->services[n++] = {"VIDEO", "Video telemetry", service_video_init, service_video_update, 20};
+#endif
 #if POCKET_OS_SERVICE_DATETIME
     s->services[n++] = {"DATETIME", "Date and time", service_datetime_init, service_datetime_update, 200};
 #endif

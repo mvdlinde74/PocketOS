@@ -50,7 +50,7 @@ Important consequences:
 
 ```text
 PocketOS/
-├── build.sh                         root target dispatcher
+├── build.sh                         test-gated root build pipeline/dispatcher
 ├── Makefile                         optional convenience wrapper
 ├── pocket_os.md                     this document
 ├── todo.md
@@ -86,6 +86,7 @@ PocketOS/
     │   │   ├── serial.cpp
     │   │   └── register.cpp
     │   └── services/
+    │       ├── video.cpp
     │       ├── datetime.cpp
     │       ├── orientation.cpp
     │       ├── power.cpp
@@ -130,8 +131,6 @@ Arduino targets expose `setup()/loop()`; hosted targets expose conventional
 ```cpp
 #include "pocketos/pocket_os.h"
 
-static PocketOS pocket_os(pocket_os_platform_default());
-
 static PocketOSPlatform platform = pocket_os_platform_default();
 static PocketOS pocket_os(platform);
 
@@ -141,8 +140,10 @@ void loop()  { pocket_os.loop(); }
 #else
 int main() {
     if (!pocket_os.init()) return 1;
-    while (!platform.should_quit || !platform.should_quit(platform.user))
+    while (!platform.should_quit || !platform.should_quit(platform.user)) {
         pocket_os.loop();
+        if (platform.delay_ms) platform.delay_ms(platform.user, 1);
+    }
     return 0;
 }
 #endif
@@ -157,28 +158,33 @@ The intention is to get from `main.cpp` into reusable PocketOS code as fast as p
 
 ---
 
-# Root build: target dispatcher
+# Root build: test-gated target pipeline
 
-The root `build.sh` contains no compiler flags or SDK knowledge. It only selects a target and enters that directory.
+The root `build.sh` contains no compiler flags or SDK knowledge. With no
+arguments, it first builds and executes the `a-shell_gtest` pipeline. Only
+after every mandatory test and NULL cross-check passes does it build and launch
+the SDL simulator with the target-selected VIDEO app.
 
-The default on the Ubuntu development workstation is the SDL desktop target:
+The default development command is:
 
 ```sh
 sh build.sh
 ```
 
-which is equivalent to:
+Individual targets remain directly selectable. The SDL target also accepts the
+`sdl32` alias:
 
 ```sh
-sh build.sh linux_sdl
-```
-
-It builds and launches the simulator. Other current targets:
-
-```sh
+sh build.sh sdl32
 sh build.sh a-shell_gtest
 sh build.sh null
 sh build.sh waveshare
+```
+
+Build SDL without launching:
+
+```sh
+sh build.sh sdl32 --no-run
 ```
 
 Arguments after the target name are forwarded to that target. For example:
@@ -204,11 +210,13 @@ This file describes the **OS image composition** for that target. Example:
 #define POCKET_OS_DRIVER_NETWORK 0
 #define POCKET_OS_DRIVER_SERIAL  1
 
+#define POCKET_OS_SERVICE_VIDEO  1
 #define POCKET_OS_SERVICE_THEME  1
 #define POCKET_OS_SERVICE_LOGGING 0
 
+#define POCKET_OS_APP_VIDEO      1
 #define POCKET_OS_APP_TIME       0
-#define POCKET_OS_APP_HELLO      1
+#define POCKET_OS_APP_HELLO      0
 ```
 
 `src/pocketos/settings.h` includes the target file and supplies `0` defaults for unspecified optional features.
@@ -226,7 +234,7 @@ This is important for future tiny/demo/screenshot targets.
 
 # Current targets
 
-## 1. `linux_sdl` — default Ubuntu desktop target
+## 1. `linux_sdl` — Ubuntu desktop target (`sdl32` alias)
 
 Location:
 
@@ -234,9 +242,9 @@ Location:
 src/platform/linux_sdl/
 ```
 
-This is the default root target on the Ubuntu development workstation. It
-builds the same modular PocketOS libraries and links a native desktop simulator
-at the exact Waveshare logical resolution: **368×448 RGB565**.
+This is the second, interactive stage of the default root pipeline. It builds
+the same modular PocketOS libraries and links a native desktop simulator at the
+exact Waveshare logical resolution: **368×448 RGB565**.
 
 Canonical command:
 
@@ -244,10 +252,10 @@ Canonical command:
 sh build.sh
 ```
 
-That command builds and immediately launches the simulator. Build only:
+That command tests first, then builds and launches the simulator. Build only:
 
 ```sh
-sh build.sh linux_sdl --no-run
+sh build.sh sdl32 --no-run
 ```
 
 The SDL platform supports RGB565 video blits, mouse/finger touch, Left/Right
@@ -327,8 +335,8 @@ Its settings currently demonstrate target composition:
 - VIDEO: on
 - SERIAL: on
 - hardware-oriented drivers: off
-- semantic services: off
-- HELLO app: on
+- VIDEO service: on
+- VIDEO app: on
 - all other default apps: off
 
 That means the NULL target is not merely a different platform backend; it is a deliberately smaller PocketOS image.
@@ -537,6 +545,7 @@ Services translate driver state/commands into semantic application APIs.
 
 Current selectable services:
 
+- `VIDEO`
 - `DATETIME`
 - `ORIENT`
 - `POWER`
@@ -563,7 +572,7 @@ src/apps/pocket_os_apps.cpp
 Each app implementation has a compile-time guard such as:
 
 ```cpp
-#if POCKET_OS_APP_HELLO
+#if POCKET_OS_APP_VIDEO
 // implementation
 #endif
 ```
@@ -571,6 +580,11 @@ Each app implementation has a compile-time guard such as:
 and the app catalogue uses the same setting. This allows future targets to build one app without bringing every default app implementation into the image.
 
 Apps receive `PocketOSAppContext`: service access, PocketGUI, Core graphics, beep/alert semantics. They never receive the platform object.
+
+The current target composition enables only the `VIDEO` app. It starts at boot
+and displays FPS, the last presented frame interval in milliseconds, and a
+48-sample frametime graph. The values flow from the VIDEO driver through the
+VIDEO service; the app does not bypass the service boundary.
 
 ---
 
@@ -590,10 +604,13 @@ Important test areas include:
 - service transformations
 - GUI using Core graphics only
 - list scrolling
-- default app rendering
+- single VIDEO app selection and rendering
 - scheduler/presentation loop
 
-The A-Shell target uses the full feature settings so the complete default OS is covered. It additionally rebuilds the NULL target with NULL's own minimal settings; this checks that feature selection actually compiles as a reduced image.
+The A-Shell target keeps broad driver/service coverage while selecting the same
+single VIDEO app as the SDL image. It additionally rebuilds the NULL target
+with NULL's own minimal settings; this checks that feature selection actually
+compiles as a reduced image.
 
 ---
 

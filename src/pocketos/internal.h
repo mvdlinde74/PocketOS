@@ -135,6 +135,7 @@ struct PocketOS::State {
     pocketos::ServiceDescriptor services[10]={};size_t service_count=0;
 
     bool dirty=true;uint32_t last_frame_ms=0,frame_count=0,fps_epoch_ms=0;float fps=0;uint32_t draw_us=0;
+    bool video_frame_seen=false;uint32_t video_last_present_us=0;float video_frame_ms=0;
     bool previous_touch=false;int start_x=0,start_y=0,last_x=0,last_y=0;uint32_t gesture_started_ms=0;uint32_t old_left_count=0,old_right_count=0;
     int target_fps=50;bool animations=true;int audio_volume=70;bool audio_muted=false;int display_brightness=80;int ui_beep_hz=760;
     bool theme_dark=false;
@@ -175,7 +176,7 @@ void gui_list_end(PocketOS&os,const PocketOSListViewLayout&layout,const PocketOS
 bool gui_list_event(PocketOS&os,PocketOSListViewState&state,const PocketOSEvent&e,int count);
 
 // Driver implementations.
-bool driver_video_init(DriverContext&);void driver_video_update(DriverContext&);void driver_video_present(PocketOS&);
+bool driver_video_init(DriverContext&);void driver_video_update(DriverContext&);bool driver_video_present(PocketOS&);void driver_video_frame_complete(PocketOS&,uint32_t);
 bool driver_audio_init(DriverContext&);void driver_audio_update(DriverContext&);
 bool driver_input_init(DriverContext&);void driver_input_update(DriverContext&);
 bool driver_sensors_init(DriverContext&);void driver_sensors_update(DriverContext&);
@@ -184,6 +185,7 @@ bool driver_network_init(DriverContext&);void driver_network_update(DriverContex
 bool driver_serial_init(DriverContext&);void driver_serial_update(DriverContext&);
 
 // Services.
+bool service_video_init(ServiceContext&);void service_video_update(ServiceContext&);
 bool service_datetime_init(ServiceContext&);void service_datetime_update(ServiceContext&);
 bool service_orientation_init(ServiceContext&);void service_orientation_update(ServiceContext&);
 bool service_power_init(ServiceContext&);void service_power_update(ServiceContext&);
