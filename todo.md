@@ -1,3 +1,5 @@
+### Check all tasks first, some are depended or related to reach other!
+
 # TODO
 [ ] launcher now shows icons on panels, do not show the panels, only show the icon and name beneath it. If the icon is pressed, the whole panel "lights up" and the name/icon are now on a highlighted panel
 [ ] launcher can easilly fit 3 apps horizontally. Make sure launcer fills the whole screen with apps
@@ -29,6 +31,10 @@ http://domotica:8080/json.htm?type=command&param=switchscene&idx=1&switchcmd=On&
 [ ] There should be a Pocket OS titlebar. Left aligned the time in HH:MM, center aligned the 32x32 PocketOS logo and the name "PocketOS" that should come from the registry; it's known by the core (/root/os_name). Right aligned are 3 icons: Bell (alarm or muted), Wifi symbol (or striped through when not connected), battery symbol or power plug when connected to USB. There is no line beneath the titlebar.
 [ ] We have a GUI library a graphics library, but there is also a component that watches for gestures, spwans the launcher, spans the quick_action screen (when configured like that)... etc. I want to capture this functionality in 1 class (or so) and make a true framework/engine out of it. I think I will call it "silkUI". SilkUI is responsible for geastures and coupled functions. It's also the part that shows a notification in the screen and will manage default transitions and make everything sexy and smooth. 
 [ ] orientation on the waveshare is now inverted (portrait==landscape, landscape==portrait). If the screen flips to landscape, the resolution changes and the whole GUI has to be re-renderd. Don't use fixed pixels anymore, let the GUI framework layout the elements.
+[ ] SilkUI is really "slick" it can be disabled in the silk service, but when a element is pushed, it's faintly scaled up. Scrolling is pixel smooth; it is responsive and has "rubber band" limits. 
+[ ] When a app is running and the title bar is enabled; the PocketOS and logo are changed for the logo and name of the app.
+[ ] One app called "RAM" with a image of a chip who (just like a battery) drains. The chip will indicate the RAM memory (its written above it) and in the draining-bar; the percentage is shown.
+
 
 
 
