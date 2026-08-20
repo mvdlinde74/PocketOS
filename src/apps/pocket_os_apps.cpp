@@ -1,4 +1,5 @@
 #include "pocketos/gui.h"
+#include "pocketos/performance.h"
 
 #if defined(POCKET_OS_FREESTANDING)
 #include "pocketos/freestanding_runtime.h"
@@ -55,7 +56,7 @@ static void launcher_update(PocketOSAppContext& c) {
     const int page_count = app_count > 0
         ? (app_count + LAUNCHER_PAGE_SIZE - 1) / LAUNCHER_PAGE_SIZE : 1;
     if (LAUNCHER_PAGE >= page_count) LAUNCHER_PAGE = page_count - 1;
-    char page[16];
+    char page[32];
     snprintf(page, sizeof(page), "%d / %d", LAUNCHER_PAGE + 1, page_count);
     c.gui_page("LAUNCHER", page);
 
@@ -652,39 +653,89 @@ static bool air_event(PocketOSAppContext& c, const PocketOSEvent& event) {
 // ----------------------------------------------------------------------------
 #if POCKET_OS_APP_PERF
 constexpr uint16_t PERF_ACCENT = 0x07E0;
-static float FPS_HISTORY[24] = {};
-static int FPS_HEAD = 0;
+static PocketOSPerformanceSuite PERF_SUITE;
+static PocketOSListViewState PERF_LIST;
+static bool PERF_REPORTED = false;
+
+static uint32_t perf_clock(void* user) {
+    return static_cast<PocketOSAppContext*>(user)->micros();
+}
+
+static void perf_print(PocketOSAppContext& c) {
+    c.repl_write("PocketOS performance results:");
+    const char* category = nullptr;
+    for (size_t index = 0; index < PERF_SUITE.result_count(); ++index) {
+        const PocketOSPerformanceResult* result = PERF_SUITE.result(index);
+        if (!result) continue;
+        if (!category || strcmp(category, result->category) != 0) {
+            category = result->category;
+            char heading[32];
+            snprintf(heading, sizeof(heading), "%s:", category);
+            c.repl_write(heading);
+        }
+        char line[80];
+        pocket_os_performance_format(*result, line, sizeof(line));
+        c.repl_write(line);
+    }
+    char summary[40];
+    snprintf(summary, sizeof(summary), "Benchmarks: %u / %u",
+             static_cast<unsigned>(PERF_SUITE.result_count()),
+             static_cast<unsigned>(PERF_SUITE.total_count()));
+    c.repl_write(summary);
+    PERF_REPORTED = true;
+}
+
+static void perf_reset(PocketOSAppContext& c) {
+    PERF_SUITE.reset();
+    PERF_LIST = {};
+    PERF_REPORTED = false;
+    c.invalidate();
+}
+
+static void perf_print_action(PocketOSAppContext& c) {
+    perf_print(c);
+}
+
+static PocketOSQuickAction PERF_Q[] = {
+    {"RUN", "RUN BENCHMARKS", pocket_os_icon(PocketOSIcon::Performance),
+     perf_reset},
+    {"PRINT", "PRINT RESULTS", pocket_os_icon(PocketOSIcon::Log),
+     perf_print_action}
+};
+
+static void perf_init(PocketOSAppContext& c) {
+    perf_reset(c);
+}
 
 static void perf_update(PocketOSAppContext& c) {
-    c.gui_page("PERF", "MONITOR");
-
-    const float fps = c.service_float("SYSINFO", "fps");
-    const int draw_us = c.service_int("SYSINFO", "draw_us");
-    const int blit_us = c.service_int("SYSINFO", "blit_us");
-    const int bytes = c.service_int("SYSINFO", "video_bytes");
-
-    FPS_HISTORY[FPS_HEAD] = fps / 50.0f;
-    FPS_HEAD = (FPS_HEAD + 1) % 24;
-
-    float ordered[24];
-    for (int i = 0; i < 24; ++i) {
-        ordered[i] = FPS_HISTORY[(FPS_HEAD + i) % 24];
+    if (!PERF_SUITE.finished()) {
+        PERF_SUITE.run_next(perf_clock, &c);
+        c.invalidate();
     }
+    if (PERF_SUITE.finished() && !PERF_REPORTED) perf_print(c);
 
-    char fps_text[16];
-    char draw_text[16];
-    char blit_text[16];
-    snprintf(fps_text, sizeof(fps_text), "%.1f", fps);
-    snprintf(draw_text, sizeof(draw_text), "%dus", draw_us);
-    snprintf(blit_text, sizeof(blit_text), "%dus", blit_us);
+    char status[24];
+    snprintf(status, sizeof(status), PERF_SUITE.finished()
+             ? "COMPLETE %u / %u" : "RUNNING %u / %u",
+             static_cast<unsigned>(PERF_SUITE.result_count()),
+             static_cast<unsigned>(PERF_SUITE.total_count()));
+    const int count = static_cast<int>(PERF_SUITE.result_count());
+    auto view = c.gui_list_begin(PERF_LIST, "PERF", status, count, 70);
+    for (int index = view.first; index <= view.last; ++index) {
+        const PocketOSPerformanceResult* result = PERF_SUITE.result(
+            static_cast<size_t>(index));
+        if (!result) continue;
+        char rate[24];
+        snprintf(rate, sizeof(rate), "%.0f /s", result->per_second);
+        c.gui_list_item(view, index, result->name, result->category, rate,
+                        false);
+    }
+    c.gui_list_end(view, PERF_LIST);
+}
 
-    char bytes_text[16];
-    snprintf(bytes_text, sizeof(bytes_text), "%d", bytes);
-    c.gui_metric(18, 78, 160, 98, "FPS", fps_text, 2);
-    c.gui_metric(190, 78, 160, 98, "DRAW", draw_text, 0);
-    c.gui_metric(18, 188, 160, 98, "BLIT", blit_text, 0);
-    c.gui_metric(190, 188, 160, 98, "BYTES", bytes_text, 1);
-    c.gui_sparkline(18, 298, c.width() - 36, 124, ordered, 24, 0);
+static bool perf_event(PocketOSAppContext& c, const PocketOSEvent& event) {
+    return c.gui_list_event(PERF_LIST, event,
+                            static_cast<int>(PERF_SUITE.result_count()));
 }
 #endif
 
@@ -1031,8 +1082,9 @@ static PocketOSApp APPS[] = {
      air_event, AIR_Q, 1, nullptr, 0, AIR_ACCENT, true},
 #endif
 #if POCKET_OS_APP_PERF
-    {"PERF", "Performance monitor", pocket_os_app_icon("PERF"), nullptr, perf_update, nullptr,
-     nullptr, nullptr, 0, nullptr, 0, PERF_ACCENT, false},
+    {"PERF", "On-target benchmark suite", pocket_os_app_icon("PERF"), perf_init,
+     perf_update, nullptr, perf_event, PERF_Q, 2, nullptr, 0,
+     PERF_ACCENT, false},
 #endif
 #if POCKET_OS_APP_REGISTRY
     {"REGISTRY", "Registry inspector", pocket_os_app_icon("REGISTRY"), nullptr, registry_update,

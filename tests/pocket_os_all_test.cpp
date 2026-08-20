@@ -3,6 +3,7 @@
 #include "pocket_os_graphics_primitives.cpp"
 #include "pocket_os_gui_render_icon.cpp"
 #include "pocket_os_resources.cpp"
+#include "pocket_os_performance.cpp"
 #include "pocket_os_driver_video.cpp"
 #include "pocket_os_motion.cpp"
 #include "pocket_os_core_beep.cpp"

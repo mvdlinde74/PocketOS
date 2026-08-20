@@ -60,7 +60,8 @@ public:
         RegistryEntry&e=entries_[free_index];e.hash=h;str_copy(e.path,sizeof(e.path),path);e.value=value;e.changed_ms=now;++count_;return true;
     }
     bool get(const char*path,PocketOSValue&out)const{
-        if(!path)return false;const uint32_t h=registry_hash(path);
+        if(!path)return false;
+        const uint32_t h=registry_hash(path);
         for(size_t i=0;i<N;++i){const RegistryEntry&e=entries_[i];if(e.hash==h&&str_eq(e.path,path)){out=e.value;return true;}}return false;
     }
     bool get_bool(const char*p,bool fb=false)const{PocketOSValue v;if(!get(p,v))return fb;if(v.type==PocketOSValueType::Bool)return v.b;if(v.type==PocketOSValueType::Int)return v.i!=0;return fb;}

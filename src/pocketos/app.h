@@ -121,6 +121,7 @@ public:
     void service_set_string(const char* service, const char* key, const char* value);
 
     uint32_t millis() const;
+    uint32_t micros() const;
     uint16_t width() const;
     uint16_t height() const;
     int text_width(const char* value,PocketOSTextSize size) const;
@@ -173,6 +174,7 @@ public:
     // Shared kernel REPL state. The hosted auxiliary window and REPL app use
     // this same bounded history; applications do not parse commands locally.
     bool repl_execute(const char* line);
+    void repl_write(const char* line);
     size_t repl_output_count() const;
     const char* repl_output_line(size_t index) const;
     const char* repl_input() const;

@@ -11,8 +11,9 @@ From the repository root:
 sh build.sh sdl32
 ```
 
-This is also the second stage of the no-argument root command: GTest and the
-NULL cross-check must pass before SDL is built and launched.
+This is also the third stage of the no-argument root command: GTest/coverage
+and the optimized performance report must pass before SDL is built and
+launched.
 
 Build without launching:
 
@@ -53,7 +54,9 @@ shows the six raw IMU channels. `ORIENTATION` shows portrait/landscape state
 and exposes its lock quick action. `VIDEO` exposes theme and brightness quick
 actions; `LEVEL` exposes angle zeroing; `AIR` exposes network scanning.
 `ANIMATION` demonstrates direct, smooth and disabled property transitions;
-`HELLO` remains the notification sample.
+`PERF` runs one benchmark per update to keep the UI responsive, then writes its
+complete categorized report to the shared REPL/serial output; `HELLO` remains
+the notification sample.
 
 The platform also maps the Linux system clock to RTC, free disk space to the
 storage driver, stdout to serial logging, SDL queued audio to the audio driver,

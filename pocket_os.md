@@ -71,6 +71,7 @@ PocketOS/
     │   ├── app.h
     │   ├── gui.h                    object-oriented PocketGUI API
     │   ├── platform.h
+    │   ├── performance.h            shared benchmark API and result contract
     │   ├── repl.h                   public kernel REPL/introspection API
     │   ├── resource.h               typography/icon/image descriptors
     │   ├── settings.h               target-settings bridge/defaults
@@ -82,6 +83,7 @@ PocketOS/
     │   │   ├── boot.cpp
     │   │   ├── registry.cpp
     │   │   ├── graphics.cpp
+    │   │   ├── performance.cpp      fixed on-target benchmark manifest
     │   │   ├── gui.cpp
     │   │   ├── gui_objects.cpp
     │   │   ├── shell.cpp
@@ -129,6 +131,10 @@ PocketOS/
         │   ├── build.sh
         │   ├── pocket_os_settings.h
         │   └── pocket_os_platform_gtest.cpp
+        ├── performance/
+        │   ├── build.sh
+        │   ├── main.cpp
+        │   └── pocket_os_settings.h
         ├── null/
         │   ├── build.sh
         │   ├── pocket_os_settings.h
@@ -200,10 +206,15 @@ The intention is to get from `main.cpp` into reusable PocketOS code as fast as p
 # Root build: test-gated target pipeline
 
 The root `build.sh` contains no compiler flags or SDK knowledge. With no
-arguments, it first builds and executes the `a-shell_gtest` pipeline. Only
-after every mandatory test and NULL cross-check passes does it start the
-Linux SDL simulator with the complete default app catalogue. The staged boot
-screen transitions into the `LAUNCHER` application.
+arguments, it runs a three-stage, fail-fast development pipeline:
+
+1. build the `a-shell_gtest` libraries, execute all tests and produce coverage;
+2. build the optimized `performance` target, execute every benchmark and
+   print/save the report;
+3. build and launch Linux SDL with the complete app catalogue.
+
+No later stage runs if an earlier build, test or benchmark fails. The SDL
+staged boot screen transitions into the `LAUNCHER` application.
 
 The default development command is:
 
@@ -217,6 +228,7 @@ Individual targets remain directly selectable. The SDL target also accepts the
 ```sh
 sh build.sh sdl32
 sh build.sh a-shell_gtest
+sh build.sh performance
 sh build.sh null
 sh build.sh ppm_800x480
 sh build.sh freestanding
@@ -338,7 +350,8 @@ Its `build.sh`:
 5. links and executes all unit tests;
 6. cross-builds/runs the NULL target using NULL's own settings;
 7. compiles every platform settings header and rejects a known-invalid dependency configuration;
-8. reports LLVM coverage if `llvm-profdata` and `llvm-cov` exist.
+8. reports Core coverage using LLVM tools when available, or GCC/gcov as the
+   portable fallback.
 
 The aggregate `.o` libraries are linked as pure relocatable objects
 (`-nostdlib -Wl,-r`) so WASI CRT/startup symbols such as `_start` cannot leak
@@ -346,13 +359,39 @@ into them.
 
 ### Coverage
 
-If LLVM coverage tools are available, the target reports Core coverage. If a
-host does not provide them, coverage is explicitly reported unavailable while
-compile/tests/NULL-smoke remain mandatory.
+The target prefers `llvm-profdata` and `llvm-cov`. On hosts without those tools,
+it rebuilds and reruns the suite with GCC coverage instrumentation and emits a
+`gcov` report instead. Coverage is reported unavailable only when neither
+toolchain is installed; compile/tests/NULL-smoke remain mandatory in all cases.
 
 ---
 
-## 3. `null` — minimum portable target
+## 3. `performance` — optimized benchmark target
+
+Location:
+
+```text
+src/platform/performance/
+```
+
+This dependency-free hosted target compiles the same benchmark manifest used
+by the on-device `PERF` app with `-O2`, executes all 31 cases, prints the
+categorized calls-per-second report and saves it to
+`src/platform/performance/build/performance.txt`.
+
+```sh
+sh build.sh performance
+```
+
+Memory allocation/free, memory blocks, Core color/registry functions and every
+substantive Core graphics operation in the manifest are timed independently.
+Rates count API calls rather than pixels and are target/toolchain dependent.
+The fixed result table and 64x64 RGB565 workspace avoid benchmark-framework
+heap usage; only the explicit allocator cases allocate memory.
+
+---
+
+## 4. `null` — minimum portable target
 
 
 Location:
@@ -391,7 +430,7 @@ This target should remain the **always-buildable baseline** for any ordinary C++
 
 ---
 
-## 4. Waveshare ESP32-S3 1.8" Super AMOLED
+## 5. Waveshare ESP32-S3 1.8" Super AMOLED
 
 Location:
 
@@ -421,7 +460,7 @@ All ESP32/Arduino/Waveshare dependencies remain here. No PlatformIO configuratio
 
 ---
 
-## 5. Acceptance profiles
+## 6. Acceptance profiles
 
 Location:
 
@@ -792,7 +831,7 @@ enable the complete default catalogue in this order:
 10. `ORIENTATION` - portrait/landscape state with an orientation-lock action
 11. `POWER` - battery, voltage and charging state
 12. `AIR` - network scan status and scan action
-13. `PERF` - draw, blit and framebuffer telemetry
+13. `PERF` - incremental on-target Core, memory and graphics benchmark suite
 14. `REGISTRY` - typed system-registry inspector
 15. `LOG` - logging/SERIAL monitor
 16. `APPMGR` - installed-application catalogue
@@ -848,6 +887,8 @@ Important test areas include:
 - REPL platform input, auxiliary framebuffer, video controls and app metadata
 - repository script loading, multiline execution and framebuffer assertions
 - Core, INPUT and AUDIO controls through their real service/platform paths
+- complete 31-case benchmark manifest, result formatting and on-target PERF
+  report publication through the REPL/serial stream
 - headless serial scheduling and five native display-format acceptance profiles
 - every platform settings combination and negative dependency validation
 - scheduler/presentation loop

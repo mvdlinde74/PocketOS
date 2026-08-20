@@ -9,10 +9,10 @@ A target owns:
 - its build entrypoint (`build.sh`, `platformio.ini`, or both),
 - target-only dependencies.
 
-With no arguments, the repository-root `build.sh` runs `a-shell_gtest` first
-and starts the Linux SDL simulator only after the tests pass. Explicit
-target arguments still dispatch directly to one target; `sdl32` remains an
-alias for `linux_sdl`.
+With no arguments, the repository-root `build.sh` runs `a-shell_gtest`, runs
+the optimized `performance` target, then builds and launches Linux SDL. Each
+stage gates the next. Explicit target arguments still dispatch directly to one
+target; `sdl32` remains an alias for `linux_sdl`.
 
 ## Current targets
 
@@ -39,7 +39,13 @@ the kernel REPL and validates generated video bytes and image artifacts.
 
 Portable clang/WASI target. Builds the three relocatable libraries, executes
 all unit tests, cross-checks the NULL target, validates every platform settings
-header and reports LLVM coverage when the coverage tools happen to be installed.
+header and reports Core coverage with LLVM tools or a GCC/gcov fallback.
+
+### `performance`
+
+Optimized dependency-free host benchmark target. It executes the same fixed
+31-case memory/Core/graphics suite as the on-device `PERF` app, prints the
+categorized calls-per-second report and writes `build/performance.txt`.
 
 ### `null`
 

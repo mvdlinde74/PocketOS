@@ -3,6 +3,7 @@
 PocketOS::PocketOS(PocketOSPlatform p):platform_(p){state_=new(state_storage_)State();}
 PocketOS::~PocketOS(){if(state_){state_->~State();state_=nullptr;}}
 uint32_t PocketOS::clock_millis()const{return platform_.millis?platform_.millis(platform_.user):0;}
+uint32_t PocketOS::clock_micros()const{return platform_.micros?platform_.micros(platform_.user):clock_millis()*1000u;}
 void PocketOS::invalidate(){if(state_)state_->dirty=true;}
 uint16_t PocketOS::theme_color(int slot)const{if(!state_||slot<0||slot>=pocketos::ThemeSlotCount)return 0;const auto&t=state_->theme_dark?state_->dark:state_->light;return t.color[slot];}
 uint16_t PocketOS::rgb565(uint8_t r,uint8_t g,uint8_t b)const{return pocketos::rgb565(r,g,b);}

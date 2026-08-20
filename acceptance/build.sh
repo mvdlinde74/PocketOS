@@ -17,6 +17,7 @@ mkdir -p "$BUILD" || fail "cannot create build directory"
 CORE_SOURCES="\
 $ROOT/src/pocketos/core/registry.cpp \
 $ROOT/src/pocketos/core/graphics.cpp \
+$ROOT/src/pocketos/core/performance.cpp \
 $ROOT/src/pocketos/core/logging.cpp \
 $ROOT/src/pocketos/core/contexts.cpp \
 $ROOT/src/pocketos/core/context.cpp \

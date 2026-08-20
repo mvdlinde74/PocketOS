@@ -30,6 +30,7 @@ public:
     bool app_service_get(const char* service,const char* key,PocketOSValue& out) const;
     void app_service_set(const char* service,const char* key,const PocketOSValue& value);
     uint32_t clock_millis() const;
+    uint32_t clock_micros() const;
 
     uint16_t theme_color(int slot) const;
     uint16_t rgb565(uint8_t r,uint8_t g,uint8_t b) const;

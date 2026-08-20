@@ -61,6 +61,9 @@
 - [x] Publish raw gyroscope and accelerometer channels through SENSORS and
       ORIENT on Waveshare, SDL and test platforms.
 - [x] Add GYROACCEL and ORIENTATION apps with orientation-lock quick action.
+- [x] Add a shared on-target performance suite, PERF application and optimized
+      hosted benchmark target; gate the SDL build behind tests, coverage and
+      the printed benchmark report.
 
 ## Open roadmap
 

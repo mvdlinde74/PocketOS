@@ -9,3 +9,6 @@ waveshare:
 
 acceptance:
 	sh build.sh acceptance
+
+performance:
+	sh build.sh performance

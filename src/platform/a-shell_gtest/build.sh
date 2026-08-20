@@ -29,6 +29,7 @@ case "$TARGET_TRIPLE" in *linux*|*darwin*) RELOC_EXTRA="-no-pie";; esac
 CORE_SOURCES="\
 $ROOT/src/pocketos/core/registry.cpp \
 $ROOT/src/pocketos/core/graphics.cpp \
+$ROOT/src/pocketos/core/performance.cpp \
 $ROOT/src/pocketos/core/logging.cpp \
 $ROOT/src/pocketos/core/contexts.cpp \
 $ROOT/src/pocketos/core/context.cpp \
@@ -152,12 +153,58 @@ if [ -n "$PROFDATA" ] && [ -n "$LLVMCOV" ]; then
         "$ROOT/src/pocketos/core/animation.cpp" \
         "$ROOT/src/pocketos/core/boot.cpp" \
         "$ROOT/src/pocketos/core/graphics.cpp" \
+        "$ROOT/src/pocketos/core/performance.cpp" \
         "$ROOT/src/pocketos/core/gui.cpp" \
         "$ROOT/src/pocketos/core/gui_objects.cpp" \
         "$ROOT/src/pocketos/core/registry.cpp" \
         "$ROOT/src/pocketos/core/shell.cpp"
 else
-    echo "Coverage: unavailable on this host"
+    GCOV_CXX=$(command -v g++ 2>/dev/null || true)
+    GCOV_TOOL=$(command -v gcov 2>/dev/null || true)
+    if [ -n "$GCOV_CXX" ] && [ -n "$GCOV_TOOL" ]; then
+        GCOV_BUILD="$BUILD/gcov"
+        # GCC diagnoses legacy compact statements as misleading indentation;
+        # Clang remains the warning-as-error compiler for the mandatory build.
+        GCOV_COMMON="-std=c++17 -Wall -Wextra -Wno-misleading-indentation -pedantic -O0 -g --coverage -I$ROOT/src -I$ROOT/tests -I$TARGET_DIR"
+        mkdir -p "$GCOV_BUILD/obj" "$GCOV_BUILD/report" \
+            || fail coverage-mkdir "$GCOV_BUILD"
+        GCOV_OBJECTS=""
+        index=0
+        for src in $CORE_SOURCES; do
+            index=$((index+1)); obj="$GCOV_BUILD/obj/core_$index.o"
+            # shellcheck disable=SC2086
+            $GCOV_CXX $GCOV_COMMON -c "$src" -o "$obj" \
+                || fail coverage-compile "$src"
+            GCOV_OBJECTS="$GCOV_OBJECTS $obj"
+        done
+        # shellcheck disable=SC2086
+        $GCOV_CXX $GCOV_COMMON -c "$APP_SRC" -o "$GCOV_BUILD/obj/apps.o" \
+            || fail coverage-compile "$APP_SRC"
+        # shellcheck disable=SC2086
+        $GCOV_CXX $GCOV_COMMON -DPOCKET_OS_PLATFORM_GTEST -c "$PLATFORM_SRC" \
+            -o "$GCOV_BUILD/obj/platform.o" \
+            || fail coverage-compile "$PLATFORM_SRC"
+        # shellcheck disable=SC2086
+        $GCOV_CXX $GCOV_COMMON -DPOCKET_OS_PLATFORM_GTEST \
+            -DPOCKET_OS_SOURCE_ROOT=\"$ROOT\" \
+            -c "$ROOT/tests/pocket_os_all_test.cpp" \
+            -o "$GCOV_BUILD/obj/tests.o" \
+            || fail coverage-compile tests
+        # shellcheck disable=SC2086
+        $GCOV_CXX --coverage $GCOV_OBJECTS "$GCOV_BUILD/obj/apps.o" \
+            "$GCOV_BUILD/obj/platform.o" "$GCOV_BUILD/obj/tests.o" \
+            -o "$GCOV_BUILD/coverage" || fail coverage-link suite
+        "$GCOV_BUILD/coverage" >/dev/null || fail coverage-run suite
+        echo "Coverage engine: gcov"
+        (
+            cd "$GCOV_BUILD/report" || exit 1
+            for index in 1 2 3 4 5 6 7 8 9 10 11 12 13 14; do
+                "$GCOV_TOOL" -b -c "../obj/core_$index.gcno" || exit 1
+            done
+        ) || fail coverage-report gcov
+    else
+        echo "Coverage: unavailable (install LLVM coverage tools or GCC/gcov)"
+    fi
 fi
 
 echo "[6/6] done"
