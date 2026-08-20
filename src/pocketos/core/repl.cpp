@@ -240,7 +240,9 @@ const PocketOSReplCommandInfo COMMANDS[] = {
     {"Date/time", "time get", "time get", "Shows the current time."},
 #endif
 #if POCKET_OS_SERVICE_ORIENTATION
-    {"Orientation", "orientation get", "orientation get", "Shows roll and pitch."},
+    {"Motion", "motion get", "motion get", "Shows raw gyro and accelerometer values."},
+    {"Orientation", "orientation get", "orientation get", "Shows mode, lock, roll and pitch."},
+    {"Orientation", "orientation lock", "orientation lock [on|off|toggle]", "Gets or sets orientation lock."},
 #endif
 #if POCKET_OS_SERVICE_LOGGING
     {"Logging", "log tail", "log tail [count]", "Shows recent kernel log entries."},
@@ -764,10 +766,39 @@ bool execute_command(PocketOS& os, const PocketOSReplCommandInfo& command,
     }
 #endif
 #if POCKET_OS_SERVICE_ORIENTATION
+    if (equal_ci(name, "motion get")) {
+        write_format(os, "gyro %.1f %.1f %.1f deg/s",
+                     state->service_registry.get_float("/ORIENT/gx"),
+                     state->service_registry.get_float("/ORIENT/gy"),
+                     state->service_registry.get_float("/ORIENT/gz"));
+        write_format(os, "accel %.2f %.2f %.2f g",
+                     state->service_registry.get_float("/ORIENT/ax"),
+                     state->service_registry.get_float("/ORIENT/ay"),
+                     state->service_registry.get_float("/ORIENT/az"));
+        return true;
+    }
     if (equal_ci(name, "orientation get")) {
-        write_format(os, "roll %.1f, pitch %.1f",
+        write_format(os, "%s, %s, roll %.1f, pitch %.1f",
+                     state->service_registry.get_string(
+                         "/ORIENT/mode", "PORTRAIT"),
+                     state->service_registry.get_bool("/ORIENT/locked")
+                         ? "locked" : "auto",
                      state->service_registry.get_float("/ORIENT/roll"),
                      state->service_registry.get_float("/ORIENT/pitch"));
+        return true;
+    }
+    if (equal_ci(name, "orientation lock")) {
+        bool locked = state->service_registry.get_bool("/ORIENT/locked");
+        if (tokens.count > 2) {
+            if (equal_ci(tokens.value[2], "toggle")) {
+                locked = !locked;
+            } else if (!parse_bool(tokens.value[2], locked)) {
+                return false;
+            }
+            os.app_service_set("ORIENT", "locked",
+                               PocketOSValue::boolean(locked));
+        }
+        pocket_os_repl_write(os, locked ? "LOCKED" : "AUTO");
         return true;
     }
 #endif

@@ -23,6 +23,10 @@
 // The REPL follows the same route. It provides generic service inspection and
 // focused commands only for stable public semantics (video, audio, theme,
 // network, storage, power, date/time, orientation and logging).
+//
+// ORIENT mirrors ax/ay/az/gx/gy/gz for diagnostic applications and publishes
+// roll, pitch, landscape, mode and locked. Writing locked freezes only the
+// classified portrait/landscape mode; live angles and raw values continue.
 // ============================================================================
 
 namespace pocketos {

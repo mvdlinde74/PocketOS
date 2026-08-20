@@ -593,13 +593,16 @@ to serial. Targets that omit those callbacks still compile normally.
 The REPL starts with `OK.`. `?` generates help only for commands compiled into
 the current target. `help <prefix>` filters that catalogue. Public commands
 cover Core lifecycle, app launch/actions/settings, driver/service registry
-introspection, video, graphics, GUI labels, audio, theme, network, storage,
-power, date/time, orientation and logs.
+introspection, video, raw motion, graphics, GUI labels, audio, theme, network,
+storage, power, date/time, orientation mode/lock and logs.
 
 The parser is allocation-free and accepts quoted text and line comments:
 
 ```text
 # comments are ignored
+motion get
+orientation get
+orientation lock on
 gfx clear #000000
 gfx line 10 20 300 200 #ffff
 gui label "Hello World!" # hexadecimal colors remain values
@@ -680,6 +683,9 @@ Current selectable drivers:
 - `NETWORK`
 - `SERIAL`
 
+`SENSORS` publishes accelerometer `ax/ay/az` in g and gyroscope `gx/gy/gz` in
+degrees per second, alongside its RTC and power-controller channels.
+
 Target settings control registration through `src/pocketos/drivers/register.cpp`.
 
 A disabled driver is not part of the target's scheduled driver set.
@@ -706,6 +712,10 @@ Current selectable services:
 - `AUDIO`
 - `THEME`
 - `LOG`
+
+`ORIENT` mirrors the six raw IMU channels and publishes `roll`, `pitch`,
+`landscape`, `mode` and `locked`. Locking freezes portrait/landscape
+classification while raw values and angles remain live.
 
 Selection happens in `src/pocketos/services/register.cpp` via target settings.
 
@@ -747,16 +757,18 @@ complete default catalogue in this order:
 2. `VIDEO` - FPS, last-frame time, frame history, theme and brightness controls
 3. `TIME` - fullscreen RTC time
 4. `LEVEL` - orientation level with a zero-angle action
-5. `POWER` - battery, voltage and charging state
-6. `AIR` - network scan status and scan action
-7. `PERF` - draw, blit and framebuffer telemetry
-8. `REGISTRY` - typed system-registry inspector
-9. `LOG` - logging-service monitor
-10. `APPMGR` - installed-application catalogue
-11. `THEME` - light/dark theme selector and palette
-12. `ANIMATION` - direct, smoothstep and disabled crown-image transitions
-13. `REPL` - shared kernel command history and input view
-14. `HELLO` - Press Me demo and five-second notification
+5. `GYROACCEL` - six raw gyroscope and accelerometer bars
+6. `ORIENTATION` - portrait/landscape state with an orientation-lock action
+7. `POWER` - battery, voltage and charging state
+8. `AIR` - network scan status and scan action
+9. `PERF` - draw, blit and framebuffer telemetry
+10. `REGISTRY` - typed system-registry inspector
+11. `LOG` - logging-service monitor
+12. `APPMGR` - installed-application catalogue
+13. `THEME` - light/dark theme selector and palette
+14. `ANIMATION` - direct, smoothstep and disabled crown-image transitions
+15. `REPL` - shared kernel command history and input view
+16. `HELLO` - Press Me demo and five-second notification
 
 `LAUNCHER` is entry zero and starts after the boot animation. Horizontal swipes
 and hardware Left/Right buttons move through the catalogue with wraparound. A

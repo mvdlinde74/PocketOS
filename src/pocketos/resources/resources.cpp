@@ -75,6 +75,8 @@ const PocketOSImage& pocket_os_app_icon(const char* id) {
     if (id_is(id, "VIDEO")) return pocket_os_icon(PocketOSIcon::Video);
     if (id_is(id, "TIME")) return pocket_os_icon(PocketOSIcon::DateTime);
     if (id_is(id, "LEVEL")) return pocket_os_icon(PocketOSIcon::Orientation);
+    if (id_is(id, "GYROACCEL")) return pocket_os_icon(PocketOSIcon::Sensors);
+    if (id_is(id, "ORIENTATION")) return pocket_os_icon(PocketOSIcon::Orientation);
     if (id_is(id, "POWER")) return pocket_os_icon(PocketOSIcon::Power);
     if (id_is(id, "AIR")) return pocket_os_icon(PocketOSIcon::Network);
     if (id_is(id, "PERF")) return pocket_os_icon(PocketOSIcon::Performance);

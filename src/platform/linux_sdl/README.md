@@ -42,15 +42,17 @@ the shell that launched `build.sh`, so it cannot obscure either SDL window.
 - mouse / touchscreen: PocketOS touch
 - Left / Right or horizontal swipe: previous / next app
 - top-edge swipe down / swipe up: open / close current-app quick actions
-- I/J/K/L: simulated accelerometer tilt
+- I/J/K/L: simulated accelerometer tilt and gyroscope motion
 - REPL keyboard: text input, Backspace and Enter
 - Esc / Q: close the simulator
 
 The image boots through the staged status animation into `LAUNCHER` and includes
-all 14 default apps, including the on-device `REPL` history view. `VIDEO` exposes
-theme and brightness quick actions; `LEVEL` exposes angle zeroing; `AIR`
-exposes network scanning. `ANIMATION` demonstrates direct, smooth and disabled
-property transitions; `HELLO` remains the notification sample.
+all 16 default apps, including the on-device `REPL` history view. `GYROACCEL`
+shows the six raw IMU channels. `ORIENTATION` shows portrait/landscape state
+and exposes its lock quick action. `VIDEO` exposes theme and brightness quick
+actions; `LEVEL` exposes angle zeroing; `AIR` exposes network scanning.
+`ANIMATION` demonstrates direct, smooth and disabled property transitions;
+`HELLO` remains the notification sample.
 
 The platform also maps the Linux system clock to RTC, free disk space to the
 storage driver, stdout to serial logging, SDL queued audio to the audio driver,
@@ -65,6 +67,9 @@ The REPL starts with `OK.`. Enter `?` for generated help, or filter it with
 version
 video brightness 65
 video orientation 90
+motion get
+orientation get
+orientation lock on
 gfx clear #001018
 gfx line 20 20 300 200 #ffff
 gui label "Hello World!"

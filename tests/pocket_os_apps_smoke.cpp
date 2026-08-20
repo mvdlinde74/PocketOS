@@ -7,8 +7,9 @@ TEST(DefaultApps_ContainsAndRendersCompleteCatalogue) {
     size_t count = 0;
     PocketOSApp* apps = pocket_os_default_apps(count);
     constexpr const char* EXPECTED_IDS[] = {
-        "LAUNCHER", "VIDEO", "TIME", "LEVEL", "POWER", "AIR", "PERF",
-        "REGISTRY", "LOG", "APPMGR", "THEME", "ANIMATION", "REPL", "HELLO"
+        "LAUNCHER", "VIDEO", "TIME", "LEVEL", "GYROACCEL", "ORIENTATION",
+        "POWER", "AIR", "PERF", "REGISTRY", "LOG", "APPMGR", "THEME",
+        "ANIMATION", "REPL", "HELLO"
     };
 
     EXPECT_EQ(count, sizeof(EXPECTED_IDS) / sizeof(EXPECTED_IDS[0]));

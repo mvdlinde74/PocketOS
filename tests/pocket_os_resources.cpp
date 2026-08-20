@@ -102,6 +102,10 @@ TEST(Resources_ComponentIconsArePacked32x32OneBppMasks) {
                 pocket_os_icon(PocketOSIcon::DateTime).surface);
     EXPECT_TRUE(pocket_os_app_icon("ANIMATION").surface ==
                 pocket_os_icon(PocketOSIcon::Animation).surface);
+    EXPECT_TRUE(pocket_os_app_icon("GYROACCEL").surface ==
+                pocket_os_icon(PocketOSIcon::Sensors).surface);
+    EXPECT_TRUE(pocket_os_app_icon("ORIENTATION").surface ==
+                pocket_os_icon(PocketOSIcon::Orientation).surface);
 }
 
 TEST(Resources_CrownKeepsNestedRGB565SurfaceAndRenders) {

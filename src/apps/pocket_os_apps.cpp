@@ -262,6 +262,119 @@ static void level_update(PocketOSAppContext& c) {
 #endif
 
 // ----------------------------------------------------------------------------
+// GYROACCEL
+// ----------------------------------------------------------------------------
+#if POCKET_OS_APP_GYROACCEL
+constexpr uint16_t GYROACCEL_ACCENT = 0x1C9F;
+
+static float clamp_unit(float value) {
+    return fmaxf(0.0f, fminf(1.0f, value));
+}
+
+static void motion_bar(PocketOSAppContext& c, int x, const char* axis,
+                       float value, float range) {
+    constexpr int BAR_Y = 137;
+    constexpr int BAR_WIDTH = 34;
+    constexpr int BAR_HEIGHT = 224;
+    const float normalized = clamp_unit((value / range + 1.0f) * 0.5f);
+    const int knob_y = BAR_Y + static_cast<int>(
+        (1.0f - normalized) * (BAR_HEIGHT - BAR_WIDTH));
+    const int fill_y = knob_y + BAR_WIDTH / 2;
+
+    c.text(x + (BAR_WIDTH - c.text_width(
+               axis, PocketOSTextSize::Small)) / 2,
+           105, PocketOSTextSize::Small, c.theme_color(STD1), axis);
+    c.fill_rect(x, BAR_Y, BAR_WIDTH, BAR_HEIGHT, BAR_WIDTH / 2,
+                c.theme_color(BG1));
+    c.fill_rect(x, fill_y, BAR_WIDTH,
+                BAR_Y + BAR_HEIGHT - fill_y, BAR_WIDTH / 2,
+                GYROACCEL_ACCENT);
+    c.fill_circle(x + BAR_WIDTH / 2, knob_y + BAR_WIDTH / 2,
+                  BAR_WIDTH / 2 + 3, c.theme_color(BG0));
+    c.fill_circle(x + BAR_WIDTH / 2, knob_y + BAR_WIDTH / 2,
+                  BAR_WIDTH / 2 - 2, GYROACCEL_ACCENT);
+
+    char raw[12];
+    snprintf(raw, sizeof(raw), "%+.1f", value);
+    c.text(x + (BAR_WIDTH - c.text_width(
+               raw, PocketOSTextSize::Small)) / 2,
+           372, PocketOSTextSize::Small, c.theme_color(STD0), raw);
+}
+
+static void gyroaccel_update(PocketOSAppContext& c) {
+    c.gui_page("GYRO / ACCEL", "RAW IMU");
+    const char* axes[] = {"X", "Y", "Z"};
+    const int gyro_x[] = {18, 72, 126};
+    const int accel_x[] = {210, 264, 318};
+    const char* gyro_keys[] = {"gx", "gy", "gz"};
+    const char* accel_keys[] = {"ax", "ay", "az"};
+
+    c.text(61, 76, PocketOSTextSize::Small,
+           c.theme_color(STD1), "GYRO");
+    c.text(249, 76, PocketOSTextSize::Small,
+           c.theme_color(STD1), "ACCEL");
+    for (int axis = 0; axis < 3; ++axis) {
+        motion_bar(c, gyro_x[axis], axes[axis],
+                   c.service_float("ORIENT", gyro_keys[axis]), 256.0f);
+        motion_bar(c, accel_x[axis], axes[axis],
+                   c.service_float("ORIENT", accel_keys[axis]), 2.0f);
+    }
+    c.text(70, 414, PocketOSTextSize::Small,
+           c.theme_color(STD0), "DEG/S");
+    c.text(268, 414, PocketOSTextSize::Small,
+           c.theme_color(STD0), "G");
+}
+#endif
+
+// ----------------------------------------------------------------------------
+// ORIENTATION
+// ----------------------------------------------------------------------------
+#if POCKET_OS_APP_ORIENTATION
+constexpr uint16_t ORIENTATION_ACCENT = 0x1C9F;
+
+static float orientation_lock_value(PocketOSAppContext& c) {
+    return c.service_bool("ORIENT", "locked") ? 1.0f : 0.0f;
+}
+
+static void orientation_lock_set(PocketOSAppContext& c, float value) {
+    c.service_set_bool("ORIENT", "locked", value >= 0.5f);
+    c.invalidate();
+}
+
+static PocketOSQuickAction ORIENTATION_Q[] = {
+    {"LOCK", "LOCK ORIENTATION",
+     pocket_os_icon(PocketOSIcon::Orientation), nullptr,
+     PocketOSQuickActionKind::Toggle, orientation_lock_value,
+     orientation_lock_set, 0.0f, 1.0f, 1.0f, ""}
+};
+
+static void orientation_update(PocketOSAppContext& c) {
+    c.gui_page("ORIENTATION", "SERVICE");
+    const bool landscape = c.service_bool("ORIENT", "landscape");
+    const bool locked = c.service_bool("ORIENT", "locked");
+    const char* mode = c.service_string("ORIENT", "mode", "PORTRAIT");
+
+    c.center_text(mode, 88, PocketOSTextSize::Normal,
+                  c.theme_color(STD1));
+
+    // Device outline stays portrait while the blue plane shows the result.
+    c.fill_rect(106, 150, 156, 238, 24, c.theme_color(STD0));
+    c.fill_rect(115, 159, 138, 220, 18, c.theme_color(BG0));
+    if (landscape) {
+        c.fill_rect(48, 222, 272, 116, 18, ORIENTATION_ACCENT);
+    } else {
+        c.fill_rect(124, 158, 120, 222, 18, ORIENTATION_ACCENT);
+    }
+
+    const char* status = locked ? "LOCKED" : "AUTO";
+    c.text((c.width() - c.text_width(
+               status, PocketOSTextSize::Small)) / 2,
+           408, PocketOSTextSize::Small,
+           locked ? ORIENTATION_ACCENT : c.theme_color(STD0), status);
+}
+#endif
+
+// ----------------------------------------------------------------------------
 // POWER
 // ----------------------------------------------------------------------------
 #if POCKET_OS_APP_POWER
@@ -687,6 +800,16 @@ static PocketOSApp APPS[] = {
 #if POCKET_OS_APP_LEVEL
     {"LEVEL", "Orientation level", pocket_os_app_icon("LEVEL"), nullptr, level_update, nullptr,
      nullptr, LEVEL_Q, 1, nullptr, 0, LEVEL_ACCENT, true},
+#endif
+#if POCKET_OS_APP_GYROACCEL
+    {"GYROACCEL", "Raw gyroscope and accelerometer", pocket_os_app_icon("GYROACCEL"),
+     nullptr, gyroaccel_update, nullptr, nullptr, nullptr, 0, nullptr, 0,
+     GYROACCEL_ACCENT, true},
+#endif
+#if POCKET_OS_APP_ORIENTATION
+    {"ORIENTATION", "Portrait and landscape state", pocket_os_app_icon("ORIENTATION"),
+     nullptr, orientation_update, nullptr, nullptr, ORIENTATION_Q, 1,
+     nullptr, 0, ORIENTATION_ACCENT, true},
 #endif
 #if POCKET_OS_APP_POWER
     {"POWER", "Battery status", pocket_os_app_icon("POWER"), nullptr, power_update, nullptr,

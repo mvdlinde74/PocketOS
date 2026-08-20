@@ -402,7 +402,7 @@ bool platform_init(void*,PocketOSPlatformState*state){
     std::puts("PocketOS Linux SDL controls:");
     std::puts("  mouse / touch     = touchscreen");
     std::puts("  LEFT / RIGHT      = hardware buttons");
-    std::puts("  I J K L           = tilt simulated IMU");
+    std::puts("  I J K L           = simulated IMU motion");
     std::puts("  ESC / Q           = quit");
     std::puts("  REPL window       = type commands, Enter executes");
     std::puts("");
@@ -425,6 +425,11 @@ void update_imu(PocketOSPlatformState&st){
     st.accel_y=(s.key_k?step:0.0f)-(s.key_i?step:0.0f);
     const float horizontal=st.accel_x*st.accel_x+st.accel_y*st.accel_y;
     st.accel_z=std::sqrt(std::max(0.05f,1.0f-horizontal));
+    const float gyro_step=90.0f;
+    st.gyro_x=(s.key_k?gyro_step:0.0f)-(s.key_i?gyro_step:0.0f);
+    st.gyro_y=(s.key_l?gyro_step:0.0f)-(s.key_j?gyro_step:0.0f);
+    st.gyro_z=((s.key_i&&s.key_l)?gyro_step:0.0f)-
+              ((s.key_k&&s.key_j)?gyro_step:0.0f);
 }
 
 void update_microphone(PocketOSPlatformState&st){

@@ -4,6 +4,7 @@
 #include "pocket_os_gui_render_icon.cpp"
 #include "pocket_os_resources.cpp"
 #include "pocket_os_driver_video.cpp"
+#include "pocket_os_motion.cpp"
 #include "pocket_os_core_beep.cpp"
 #include "pocket_os_core_alert.cpp"
 #include "pocket_os_services.cpp"

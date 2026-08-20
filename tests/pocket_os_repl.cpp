@@ -26,6 +26,8 @@ TEST(REPL_StartsReadyAndGeneratesCompiledHelp) {
     EXPECT_TRUE(repl_has(*os, "reset - Resets PocketOS."));
     EXPECT_TRUE(repl_has(*os, "version - Shows PocketOS version (0.1 alpha)"));
     EXPECT_TRUE(repl_has(*os, "video orientation"));
+    EXPECT_TRUE(repl_has(*os, "motion get"));
+    EXPECT_TRUE(repl_has(*os, "orientation lock"));
     EXPECT_TRUE(repl_has(*os, "gfx line"));
     EXPECT_TRUE(repl_has(*os, "Applications commands:"));
 }
@@ -90,6 +92,15 @@ TEST(REPL_RoutesVideoAndApplicationControls) {
     pocketos::ServiceContext theme_service(os.get(), "THEME");
     pocketos::service_theme_update(theme_service);
     EXPECT_TRUE(os->state_->theme_dark);
+
+    EXPECT_TRUE(pocket_os_repl_execute(*os, "orientation lock on"));
+    EXPECT_TRUE(os->state_->service_registry.get_bool("/ORIENT/locked"));
+    EXPECT_TRUE(pocket_os_repl_execute(*os, "orientation get"));
+    EXPECT_TRUE(repl_has(*os, "locked"));
+    EXPECT_TRUE(pocket_os_repl_execute(*os, "motion get"));
+    EXPECT_TRUE(repl_has(*os, "gyro"));
+    EXPECT_TRUE(pocket_os_repl_execute(*os, "orientation lock off"));
+    EXPECT_FALSE(os->state_->service_registry.get_bool("/ORIENT/locked"));
 
     EXPECT_TRUE(pocket_os_repl_execute(*os, "app quick LEVEL ZERO"));
     EXPECT_EQ(os->state_->service_registry.get_int("/AUDIO/command"), 1);

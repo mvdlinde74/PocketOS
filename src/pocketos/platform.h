@@ -9,7 +9,8 @@
 // The platform layer owns hardware and memory backing for the framebuffer.
 // It does *not* own drawing primitives. Video is deliberately just a blitter:
 // PocketOS Core renders RGB565 pixels; the platform moves those pixels to the
-// physical display as efficiently as the target allows.
+// physical display as efficiently as the target allows. IMU values use g for
+// acceleration and degrees/second for angular velocity on every platform.
 // ============================================================================
 
 struct PocketOSPlatformState {
@@ -33,6 +34,9 @@ struct PocketOSPlatformState {
     float accel_x = 0.0f;
     float accel_y = 0.0f;
     float accel_z = 1.0f;
+    float gyro_x = 0.0f;
+    float gyro_y = 0.0f;
+    float gyro_z = 0.0f;
 
     int rtc_hour = 0;
     int rtc_minute = 0;
