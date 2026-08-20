@@ -127,6 +127,15 @@ struct Animation {
 enum class LogLevel:uint8_t{Trace,Debug,Info,Warn,Error};
 struct LogRecord{uint32_t seq=0,ms=0;LogLevel level=LogLevel::Info;char source[9]={};char message[64]={};};
 
+enum class ReplDrawType:uint8_t{Pixel,Line,Rect,FillRect,Circle,FillCircle,Text};
+struct ReplDrawOp {
+    ReplDrawType type=ReplDrawType::Pixel;
+    int16_t a=0,b=0,c=0,d=0;
+    uint16_t color=0;
+    PocketOSTextSize text_size=PocketOSTextSize::Normal;
+    char text[48]={};
+};
+
 } // namespace pocketos
 
 struct PocketOS::State {
@@ -136,6 +145,7 @@ struct PocketOS::State {
     pocketos::FixedRegistry<240> service_registry;
     pocketos::FixedRegistry<80> app_registry;
     pocketos::Graphics graphics;
+    pocketos::Graphics repl_graphics;
 
     PocketOSApp*apps=nullptr;size_t app_count=0;int current_app=0;
     pocketos::DriverDescriptor drivers[12]={};size_t driver_count=0;
@@ -151,12 +161,21 @@ struct PocketOS::State {
     bool video_frame_seen=false;uint32_t video_last_present_us=0;float video_frame_ms=0;
     bool previous_touch=false;int start_x=0,start_y=0,last_x=0,last_y=0;uint32_t gesture_started_ms=0;uint32_t old_left_count=0,old_right_count=0;
     bool quick_actions_open=false;
-    int target_fps=50;bool animations=true;int audio_volume=70;bool audio_muted=false;int display_brightness=80;int ui_beep_hz=760;
+    int target_fps=50;bool animations=true;int audio_volume=70;bool audio_muted=false;int display_brightness=80;int display_orientation=0;int ui_beep_hz=760;
     bool theme_dark=false;
     pocketos::Theme light={{pocketos::rgb565(255,255,255),pocketos::rgb565(230,230,230),pocketos::rgb565(110,110,110),pocketos::rgb565(15,15,15),pocketos::rgb565(20,96,164),pocketos::rgb565(43,148,235)}};
     pocketos::Theme dark={{pocketos::rgb565(0,22,40),pocketos::rgb565(34,34,34),pocketos::rgb565(105,105,105),pocketos::rgb565(245,245,245),pocketos::rgb565(22,93,158),pocketos::rgb565(43,148,235)}};
     pocketos::LogRecord logs[24]={};uint32_t log_write_seq=0,log_serial_seq=0;int log_min_level=1;bool log_serial=true;
     char alert_source[12]={},alert_title[32]={},alert_message[64]={};uint32_t alert_start=0,alert_duration=0;uint16_t alert_accent=0;bool alert_active=false;
+
+    static constexpr size_t REPL_OUTPUT_LINES=64;
+    static constexpr size_t REPL_LINE_BYTES=96;
+    char repl_output[REPL_OUTPUT_LINES][REPL_LINE_BYTES]={};
+    size_t repl_output_head=0,repl_output_count=0;
+    char repl_input[REPL_LINE_BYTES]={};size_t repl_input_length=0;
+    bool repl_dirty=true,repl_canvas_enabled=false,repl_canvas_clear=false;
+    uint16_t repl_canvas_color=0;
+    pocketos::ReplDrawOp repl_draw_ops[20]={};size_t repl_draw_count=0;
 };
 
 static_assert(sizeof(PocketOS::State)<=PocketOS::STATE_STORAGE_BYTES,"PocketOS state storage too small");

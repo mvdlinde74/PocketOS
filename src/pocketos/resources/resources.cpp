@@ -83,6 +83,7 @@ const PocketOSImage& pocket_os_app_icon(const char* id) {
     if (id_is(id, "APPMGR")) return pocket_os_icon(PocketOSIcon::AppManager);
     if (id_is(id, "THEME")) return pocket_os_icon(PocketOSIcon::Theme);
     if (id_is(id, "ANIMATION")) return pocket_os_icon(PocketOSIcon::Animation);
+    if (id_is(id, "REPL")) return pocket_os_icon(PocketOSIcon::Serial);
     if (id_is(id, "HELLO")) return pocket_os_icon(PocketOSIcon::Hello);
     return pocket_os_icon(PocketOSIcon::Launcher);
 }

@@ -54,6 +54,14 @@ struct PocketOSPlatformState {
     uint32_t video_blit_us = 0;
     uint32_t video_bytes_last = 0;
     uint16_t video_regions_last = 0;
+
+    // Transient REPL input produced by the platform during update(). Core
+    // consumes and clears these fields once per loop. Text is UTF-8 transport;
+    // the current system font renders its supported byte range.
+    char repl_text[96] = {};
+    uint8_t repl_text_length = 0;
+    uint8_t repl_backspace_count = 0;
+    uint8_t repl_submit_count = 0;
 };
 
 struct PocketOSPlatform {
@@ -75,6 +83,19 @@ struct PocketOSPlatform {
                               const uint16_t* pixels,
                               int stride_pixels) = nullptr;
     void (*video_brightness)(void* user, int percent) = nullptr;
+    void (*video_orientation)(void* user, int degrees) = nullptr;
+
+    // Optional auxiliary display used by hosted targets for the kernel REPL.
+    // Core renders this framebuffer with the same graphics/font engine as the
+    // device display. A platform only allocates and presents the RGB565 pixels.
+    uint16_t repl_width = 0;
+    uint16_t repl_height = 0;
+    uint16_t* (*repl_framebuffer)(void* user,
+                                  size_t* pixel_capacity) = nullptr;
+    void (*repl_blit_rgb565)(void* user,
+                             const uint16_t* pixels,
+                             int width, int height) = nullptr;
+    void (*repl_write)(void* user, const char* text) = nullptr;
 
     void (*audio_tone)(void* user, int hz, int duration_ms) = nullptr;
     void (*audio_volume)(void* user, int percent) = nullptr;
@@ -102,6 +123,10 @@ struct PocketOSGTestHooks {
     void (*on_tone)(void*, int hz, int duration_ms) = nullptr;
     void (*on_volume)(void*, int percent) = nullptr;
     void (*on_brightness)(void*, int percent) = nullptr;
+    void (*on_orientation)(void*, int degrees) = nullptr;
+    void (*on_repl_blit)(void*, const uint16_t* pixels,
+                         int width, int height) = nullptr;
+    void (*on_repl_write)(void*, const char*) = nullptr;
     void (*on_network_scan)(void*) = nullptr;
     void (*on_restart)(void*) = nullptr;
 };

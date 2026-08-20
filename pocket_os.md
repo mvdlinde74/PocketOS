@@ -1,4 +1,4 @@
-# PocketOS 2.2 - target-oriented modular C++ micro-OS
+# PocketOS 0.1 alpha - target-oriented modular C++ micro-OS
 
 PocketOS is a deliberately small, freestanding-oriented C++ operating-system showcase for embedded devices. The project is designed so that the **same Core, drivers, services, graphics engine, GUI and applications can be compiled against completely different targets** without leaking target SDKs into the OS.
 
@@ -69,6 +69,7 @@ PocketOS/
     │   ├── app.h
     │   ├── gui.h                    object-oriented PocketGUI API
     │   ├── platform.h
+    │   ├── repl.h                   public kernel REPL/introspection API
     │   ├── resource.h               typography/icon/image descriptors
     │   ├── settings.h               target-settings bridge/defaults
     │   ├── internal.h
@@ -82,6 +83,7 @@ PocketOS/
     │   │   ├── gui.cpp
     │   │   ├── gui_objects.cpp
     │   │   ├── shell.cpp
+    │   │   ├── repl.cpp             parser, commands and dual-display renderer
     │   │   ├── bridge.cpp
     │   │   ├── logging.cpp
     │   │   ├── context.cpp
@@ -298,10 +300,9 @@ sh build.sh sdl32 --no-run
 The SDL platform supports RGB565 video blits, mouse/finger touch, Left/Right
 hardware buttons, SDL audio output and microphone capture when available, host
 RTC, host free-space storage, serial-to-stdout, simulated IMU via I/J/K/L and a
-deterministic asynchronous network scan. When a desktop terminal emulator is
-available, the launcher runs PocketOS inside a `PocketOS Console` terminal so
-the serial/log stream remains visible beside the SDL window. Esc/Q exits the
-hosted process.
+deterministic asynchronous network scan. It creates a second 720x560 SDL window
+for the Core-owned kernel REPL; serial/log output remains in the invoking shell.
+Esc/Q in the device window exits the hosted process.
 
 `platform_sdl.cpp` deliberately loads SDL2 dynamically, so no SDL development
 headers are necessary. A normal Ubuntu runtime package (`libsdl2-2.0-0`) is
@@ -563,6 +564,54 @@ model while remaining suitable for the embedded image.
 
 ---
 
+# Kernel REPL
+
+The REPL is a Core subsystem, not an SDL terminal and not an application-local
+parser. Its public contract is `src/pocketos/repl.h`; parsing, history, command
+dispatch and rendering live in `src/pocketos/core/repl.cpp`.
+
+```text
+platform keyboard / serial input
+              |
+              v
+    bounded Core parser -------> compiled command catalogue
+              |                         |
+              +--> registries           +--> generated help
+              +--> app actions/settings
+              +--> graphics overlay
+              |
+              +--> 64-line history --> SDL auxiliary framebuffer
+                                   +--> REPL application
+```
+
+The optional platform REPL ABI consists of transient text/backspace/submit
+events and an auxiliary RGB565 framebuffer/blit pair. Platforms never render
+fonts or parse commands. Linux SDL implements the auxiliary display; Waveshare
+feeds serial-monitor input into the same parser and writes command output back
+to serial. Targets that omit those callbacks still compile normally.
+
+The REPL starts with `OK.`. `?` generates help only for commands compiled into
+the current target. `help <prefix>` filters that catalogue. Public commands
+cover Core lifecycle, app launch/actions/settings, driver/service registry
+introspection, video, graphics, GUI labels, audio, theme, network, storage,
+power, date/time, orientation and logs.
+
+The parser is allocation-free and accepts quoted text and line comments:
+
+```text
+# comments are ignored
+gfx clear #000000
+gfx line 10 20 300 200 #ffff
+gui label "Hello World!" # hexadecimal colors remain values
+```
+
+Graphics and GUI commands are retained in a bounded draw-operation list and
+replayed over the current application frame until `gfx reset`. This makes
+interactive drawing deterministic and leaves room for a future script loader
+without introducing a second rendering architecture.
+
+---
+
 # `ppm_800x480` screenshot target
 
 The dependency-free screenshot target uses **PPM/P6**, not PNG.
@@ -706,7 +755,8 @@ complete default catalogue in this order:
 10. `APPMGR` - installed-application catalogue
 11. `THEME` - light/dark theme selector and palette
 12. `ANIMATION` - direct, smoothstep and disabled crown-image transitions
-13. `HELLO` - Press Me demo and five-second notification
+13. `REPL` - shared kernel command history and input view
+14. `HELLO` - Press Me demo and five-second notification
 
 `LAUNCHER` is entry zero and starts after the boot animation. Horizontal swipes
 and hardware Left/Right buttons move through the catalogue with wraparound. A
@@ -746,6 +796,8 @@ Important test areas include:
 - touch gesture recognition and shell precedence
 - launcher selection, Core restart and notification lifetime
 - ANIMATION app linear, smoothstep and immediate rendering positions
+- REPL startup/help generation, parser comments/quotes/colors and graphics replay
+- REPL platform input, auxiliary framebuffer, video controls and app metadata
 - every platform settings combination and negative dependency validation
 - scheduler/presentation loop
 
@@ -826,16 +878,16 @@ sh build.sh sdl32
 
 This builds the same three target libraries (`pocket_os.o`,
 `pocket_os_platform.o`, `pocket_os_apps.o`), links a native desktop executable
-and launches PocketOS in an exact **368x448 RGB565** SDL window. On graphical
-Linux desktops, it also opens a `PocketOS Console` live-log window that follows
-`build/PocketOS.log` in a normal terminal on the left while SDL is positioned
-on the right. The invoking shell mirrors the same log, so a missing desktop
-viewer does not delay the simulator or hide its output.
+and launches PocketOS in an exact **368x448 RGB565** SDL device window plus a
+720x560 `PocketOS REPL` window. Both belong to the same process and start
+together. The invoking shell retains serial/log output; no external terminal,
+log follower or D-Bus terminal service is involved.
 
 The platform implementation is `src/platform/linux_sdl/platform_sdl.cpp`.
 PocketOS Core remains unaware of SDL. Core graphics rasterizes into the RGB565
 framebuffer, the VIDEO driver requests a blit, and SDL only moves that rectangle
-to a streaming RGB565 texture.
+to a streaming RGB565 texture. Core independently renders the REPL history and
+input line into the auxiliary texture exposed by the platform ABI.
 
 Desktop mappings:
 
@@ -845,6 +897,7 @@ Desktop mappings:
 - host clock -> RTC
 - host free disk -> storage
 - stdout -> serial logging
+- REPL-window text/Backspace/Enter -> Core command input
 - top-edge swipe down/up -> open/close the current app's quick actions
 - SDL audio queue/capture -> audio
 - simulated asynchronous scan -> network

@@ -22,6 +22,9 @@ struct PocketOSValue {
 };
 
 enum class PocketOSSettingType : uint8_t { Bool, Int, Float };
+// Settings are deliberately plain typed metadata over stable app-owned
+// storage. PocketGUI can render them and the Core REPL can enumerate/get/set
+// them without either subsystem knowing an application's implementation.
 struct PocketOSSetting {
     const char* key = nullptr;
     const char* label = nullptr;
@@ -69,6 +72,9 @@ using PocketOSQuickActionValueFn = float (*)(PocketOSAppContext&);
 using PocketOSQuickActionSetFn = void (*)(PocketOSAppContext&, float);
 enum class PocketOSQuickActionKind : uint8_t { Button, Toggle, Slider };
 
+// Quick actions form the same shared control surface: the shell renders them,
+// while `app quick` discovers and invokes the compiled descriptors through the
+// public app catalogue.
 struct PocketOSQuickAction {
     char id[9] = {};
     const char* description = nullptr;
@@ -159,6 +165,14 @@ public:
     bool launch_app(const char* app_id);
     void restart();
     void invalidate();
+
+    // Shared kernel REPL state. The hosted auxiliary window and REPL app use
+    // this same bounded history; applications do not parse commands locally.
+    bool repl_execute(const char* line);
+    size_t repl_output_count() const;
+    const char* repl_output_line(size_t index) const;
+    const char* repl_input() const;
+    void repl_clear();
 
 private:
     PocketOS* os_ = nullptr;

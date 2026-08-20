@@ -45,6 +45,15 @@ void animate(PocketOS& os, float* property, float target,
 void update_boot(PocketOS& os);
 void render_boot(PocketOS& os);
 
+// Initialize, consume platform input for, and render the kernel REPL. The
+// optional auxiliary framebuffer is independent from the main display. REPL
+// commands call public Core/app/service surfaces; persistent drawing is replayed
+// as a shell overlay before quick actions and notifications.
+void init_repl(PocketOS& os);
+void update_repl(PocketOS& os);
+void render_repl_console(PocketOS& os);
+void render_repl_overlay(PocketOS& os);
+
 // Publish read-only Core/app metadata into the service-facing registry bridge.
 void publish_core_bridge(PocketOS& os);
 

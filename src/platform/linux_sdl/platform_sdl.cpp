@@ -52,6 +52,15 @@ struct SDL_KeyboardEvent {
     Uint8 state,repeat,padding2,padding3;
     SDL_Keysym keysym;
 };
+struct SDL_TextInputEvent {
+    Uint32 type,timestamp,windowID;
+    char text[32];
+};
+struct SDL_WindowEvent {
+    Uint32 type,timestamp,windowID;
+    Uint8 event,padding1,padding2,padding3;
+    Sint32 data1,data2;
+};
 struct SDL_MouseMotionEvent {
     Uint32 type,timestamp,windowID,which,state;
     Sint32 x,y,xrel,yrel;
@@ -70,6 +79,8 @@ struct SDL_TouchFingerEvent {
 union SDL_Event {
     Uint32 type;
     SDL_KeyboardEvent key;
+    SDL_TextInputEvent text;
+    SDL_WindowEvent window;
     SDL_MouseMotionEvent motion;
     SDL_MouseButtonEvent button;
     SDL_TouchFingerEvent tfinger;
@@ -103,8 +114,10 @@ constexpr SDL_AudioFormat AUDIO_S16SYS = 0x8010u;
 constexpr int SDL_AUDIO_ALLOW_FREQUENCY_CHANGE = 0x00000001;
 
 constexpr Uint32 SDL_QUIT            = 0x100;
+constexpr Uint32 SDL_WINDOWEVENT     = 0x200;
 constexpr Uint32 SDL_KEYDOWN         = 0x300;
 constexpr Uint32 SDL_KEYUP           = 0x301;
+constexpr Uint32 SDL_TEXTINPUT       = 0x303;
 constexpr Uint32 SDL_MOUSEMOTION     = 0x400;
 constexpr Uint32 SDL_MOUSEBUTTONDOWN = 0x401;
 constexpr Uint32 SDL_MOUSEBUTTONUP   = 0x402;
@@ -112,8 +125,11 @@ constexpr Uint32 SDL_FINGERDOWN      = 0x700;
 constexpr Uint32 SDL_FINGERUP        = 0x701;
 constexpr Uint32 SDL_FINGERMOTION    = 0x702;
 constexpr Uint8  SDL_BUTTON_LEFT     = 1;
+constexpr Uint8  SDL_WINDOWEVENT_CLOSE = 14;
 
 constexpr Sint32 SDLK_ESCAPE = 27;
+constexpr Sint32 SDLK_BACKSPACE = 8;
+constexpr Sint32 SDLK_RETURN = 13;
 constexpr Sint32 SDLK_q = 'q';
 constexpr Sint32 SDLK_LEFT  = 1073741904;
 constexpr Sint32 SDLK_RIGHT = 1073741903;
@@ -131,6 +147,8 @@ struct SDLApi {
     void (*Delay)(Uint32) = nullptr;
 
     SDL_Window* (*CreateWindow)(const char*,int,int,int,int,Uint32) = nullptr;
+    Uint32 (*GetWindowID)(SDL_Window*) = nullptr;
+    void (*SetWindowSize)(SDL_Window*,int,int) = nullptr;
     int (*GetCurrentDisplayMode)(int,SDL_DisplayMode*) = nullptr;
     void (*DestroyWindow)(SDL_Window*) = nullptr;
     SDL_Renderer* (*CreateRenderer)(SDL_Window*,int,Uint32) = nullptr;
@@ -141,8 +159,11 @@ struct SDLApi {
     int (*SetTextureColorMod)(SDL_Texture*,Uint8,Uint8,Uint8) = nullptr;
     int (*RenderClear)(SDL_Renderer*) = nullptr;
     int (*RenderCopy)(SDL_Renderer*,SDL_Texture*,const SDL_Rect*,const SDL_Rect*) = nullptr;
+    int (*RenderCopyEx)(SDL_Renderer*,SDL_Texture*,const SDL_Rect*,const SDL_Rect*,double,const void*,int) = nullptr;
     void (*RenderPresent)(SDL_Renderer*) = nullptr;
     int (*PollEvent)(SDL_Event*) = nullptr;
+    void (*StartTextInput)() = nullptr;
+    void (*StopTextInput)() = nullptr;
 
     SDL_AudioDeviceID (*OpenAudioDevice)(const char*,int,const SDL_AudioSpec*,SDL_AudioSpec*,int) = nullptr;
     void (*CloseAudioDevice)(SDL_AudioDeviceID) = nullptr;
@@ -163,6 +184,8 @@ struct SDLApi {
         LOAD_SDL(GetError,"SDL_GetError");
         LOAD_SDL(Delay,"SDL_Delay");
         LOAD_SDL(CreateWindow,"SDL_CreateWindow");
+        LOAD_SDL(GetWindowID,"SDL_GetWindowID");
+        LOAD_SDL(SetWindowSize,"SDL_SetWindowSize");
         LOAD_SDL(GetCurrentDisplayMode,"SDL_GetCurrentDisplayMode");
         LOAD_SDL(DestroyWindow,"SDL_DestroyWindow");
         LOAD_SDL(CreateRenderer,"SDL_CreateRenderer");
@@ -173,8 +196,11 @@ struct SDLApi {
         LOAD_SDL(SetTextureColorMod,"SDL_SetTextureColorMod");
         LOAD_SDL(RenderClear,"SDL_RenderClear");
         LOAD_SDL(RenderCopy,"SDL_RenderCopy");
+        LOAD_SDL(RenderCopyEx,"SDL_RenderCopyEx");
         LOAD_SDL(RenderPresent,"SDL_RenderPresent");
         LOAD_SDL(PollEvent,"SDL_PollEvent");
+        LOAD_SDL(StartTextInput,"SDL_StartTextInput");
+        LOAD_SDL(StopTextInput,"SDL_StopTextInput");
         LOAD_SDL(OpenAudioDevice,"SDL_OpenAudioDevice");
         LOAD_SDL(CloseAudioDevice,"SDL_CloseAudioDevice");
         LOAD_SDL(PauseAudioDevice,"SDL_PauseAudioDevice");
@@ -190,20 +216,29 @@ struct SDLApi {
 };
 
 struct LinuxSDLState {
+    static constexpr int REPL_WIDTH=720;
+    static constexpr int REPL_HEIGHT=560;
     SDLApi sdl;
     SDL_Window* window=nullptr;
     SDL_Renderer* renderer=nullptr;
     SDL_Texture* texture=nullptr;
+    SDL_Window* repl_window=nullptr;
+    SDL_Renderer* repl_renderer=nullptr;
+    SDL_Texture* repl_texture=nullptr;
+    Uint32 window_id=0;
+    Uint32 repl_window_id=0;
     SDL_AudioDeviceID audio_out=0;
     SDL_AudioDeviceID audio_in=0;
     int audio_rate=48000;
     int volume=70;
     int brightness=80;
+    int orientation=0;
     bool quit=false;
     bool key_i=false,key_j=false,key_k=false,key_l=false;
     uint32_t scan_finish_ms=0;
     PocketOSPlatformState* state=nullptr;
     std::vector<uint16_t> framebuffer;
+    std::vector<uint16_t> repl_framebuffer;
 
     using Clock=std::chrono::steady_clock;
     Clock::time_point start=Clock::now();
@@ -226,15 +261,26 @@ void platform_shutdown(void*){
     if(s.audio_in&&s.sdl.CloseAudioDevice)s.sdl.CloseAudioDevice(s.audio_in);
     if(s.audio_out&&s.sdl.CloseAudioDevice)s.sdl.CloseAudioDevice(s.audio_out);
     if(s.texture&&s.sdl.DestroyTexture)s.sdl.DestroyTexture(s.texture);
+    if(s.repl_texture&&s.sdl.DestroyTexture)s.sdl.DestroyTexture(s.repl_texture);
     if(s.renderer&&s.sdl.DestroyRenderer)s.sdl.DestroyRenderer(s.renderer);
+    if(s.repl_renderer&&s.sdl.DestroyRenderer)s.sdl.DestroyRenderer(s.repl_renderer);
     if(s.window&&s.sdl.DestroyWindow)s.sdl.DestroyWindow(s.window);
+    if(s.repl_window&&s.sdl.DestroyWindow)s.sdl.DestroyWindow(s.repl_window);
+    if(s.sdl.StopTextInput)s.sdl.StopTextInput();
     if(s.sdl.Quit)s.sdl.Quit();
     s.audio_in=0;s.audio_out=0;s.texture=nullptr;s.renderer=nullptr;s.window=nullptr;
+    s.repl_texture=nullptr;s.repl_renderer=nullptr;s.repl_window=nullptr;
 }
 
 void set_touch(PocketOSPlatformState&st,int x,int y,bool down){
-    st.touch_x=(uint16_t)std::clamp(x,0,367);
-    st.touch_y=(uint16_t)std::clamp(y,0,447);
+    auto&s=PLATFORM;
+    int source_x=x;
+    int source_y=y;
+    if(s.orientation==90){source_x=y;source_y=447-x;}
+    else if(s.orientation==180){source_x=367-x;source_y=447-y;}
+    else if(s.orientation==270){source_x=367-y;source_y=x;}
+    st.touch_x=(uint16_t)std::clamp(source_x,0,367);
+    st.touch_y=(uint16_t)std::clamp(source_y,0,447);
     st.touching=down;
 }
 
@@ -247,6 +293,9 @@ bool platform_init(void*,PocketOSPlatformState*state){
     std::signal(SIGTERM,request_stop);
     s.start=LinuxSDLState::Clock::now();
     s.framebuffer.assign(368u*448u,0);
+    s.repl_framebuffer.assign(
+        static_cast<size_t>(LinuxSDLState::REPL_WIDTH) *
+        LinuxSDLState::REPL_HEIGHT, 0);
 
     if(!s.sdl.load()){
         std::fprintf(stderr,"PocketOS SDL: SDL2 runtime not found. Install: sudo apt install libsdl2-2.0-0\n");
@@ -260,11 +309,14 @@ bool platform_init(void*,PocketOSPlatformState*state){
 
     int window_x=SDL_WINDOWPOS_CENTERED;
     int window_y=SDL_WINDOWPOS_CENTERED;
-    const char* split_layout=std::getenv("POCKETOS_SPLIT_WINDOWS");
+    int repl_x=SDL_WINDOWPOS_CENTERED;
+    int repl_y=SDL_WINDOWPOS_CENTERED;
     SDL_DisplayMode display{};
-    if(split_layout&&split_layout[0]=='1'&&
-       s.sdl.GetCurrentDisplayMode(0,&display)==0&&display.w>=800){
-        window_x=std::max(24,display.w-368-48);
+    if(s.sdl.GetCurrentDisplayMode(0,&display)==0&&display.w>=1160){
+        const int total_width=LinuxSDLState::REPL_WIDTH+32+368;
+        repl_x=std::max(24,(display.w-total_width)/2);
+        repl_y=std::max(24,(display.h-LinuxSDLState::REPL_HEIGHT)/2);
+        window_x=repl_x+LinuxSDLState::REPL_WIDTH+32;
         window_y=std::max(24,(display.h-448)/2);
     }
     s.window=s.sdl.CreateWindow("PocketOS - Linux SDL",window_x,window_y,368,448,SDL_WINDOW_SHOWN);
@@ -285,6 +337,30 @@ bool platform_init(void*,PocketOSPlatformState*state){
         std::fprintf(stderr,"PocketOS SDL: CreateTexture RGB565 failed: %s\n",s.sdl.GetError());
         return false;
     }
+
+    s.repl_window=s.sdl.CreateWindow("PocketOS REPL",repl_x,repl_y,
+        LinuxSDLState::REPL_WIDTH,LinuxSDLState::REPL_HEIGHT,SDL_WINDOW_SHOWN);
+    if(!s.repl_window){
+        std::fprintf(stderr,"PocketOS SDL: Create REPL window failed: %s\n",s.sdl.GetError());
+        return false;
+    }
+    s.repl_renderer=s.sdl.CreateRenderer(s.repl_window,-1,
+        SDL_RENDERER_ACCELERATED|SDL_RENDERER_PRESENTVSYNC);
+    if(!s.repl_renderer)s.repl_renderer=s.sdl.CreateRenderer(s.repl_window,-1,0);
+    if(!s.repl_renderer){
+        std::fprintf(stderr,"PocketOS SDL: Create REPL renderer failed: %s\n",s.sdl.GetError());
+        return false;
+    }
+    s.repl_texture=s.sdl.CreateTexture(s.repl_renderer,SDL_PIXELFORMAT_RGB565,
+        SDL_TEXTUREACCESS_STREAMING,LinuxSDLState::REPL_WIDTH,
+        LinuxSDLState::REPL_HEIGHT);
+    if(!s.repl_texture){
+        std::fprintf(stderr,"PocketOS SDL: Create REPL texture failed: %s\n",s.sdl.GetError());
+        return false;
+    }
+    s.window_id=s.sdl.GetWindowID(s.window);
+    s.repl_window_id=s.sdl.GetWindowID(s.repl_window);
+    s.sdl.StartTextInput();
 
     state->video_ready=true;
     state->touch_ready=true;
@@ -328,6 +404,7 @@ bool platform_init(void*,PocketOSPlatformState*state){
     std::puts("  LEFT / RIGHT      = hardware buttons");
     std::puts("  I J K L           = tilt simulated IMU");
     std::puts("  ESC / Q           = quit");
+    std::puts("  REPL window       = type commands, Enter executes");
     std::puts("");
     return true;
 }
@@ -366,28 +443,41 @@ void update_microphone(PocketOSPlatformState&st){
 
 void platform_update(void*,PocketOSPlatformState*state){
     auto&s=PLATFORM;
+    state->repl_text_length=0;
+    state->repl_text[0]=0;
+    state->repl_backspace_count=0;
+    state->repl_submit_count=0;
     SDL_Event e{};
     while(s.sdl.PollEvent(&e)){
         switch(e.type){
             case SDL_QUIT: s.quit=true; break;
+            case SDL_WINDOWEVENT:
+                if(e.window.event==SDL_WINDOWEVENT_CLOSE)s.quit=true;
+                break;
             case SDL_MOUSEBUTTONDOWN:
-                if(e.button.button==SDL_BUTTON_LEFT)set_touch(*state,e.button.x,e.button.y,true);
+                if(e.button.windowID==s.window_id&&e.button.button==SDL_BUTTON_LEFT)set_touch(*state,e.button.x,e.button.y,true);
                 break;
             case SDL_MOUSEBUTTONUP:
-                if(e.button.button==SDL_BUTTON_LEFT)set_touch(*state,e.button.x,e.button.y,false);
+                if(e.button.windowID==s.window_id&&e.button.button==SDL_BUTTON_LEFT)set_touch(*state,e.button.x,e.button.y,false);
                 break;
             case SDL_MOUSEMOTION:
-                if(state->touching)set_touch(*state,e.motion.x,e.motion.y,true);
+                if(e.motion.windowID==s.window_id&&state->touching)set_touch(*state,e.motion.x,e.motion.y,true);
                 break;
             case SDL_FINGERDOWN:
             case SDL_FINGERMOTION:
-                set_touch(*state,(int)(e.tfinger.x*368.0f),(int)(e.tfinger.y*448.0f),true);
+                set_touch(*state,(int)(e.tfinger.x*(s.orientation%180?448.0f:368.0f)),(int)(e.tfinger.y*(s.orientation%180?368.0f:448.0f)),true);
                 break;
             case SDL_FINGERUP:
-                set_touch(*state,(int)(e.tfinger.x*368.0f),(int)(e.tfinger.y*448.0f),false);
+                set_touch(*state,(int)(e.tfinger.x*(s.orientation%180?448.0f:368.0f)),(int)(e.tfinger.y*(s.orientation%180?368.0f:448.0f)),false);
                 break;
             case SDL_KEYDOWN:
                 if(e.key.repeat)break;
+                if(e.key.windowID==s.repl_window_id){
+                    if(e.key.keysym.sym==SDLK_BACKSPACE&&state->repl_backspace_count<255)++state->repl_backspace_count;
+                    else if(e.key.keysym.sym==SDLK_RETURN&&state->repl_submit_count<255)++state->repl_submit_count;
+                    else if(e.key.keysym.sym==SDLK_ESCAPE){state->repl_text_length=0;state->repl_text[0]=0;}
+                    break;
+                }
                 if(e.key.keysym.sym==SDLK_ESCAPE||e.key.keysym.sym==SDLK_q)s.quit=true;
                 else if(e.key.keysym.sym==SDLK_LEFT)++state->button_left_count;
                 else if(e.key.keysym.sym==SDLK_RIGHT)++state->button_right_count;
@@ -395,6 +485,14 @@ void platform_update(void*,PocketOSPlatformState*state){
                 else if(e.key.keysym.sym==SDLK_j)s.key_j=true;
                 else if(e.key.keysym.sym==SDLK_k)s.key_k=true;
                 else if(e.key.keysym.sym==SDLK_l)s.key_l=true;
+                break;
+            case SDL_TEXTINPUT:
+                if(e.text.windowID==s.repl_window_id){
+                    for(size_t i=0;e.text.text[i]&&state->repl_text_length+1<sizeof(state->repl_text);++i){
+                        state->repl_text[state->repl_text_length++]=e.text.text[i];
+                    }
+                    state->repl_text[state->repl_text_length]=0;
+                }
                 break;
             case SDL_KEYUP:
                 if(e.key.keysym.sym==SDLK_i)s.key_i=false;
@@ -426,6 +524,12 @@ uint16_t* video_framebuffer(void*,size_t*capacity){
     return s.framebuffer.data();
 }
 
+uint16_t* repl_framebuffer(void*,size_t*capacity){
+    auto&s=PLATFORM;
+    if(capacity)*capacity=s.repl_framebuffer.size();
+    return s.repl_framebuffer.data();
+}
+
 void video_blit_rgb565(void*,int x,int y,int w,int h,const uint16_t*pixels,int stride){
     auto&s=PLATFORM;
     if(!s.texture||!s.renderer||!pixels||w<=0||h<=0)return;
@@ -433,7 +537,14 @@ void video_blit_rgb565(void*,int x,int y,int w,int h,const uint16_t*pixels,int s
     const uint32_t t0=s.us();
     s.sdl.UpdateTexture(s.texture,&rect,pixels,stride*(int)sizeof(uint16_t));
     s.sdl.RenderClear(s.renderer);
-    s.sdl.RenderCopy(s.renderer,s.texture,nullptr,nullptr);
+    if(s.orientation==0){
+        s.sdl.RenderCopy(s.renderer,s.texture,nullptr,nullptr);
+    }else{
+        SDL_Rect destination=s.orientation%180==0
+            ? SDL_Rect{0,0,368,448} : SDL_Rect{40,-40,368,448};
+        s.sdl.RenderCopyEx(s.renderer,s.texture,nullptr,&destination,
+                           (double)s.orientation,nullptr,0);
+    }
     s.sdl.RenderPresent(s.renderer);
     if(s.state){
         s.state->video_blit_us=s.us()-t0;
@@ -449,6 +560,24 @@ void video_brightness(void*,int percent){
         const Uint8 v=(Uint8)(255*s.brightness/100);
         s.sdl.SetTextureColorMod(s.texture,v,v,v);
     }
+}
+
+void video_orientation(void*,int degrees){
+    auto&s=PLATFORM;
+    s.orientation=degrees;
+    if(s.window&&s.sdl.SetWindowSize){
+        s.sdl.SetWindowSize(s.window,degrees%180?448:368,degrees%180?368:448);
+    }
+}
+
+void repl_blit_rgb565(void*,const uint16_t*pixels,int width,int height){
+    auto&s=PLATFORM;
+    if(!s.repl_texture||!s.repl_renderer||!pixels||
+       width!=LinuxSDLState::REPL_WIDTH||height!=LinuxSDLState::REPL_HEIGHT)return;
+    s.sdl.UpdateTexture(s.repl_texture,nullptr,pixels,width*(int)sizeof(uint16_t));
+    s.sdl.RenderClear(s.repl_renderer);
+    s.sdl.RenderCopy(s.repl_renderer,s.repl_texture,nullptr,nullptr);
+    s.sdl.RenderPresent(s.repl_renderer);
 }
 
 void audio_volume(void*,int percent){ PLATFORM.volume=std::clamp(percent,0,100); }
@@ -515,6 +644,11 @@ PocketOSPlatform pocket_os_platform_default(){
     p.video_framebuffer=video_framebuffer;
     p.video_blit_rgb565=video_blit_rgb565;
     p.video_brightness=video_brightness;
+    p.video_orientation=video_orientation;
+    p.repl_width=LinuxSDLState::REPL_WIDTH;
+    p.repl_height=LinuxSDLState::REPL_HEIGHT;
+    p.repl_framebuffer=repl_framebuffer;
+    p.repl_blit_rgb565=repl_blit_rgb565;
     p.audio_tone=audio_tone;
     p.audio_volume=audio_volume;
     p.network_scan=network_scan;

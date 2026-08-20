@@ -5,6 +5,7 @@
 
 #include "pocketos/platform.h"
 #include "pocketos/app.h"
+#include "pocketos/repl.h"
 
 class PocketOS {
 public:
@@ -21,7 +22,7 @@ public:
     // Internal ABI used by the implementation translation units. Apps cannot
     // access this because they include app.h, not this header.
     struct State;
-    static constexpr size_t STATE_STORAGE_BYTES = 65536;
+    static constexpr size_t STATE_STORAGE_BYTES = 73728;
     alignas(max_align_t) uint8_t state_storage_[STATE_STORAGE_BYTES] = {};
     State* state_ = nullptr;
     PocketOSPlatform platform_;

@@ -421,6 +421,7 @@ void update_shell(PocketOS& os) {
 
 void render_shell_overlay(PocketOS& os) {
     auto* state = S(&os);
+    render_repl_overlay(os);
     const bool controls_visible = state->quick_actions_open ||
                                   state->quick_actions_progress > 0.01f;
     if (state->app_transition < 0.999f && !controls_visible) {

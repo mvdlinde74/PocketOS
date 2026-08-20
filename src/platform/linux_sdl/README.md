@@ -27,12 +27,15 @@ SDL2 at runtime. On Ubuntu the only runtime package normally required is:
 sudo apt install libsdl2-2.0-0
 ```
 
-`build.sh` starts the SDL executable immediately and writes its output to
-`build/PocketOS.log`. On Ubuntu it opens a normal `PocketOS Console` terminal
-on the left and positions the SDL window on the right. The build terminal
-mirrors the log as the fallback. The viewer does not own the SDL process:
-closing it cannot delay, start or stop the simulator, and its log follower
-exits when SDL exits.
+`build.sh` starts one process with two native SDL windows:
+
+- `PocketOS - Linux SDL`: the 368x448 device display;
+- `PocketOS REPL`: a 720x560 kernel command interface.
+
+The REPL window is not a terminal emulator or a log follower. Core renders its
+RGB565 framebuffer using the PocketOS font/graphics stack, while SDL only
+transports keyboard events and presents pixels. Serial/log output remains in
+the shell that launched `build.sh`, so it cannot obscure either SDL window.
 
 ## Controls
 
@@ -40,10 +43,11 @@ exits when SDL exits.
 - Left / Right or horizontal swipe: previous / next app
 - top-edge swipe down / swipe up: open / close current-app quick actions
 - I/J/K/L: simulated accelerometer tilt
+- REPL keyboard: text input, Backspace and Enter
 - Esc / Q: close the simulator
 
 The image boots through the staged status animation into `LAUNCHER` and includes
-all 13 default apps. `VIDEO` exposes
+all 14 default apps, including the on-device `REPL` history view. `VIDEO` exposes
 theme and brightness quick actions; `LEVEL` exposes angle zeroing; `AIR`
 exposes network scanning. `ANIMATION` demonstrates direct, smooth and disabled
 property transitions; `HELLO` remains the notification sample.
@@ -51,3 +55,29 @@ property transitions; `HELLO` remains the notification sample.
 The platform also maps the Linux system clock to RTC, free disk space to the
 storage driver, stdout to serial logging, SDL queued audio to the audio driver,
 and exposes a deterministic simulated Wi-Fi scan for the AIR demo app.
+
+## REPL
+
+The REPL starts with `OK.`. Enter `?` for generated help, or filter it with
+`help gfx`, `help video`, and similar prefixes. Example commands:
+
+```text
+version
+video brightness 65
+video orientation 90
+gfx clear #001018
+gfx line 20 20 300 200 #ffff
+gui label "Hello World!"
+app list
+app quick VIDEO BRIGHT 80
+app settings REPL
+```
+
+Quoted arguments and `#` comments are supported. Hex colors beginning with `#`
+remain values, so a future script can use lines such as:
+
+```text
+# PocketOS startup drawing
+gfx clear #000000
+gui label "Hello World!" # centered by default
+```

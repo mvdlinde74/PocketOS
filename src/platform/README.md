@@ -18,14 +18,14 @@ alias for `linux_sdl`.
 
 ### `linux_sdl`
 
-Ubuntu desktop target. Builds and launches PocketOS in a native
-**368×448 RGB565** SDL2 window. It supports mouse/finger touch, Left/Right
-buttons, audio output/capture, RTC, host storage, stdout serial, simulated IMU
-and simulated asynchronous network discovery. The launcher opens a dedicated
-desktop terminal for serial/log output when one is available. SDL2 is loaded
-dynamically, so SDL development headers are not required.
+Ubuntu desktop target. Builds and launches a 368x448 RGB565 device window and
+a 720x560 Core-rendered REPL window in one SDL2 process. It supports
+mouse/finger touch, Left/Right buttons, audio output/capture, RTC, host storage,
+stdout serial, simulated IMU and simulated asynchronous network discovery.
+SDL keyboard events feed the REPL directly; logs stay in the invoking shell.
+SDL2 is loaded dynamically, so SDL development headers are not required.
 
-The SDL, GTest and Waveshare profiles enable the same 13-app catalogue with
+The SDL, GTest and Waveshare profiles enable the same 14-app catalogue with
 `LAUNCHER` first. Left/Right buttons or horizontal swipes navigate apps; a
 top-edge downward swipe opens the round quick-action controls.
 

@@ -11,6 +11,8 @@ bool service_video_init(ServiceContext& c) {
     publish_video_state(c);
     c.push("brightness", PocketOSValue::integer(
         c.driver_int("VIDEO", "brightness", 80)));
+    c.push("orientation", PocketOSValue::integer(
+        c.driver_int("VIDEO", "orientation", 0)));
     return c.driver_bool("VIDEO", "ready");
 }
 
@@ -23,6 +25,13 @@ void service_video_update(ServiceContext& c) {
         5, 100);
     c.driver_push("VIDEO", "brightness", PocketOSValue::integer(brightness));
     c.push("brightness", PocketOSValue::integer(brightness));
+    const int requested_orientation = s->service_registry.get_int(
+        "/VIDEO/orientation", c.driver_int("VIDEO", "orientation", 0));
+    const int orientation = requested_orientation == 90 ||
+        requested_orientation == 180 || requested_orientation == 270
+        ? requested_orientation : 0;
+    c.driver_push("VIDEO", "orientation", PocketOSValue::integer(orientation));
+    c.push("orientation", PocketOSValue::integer(orientation));
 }
 
 } // namespace pocketos

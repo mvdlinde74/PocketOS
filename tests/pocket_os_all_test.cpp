@@ -11,6 +11,7 @@
 #include "pocket_os_gui_objects.cpp"
 #include "pocket_os_apps_smoke.cpp"
 #include "pocket_os_quick_actions.cpp"
+#include "pocket_os_repl.cpp"
 #include "pocket_os_shell_experience.cpp"
 #include "pocket_os_loop.cpp"
 int main(){return run_tests();}

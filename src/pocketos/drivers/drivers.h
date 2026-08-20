@@ -22,6 +22,9 @@
 //
 // VIDEO is special only at presentation time: Core owns rasterization, while
 // the VIDEO driver forwards damaged RGB565 regions through the platform blit.
+// The REPL exposes generic `driver list` and `driver status <id>` inspection;
+// controls remain service-owned so commands never write hardware registries
+// except through the corresponding service.
 // ============================================================================
 
 namespace pocketos {

@@ -53,3 +53,8 @@
 - [x] Add `linux_sdl` as default Ubuntu target at exact 368x448 RGB565.
 - [x] Linux SDL platform supports video blit, mouse/finger touch, hardware-button keys, audio output/capture, RTC, storage, serial, simulated IMU and simulated network scan.
 - [x] Keep SDL below the VIDEO driver: Core Graphics remains the only rasterizer.
+- [x] Add a Core-owned kernel REPL with generated compile-time help, public
+      command introspection, quoted arguments, comments and graphics commands.
+- [x] Add a second Core-rendered SDL REPL window and serial REPL transport for
+      the Waveshare target.
+- [x] Add the REPL application with shared history, quick actions and settings.
