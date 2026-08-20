@@ -1,32 +1,18 @@
-// Auto-generated bitmap font
-
+// Auto-generated PocketOS bitmap font resource
 #pragma once
 
-#include "bitmap_font.h"
+#include "pocketos/resource.h"
 
-static uint8_t font_freesans_2bpp_32px_sizes[96] = {
-	5, 6, 13, 18, 17, 28, 22, 6, 9, 10, 12, 17, 5, 10, 5, 9,
-	17, 11, 17, 17, 17, 17, 16, 17, 17, 17, 6, 6, 16, 17, 16, 16,
-	31, 23, 20, 21, 20, 18, 17, 22, 20, 5, 16, 21, 17, 23, 20, 23,
-	19, 23, 20, 20, 20, 19, 21, 30, 21, 21, 19, 8, 11, 9, 15, 20,
-	7, 17, 18, 16, 18, 17, 11, 17, 16, 5, 7, 17, 5, 26, 16, 18,
-	18, 18, 10, 17, 10, 17, 18, 25, 18, 18, 15, 10, 3, 10, 16, 18,
+inline constexpr uint8_t font_freesans_2bpp_32px_sizes[96] = {
+    5, 6, 13, 18, 17, 28, 22, 6, 9, 10, 12, 17, 5, 10, 5, 9,
+    17, 11, 17, 17, 17, 17, 16, 17, 17, 17, 6, 6, 16, 17, 16, 16,
+    31, 23, 20, 21, 20, 18, 17, 22, 20, 5, 16, 21, 17, 23, 20, 23,
+    19, 23, 20, 20, 20, 19, 21, 30, 21, 21, 19, 8, 11, 9, 15, 20,
+    7, 17, 18, 16, 18, 17, 11, 17, 16, 5, 7, 17, 5, 26, 16, 18,
+    18, 18, 10, 17, 10, 17, 18, 25, 18, 18, 15, 10, 3, 10, 16, 18,
 };
 
-static bitmap_font_t font_freesans_2bpp_32px = {
-	.char_start = 0x20,
-	.char_end = 0x7f,
-	.nof_chars_horz = 16,
-	.nof_chars_vert = 6,
-	.char_width = 31,
-	.char_height = 33,
-	.sizes = font_freesans_2bpp_32px_sizes,
-	.data = &(surface_t){
-		.type = _2_BPP, // 2 bpp
-		.width = 496,
-		.height = 198,
-		.data_size = 24552,
-		.pixel_data = (uint8_t[24552]){
+inline constexpr uint8_t font_freesans_2bpp_32px_pixels[24552] = {
 			0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000,
 			0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000,
 			0b00000000, 0b01010000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000,
@@ -1562,6 +1548,15 @@ static bitmap_font_t font_freesans_2bpp_32px = {
 			0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000,
 			0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000,
 			0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000,
-		}
-	}
 };
+
+inline constexpr PocketOSSurface font_freesans_2bpp_32px_surface {
+    PocketOSSurfaceFormat::Mask2Bpp, 496, 198,
+    sizeof(font_freesans_2bpp_32px_pixels), font_freesans_2bpp_32px_pixels
+};
+inline constexpr PocketOSFont font_freesans_2bpp_32px {
+    0x20, 0x7f, 16, 6, 31, 33,
+    font_freesans_2bpp_32px_sizes, &font_freesans_2bpp_32px_surface
+};
+static_assert(sizeof(font_freesans_2bpp_32px_pixels) == 496u * 198u / 4u,
+              "2BPP atlas size does not match its dimensions");

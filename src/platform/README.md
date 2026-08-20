@@ -34,8 +34,8 @@ coverage tools happen to be installed.
 
 Minimal deterministic host target. It has no hardware dependencies. VIDEO,
 its telemetry service, THEME and SERIAL are enabled so the Core can boot and
-render the VIDEO app and its controls, while the default app set is reduced to
-`VIDEO`. This target is expected to remain buildable everywhere a C++17
+render, while the default app set is reduced to `HELLO`. This target is expected
+to remain buildable everywhere a C++17
 compiler exists.
 
 ### `waveshare_esp32s3_1_8_superamoled`

@@ -3,6 +3,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "pocketos/resource.h"
 #include "pocketos/settings.h"
 
 class PocketOS;
@@ -30,14 +31,6 @@ struct PocketOSSetting {
     float maximum = 1.0f;
     float step = 1.0f;
     const char* units = "";
-};
-
-enum class PocketOSImageType : uint8_t { Mono1Bpp = 1, RGB565 = 2 };
-struct PocketOSImage {
-    PocketOSImageType type = PocketOSImageType::Mono1Bpp;
-    uint16_t width = 0;
-    uint16_t height = 0;
-    const void* pixels = nullptr;
 };
 
 enum class PocketOSEventType : uint8_t { Tap, SwipeLeft, SwipeRight, SwipeUp, SwipeDown };
@@ -125,6 +118,7 @@ public:
     uint16_t width() const;
     uint16_t height() const;
     int text_width(const char* value,int size) const;
+    int text_height(int size=1) const;
 
     // PocketGUI
     void gui_page(const char* title, const char* subtitle = nullptr);

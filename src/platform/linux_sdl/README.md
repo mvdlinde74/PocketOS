@@ -41,15 +41,12 @@ viewer is cleaned up when SDL exits.
 ## Controls
 
 - mouse / touchscreen: PocketOS touch
-- swipe down / swipe up: open / close VIDEO quick actions
 - Left / Right: hardware buttons
-- Right with the single VIDEO app: toggle quick actions
 - I/J/K/L: simulated accelerometer tilt
 - Esc / Q: close the simulator
 
-The VIDEO quick-action panel exposes the THEME light/dark toggle and VIDEO
-brightness slider. Brightness modulates the SDL RGB565 texture in the same path
-used by the hardware platform callback.
+The current image boots directly into the single HELLO resource demonstration.
+It has no app-specific controls.
 
 The platform also maps the Linux system clock to RTC, free disk space to the
 storage driver, stdout to serial logging, SDL queued audio to the audio driver,

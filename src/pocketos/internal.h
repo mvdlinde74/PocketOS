@@ -68,6 +68,7 @@ struct DamageRect { int x=0,y=0,w=0,h=0; bool valid=false; };
 
 class Graphics {
 public:
+    Graphics():font_(&pocket_os_system_font()){}
     void attach(uint16_t*buffer,size_t capacity,int width,int height);
     bool ready()const{return pixels_&&capacity_>=(size_t)width_*height_;}
     int width()const{return width_;} int height()const{return height_;}
@@ -88,12 +89,20 @@ public:
     void triangle(int x0,int y0,int x1,int y1,int x2,int y2,uint16_t c);
     void fill_triangle(int x0,int y0,int x1,int y1,int x2,int y2,uint16_t c);
     void text(int x,int y,int scale,uint16_t c,const char*text);
-    int text_width(const char*text,int scale)const{return str_len(text)*6*scale;}
+    void text(const PocketOSFont&font,int x,int y,int scale,uint16_t c,const char*text);
+    int text_width(const char*text,int scale)const;
+    int text_width(const PocketOSFont&font,const char*text,int scale)const;
+    int text_height(int scale=1)const;
+    int text_height(const PocketOSFont&font,int scale=1)const;
+    void set_font(const PocketOSFont&font){font_=&font;}
+    const PocketOSFont* font()const{return font_;}
     void image(const PocketOSImage&img,int x,int y,int scale,uint16_t mono_color);
 private:
     void damage(int x,int y,int w,int h);
-    void glyph(int x,int y,int scale,uint16_t c,char ch);
+    void glyph(const PocketOSFont&font,int x,int y,int scale,uint16_t c,uint8_t ch);
+    static uint8_t mask_sample(const PocketOSSurface&surface,int x,int y);
     uint16_t*pixels_=nullptr;size_t capacity_=0;int width_=0,height_=0;DamageRect damage_={};
+    const PocketOSFont*font_=nullptr;
 };
 
 enum ThemeSlot:uint8_t { ThemeBackgroundLow,ThemeBackgroundHigh,ThemeStandardLow,ThemeStandardHigh,ThemeAccentLow,ThemeAccentHigh,ThemeSlotCount };

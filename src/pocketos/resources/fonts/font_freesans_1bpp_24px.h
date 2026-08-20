@@ -1,10 +1,9 @@
-// Auto-generated bitmap font
-
+// Auto-generated PocketOS bitmap font resource
 #pragma once
 
-#include "bitmap_font.h"
+#include "pocketos/resource.h"
 
-static uint8_t font_freesans_1bpp_24px_sizes[96] = {
+inline constexpr uint8_t font_freesans_1bpp_24px_sizes[0x7f - 0x20 + 1] = {
 	5, 3, 7, 14, 13, 21, 15, 3, 6, 7, 8, 12, 3, 6, 3, 8,
 	12, 7, 13, 13, 13, 13, 12, 12, 13, 13, 4, 4, 12, 12, 12, 12,
 	23, 16, 14, 16, 14, 13, 12, 17, 15, 3, 11, 15, 12, 18, 15, 18,
@@ -13,20 +12,7 @@ static uint8_t font_freesans_1bpp_24px_sizes[96] = {
 	12, 12, 7, 11, 7, 11, 12, 17, 12, 12, 11, 6, 2, 7, 12, 13,
 };
 
-static bitmap_font_t font_freesans_1bpp_24px = {
-	.char_start = 0x20,
-	.char_end = 0x7f,
-	.nof_chars_horz = 16,
-	.nof_chars_vert = 6,
-	.char_width = 24,
-	.char_height = 25,
-	.sizes = font_freesans_1bpp_24px_sizes,
-	.data = &(surface_t){
-		.type = _1_BPP, // 1 bpp
-		.width = 384,
-		.height = 150,
-		.data_size = 7200,
-		.pixel_data = (uint8_t[7200]){
+inline constexpr uint8_t font_freesans_1bpp_24px_pixels[7200] = {
 			0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000,
 			0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000,
 			0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000,
@@ -477,6 +463,16 @@ static bitmap_font_t font_freesans_1bpp_24px = {
 			0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000,
 			0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000,
 			0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000,
-		}
-	}
 };
+
+inline constexpr PocketOSSurface font_freesans_1bpp_24px_surface {
+    PocketOSSurfaceFormat::Mask1Bpp, 384, 150,
+    sizeof(font_freesans_1bpp_24px_pixels), font_freesans_1bpp_24px_pixels
+};
+inline constexpr PocketOSFont font_freesans_1bpp_24px {
+    0x20, 0x7f, 16, 6, 24, 25,
+    font_freesans_1bpp_24px_sizes, &font_freesans_1bpp_24px_surface
+};
+static_assert(sizeof(font_freesans_1bpp_24px_pixels) * 8u ==
+              384u * 150u * 1u,
+              "font atlas size does not match its dimensions");

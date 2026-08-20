@@ -15,66 +15,105 @@ void Graphics::triangle(int x0,int y0,int x1,int y1,int x2,int y2,uint16_t c){li
 static int edge(int ax,int ay,int bx,int by,int cx,int cy){return (cx-ax)*(by-ay)-(cy-ay)*(bx-ax);}
 void Graphics::fill_triangle(int x0,int y0,int x1,int y1,int x2,int y2,uint16_t c){int minx=x0<x1?(x0<x2?x0:x2):(x1<x2?x1:x2),maxx=x0>x1?(x0>x2?x0:x2):(x1>x2?x1:x2);int miny=y0<y1?(y0<y2?y0:y2):(y1<y2?y1:y2),maxy=y0>y1?(y0>y2?y0:y2):(y1>y2?y1:y2);int area=edge(x0,y0,x1,y1,x2,y2);for(int y=miny;y<=maxy;++y)for(int x=minx;x<=maxx;++x){int w0=edge(x1,y1,x2,y2,x,y),w1=edge(x2,y2,x0,y0,x,y),w2=edge(x0,y0,x1,y1,x,y);if((area>=0&&w0>=0&&w1>=0&&w2>=0)||(area<0&&w0<=0&&w1<=0&&w2<=0))pixel(x,y,c);}}
 
-// Printable ASCII in the classic 5x7 column format. Keeping the font embedded
-// preserves the freestanding target while avoiding placeholder boxes in values.
-static const uint8_t ASCII_20_2F[16][5] = {
-    {0,0,0,0,0},{0,0,0x5F,0,0},{0,7,0,7,0},{0x14,0x7F,0x14,0x7F,0x14},
-    {0x24,0x2A,0x7F,0x2A,0x12},{0x23,0x13,8,0x64,0x62},{0x36,0x49,0x55,0x22,0x50},{0,5,3,0,0},
-    {0,0x1C,0x22,0x41,0},{0,0x41,0x22,0x1C,0},{0x14,8,0x3E,8,0x14},{8,8,0x3E,8,8},
-    {0,0x50,0x30,0,0},{8,8,8,8,8},{0,0x60,0x60,0,0},{0x20,0x10,8,4,2}
-};
-static const uint8_t DIGITS[10][5] = {
-    {0x3E,0x51,0x49,0x45,0x3E},{0,0x42,0x7F,0x40,0},{0x42,0x61,0x51,0x49,0x46},
-    {0x21,0x41,0x45,0x4B,0x31},{0x18,0x14,0x12,0x7F,0x10},{0x27,0x45,0x45,0x45,0x39},
-    {0x3C,0x4A,0x49,0x49,0x30},{1,0x71,9,5,3},{0x36,0x49,0x49,0x49,0x36},{6,0x49,0x49,0x29,0x1E}
-};
-static const uint8_t ASCII_3A_40[7][5] = {
-    {0,0x36,0x36,0,0},{0,0x56,0x36,0,0},{8,0x14,0x22,0x41,0},
-    {0x14,0x14,0x14,0x14,0x14},{0,0x41,0x22,0x14,8},{2,1,0x51,9,6},{0x32,0x49,0x79,0x41,0x3E}
-};
-static const uint8_t UPPERCASE[26][5] = {
-    {0x7E,0x11,0x11,0x11,0x7E},{0x7F,0x49,0x49,0x49,0x36},{0x3E,0x41,0x41,0x41,0x22},
-    {0x7F,0x41,0x41,0x22,0x1C},{0x7F,0x49,0x49,0x49,0x41},{0x7F,9,9,9,1},
-    {0x3E,0x41,0x49,0x49,0x7A},{0x7F,8,8,8,0x7F},{0,0x41,0x7F,0x41,0},
-    {0x20,0x40,0x41,0x3F,1},{0x7F,8,0x14,0x22,0x41},{0x7F,0x40,0x40,0x40,0x40},
-    {0x7F,2,0x0C,2,0x7F},{0x7F,4,8,0x10,0x7F},{0x3E,0x41,0x41,0x41,0x3E},
-    {0x7F,9,9,9,6},{0x3E,0x41,0x51,0x21,0x5E},{0x7F,9,0x19,0x29,0x46},
-    {0x46,0x49,0x49,0x49,0x31},{1,1,0x7F,1,1},{0x3F,0x40,0x40,0x40,0x3F},
-    {0x1F,0x20,0x40,0x20,0x1F},{0x3F,0x40,0x38,0x40,0x3F},{0x63,0x14,8,0x14,0x63},
-    {7,8,0x70,8,7},{0x61,0x51,0x49,0x45,0x43}
-};
-static const uint8_t ASCII_5B_60[6][5] = {
-    {0,0x7F,0x41,0x41,0},{2,4,8,0x10,0x20},{0,0x41,0x41,0x7F,0},
-    {4,2,1,2,4},{0x40,0x40,0x40,0x40,0x40},{0,1,2,4,0}
-};
-static const uint8_t LOWERCASE[26][5] = {
-    {0x20,0x54,0x54,0x54,0x78},{0x7F,0x48,0x44,0x44,0x38},{0x38,0x44,0x44,0x44,0x20},
-    {0x38,0x44,0x44,0x48,0x7F},{0x38,0x54,0x54,0x54,0x18},{8,0x7E,9,1,2},
-    {0x0C,0x52,0x52,0x52,0x3E},{0x7F,8,4,4,0x78},{0,0x44,0x7D,0x40,0},
-    {0x20,0x40,0x44,0x3D,0},{0x7F,0x10,0x28,0x44,0},{0,0x41,0x7F,0x40,0},
-    {0x7C,4,0x18,4,0x78},{0x7C,8,4,4,0x78},{0x38,0x44,0x44,0x44,0x38},
-    {0x7C,0x14,0x14,0x14,8},{8,0x14,0x14,0x18,0x7C},{0x7C,8,4,4,8},
-    {0x48,0x54,0x54,0x54,0x20},{4,0x3F,0x44,0x40,0x20},{0x3C,0x40,0x40,0x20,0x7C},
-    {0x1C,0x20,0x40,0x20,0x1C},{0x3C,0x40,0x30,0x40,0x3C},{0x44,0x28,0x10,0x28,0x44},
-    {0x0C,0x50,0x50,0x50,0x3C},{0x44,0x64,0x54,0x4C,0x44}
-};
-static const uint8_t ASCII_7B_7E[4][5] = {
-    {0,8,0x36,0x41,0},{0,0,0x7F,0,0},{0,0x41,0x36,8,0},{8,4,8,0x10,8}
-};
-
-static const uint8_t* glyph_columns(char ch) {
-    const uint8_t code = static_cast<uint8_t>(ch);
-    if (code >= 0x20 && code <= 0x2F) return ASCII_20_2F[code - 0x20];
-    if (code >= '0' && code <= '9') return DIGITS[code - '0'];
-    if (code >= 0x3A && code <= 0x40) return ASCII_3A_40[code - 0x3A];
-    if (code >= 'A' && code <= 'Z') return UPPERCASE[code - 'A'];
-    if (code >= 0x5B && code <= 0x60) return ASCII_5B_60[code - 0x5B];
-    if (code >= 'a' && code <= 'z') return LOWERCASE[code - 'a'];
-    if (code >= 0x7B && code <= 0x7E) return ASCII_7B_7E[code - 0x7B];
-    return ASCII_3A_40['?' - 0x3A];
+uint8_t Graphics::mask_sample(const PocketOSSurface&surface,int x,int y){
+    const int bpp=static_cast<int>(surface.format);
+    if(!surface.data||x<0||y<0||x>=surface.width||y>=surface.height||
+       (bpp!=1&&bpp!=2&&bpp!=4&&bpp!=8))return 0;
+    const size_t bit=((size_t)y*surface.width+x)*(size_t)bpp;
+    if(bit+(size_t)bpp>surface.data_size*8u)return 0;
+    const uint8_t byte=static_cast<const uint8_t*>(surface.data)[bit/8u];
+    const int shift=8-bpp-static_cast<int>(bit&7u);
+    const unsigned mask=(1u<<bpp)-1u;
+    const unsigned sample=(byte>>shift)&mask;
+    return static_cast<uint8_t>((sample*255u)/mask);
 }
 
-void Graphics::glyph(int x,int y,int scale,uint16_t c,char ch){const uint8_t*cols=glyph_columns(ch);for(int xx=0;xx<5;++xx)for(int yy=0;yy<7;++yy)if(cols[xx]&(1u<<yy))fill_rect(x+xx*scale,y+yy*scale,scale,scale,c);}
-void Graphics::text(int x,int y,int scale,uint16_t c,const char*t){if(scale<1)scale=1;for(;t&&*t;++t,x+=6*scale)glyph(x,y,scale,c,*t);}
-void Graphics::image(const PocketOSImage&img,int x,int y,int scale,uint16_t mono){if(!img.pixels||!img.width||!img.height||scale<1)return;if(img.type==PocketOSImageType::Mono1Bpp){const uint32_t*rows=(const uint32_t*)img.pixels;for(int yy=0;yy<img.height;++yy){uint32_t row=rows[yy];for(int xx=0;xx<img.width&&xx<32;++xx)if(row&(1UL<<(31-xx)))fill_rect(x+xx*scale,y+yy*scale,scale,scale,mono);}}else if(img.type==PocketOSImageType::RGB565){const uint16_t*p=(const uint16_t*)img.pixels;for(int yy=0;yy<img.height;++yy)for(int xx=0;xx<img.width;++xx){uint16_t c=p[(size_t)yy*img.width+xx];fill_rect(x+xx*scale,y+yy*scale,scale,scale,c);}}}
+void Graphics::glyph(const PocketOSFont&font,int x,int y,int scale,uint16_t c,uint8_t ch){
+    if(!ready()||!font.atlas||font.atlas_columns==0||
+       font.atlas_rows==0||ch<font.char_start||ch>font.char_end)return;
+    const int index=ch-font.char_start;
+    if(index>=font.atlas_columns*font.atlas_rows)return;
+    const int cell_x=(index%font.atlas_columns)*font.cell_width;
+    const int cell_y=(index/font.atlas_columns)*font.cell_height;
+    if(cell_x+font.cell_width>font.atlas->width||
+       cell_y+font.cell_height>font.atlas->height)return;
+    for(int sy=0;sy<font.cell_height;++sy)for(int sx=0;sx<font.cell_width;++sx){
+        const uint8_t alpha=mask_sample(*font.atlas,cell_x+sx,cell_y+sy);
+        if(alpha==0)continue;
+        for(int yy=0;yy<scale;++yy)for(int xx=0;xx<scale;++xx){
+            const int dx=x+sx*scale+xx,dy=y+sy*scale+yy;
+            if(dx<0||dy<0||dx>=width_||dy>=height_)continue;
+            uint16_t&pixel=pixels_[(size_t)dy*width_+dx];
+            pixel=alpha==255?c:mix565(pixel,c,alpha);
+        }
+    }
+    damage(x,y,font.cell_width*scale,font.cell_height*scale);
+}
+
+void Graphics::text(const PocketOSFont&font,int x,int y,int scale,uint16_t c,const char*t){
+    if(!t||!font.atlas)return;
+    if(scale<1)scale=1;
+    const int origin=x;
+    for(;*t;++t){
+        uint8_t ch=static_cast<uint8_t>(*t);
+        if(ch=='\n'){x=origin;y+=font.cell_height*scale;continue;}
+        if(ch<font.char_start||ch>font.char_end)
+            ch=('?' >= font.char_start&&'?' <= font.char_end)?'?':font.char_start;
+        glyph(font,x,y,scale,c,ch);
+        const int advance=font.advances?font.advances[ch-font.char_start]:font.cell_width;
+        x+=advance*scale;
+    }
+}
+
+void Graphics::text(int x,int y,int scale,uint16_t c,const char*t){if(font_)text(*font_,x,y,scale,c,t);}
+
+int Graphics::text_width(const PocketOSFont&font,const char*t,int scale)const{
+    if(!t)return 0;
+    if(scale<1)scale=1;
+    int line=0,maximum=0;
+    for(;*t;++t){
+        uint8_t ch=static_cast<uint8_t>(*t);
+        if(ch=='\n'){if(line>maximum)maximum=line;line=0;continue;}
+        if(ch<font.char_start||ch>font.char_end)
+            ch=('?' >= font.char_start&&'?' <= font.char_end)?'?':font.char_start;
+        const int advance=font.advances?font.advances[ch-font.char_start]:font.cell_width;
+        line+=advance*scale;
+    }
+    return line>maximum?line:maximum;
+}
+
+int Graphics::text_width(const char*t,int scale)const{return font_?text_width(*font_,t,scale):0;}
+int Graphics::text_height(const PocketOSFont&font,int scale)const{return font.cell_height*(scale<1?1:scale);}
+int Graphics::text_height(int scale)const{return font_?text_height(*font_,scale):0;}
+
+void Graphics::image(const PocketOSImage&img,int x,int y,int scale,uint16_t mono){
+    const PocketOSSurface*surface=img.surface;
+    if(!ready()||!surface||!surface->data||scale<1)return;
+    if(surface->format==PocketOSSurfaceFormat::RGB565){
+        if(img.type!=PocketOSImageType::RGB565)return;
+        const size_t required=(size_t)surface->width*surface->height*sizeof(uint16_t);
+        if(surface->data_size<required)return;
+        const uint16_t*source=static_cast<const uint16_t*>(surface->data);
+        for(int sy=0;sy<surface->height;++sy)for(int sx=0;sx<surface->width;++sx)
+            for(int yy=0;yy<scale;++yy)for(int xx=0;xx<scale;++xx){
+                const int dx=x+sx*scale+xx,dy=y+sy*scale+yy;
+                if(dx>=0&&dy>=0&&dx<width_&&dy<height_)
+                    pixels_[(size_t)dy*width_+dx]=source[(size_t)sy*surface->width+sx];
+            }
+        damage(x,y,surface->width*scale,surface->height*scale);
+        return;
+    }
+    if(img.type!=PocketOSImageType::Mask)return;
+    for(int sy=0;sy<surface->height;++sy)for(int sx=0;sx<surface->width;++sx){
+        const uint8_t alpha=mask_sample(*surface,sx,sy);
+        if(alpha==0)continue;
+        for(int yy=0;yy<scale;++yy)for(int xx=0;xx<scale;++xx){
+            const int dx=x+sx*scale+xx,dy=y+sy*scale+yy;
+            if(dx<0||dy<0||dx>=width_||dy>=height_)continue;
+            uint16_t&pixel=pixels_[(size_t)dy*width_+dx];
+            pixel=alpha==255?mono:mix565(pixel,mono,alpha);
+        }
+    }
+    damage(x,y,surface->width*scale,surface->height*scale);
+}
 }

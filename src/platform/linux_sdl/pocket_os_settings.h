@@ -27,7 +27,7 @@
 #define POCKET_OS_SERVICE_LOGGING 1
 
 // Default applications
-#define POCKET_OS_APP_VIDEO 1
+#define POCKET_OS_APP_VIDEO 0
 #define POCKET_OS_APP_TIME 0
 #define POCKET_OS_APP_LEVEL 0
 #define POCKET_OS_APP_POWER 0
@@ -37,6 +37,6 @@
 #define POCKET_OS_APP_LOG 0
 #define POCKET_OS_APP_APPMGR 0
 #define POCKET_OS_APP_THEME 0
-#define POCKET_OS_APP_HELLO 0
+#define POCKET_OS_APP_HELLO 1
 
 #define POCKET_OS_TARGET_NAME "linux_sdl"

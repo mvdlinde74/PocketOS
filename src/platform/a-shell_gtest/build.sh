@@ -37,6 +37,7 @@ $ROOT/src/pocketos/core/gui_objects.cpp \
 $ROOT/src/pocketos/core/shell.cpp \
 $ROOT/src/pocketos/core/bridge.cpp \
 $ROOT/src/pocketos/core/pocket_os.cpp \
+$ROOT/src/pocketos/resources/resources.cpp \
 $ROOT/src/pocketos/drivers/video.cpp \
 $ROOT/src/pocketos/drivers/audio.cpp \
 $ROOT/src/pocketos/drivers/input.cpp \

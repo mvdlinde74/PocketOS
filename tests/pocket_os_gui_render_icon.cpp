@@ -37,8 +37,12 @@ TEST(Graphics_Mono1Bpp32x32ReadableExpectedImage){
         "................................",
         "................................"
     };
-    uint32_t rows[32]={};
-    for(int y=0;y<32;++y)for(int x=0;x<32;++x)if(EXPECTED[y][x]=='#')rows[y]|=1u<<(31-x);
-    uint16_t fb[32*32]={};Graphics g;g.attach(fb,32*32,32,32);PocketOSImage img{PocketOSImageType::Mono1Bpp,32,32,rows};g.image(img,0,0,1,0xFFFF);
+    uint8_t bits[32*32/8]={};
+    for(int y=0;y<32;++y)for(int x=0;x<32;++x)if(EXPECTED[y][x]=='#'){
+        const int bit=y*32+x;bits[bit/8]|=static_cast<uint8_t>(1u<<(7-(bit&7)));
+    }
+    const PocketOSSurface surface{PocketOSSurfaceFormat::Mask1Bpp,32,32,sizeof(bits),bits};
+    const PocketOSImage image{PocketOSImageType::Mask,&surface};
+    uint16_t fb[32*32]={};Graphics g;g.attach(fb,32*32,32,32);g.image(image,0,0,1,0xFFFF);
     for(int y=0;y<32;++y)for(int x=0;x<32;++x)EXPECT_EQ(fb[y*32+x],EXPECTED[y][x]=='#'?0xFFFF:0x0000);
 }

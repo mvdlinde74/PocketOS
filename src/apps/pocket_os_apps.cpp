@@ -22,17 +22,7 @@ namespace {
 [[maybe_unused]] constexpr int STD1 = 3;
 [[maybe_unused]] constexpr int ACC1 = 5;
 
-// 32x32 1BPP is the standard PocketOS icon resource format.
-static const uint32_t ICON_GENERIC[32] = {
-    0,0,0x00FF0000,0x03FFC000,0x0700E000,0x0C003000,0x18001800,0x30000C00,
-    0x20000400,0x60000600,0x40000200,0x40000200,0x40000200,0x40000200,
-    0x40000200,0x40000200,0x40000200,0x40000200,0x40000200,0x40000200,
-    0x40000200,0x40000200,0x60000600,0x20000400,0x30000C00,0x18001800,
-    0x0C003000,0x0700E000,0x03FFC000,0x00FF0000,0,0
-};
-static PocketOSImage IMG_GENERIC{
-    PocketOSImageType::Mono1Bpp, 32, 32, ICON_GENERIC
-};
+[[maybe_unused]] static const PocketOSImage& IMG_GENERIC = pocket_os_crown_image();
 
 // ----------------------------------------------------------------------------
 // VIDEO
@@ -122,16 +112,7 @@ static void video_update(PocketOSAppContext& c) {
 // ----------------------------------------------------------------------------
 #if POCKET_OS_APP_TIME
 constexpr uint16_t TIME_ACCENT = 0x07FF;
-static const uint32_t ICON_CLOCK[32] = {
-    0,0,0,0,0x00180000,0x00FF0000,0x0381C000,0x06006000,0x0C003000,
-    0x18001800,0x30000C00,0x20000400,0x60000600,0x40000200,0x40000200,
-    0x40018200,0x4001C200,0x40004200,0x40002200,0x60001600,0x20000400,
-    0x30000C00,0x18001800,0x0C003000,0x06006000,0x0381C000,0x00FF0000,
-    0x00180000,0,0,0,0
-};
-static PocketOSImage IMG_CLOCK{
-    PocketOSImageType::Mono1Bpp, 32, 32, ICON_CLOCK
-};
+static const PocketOSImage& IMG_CLOCK = pocket_os_crown_image();
 
 static void time_update(PocketOSAppContext& c) {
     c.clear(c.theme_color(BG0));
@@ -445,13 +426,16 @@ static bool theme_event(PocketOSAppContext& c, const PocketOSEvent& event) {
 // HELLO
 // ----------------------------------------------------------------------------
 #if POCKET_OS_APP_HELLO
-constexpr uint16_t HELLO_ACCENT = 0xF81F;
+constexpr uint16_t HELLO_ACCENT = 0xFBA0;
 static void hello_update(PocketOSAppContext& c) {
-    c.gui_page("HELLO", "EXAMPLE");
-    c.gui_panel(24, 110, c.width() - 48, 245, 32, true);
-    c.center_text("HELLO", 160, 6, c.theme_color(STD1));
-    c.center_text("WORLD", 235, 6, c.theme_color(ACC1));
-    c.center_text("PocketOS application", 325, 2, c.theme_color(STD0));
+    constexpr int panel_y = 126;
+    constexpr int panel_height = 196;
+    c.clear(c.theme_color(BG0));
+    c.draw_image(pocket_os_crown_image(), (c.width() - 64) / 2, 32);
+    c.gui_panel(24, panel_y, c.width() - 48, panel_height, 28, true);
+    c.center_text("Hello World!",
+                  panel_y + (panel_height - c.text_height()) / 2,
+                  1, c.theme_color(STD1));
 }
 #endif
 
@@ -500,7 +484,7 @@ static PocketOSApp APPS[] = {
      theme_event, nullptr, 0, nullptr, 0, THEME_ACCENT, false},
 #endif
 #if POCKET_OS_APP_HELLO
-    {"HELLO", "Hello World", IMG_GENERIC, nullptr, hello_update, nullptr,
+    {"HELLO", "Hello World", pocket_os_crown_image(), nullptr, hello_update, nullptr,
      nullptr, nullptr, 0, nullptr, 0, HELLO_ACCENT, false},
 #endif
 };

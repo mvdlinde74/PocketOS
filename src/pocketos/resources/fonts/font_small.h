@@ -1,23 +1,9 @@
-// Auto-generated bitmap font
-
+// Auto-generated PocketOS bitmap font resource
 #pragma once
 
-#include "bitmap_font.h"
+#include "pocketos/resource.h"
 
-static bitmap_font_t font_small = {
-	.char_start = 0x20,
-	.char_end = 0x7f,
-	.nof_chars_horz = 16,
-	.nof_chars_vert = 6,
-	.char_width = 7,
-	.char_height = 12,
-	.sizes = NULL,
-	.data = &(surface_t){
-		.type = _1_BPP, // 1 bpp
-		.width = 112,
-		.height = 72,
-		.data_size = 1008,
-		.pixel_data = (uint8_t[1008]){
+inline constexpr uint8_t font_small_pixels[1008] = {
 			0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000,
 			0b10100000, 0b00000001, 0b00000000, 0b00000000, 0b00001000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000100, 0b00000000, 0b00100000, 0b10100001, 0b00100011,
 			0b10001100, 0b10001100, 0b00001000, 0b00001000, 0b01000000, 0b01000000, 0b00000000, 0b00000000, 0b00000000, 0b00000100, 0b00000000, 0b00100000, 0b10100001, 0b01000100, 0b00010101, 0b00010010,
@@ -81,6 +67,16 @@ static bitmap_font_t font_small = {
 			0b01110001, 0b10000001, 0b00000001, 0b00000010, 0b00000000, 0b00000010, 0b01111000, 0b01111001, 0b00000011, 0b11000001, 0b11000111, 0b00001100, 0b00100100, 0b01000100, 0b00100001, 0b11110001,
 			0b00000001, 0b00000010, 0b00000000, 0b00111110, 0b01000000, 0b00011000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00100000, 0b00000001, 0b10000001, 0b00000010,
 			0b00000000, 0b00000000, 0b01000000, 0b00011000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b00000000, 0b11000000, 0b00000000, 0b11100001, 0b00001110, 0b00000000, 0b00000000,
-		}
-	}
 };
+
+inline constexpr PocketOSSurface font_small_surface {
+    PocketOSSurfaceFormat::Mask1Bpp, 112, 72,
+    sizeof(font_small_pixels), font_small_pixels
+};
+inline constexpr PocketOSFont font_small {
+    0x20, 0x7f, 16, 6, 7, 12,
+    nullptr, &font_small_surface
+};
+static_assert(sizeof(font_small_pixels) * 8u ==
+              112u * 72u * 1u,
+              "font atlas size does not match its dimensions");

@@ -6,7 +6,8 @@
 - [x] Keep `src/main.cpp` intentionally tiny with one PocketOS include.
 - [x] Build portable targets into `pocket_os.o`, `pocket_os_platform.o`, `pocket_os_apps.o`.
 - [x] Move graphics algorithms into Core; platform VIDEO only supplies framebuffer + RGB565 blit.
-- [x] Support 1BPP and RGB565 image resources.
+- [x] Support packed 1BPP/2BPP/4BPP/8BPP masks and RGB565 image resources.
+- [x] Select the generated 32px 2BPP font as the system default.
 - [x] Keep readable 32×32 1BPP graphics tests.
 - [x] Make A-Shell/WASI unit tests portable and stack-safe.
 - [x] Make LLVM coverage optional on hosts that do not provide coverage tools.

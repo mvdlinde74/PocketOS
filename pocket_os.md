@@ -65,6 +65,7 @@ PocketOS/
     │   ├── app.h
     │   ├── gui.h                      object-oriented PocketGUI API
     │   ├── platform.h
+    │   ├── resource.h                 font/image surface descriptors
     │   ├── settings.h               target-settings bridge/defaults
     │   ├── internal.h
     │   ├── core/
@@ -78,6 +79,10 @@ PocketOS/
     │   │   ├── logging.cpp
     │   │   ├── context.cpp
     │   │   └── contexts.cpp
+    │   ├── resources/
+    │   │   ├── resources.cpp          selected system resources
+    │   │   ├── fonts/                 generated bitmap font atlases
+    │   │   └── images/                generated RGB565 images
     │   ├── drivers/
     │   │   ├── video.cpp
     │   │   ├── audio.cpp
@@ -172,7 +177,7 @@ The intention is to get from `main.cpp` into reusable PocketOS code as fast as p
 The root `build.sh` contains no compiler flags or SDK knowledge. With no
 arguments, it first builds and executes the `a-shell_gtest` pipeline. Only
 after every mandatory test and NULL cross-check passes does it build and launch
-the SDL simulator with the target-selected VIDEO app.
+the SDL simulator with the target-selected HELLO app.
 
 The default development command is:
 
@@ -223,9 +228,9 @@ This file describes the **OS image composition** for that target. Example:
 #define POCKET_OS_SERVICE_THEME  1
 #define POCKET_OS_SERVICE_LOGGING 0
 
-#define POCKET_OS_APP_VIDEO      1
+#define POCKET_OS_APP_VIDEO      0
 #define POCKET_OS_APP_TIME       0
-#define POCKET_OS_APP_HELLO      0
+#define POCKET_OS_APP_HELLO      1
 ```
 
 `src/pocketos/settings.h` includes the target file and supplies `0` defaults for unspecified optional features.
@@ -348,7 +353,7 @@ Its settings currently demonstrate target composition:
 - SERIAL: on
 - hardware-oriented drivers: off
 - VIDEO service: on
-- VIDEO app: on
+- HELLO app: on
 - all other default apps: off
 
 That means the NULL target is not merely a different platform backend; it is a deliberately smaller PocketOS image.
@@ -464,19 +469,32 @@ It does **not** own:
 - triangle / fill
 - text/glyphs
 - damage tracking
-- 1BPP resource rendering
+- 1BPP, 2BPP, 4BPP and 8BPP packed-mask resource rendering
 - RGB565 resource rendering
 
-`PocketOSImage` supports:
+`pocketos/resource.h` defines the shared resource ABI. Generated fonts and
+images retain a small descriptor hierarchy instead of exposing generator-only
+types to Core:
 
 ```cpp
-enum class PocketOSImageType : uint8_t {
-    Mono1Bpp = 1,
-    RGB565 = 2
+enum class PocketOSSurfaceFormat : uint8_t {
+    Mask1Bpp = 1,
+    Mask2Bpp = 2,
+    Mask4Bpp = 4,
+    Mask8Bpp = 8,
+    RGB565 = 16
 };
+
+struct PocketOSSurface { /* format, dimensions, byte count, data */ };
+struct PocketOSFont { /* ASCII range, atlas grid, advances, surface */ };
+struct PocketOSImage { PocketOSImageType type; const PocketOSSurface* surface; };
 ```
 
-1BPP 32×32 remains the preferred icon format because it is tiny and human-testable. RGB565 is available for rich bitmaps and generated resources.
+Mask samples are packed most-significant sample first and act as alpha coverage,
+so 2BPP/4BPP/8BPP glyph edges blend into the RGB565 framebuffer. RGB565 image
+data remains one native-endian `uint16_t` per pixel. `resources.cpp` selects only
+`font_freesans_2bpp_32px` as the system font and exposes the 64x64 crown image;
+the other generated font headers remain available without increasing the image.
 
 ## PocketGUI
 
@@ -596,7 +614,7 @@ src/apps/pocket_os_apps.cpp
 Each app implementation has a compile-time guard such as:
 
 ```cpp
-#if POCKET_OS_APP_VIDEO
+#if POCKET_OS_APP_HELLO
 // implementation
 #endif
 ```
@@ -605,22 +623,9 @@ and the app catalogue uses the same setting. This allows future targets to build
 
 Apps receive `PocketOSAppContext`: service access, PocketGUI, Core graphics, beep/alert semantics. They never receive the platform object.
 
-The current target composition enables only the `VIDEO` app. It starts at boot
-and displays FPS, the last presented frame interval in milliseconds, and a
-48-sample frametime graph. The values flow from the VIDEO driver through the
-VIDEO service; the app does not bypass the service boundary.
-
-Swipe down from the VIDEO app to open its quick-action panel; swipe up to
-return. The right hardware button also toggles this panel while VIDEO is the
-only app. Its two controls are:
-
-- a light/dark toggle routed through the THEME service;
-- a 5-100% brightness slider routed through the VIDEO service and driver to
-  the platform brightness callback.
-
-Quick actions are typed as button, toggle or slider descriptors in `app.h`.
-The shell renders and dispatches them using the PocketGUI object layer, so an
-application declares behavior without owning global shell presentation.
+The current target composition enables only the `HELLO` app. It starts at boot,
+renders the crown image resource, creates one rounded panel and centers the
+exact text `Hello World!` on that panel using the 32px 2BPP system font.
 
 ---
 
@@ -632,7 +637,9 @@ Important test areas include:
 
 - typed/fixed registries
 - Core graphics primitives
-- readable 32×32 1BPP expected icon rendering
+- readable packed 1BPP expected icon rendering
+- 1BPP/2BPP/4BPP/8BPP font coverage and 2BPP alpha blending
+- selected 32px system-font metrics and rendering
 - RGB565 image rendering
 - VIDEO blit boundary
 - beep routing through AUDIO service
@@ -641,12 +648,11 @@ Important test areas include:
 - GUI using Core graphics only
 - object layout and toggle/slider event dispatch
 - list scrolling
-- single VIDEO app selection and rendering
-- VIDEO quick-action shell, theme and platform-brightness integration
+- single HELLO app selection and rendering
 - scheduler/presentation loop
 
 The A-Shell target keeps broad driver/service coverage while selecting the same
-single VIDEO app as the SDL image. It additionally rebuilds the NULL target
+single HELLO app as the SDL image. It additionally rebuilds the NULL target
 with NULL's own minimal settings; this checks that feature selection actually
 compiles as a reduced image.
 
