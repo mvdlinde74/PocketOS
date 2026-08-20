@@ -35,7 +35,7 @@ http://domotica:8080/json.htm?type=command&param=switchscene&idx=1&switchcmd=On&
 [ ] When a app is running and the title bar is enabled; the PocketOS and logo are changed for the logo and name of the app.
 [ ] One app called "RAM" with a image of a chip who (just like a battery) drains. The chip will indicate the RAM memory (its written above it) and in the draining-bar; the percentage is shown.
 [ ] I would like a graph-library that draws a line-diagram with a gradient beneith it. Make it beautifull and moke it default voor the GUI library so all apps use it.
-
+[ ] There should be 3 types of cores: ONE_TICK; only 1 frameupdate and exit, SLEEPY_CORE (runs at a predef 50FPS and sleeps if too early), NO_BRAKS (runs at fast as it can!)
 
 
 
