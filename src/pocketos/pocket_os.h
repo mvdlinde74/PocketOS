@@ -38,4 +38,8 @@ public:
     void app_animate(float* property,float target,uint32_t duration_ms,uint32_t delay_ms=0);
     bool app_launch(const char* app_id);
     void app_restart();
+    void set_target_fps(int fps);
+    void set_animations_enabled(bool enabled);
+    int target_fps() const;
+    bool animations_enabled() const;
 };

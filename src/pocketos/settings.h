@@ -61,6 +61,9 @@
 #ifndef POCKET_OS_SERVICE_LOGGING
 #define POCKET_OS_SERVICE_LOGGING 0
 #endif
+#ifndef POCKET_OS_SERVICE_INPUT
+#define POCKET_OS_SERVICE_INPUT 0
+#endif
 
 // Default applications -------------------------------------------------------
 // A future screenshot/PPM target can set every app to 0 except the single app
@@ -114,22 +117,26 @@
 #ifndef POCKET_OS_APP_HELLO
 #define POCKET_OS_APP_HELLO 0
 #endif
-
-
-// Current PocketOS graphics/shell lifecycle requires a framebuffer-producing
-// VIDEO driver and at least one application.  A headless Core can be added
-// later as a separate target policy without weakening these guarantees.
-#if !POCKET_OS_DRIVER_VIDEO
-#error "PocketOS target must enable POCKET_OS_DRIVER_VIDEO"
+#ifndef POCKET_OS_APP_CORE
+#define POCKET_OS_APP_CORE 0
+#endif
+#ifndef POCKET_OS_APP_INPUT
+#define POCKET_OS_APP_INPUT 0
+#endif
+#ifndef POCKET_OS_APP_AUDIO
+#define POCKET_OS_APP_AUDIO 0
+#endif
+#ifndef POCKET_OS_APP_STORAGE
+#define POCKET_OS_APP_STORAGE 0
 #endif
 
-#if !(POCKET_OS_APP_LAUNCHER || POCKET_OS_APP_VIDEO || POCKET_OS_APP_TIME || POCKET_OS_APP_LEVEL || \
+#define POCKET_OS_HAS_APPS (POCKET_OS_APP_LAUNCHER || POCKET_OS_APP_CORE || \
+      POCKET_OS_APP_VIDEO || POCKET_OS_APP_INPUT || POCKET_OS_APP_AUDIO || \
+      POCKET_OS_APP_STORAGE || POCKET_OS_APP_TIME || POCKET_OS_APP_LEVEL || \
       POCKET_OS_APP_GYROACCEL || POCKET_OS_APP_ORIENTATION || POCKET_OS_APP_POWER || \
       POCKET_OS_APP_AIR || POCKET_OS_APP_PERF || POCKET_OS_APP_REGISTRY || \
       POCKET_OS_APP_LOG || POCKET_OS_APP_APPMGR || POCKET_OS_APP_THEME || \
       POCKET_OS_APP_ANIMATION || POCKET_OS_APP_REPL || POCKET_OS_APP_HELLO)
-#error "PocketOS target must enable at least one POCKET_OS_APP_*"
-#endif
 
 #if POCKET_OS_APP_VIDEO && !POCKET_OS_SERVICE_VIDEO
 #error "POCKET_OS_APP_VIDEO requires POCKET_OS_SERVICE_VIDEO"
@@ -168,6 +175,18 @@
 #error "POCKET_OS_APP_THEME requires POCKET_OS_SERVICE_THEME"
 #endif
 
+#if POCKET_OS_APP_INPUT && !POCKET_OS_SERVICE_INPUT
+#error "POCKET_OS_APP_INPUT requires POCKET_OS_SERVICE_INPUT"
+#endif
+
+#if POCKET_OS_APP_AUDIO && !POCKET_OS_SERVICE_AUDIO
+#error "POCKET_OS_APP_AUDIO requires POCKET_OS_SERVICE_AUDIO"
+#endif
+
+#if POCKET_OS_APP_STORAGE && !POCKET_OS_SERVICE_STORAGE
+#error "POCKET_OS_APP_STORAGE requires POCKET_OS_SERVICE_STORAGE"
+#endif
+
 #if POCKET_OS_SERVICE_VIDEO && !POCKET_OS_DRIVER_VIDEO
 #error "POCKET_OS_SERVICE_VIDEO requires POCKET_OS_DRIVER_VIDEO"
 #endif
@@ -187,4 +206,8 @@
 
 #if POCKET_OS_SERVICE_AUDIO && !POCKET_OS_DRIVER_AUDIO
 #error "POCKET_OS_SERVICE_AUDIO requires POCKET_OS_DRIVER_AUDIO"
+#endif
+
+#if POCKET_OS_SERVICE_INPUT && !POCKET_OS_DRIVER_INPUT
+#error "POCKET_OS_SERVICE_INPUT requires POCKET_OS_DRIVER_INPUT"
 #endif

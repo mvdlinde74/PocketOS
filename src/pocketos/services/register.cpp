@@ -36,6 +36,9 @@ void register_services(PocketOS& os) {
 #if POCKET_OS_SERVICE_LOGGING
     s->services[n++] = {"LOG", "Logging service", pocket_os_service_icon("LOG"), service_logging_init, service_logging_update, 10};
 #endif
+#if POCKET_OS_SERVICE_INPUT
+    s->services[n++] = {"INPUT", "Input state", pocket_os_service_icon("INPUT"), service_input_init, service_input_update, 20};
+#endif
 
     s->service_count = n;
 }

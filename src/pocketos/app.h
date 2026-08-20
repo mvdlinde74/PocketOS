@@ -164,6 +164,10 @@ public:
     void animate(float& property,float target,uint32_t duration_ms,uint32_t delay_ms=0);
     bool launch_app(const char* app_id);
     void restart();
+    int target_fps() const;
+    void set_target_fps(int fps);
+    bool animations_enabled() const;
+    void set_animations_enabled(bool enabled);
     void invalidate();
 
     // Shared kernel REPL state. The hosted auxiliary window and REPL app use

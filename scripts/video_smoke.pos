@@ -1,0 +1,12 @@
+# PocketOS 368x448 scripted UI smoke test.
+core animations off
+app launch HELLO
+gfx reset
+gfx clear #001018
+gui panel 20 70 328 310
+gfx crown 152 88 1
+gui label 84 174 normal #ffffff "SCRIPT OK"
+gfx line 42 226 326 226 #2b94eb
+gfx fill_triangle 164 246 204 246 184 278 #2b94eb
+gui button 74 298 220 56 "REPL DRIVEN"
+gui progress 74 364 220 72

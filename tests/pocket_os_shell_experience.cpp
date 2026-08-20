@@ -43,7 +43,7 @@ TEST(BootScreen_StagesResourcesAndFadesToLauncher) {
     auto* state = os->state_;
     EXPECT_TRUE(state->boot_active);
     EXPECT_EQ(state->driver_count, 7u);
-    EXPECT_EQ(state->service_count, 9u);
+    EXPECT_EQ(state->service_count, 10u);
 
     state->graphics.begin_frame();
     pocketos::render_boot(*os);
@@ -94,7 +94,7 @@ TEST(Shell_RecognisesTouchSwipesAsButtonsAndQuickActions) {
     auto* state = os->state_;
 
     touch_swipe(platform, *os, 330, 220, 30, 220);
-    EXPECT_STREQ(state->apps[state->current_app].id, "VIDEO");
+    EXPECT_STREQ(state->apps[state->current_app].id, "CORE");
     touch_swipe(platform, *os, 30, 220, 330, 220);
     EXPECT_STREQ(state->apps[state->current_app].id, "LAUNCHER");
     touch_swipe(platform, *os, 180, 12, 180, 280);
@@ -119,7 +119,7 @@ TEST(Launcher_UsesTwoByThreeGridAndLaunchesSelectedApplication) {
     tap.x = 98;
     tap.y = 110;
     pocketos::dispatch_shell_event(*os, tap);
-    EXPECT_STREQ(state->apps[state->current_app].id, "VIDEO");
+    EXPECT_STREQ(state->apps[state->current_app].id, "CORE");
 }
 
 TEST(HelloButton_PostsFiveSecondNotificationBelowQuickActions) {

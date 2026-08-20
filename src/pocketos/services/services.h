@@ -21,8 +21,9 @@
 // Writes from applications also enter through ServiceContext, allowing a
 // service to validate and route controls such as brightness or theme changes.
 // The REPL follows the same route. It provides generic service inspection and
-// focused commands only for stable public semantics (video, audio, theme,
-// network, storage, power, date/time, orientation and logging).
+// focused commands for stable public semantics (video, input, audio, theme,
+// network, storage, power, date/time, orientation and logging), plus generic
+// `service set` access for newly compiled public service controls.
 //
 // ORIENT mirrors ax/ay/az/gx/gy/gz for diagnostic applications and publishes
 // roll, pitch, landscape, mode and locked. Writing locked freezes only the
@@ -89,5 +90,7 @@ bool service_theme_init(ServiceContext& context);
 void service_theme_update(ServiceContext& context);
 bool service_logging_init(ServiceContext& context);
 void service_logging_update(ServiceContext& context);
+bool service_input_init(ServiceContext& context);
+void service_input_update(ServiceContext& context);
 
 } // namespace pocketos

@@ -28,7 +28,7 @@ $ROOT/src/pocketos/drivers/sensors.cpp $ROOT/src/pocketos/drivers/storage.cpp $R
 $ROOT/src/pocketos/drivers/serial.cpp $ROOT/src/pocketos/drivers/register.cpp \
 $ROOT/src/pocketos/services/video.cpp $ROOT/src/pocketos/services/datetime.cpp $ROOT/src/pocketos/services/orientation.cpp $ROOT/src/pocketos/services/power.cpp \
 $ROOT/src/pocketos/services/storage.cpp $ROOT/src/pocketos/services/network.cpp $ROOT/src/pocketos/services/audio.cpp \
-$ROOT/src/pocketos/services/theme.cpp $ROOT/src/pocketos/services/logging.cpp $ROOT/src/pocketos/services/register.cpp"
+$ROOT/src/pocketos/services/theme.cpp $ROOT/src/pocketos/services/logging.cpp $ROOT/src/pocketos/services/input.cpp $ROOT/src/pocketos/services/register.cpp"
 
 rm -rf "$BUILD"; mkdir -p "$BUILD/obj/core" "$BUILD/obj/apps" "$BUILD/obj/platform" || fail mkdir build
 CORE_OBJECTS=""; i=0

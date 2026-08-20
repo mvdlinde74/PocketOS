@@ -7,8 +7,9 @@
 // ============================================================================
 // PocketOS Core internal contract
 // ============================================================================
-// Core owns lifecycle, scheduling, the framebuffer, shell state and the four
-// registries. It coordinates layers but never implements target hardware.
+// Core owns lifecycle, scheduling, optional framebuffer/app shell state and the
+// four registries. A headless zero-app image still schedules drivers, services,
+// logging and REPL transport. Core never implements target hardware.
 //
 //     +---------+    +-----------+    +----------+    +---------+
 //     | init()  | -> | schedule  | -> | render   | -> | present |
@@ -47,8 +48,8 @@ void render_boot(PocketOS& os);
 
 // Initialize, consume platform input for, and render the kernel REPL. The
 // optional auxiliary framebuffer is independent from the main display. REPL
-// commands call public Core/app/service surfaces; persistent drawing is replayed
-// as a shell overlay before quick actions and notifications.
+// commands and scripts call public Core/app/service surfaces; persistent drawing
+// is replayed as a shell overlay before quick actions and notifications.
 void init_repl(PocketOS& os);
 void update_repl(PocketOS& os);
 void render_repl_console(PocketOS& os);

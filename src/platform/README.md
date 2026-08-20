@@ -25,9 +25,15 @@ stdout serial, simulated IMU and simulated asynchronous network discovery.
 SDL keyboard events feed the REPL directly; logs stay in the invoking shell.
 SDL2 is loaded dynamically, so SDL development headers are not required.
 
-The SDL, GTest and Waveshare profiles enable the same 16-app catalogue with
+The SDL, GTest and Waveshare profiles enable the same 20-app catalogue with
 `LAUNCHER` first. Left/Right buttons or horizontal swipes navigate apps; a
 top-edge downward swipe opens the round quick-action controls.
+
+### `acceptance` (repository root)
+
+The repository-level acceptance target compiles a serial-only image plus five
+native display profiles from 1BPP through RGB888. It executes scripts through
+the kernel REPL and validates generated video bytes and image artifacts.
 
 ### `a-shell_gtest`
 

@@ -106,6 +106,14 @@ TEST(Resources_ComponentIconsArePacked32x32OneBppMasks) {
                 pocket_os_icon(PocketOSIcon::Sensors).surface);
     EXPECT_TRUE(pocket_os_app_icon("ORIENTATION").surface ==
                 pocket_os_icon(PocketOSIcon::Orientation).surface);
+    EXPECT_TRUE(pocket_os_app_icon("CORE").surface ==
+                pocket_os_icon(PocketOSIcon::Performance).surface);
+    EXPECT_TRUE(pocket_os_app_icon("INPUT").surface ==
+                pocket_os_icon(PocketOSIcon::Input).surface);
+    EXPECT_TRUE(pocket_os_app_icon("AUDIO").surface ==
+                pocket_os_icon(PocketOSIcon::Audio).surface);
+    EXPECT_TRUE(pocket_os_app_icon("STORAGE").surface ==
+                pocket_os_icon(PocketOSIcon::Storage).surface);
 }
 
 TEST(Resources_CrownKeepsNestedRGB565SurfaceAndRenders) {

@@ -1,2 +1,3 @@
 /src/platform/*/build/
 /src/platform/*/.pio/
+/acceptance/build/

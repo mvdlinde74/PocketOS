@@ -13,6 +13,14 @@
 // acceleration and degrees/second for angular velocity on every platform.
 // ============================================================================
 
+enum class PocketOSPixelFormat : uint8_t {
+    None = 0,
+    Mono1 = 1,
+    Gray2 = 2,
+    RGB565 = 16,
+    RGB888 = 24
+};
+
 struct PocketOSPlatformState {
     bool video_ready = false;
     bool touch_ready = false;
@@ -30,6 +38,7 @@ struct PocketOSPlatformState {
     uint16_t touch_y = 0;
     uint32_t button_left_count = 0;
     uint32_t button_right_count = 0;
+    uint32_t button_press_count[32] = {};
 
     float accel_x = 0.0f;
     float accel_y = 0.0f;
@@ -72,6 +81,8 @@ struct PocketOSPlatform {
     void* user = nullptr;
     uint16_t video_width = 368;
     uint16_t video_height = 448;
+    PocketOSPixelFormat video_format = PocketOSPixelFormat::RGB565;
+    uint8_t button_count = 2;
 
     bool (*init)(void* user, PocketOSPlatformState* state) = nullptr;
     void (*shutdown)(void* user) = nullptr;
@@ -80,7 +91,8 @@ struct PocketOSPlatform {
     uint32_t (*micros)(void* user) = nullptr;
     void (*delay_ms)(void* user, uint32_t ms) = nullptr;
 
-    // Video ABI: framebuffer memory + RGB565 blit only.
+    // Core always renders RGB565. The platform converts each blit to the
+    // declared native format when the physical display is 1BPP, 2BPP or RGB888.
     uint16_t* (*video_framebuffer)(void* user, size_t* pixel_capacity) = nullptr;
     void (*video_blit_rgb565)(void* user,
                               int x, int y, int w, int h,

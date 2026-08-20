@@ -67,12 +67,17 @@ const PocketOSImage& pocket_os_service_icon(const char* id) {
     if (id_is(id, "AUDIO")) return pocket_os_icon(PocketOSIcon::Audio);
     if (id_is(id, "THEME")) return pocket_os_icon(PocketOSIcon::Theme);
     if (id_is(id, "LOG")) return pocket_os_icon(PocketOSIcon::Log);
+    if (id_is(id, "INPUT")) return pocket_os_icon(PocketOSIcon::Input);
     return pocket_os_icon(PocketOSIcon::Launcher);
 }
 
 const PocketOSImage& pocket_os_app_icon(const char* id) {
     if (id_is(id, "LAUNCHER")) return pocket_os_icon(PocketOSIcon::Launcher);
+    if (id_is(id, "CORE")) return pocket_os_icon(PocketOSIcon::Performance);
     if (id_is(id, "VIDEO")) return pocket_os_icon(PocketOSIcon::Video);
+    if (id_is(id, "INPUT")) return pocket_os_icon(PocketOSIcon::Input);
+    if (id_is(id, "AUDIO")) return pocket_os_icon(PocketOSIcon::Audio);
+    if (id_is(id, "STORAGE")) return pocket_os_icon(PocketOSIcon::Storage);
     if (id_is(id, "TIME")) return pocket_os_icon(PocketOSIcon::DateTime);
     if (id_is(id, "LEVEL")) return pocket_os_icon(PocketOSIcon::Orientation);
     if (id_is(id, "GYROACCEL")) return pocket_os_icon(PocketOSIcon::Sensors);

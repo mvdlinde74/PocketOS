@@ -29,6 +29,13 @@ TEST(REPL_StartsReadyAndGeneratesCompiledHelp) {
     EXPECT_TRUE(repl_has(*os, "motion get"));
     EXPECT_TRUE(repl_has(*os, "orientation lock"));
     EXPECT_TRUE(repl_has(*os, "gfx line"));
+    EXPECT_TRUE(repl_has(*os, "gfx fill_round_rect"));
+    EXPECT_TRUE(repl_has(*os, "gui panel"));
+    EXPECT_TRUE(repl_has(*os, "core status"));
+    EXPECT_TRUE(repl_has(*os, "service set"));
+    EXPECT_TRUE(repl_has(*os, "input status"));
+    EXPECT_TRUE(repl_has(*os, "audio volume"));
+    EXPECT_TRUE(repl_has(*os, "log level"));
     EXPECT_TRUE(repl_has(*os, "Applications commands:"));
 }
 
@@ -111,4 +118,7 @@ TEST(REPL_RoutesVideoAndApplicationControls) {
     EXPECT_TRUE(repl_has(*os, "show_hint = off"));
     EXPECT_TRUE(pocket_os_repl_execute(*os, "app launch REPL"));
     EXPECT_STREQ(os->state_->apps[os->state_->current_app].id, "REPL");
+
+    EXPECT_TRUE(pocket_os_repl_execute(*os, "core status"));
+    EXPECT_TRUE(repl_has(*os, "drivers 7, services 10, apps 20"));
 }

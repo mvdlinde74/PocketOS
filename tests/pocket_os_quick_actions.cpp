@@ -93,3 +93,52 @@ TEST(OrientationQuickAction_TogglesServiceLock) {
     app.quick_actions[0].set_value(context, 0.0f);
     EXPECT_FALSE(state->service_registry.get_bool("/ORIENT/locked"));
 }
+
+TEST(CoreQuickActions_ControlKernelTelemetrySettings) {
+    TestPlatformState platform;
+    auto os = make_os(platform);
+    EXPECT_TRUE(pocketos::shell_launch_app(*os, "CORE"));
+    PocketOSApp& app = os->state_->apps[os->state_->current_app];
+    EXPECT_EQ(app.quick_action_count, 3);
+    PocketOSAppContext context(os.get(), app.id);
+
+    app.quick_actions[0].invoke(context);
+    EXPECT_EQ(platform.restarts, 1);
+    app.quick_actions[1].set_value(context, 0.0f);
+    EXPECT_FALSE(os->animations_enabled());
+    app.quick_actions[2].set_value(context, 35.0f);
+    EXPECT_EQ(os->target_fps(), 35);
+
+    pocketos::publish_core_bridge(*os);
+    os->state_->graphics.begin_frame();
+    app.update(context);
+    EXPECT_TRUE(os->state_->graphics.damage().valid);
+    EXPECT_EQ(os->state_->service_registry.get_int("/SYSINFO/app_count"), 20);
+}
+
+TEST(AudioQuickActions_RouteMuteVolumeAndTone) {
+    TestPlatformState platform;
+    auto os = make_os(platform);
+    EXPECT_TRUE(pocketos::shell_launch_app(*os, "AUDIO"));
+    PocketOSApp& app = os->state_->apps[os->state_->current_app];
+    EXPECT_EQ(app.quick_action_count, 3);
+    PocketOSAppContext context(os.get(), app.id);
+
+    app.quick_actions[0].set_value(context, 1.0f);
+    pocketos::ServiceContext service(os.get(), "AUDIO");
+    pocketos::service_audio_update(service);
+    EXPECT_TRUE(os->state_->audio_muted);
+
+    app.quick_actions[0].set_value(context, 0.0f);
+    app.quick_actions[1].set_value(context, 45.0f);
+    pocketos::service_audio_update(service);
+    EXPECT_FALSE(os->state_->audio_muted);
+    EXPECT_EQ(os->state_->audio_volume, 45);
+    EXPECT_EQ(platform.volume, 45);
+
+    app.quick_actions[2].invoke(context);
+    pocketos::service_audio_update(service);
+    EXPECT_EQ(platform.tones, 1);
+    EXPECT_EQ(platform.last_hz, 880);
+    EXPECT_EQ(platform.last_ms, 120);
+}

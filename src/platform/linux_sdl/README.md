@@ -47,7 +47,8 @@ the shell that launched `build.sh`, so it cannot obscure either SDL window.
 - Esc / Q: close the simulator
 
 The image boots through the staged status animation into `LAUNCHER` and includes
-all 16 default apps, including the on-device `REPL` history view. `GYROACCEL`
+all 20 default apps, including the `CORE`, `INPUT`, `AUDIO`, `STORAGE` and
+on-device `REPL` views. `GYROACCEL`
 shows the six raw IMU channels. `ORIENTATION` shows portrait/landscape state
 and exposes its lock quick action. `VIDEO` exposes theme and brightness quick
 actions; `LEVEL` exposes angle zeroing; `AIR` exposes network scanning.
@@ -65,6 +66,9 @@ The REPL starts with `OK.`. Enter `?` for generated help, or filter it with
 
 ```text
 version
+core status
+core fps 30
+app next
 video brightness 65
 video orientation 90
 motion get
@@ -73,10 +77,14 @@ orientation lock on
 gfx clear #001018
 gfx line 20 20 300 200 #ffff
 gui label "Hello World!"
+gui progress 20 350 300 75
 app list
 app quick VIDEO BRIGHT 80
 app settings REPL
 ```
+
+The same command stream can be executed as a script with
+`pocket_os_repl_execute_script()`. Repository examples are under `scripts/`.
 
 Quoted arguments and `#` comments are supported. Hex colors beginning with `#`
 remain values, so a future script can use lines such as:

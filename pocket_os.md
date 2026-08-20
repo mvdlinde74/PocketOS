@@ -58,6 +58,8 @@ PocketOS/
 ├── Makefile                         optional convenience wrapper
 ├── pocket_os.md                     this document
 ├── todo.md
+├── scripts/                         executable REPL/PocketOS scripts
+├── acceptance/                      six end-to-end platform profiles
 ├── tests/
 │   └── ...
 └── src/
@@ -114,6 +116,7 @@ PocketOS/
     │       ├── audio.cpp
     │       ├── theme.cpp
     │       ├── logging.cpp
+    │       ├── input.cpp
     │       └── register.cpp
     └── platform/
         ├── README.md
@@ -218,6 +221,7 @@ sh build.sh null
 sh build.sh ppm_800x480
 sh build.sh freestanding
 sh build.sh waveshare
+sh build.sh acceptance
 ```
 
 Build SDL without launching:
@@ -260,10 +264,10 @@ This file describes the **OS image composition** for that target. Example:
 
 `src/pocketos/settings.h` includes the target file and supplies `0` defaults for unspecified optional features.
 
-Current PocketOS requires:
-
-- VIDEO enabled, because the Core renders into a framebuffer owned by the video capability;
-- at least one application enabled.
+VIDEO and applications are optional. A serial-only image can schedule drivers,
+services, logs and the REPL without a framebuffer or app catalogue. Display
+targets still use a Core-owned RGB565 framebuffer; the platform converts its
+damage stream to the declared native 1BPP, 2BPP, RGB565 or RGB888 format.
 
 Drivers and services are conditionally registered by their respective `register.cpp` files. Default app implementations are also wrapped in `#if POCKET_OS_APP_*`, so a one-app target **does not compile the other app implementations into its image**.
 
@@ -387,7 +391,7 @@ This target should remain the **always-buildable baseline** for any ordinary C++
 
 ---
 
-## 3. Waveshare ESP32-S3 1.8" Super AMOLED
+## 4. Waveshare ESP32-S3 1.8" Super AMOLED
 
 Location:
 
@@ -414,6 +418,22 @@ sh build.sh waveshare upload-monitor
 `platformio.ini` points PlatformIO at the shared `src/` tree, includes this target directory so its `pocket_os_settings.h` is found, and filters out every other platform implementation.
 
 All ESP32/Arduino/Waveshare dependencies remain here. No PlatformIO configuration exists in the repository root.
+
+---
+
+## 5. Acceptance profiles
+
+Location:
+
+```text
+acceptance/
+```
+
+`sh build.sh acceptance` compiles a headless serial image and a full display
+image. It runs the latter against 1BPP 128x64, 2BPP 250x122, RGB565 448x368,
+RGB565 800x480 and RGB888 1280x800 contracts with 2, 4, 2, 8 and 32 buttons.
+Each display boots PocketOS, executes the universal video script, validates
+native bytes and writes a `.pgm` or `.ppm` artifact under `acceptance/build/`.
 
 ---
 
@@ -470,7 +490,10 @@ void video_blit_rgb565(
     int stride);
 ```
 
-A platform can optimize that operation however it likes: QSPI partial updates, DMA, file output, SDL texture updates, USB display transfer, etc.
+A platform can optimize that operation however it likes: QSPI partial updates,
+DMA, file output, SDL texture updates or USB display transfer. Core always
+supplies RGB565; `PocketOSPlatform::video_format` describes the physical output
+as `Mono1`, `Gray2`, `RGB565` or `RGB888`, and conversion stays below VIDEO.
 
 It does **not** own:
 
@@ -580,7 +603,7 @@ platform keyboard / serial input
               +--> app actions/settings
               +--> graphics overlay
               |
-              +--> 64-line history --> SDL auxiliary framebuffer
+              +--> 96-line history --> SDL auxiliary framebuffer
                                    +--> REPL application
 ```
 
@@ -592,9 +615,10 @@ to serial. Targets that omit those callbacks still compile normally.
 
 The REPL starts with `OK.`. `?` generates help only for commands compiled into
 the current target. `help <prefix>` filters that catalogue. Public commands
-cover Core lifecycle, app launch/actions/settings, driver/service registry
-introspection, video, raw motion, graphics, GUI labels, audio, theme, network,
-storage, power, date/time, orientation mode/lock and logs.
+cover Core status/FPS/animations, complete app navigation/actions/settings,
+generic service writes, driver/service registry introspection, video, input,
+raw motion, every Core graphics primitive, common PocketGUI controls, audio,
+theme, network, storage, power, date/time, orientation and logging policy.
 
 The parser is allocation-free and accepts quoted text and line comments:
 
@@ -609,9 +633,11 @@ gui label "Hello World!" # hexadecimal colors remain values
 ```
 
 Graphics and GUI commands are retained in a bounded draw-operation list and
-replayed over the current application frame until `gfx reset`. This makes
-interactive drawing deterministic and leaves room for a future script loader
-without introducing a second rendering architecture.
+replayed over the current application frame until `gfx reset`. The public
+`pocket_os_repl_execute_script()` function runs newline-separated input through
+this exact parser without allocation. Representative scripts live in
+`scripts/`; unit and acceptance tests load those files and validate resulting
+framebuffer and native video pixels.
 
 ---
 
@@ -712,6 +738,7 @@ Current selectable services:
 - `AUDIO`
 - `THEME`
 - `LOG`
+- `INPUT`
 
 `ORIENT` mirrors the six raw IMU channels and publishes `roll`, `pitch`,
 `landscape`, `mode` and `locked`. Locking freezes portrait/landscape
@@ -750,25 +777,34 @@ and the app catalogue uses the same setting. This allows future targets to build
 
 Apps receive `PocketOSAppContext`: service access, PocketGUI, Core graphics, beep/alert semantics. They never receive the platform object.
 
-The service-complete A-Shell/GTest, Linux SDL and Waveshare targets enable the
-complete default catalogue in this order:
+The service-complete A-Shell/GTest, Linux SDL, Waveshare and acceptance targets
+enable the complete default catalogue in this order:
 
 1. `LAUNCHER` - paged 2x3 application grid
-2. `VIDEO` - FPS, last-frame time, frame history, theme and brightness controls
-3. `TIME` - fullscreen RTC time
-4. `LEVEL` - orientation level with a zero-angle action
-5. `GYROACCEL` - six raw gyroscope and accelerometer bars
-6. `ORIENTATION` - portrait/landscape state with an orientation-lock action
-7. `POWER` - battery, voltage and charging state
-8. `AIR` - network scan status and scan action
-9. `PERF` - draw, blit and framebuffer telemetry
-10. `REGISTRY` - typed system-registry inspector
-11. `LOG` - logging-service monitor
-12. `APPMGR` - installed-application catalogue
-13. `THEME` - light/dark theme selector and palette
-14. `ANIMATION` - direct, smoothstep and disabled crown-image transitions
-15. `REPL` - shared kernel command history and input view
-16. `HELLO` - Press Me demo and five-second notification
+2. `CORE` - driver/service/app counts, workload, memory and kernel controls
+3. `VIDEO` - FPS, last-frame time, frame history, theme and brightness controls
+4. `INPUT` - touch coordinates, generic button count and press telemetry
+5. `AUDIO` - volume, microphone, mute and test-tone controls
+6. `STORAGE` - media readiness and capacity
+7. `TIME` - fullscreen RTC time
+8. `LEVEL` - orientation level with a zero-angle action
+9. `GYROACCEL` - six raw gyroscope and accelerometer bars
+10. `ORIENTATION` - portrait/landscape state with an orientation-lock action
+11. `POWER` - battery, voltage and charging state
+12. `AIR` - network scan status and scan action
+13. `PERF` - draw, blit and framebuffer telemetry
+14. `REGISTRY` - typed system-registry inspector
+15. `LOG` - logging/SERIAL monitor
+16. `APPMGR` - installed-application catalogue
+17. `THEME` - light/dark theme selector and palette
+18. `ANIMATION` - direct, smoothstep and disabled crown-image transitions
+19. `REPL` - shared kernel command history and input view
+20. `HELLO` - Press Me demo and five-second notification
+
+The catalogue covers every compiled full-image subsystem: VIDEO, AUDIO, INPUT,
+STORAGE and NETWORK have direct apps; SENSORS feeds GYROACCEL/ORIENTATION;
+SERIAL is represented by LOG; DATETIME, POWER, THEME and LOG have semantic
+service apps. REGISTRY and CORE expose cross-system state.
 
 `LAUNCHER` is entry zero and starts after the boot animation. Horizontal swipes
 and hardware Left/Right buttons move through the catalogue with wraparound. A
@@ -810,6 +846,9 @@ Important test areas include:
 - ANIMATION app linear, smoothstep and immediate rendering positions
 - REPL startup/help generation, parser comments/quotes/colors and graphics replay
 - REPL platform input, auxiliary framebuffer, video controls and app metadata
+- repository script loading, multiline execution and framebuffer assertions
+- Core, INPUT and AUDIO controls through their real service/platform paths
+- headless serial scheduling and five native display-format acceptance profiles
 - every platform settings combination and negative dependency validation
 - scheduler/presentation loop
 

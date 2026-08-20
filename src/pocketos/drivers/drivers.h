@@ -20,15 +20,17 @@
 //              |                                         v
 //              +-> driver init/update -> driver registry: /<id>/<key>
 //
-// VIDEO is special only at presentation time: Core owns rasterization, while
-// the VIDEO driver forwards damaged RGB565 regions through the platform blit.
+// VIDEO is special only at presentation time: Core owns RGB565 rasterization,
+// while VIDEO forwards damaged regions through the platform blit. A platform
+// may then convert those pixels to its declared 1BPP, 2BPP or RGB888 format.
 // The REPL exposes generic `driver list` and `driver status <id>` inspection;
 // controls remain service-owned so commands never write hardware registries
 // except through the corresponding service.
 //
 // SENSORS publishes raw IMU values as ax/ay/az in g and gx/gy/gz in degrees
-// per second. It also publishes RTC and power-controller values; semantic
-// interpretation remains the responsibility of services.
+// per second. SENSORS also publishes RTC and power-controller values; semantic
+// interpretation remains the responsibility of services. INPUT supports two
+// legacy left/right counters and a generic 32-button counter array.
 // ============================================================================
 
 namespace pocketos {

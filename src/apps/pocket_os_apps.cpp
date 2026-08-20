@@ -26,6 +26,10 @@ namespace {
 [[maybe_unused]] constexpr int STD1 = 3;
 [[maybe_unused]] constexpr int ACC1 = 5;
 
+[[maybe_unused]] static float clamp_unit(float value) {
+    return fmaxf(0.0f, fminf(1.0f, value));
+}
+
 // ----------------------------------------------------------------------------
 // LAUNCHER
 // ----------------------------------------------------------------------------
@@ -100,6 +104,78 @@ static bool launcher_event(PocketOSAppContext& c,
     char key[24];
     snprintf(key, sizeof(key), "item%d_id", item);
     return c.launch_app(c.service_string("APPMGR", key, ""));
+}
+#endif
+
+// ----------------------------------------------------------------------------
+// CORE
+// ----------------------------------------------------------------------------
+#if POCKET_OS_APP_CORE
+constexpr uint16_t CORE_ACCENT = 0x36D1;
+
+static void core_restart(PocketOSAppContext& c) {
+    c.restart();
+}
+
+static float core_animations_value(PocketOSAppContext& c) {
+    return c.animations_enabled() ? 1.0f : 0.0f;
+}
+
+static void core_animations_set(PocketOSAppContext& c, float value) {
+    c.set_animations_enabled(value >= 0.5f);
+}
+
+static float core_fps_value(PocketOSAppContext& c) {
+    return static_cast<float>(c.target_fps());
+}
+
+static void core_fps_set(PocketOSAppContext& c, float value) {
+    c.set_target_fps(static_cast<int>(value));
+}
+
+static PocketOSQuickAction CORE_Q[] = {
+    {"RESTART", "RESTART KERNEL", pocket_os_icon(PocketOSIcon::Restart),
+     core_restart},
+    {"ANIM", "ANIMATIONS", pocket_os_icon(PocketOSIcon::Animation), nullptr,
+     PocketOSQuickActionKind::Toggle, core_animations_value,
+     core_animations_set, 0.0f, 1.0f, 1.0f, ""},
+    {"FPS", "TARGET FPS", pocket_os_icon(PocketOSIcon::Performance), nullptr,
+     PocketOSQuickActionKind::Slider, core_fps_value, core_fps_set,
+     10.0f, 60.0f, 5.0f, " FPS"}
+};
+
+static void core_update(PocketOSAppContext& c) {
+    c.gui_page("CORE", "KERNEL");
+    const int drivers = c.service_int("SYSINFO", "driver_count");
+    const int services = c.service_int("SYSINFO", "service_count");
+    const int apps = c.service_int("SYSINFO", "app_count");
+    const float workload = c.service_float("SYSINFO", "workload_pct");
+    const int state_bytes = c.service_int("SYSINFO", "state_bytes");
+    const int state_capacity = c.service_int("SYSINFO", "state_capacity", 1);
+    const int framebuffer = c.service_int("SYSINFO", "framebuffer_bytes");
+
+    char driver_text[8], service_text[8], app_text[8];
+    char workload_text[16], target_text[12], state_text[24], framebuffer_text[20];
+    snprintf(driver_text, sizeof(driver_text), "%d", drivers);
+    snprintf(service_text, sizeof(service_text), "%d", services);
+    snprintf(app_text, sizeof(app_text), "%d", apps);
+    snprintf(workload_text, sizeof(workload_text), "%.1f%%", workload);
+    snprintf(target_text, sizeof(target_text), "%d", c.target_fps());
+    snprintf(state_text, sizeof(state_text), "%d / %dK",
+             state_bytes / 1024, state_capacity / 1024);
+    snprintf(framebuffer_text, sizeof(framebuffer_text), "%dK",
+             framebuffer / 1024);
+
+    c.gui_metric(18, 78, 104, 88, "DRIVERS", driver_text, 1);
+    c.gui_metric(132, 78, 104, 88, "SERVICES", service_text, 1);
+    c.gui_metric(246, 78, 104, 88, "APPS", app_text, 1);
+    c.gui_metric(18, 180, 160, 92, "WORKLOAD", workload_text, 2);
+    c.gui_metric(190, 180, 160, 92, "TARGET FPS", target_text, 0);
+    c.gui_progress(34, 292, c.width() - 68, workload / 100.0f,
+                   CORE_ACCENT, true);
+    c.gui_list_row(18, 330, c.width() - 36, "STATE", state_text, false);
+    c.gui_list_row(18, 386, c.width() - 36,
+                   "FRAMEBUFFER", framebuffer_text, false);
 }
 #endif
 
@@ -195,6 +271,125 @@ static void video_update(PocketOSAppContext& c) {
 #endif
 
 // ----------------------------------------------------------------------------
+// INPUT
+// ----------------------------------------------------------------------------
+#if POCKET_OS_APP_INPUT
+constexpr uint16_t INPUT_ACCENT = 0xFD20;
+
+static void input_update(PocketOSAppContext& c) {
+    c.gui_page("INPUT", "DRIVER / SERVICE");
+    const bool touching = c.service_bool("INPUT", "touching");
+    const int touch_x = c.service_int("INPUT", "x");
+    const int touch_y = c.service_int("INPUT", "y");
+    const int display_w = c.service_int("VIDEO", "width", c.width());
+    const int display_h = c.service_int("VIDEO", "height", c.height());
+    const int button_count = c.service_int("INPUT", "button_count");
+    const int total = c.service_int("INPUT", "total_presses");
+
+    c.gui_panel(18, 82, 220, 244, 24, false);
+    c.text(34, 96, PocketOSTextSize::Small,
+           c.theme_color(STD0), "TOUCH SURFACE");
+    const int px = 34 + clamp_unit(display_w > 0
+        ? touch_x / static_cast<float>(display_w) : 0.0f) * 188;
+    const int py = 126 + clamp_unit(display_h > 0
+        ? touch_y / static_cast<float>(display_h) : 0.0f) * 180;
+    c.fill_circle(px, py, touching ? 18 : 8,
+                  touching ? INPUT_ACCENT : c.theme_color(STD0));
+
+    char buttons[12], presses[12], coordinates[24];
+    snprintf(buttons, sizeof(buttons), "%d", button_count);
+    snprintf(presses, sizeof(presses), "%d", total);
+    snprintf(coordinates, sizeof(coordinates), "%d, %d", touch_x, touch_y);
+    c.gui_metric(250, 82, 100, 112, "BUTTONS", buttons, 1);
+    c.gui_metric(250, 208, 100, 118, "PRESSES", presses, 1);
+    c.gui_list_row(18, 348, c.width() - 36, "POSITION", coordinates, false);
+    c.gui_status_chip(18, 408, touching ? "TOUCH" : "IDLE", touching);
+}
+#endif
+
+// ----------------------------------------------------------------------------
+// AUDIO
+// ----------------------------------------------------------------------------
+#if POCKET_OS_APP_AUDIO
+constexpr uint16_t AUDIO_ACCENT = 0x55BF;
+
+static float audio_mute_value(PocketOSAppContext& c) {
+    return c.service_bool("AUDIO", "muted") ? 1.0f : 0.0f;
+}
+
+static void audio_mute_set(PocketOSAppContext& c, float value) {
+    c.service_set_bool("AUDIO", "muted", value >= 0.5f);
+}
+
+static float audio_volume_value(PocketOSAppContext& c) {
+    return static_cast<float>(c.service_int("AUDIO", "volume", 70));
+}
+
+static void audio_volume_set(PocketOSAppContext& c, float value) {
+    c.service_set_int("AUDIO", "volume", static_cast<int>(value));
+}
+
+static void audio_test(PocketOSAppContext& c) {
+    c.beep(880, 120);
+}
+
+static PocketOSQuickAction AUDIO_Q[] = {
+    {"MUTE", "MUTE AUDIO", pocket_os_icon(PocketOSIcon::Audio), nullptr,
+     PocketOSQuickActionKind::Toggle, audio_mute_value, audio_mute_set,
+     0.0f, 1.0f, 1.0f, ""},
+    {"VOLUME", "VOLUME", pocket_os_icon(PocketOSIcon::Audio), nullptr,
+     PocketOSQuickActionKind::Slider, audio_volume_value, audio_volume_set,
+     0.0f, 100.0f, 5.0f, "%"},
+    {"TEST", "TEST TONE", pocket_os_icon(PocketOSIcon::Audio), audio_test}
+};
+
+static void audio_update(PocketOSAppContext& c) {
+    c.gui_page("AUDIO", "DRIVER / SERVICE");
+    const int volume = c.service_int("AUDIO", "volume", 70);
+    const float microphone = clamp_unit(c.service_float("AUDIO", "mic_level"));
+    const bool muted = c.service_bool("AUDIO", "muted");
+    char volume_text[12], mic_text[12];
+    snprintf(volume_text, sizeof(volume_text), "%d%%", volume);
+    snprintf(mic_text, sizeof(mic_text), "%d%%",
+             static_cast<int>(microphone * 100.0f));
+
+    c.gui_metric(18, 82, 160, 110, "VOLUME", volume_text, muted ? 0 : 2);
+    c.gui_metric(190, 82, 160, 110, "MIC", mic_text, 1);
+    c.gui_panel(18, 214, c.width() - 36, 140, 26, false);
+    c.gui_gauge(c.width() / 2, 284, 52, microphone, AUDIO_ACCENT);
+    c.gui_progress(42, 378, c.width() - 84, volume / 100.0f,
+                   AUDIO_ACCENT, true);
+    c.gui_status_chip(18, 410, muted ? "MUTED" : "ACTIVE", !muted);
+}
+#endif
+
+// ----------------------------------------------------------------------------
+// STORAGE
+// ----------------------------------------------------------------------------
+#if POCKET_OS_APP_STORAGE
+constexpr uint16_t STORAGE_ACCENT = 0x07FF;
+
+static void storage_update(PocketOSAppContext& c) {
+    c.gui_page("STORAGE", "DRIVER / SERVICE");
+    const bool ready = c.service_bool("STORAGE", "ready");
+    const int megabytes = c.service_int("STORAGE", "mb");
+    char value[20];
+    snprintf(value, sizeof(value), "%d MB", megabytes);
+
+    c.gui_panel(30, 96, c.width() - 60, 242, 30, true);
+    c.fill_rect(84, 140, 200, 142, 20,
+                ready ? STORAGE_ACCENT : c.theme_color(STD0));
+    c.fill_rect(112, 122, 88, 30, 8,
+                ready ? STORAGE_ACCENT : c.theme_color(STD0));
+    c.center_text(ready ? value : "NO MEDIA", 195,
+                  PocketOSTextSize::Normal, c.rgb565(255, 255, 255));
+    c.gui_status_chip(30, 354, ready ? "MOUNTED" : "UNAVAILABLE", ready);
+    c.gui_list_row(30, 384, c.width() - 60,
+                   "CAPACITY", ready ? value : "--", false);
+}
+#endif
+
+// ----------------------------------------------------------------------------
 // TIME
 // ----------------------------------------------------------------------------
 #if POCKET_OS_APP_TIME
@@ -266,10 +461,6 @@ static void level_update(PocketOSAppContext& c) {
 // ----------------------------------------------------------------------------
 #if POCKET_OS_APP_GYROACCEL
 constexpr uint16_t GYROACCEL_ACCENT = 0x1C9F;
-
-static float clamp_unit(float value) {
-    return fmaxf(0.0f, fminf(1.0f, value));
-}
 
 static void motion_bar(PocketOSAppContext& c, int x, const char* axis,
                        float value, float range) {
@@ -783,15 +974,35 @@ static bool hello_event(PocketOSAppContext& c, const PocketOSEvent& event) {
 // ----------------------------------------------------------------------------
 // Target-selected application catalogue
 // ----------------------------------------------------------------------------
+#if POCKET_OS_HAS_APPS
 static PocketOSApp APPS[] = {
 #if POCKET_OS_APP_LAUNCHER
     {"LAUNCHER", "Application launcher", pocket_os_app_icon("LAUNCHER"), launcher_init,
      launcher_update, nullptr, launcher_event, nullptr, 0, nullptr, 0,
      LAUNCHER_ACCENT, true},
 #endif
+#if POCKET_OS_APP_CORE
+    {"CORE", "Kernel monitor and controls", pocket_os_app_icon("CORE"), nullptr,
+     core_update, nullptr, nullptr, CORE_Q, 3, nullptr, 0, CORE_ACCENT, true},
+#endif
 #if POCKET_OS_APP_VIDEO
     {"VIDEO", "Video driver telemetry", pocket_os_app_icon("VIDEO"), video_init, video_update,
      nullptr, nullptr, VIDEO_Q, 2, nullptr, 0, VIDEO_ACCENT, true},
+#endif
+#if POCKET_OS_APP_INPUT
+    {"INPUT", "Touch and button monitor", pocket_os_app_icon("INPUT"), nullptr,
+     input_update, nullptr, nullptr, nullptr, 0, nullptr, 0,
+     INPUT_ACCENT, true},
+#endif
+#if POCKET_OS_APP_AUDIO
+    {"AUDIO", "Audio input and output", pocket_os_app_icon("AUDIO"), nullptr,
+     audio_update, nullptr, nullptr, AUDIO_Q, 3, nullptr, 0,
+     AUDIO_ACCENT, true},
+#endif
+#if POCKET_OS_APP_STORAGE
+    {"STORAGE", "Storage state", pocket_os_app_icon("STORAGE"), nullptr,
+     storage_update, nullptr, nullptr, nullptr, 0, nullptr, 0,
+     STORAGE_ACCENT, true},
 #endif
 #if POCKET_OS_APP_TIME
     {"TIME", "Fullscreen time", pocket_os_app_icon("TIME"), nullptr, time_update, nullptr,
@@ -855,10 +1066,18 @@ static PocketOSApp APPS[] = {
      hello_event, nullptr, 0, nullptr, 0, HELLO_ACCENT, false},
 #endif
 };
+#endif
 
 } // namespace
 
+#if POCKET_OS_HAS_APPS
 PocketOSApp* pocket_os_default_apps(size_t& count) {
     count = sizeof(APPS) / sizeof(APPS[0]);
     return APPS;
 }
+#else
+PocketOSApp* pocket_os_default_apps(size_t& count) {
+    count = 0;
+    return nullptr;
+}
+#endif

@@ -58,6 +58,7 @@ $ROOT/src/pocketos/services/network.cpp \
 $ROOT/src/pocketos/services/audio.cpp \
 $ROOT/src/pocketos/services/theme.cpp \
 $ROOT/src/pocketos/services/logging.cpp \
+$ROOT/src/pocketos/services/input.cpp \
 $ROOT/src/pocketos/services/register.cpp"
 APP_SRC="$ROOT/src/apps/pocket_os_apps.cpp"
 PLATFORM_SRC="$TARGET_DIR/pocket_os_platform_gtest.cpp"
@@ -88,7 +89,8 @@ cp "$BUILD/obj/platform/platform.o" "$BUILD/pocket_os_platform.o" || fail librar
 
 echo "[2/6] unit tests"
 # shellcheck disable=SC2086
-$CXX $COMMON -DPOCKET_OS_PLATFORM_GTEST "$ROOT/tests/pocket_os_all_test.cpp" \
+$CXX $COMMON -DPOCKET_OS_PLATFORM_GTEST -DPOCKET_OS_SOURCE_ROOT=\"$ROOT\" \
+    "$ROOT/tests/pocket_os_all_test.cpp" \
     "$BUILD/pocket_os.o" "$BUILD/pocket_os_apps.o" "$BUILD/pocket_os_platform.o" \
     -o "$BUILD/pocket_os_tests" || fail link-tests tests
 "$BUILD/pocket_os_tests" || fail tests "unit tests failed"
@@ -140,7 +142,9 @@ PROFDATA=$(command -v llvm-profdata 2>/dev/null || true)
 LLVMCOV=$(command -v llvm-cov 2>/dev/null || true)
 if [ -n "$PROFDATA" ] && [ -n "$LLVMCOV" ]; then
     # shellcheck disable=SC2086
-    $CXX $COMMON -DPOCKET_OS_PLATFORM_GTEST $COV "$ROOT/tests/pocket_os_all_test.cpp" $CORE_SOURCES "$APP_SRC" "$PLATFORM_SRC" -o "$BUILD/coverage" || fail coverage-compile suite
+    $CXX $COMMON -DPOCKET_OS_PLATFORM_GTEST -DPOCKET_OS_SOURCE_ROOT=\"$ROOT\" \
+        $COV "$ROOT/tests/pocket_os_all_test.cpp" $CORE_SOURCES "$APP_SRC" \
+        "$PLATFORM_SRC" -o "$BUILD/coverage" || fail coverage-compile suite
     LLVM_PROFILE_FILE="$BUILD/pocket_os.profraw" "$BUILD/coverage" >/dev/null || fail coverage-run suite
     "$PROFDATA" merge -sparse "$BUILD/pocket_os.profraw" -o "$BUILD/pocket_os.profdata" || fail coverage profdata
     "$LLVMCOV" report "$BUILD/coverage" -instr-profile="$BUILD/pocket_os.profdata" \

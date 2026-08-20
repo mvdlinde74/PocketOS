@@ -127,10 +127,14 @@ struct Animation {
 enum class LogLevel:uint8_t{Trace,Debug,Info,Warn,Error};
 struct LogRecord{uint32_t seq=0,ms=0;LogLevel level=LogLevel::Info;char source[9]={};char message[64]={};};
 
-enum class ReplDrawType:uint8_t{Pixel,Line,Rect,FillRect,Circle,FillCircle,Text};
+enum class ReplDrawType:uint8_t{
+    Pixel,Line,Rect,FillRect,RoundRect,FillRoundRect,Circle,FillCircle,
+    Triangle,FillTriangle,
+    Text,Crown,Panel,Button,Progress
+};
 struct ReplDrawOp {
     ReplDrawType type=ReplDrawType::Pixel;
-    int16_t a=0,b=0,c=0,d=0;
+    int16_t a=0,b=0,c=0,d=0,e=0,f=0;
     uint16_t color=0;
     PocketOSTextSize text_size=PocketOSTextSize::Normal;
     char text[48]={};
@@ -149,15 +153,15 @@ struct PocketOS::State {
 
     PocketOSApp*apps=nullptr;size_t app_count=0;int current_app=0;
     pocketos::DriverDescriptor drivers[12]={};size_t driver_count=0;
-    pocketos::ServiceDescriptor services[10]={};size_t service_count=0;
+    pocketos::ServiceDescriptor services[12]={};size_t service_count=0;
 
     bool boot_active=true;bool boot_fade_started=false;uint32_t boot_started_ms=0;float boot_fade=0.0f;
-    bool driver_init_ok[12]={};bool service_init_ok[10]={};
+    bool driver_init_ok[12]={};bool service_init_ok[12]={};
     pocketos::Animation animation_slots[12]={};
     float app_transition=1.0f;float quick_actions_progress=0.0f;float control_feedback=1.0f;
     int feedback_x=0;int feedback_y=0;
 
-    bool dirty=true;uint32_t last_frame_ms=0,frame_count=0,fps_epoch_ms=0;float fps=0;uint32_t draw_us=0;
+    bool dirty=true;uint32_t last_frame_ms=0,frame_count=0,fps_epoch_ms=0;float fps=0;uint32_t draw_us=0,loop_us=0,last_bridge_ms=0;
     bool video_frame_seen=false;uint32_t video_last_present_us=0;float video_frame_ms=0;
     bool previous_touch=false;int start_x=0,start_y=0,last_x=0,last_y=0;uint32_t gesture_started_ms=0;uint32_t old_left_count=0,old_right_count=0;
     bool quick_actions_open=false;
@@ -168,7 +172,8 @@ struct PocketOS::State {
     pocketos::LogRecord logs[24]={};uint32_t log_write_seq=0,log_serial_seq=0;int log_min_level=1;bool log_serial=true;
     char alert_source[12]={},alert_title[32]={},alert_message[64]={};uint32_t alert_start=0,alert_duration=0;uint16_t alert_accent=0;bool alert_active=false;
 
-    static constexpr size_t REPL_OUTPUT_LINES=64;
+    // A complete generated `?` listing must fit without evicting Core commands.
+    static constexpr size_t REPL_OUTPUT_LINES=96;
     static constexpr size_t REPL_LINE_BYTES=96;
     char repl_output[REPL_OUTPUT_LINES][REPL_LINE_BYTES]={};
     size_t repl_output_head=0,repl_output_count=0;

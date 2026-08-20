@@ -64,24 +64,24 @@
 
 ## Open roadmap
 
-- [ ] Create polished, consistent applications for every compiled driver and
+- [x] Create polished, consistent applications for every compiled driver and
       service.
-- [ ] Add a Core monitor application showing active driver, service and app
+- [x] Add a Core monitor application showing active driver, service and app
       counts, scheduler workload, memory usage and other public Core state.
-- [ ] Audit Core functionality so all appropriate public functions, settings,
+- [x] Audit Core functionality so all appropriate public functions, settings,
       quick actions and generated help are exposed through the REPL, allowing
       the complete OS to be operated from it.
-- [ ] Add a `scripts/` directory with representative PocketOS scripts and run
+- [x] Add a `scripts/` directory with representative PocketOS scripts and run
       them as end-to-end tests, including validation of the resulting video
       output.
-- [ ] Add an `acceptance/` test directory containing end-to-end platform
+- [x] Add an `acceptance/` test directory containing end-to-end platform
       profiles and shared behavioral assertions for:
-  - [ ] A serial-only platform.
-  - [ ] A 1BPP monochrome 128x64 platform with two buttons.
-  - [ ] A 2BPP 250x122 e-paper platform with four buttons.
-  - [ ] An RGB565 448x368 platform with two buttons, audio, touch and the full
+  - [x] A serial-only platform.
+  - [x] A 1BPP monochrome 128x64 platform with two buttons.
+  - [x] A 2BPP 250x122 e-paper platform with four buttons.
+  - [x] An RGB565 448x368 platform with two buttons, audio, touch and the full
         hardware capability set.
-  - [ ] An RGB565 800x480 platform with eight buttons, audio, touch and the full
+  - [x] An RGB565 800x480 platform with eight buttons, audio, touch and the full
         hardware capability set.
-  - [ ] An RGB888 1280x800 platform with 32 buttons and the full hardware
+  - [x] An RGB888 1280x800 platform with 32 buttons and the full hardware
         capability set.

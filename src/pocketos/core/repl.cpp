@@ -40,6 +40,7 @@ bool is_hex(char value) {
     return (value >= '0' && value <= '9') || (value >= 'a' && value <= 'f');
 }
 
+#if POCKET_OS_DRIVER_VIDEO
 int hex_value(char value) {
     value = lower_ascii(value);
     return value <= '9' ? value - '0' : value - 'a' + 10;
@@ -52,6 +53,7 @@ bool is_color_token(const char* value) {
     return value[digits + 1] == 0 &&
            (digits == 3 || digits == 4 || digits == 6 || digits == 8);
 }
+#endif
 
 bool is_color_at(const char* value) {
     if (!value || value[0] != '#') return false;
@@ -166,6 +168,21 @@ bool parse_bool(const char* text, bool& output) {
     return false;
 }
 
+PocketOSValue parse_public_value(const char* text) {
+    bool boolean = false;
+    if (parse_bool(text, boolean)) return PocketOSValue::boolean(boolean);
+    int integer = 0;
+    if (parse_int(text, integer)) return PocketOSValue::integer(integer);
+    bool decimal = false;
+    for (const char* cursor = text; cursor && *cursor; ++cursor) {
+        if (*cursor == '.') decimal = true;
+    }
+    float real = 0.0f;
+    if (decimal && parse_float(text, real)) return PocketOSValue::real(real);
+    return PocketOSValue::string(text);
+}
+
+#if POCKET_OS_DRIVER_VIDEO
 bool parse_color(const char* text, uint16_t& output) {
     if (!is_color_token(text)) return false;
     int digits = 0;
@@ -189,14 +206,20 @@ bool parse_color(const char* text, uint16_t& output) {
     }
     return true;
 }
+#endif
 
 const PocketOSReplCommandInfo COMMANDS[] = {
     {"Core", "reset", "reset", "Resets PocketOS."},
     {"Core", "version", "version", "Shows PocketOS version (0.1 alpha)"},
     {"Core", "help", "help [prefix]", "Shows compiled commands."},
     {"Core", "clear", "clear", "Clears REPL output."},
+    {"Core", "core status", "core status", "Shows scheduler and memory telemetry."},
+    {"Core", "core fps", "core fps [10-60]", "Gets or sets the target frame rate."},
+    {"Core", "core animations", "core animations [on|off|toggle]", "Gets or sets animations."},
     {"Applications", "app list", "app list", "Lists compiled applications."},
     {"Applications", "app launch", "app launch <id>", "Launches an application."},
+    {"Applications", "app next", "app next", "Launches the next application."},
+    {"Applications", "app previous", "app previous", "Launches the previous application."},
     {"Applications", "app quick", "app quick <app> [action] [value]", "Lists or invokes quick actions."},
     {"Applications", "app settings", "app settings <app>", "Lists application settings."},
     {"Applications", "app setting", "app setting <app> <key> [value]", "Gets or sets an application setting."},
@@ -204,24 +227,39 @@ const PocketOSReplCommandInfo COMMANDS[] = {
     {"Drivers", "driver status", "driver status <id>", "Shows driver registry values."},
     {"Services", "service list", "service list", "Lists loaded services."},
     {"Services", "service status", "service status <id>", "Shows service registry values."},
+    {"Services", "service set", "service set <id> <key> <value>", "Writes a public service value."},
     {"Registry", "registry get", "registry get <path>", "Reads a public registry value."},
 #if POCKET_OS_SERVICE_VIDEO
     {"Video", "video status", "video status", "Shows FPS and frame timing."},
     {"Video", "video brightness", "video brightness [5-100]", "Gets or sets display brightness."},
     {"Video", "video orientation", "video orientation [0|90|180|270]", "Gets or sets screen orientation."},
 #endif
+#if POCKET_OS_DRIVER_VIDEO
     {"Graphics", "gfx reset", "gfx reset", "Removes the REPL drawing overlay."},
     {"Graphics", "gfx clear", "gfx clear <color>", "Clears the drawing overlay."},
     {"Graphics", "gfx pixel", "gfx pixel <x> <y> <color>", "Draws a pixel."},
     {"Graphics", "gfx line", "gfx line <x0> <y0> <x1> <y1> <color>", "Draws a line."},
     {"Graphics", "gfx rect", "gfx rect <x> <y> <w> <h> <color>", "Draws a rectangle."},
     {"Graphics", "gfx fill_rect", "gfx fill_rect <x> <y> <w> <h> <color>", "Draws a filled rectangle."},
+    {"Graphics", "gfx round_rect", "gfx round_rect <x> <y> <w> <h> <r> <color>", "Draws a rounded rectangle."},
+    {"Graphics", "gfx fill_round_rect", "gfx fill_round_rect <x> <y> <w> <h> <r> <color>", "Draws a filled rounded rectangle."},
     {"Graphics", "gfx circle", "gfx circle <x> <y> <r> <color>", "Draws a circle."},
     {"Graphics", "gfx fill_circle", "gfx fill_circle <x> <y> <r> <color>", "Draws a filled circle."},
+    {"Graphics", "gfx triangle", "gfx triangle <x0> <y0> <x1> <y1> <x2> <y2> <color>", "Draws a triangle."},
+    {"Graphics", "gfx fill_triangle", "gfx fill_triangle <x0> <y0> <x1> <y1> <x2> <y2> <color>", "Draws a filled triangle."},
+    {"Graphics", "gfx crown", "gfx crown <x> <y> [scale]", "Draws the system image."},
     {"GUI", "gui label", "gui label [x y small|normal|big color] <text>", "Draws a label."},
+    {"GUI", "gui panel", "gui panel <x> <y> <w> <h>", "Draws a themed panel."},
+    {"GUI", "gui button", "gui button <x> <y> <w> <h> <text>", "Draws a themed button."},
+    {"GUI", "gui progress", "gui progress <x> <y> <w> <0-100>", "Draws a progress control."},
+#endif
 #if POCKET_OS_SERVICE_AUDIO
     {"Audio", "audio beep", "audio beep [hz] [ms]", "Plays a tone."},
     {"Audio", "audio mute", "audio mute [on|off|toggle]", "Gets or sets mute."},
+    {"Audio", "audio volume", "audio volume [0-100]", "Gets or sets output volume."},
+#endif
+#if POCKET_OS_SERVICE_INPUT
+    {"Input", "input status", "input status", "Shows touch and button state."},
 #endif
 #if POCKET_OS_SERVICE_THEME
     {"Theme", "theme", "theme [light|dark|toggle]", "Gets or sets the GUI theme."},
@@ -246,6 +284,8 @@ const PocketOSReplCommandInfo COMMANDS[] = {
 #endif
 #if POCKET_OS_SERVICE_LOGGING
     {"Logging", "log tail", "log tail [count]", "Shows recent kernel log entries."},
+    {"Logging", "log level", "log level [trace|debug|info|warn|error]", "Gets or sets serial log filtering."},
+    {"Logging", "log serial", "log serial [on|off|toggle]", "Gets or sets serial log output."},
 #endif
 };
 
@@ -370,6 +410,7 @@ void show_registry(PocketOS& os, const char* group, const char* id,
     if (!any) pocket_os_repl_write(os, "No values.");
 }
 
+#if POCKET_OS_DRIVER_VIDEO
 void append_draw(PocketOS& os, const pocketos::ReplDrawOp& operation) {
     auto* state = os.state_;
     if (state->repl_draw_count ==
@@ -391,6 +432,7 @@ bool parse_draw_numbers(const Tokens& tokens, int first, int count,
     }
     return parse_color(tokens.value[first + count], color);
 }
+#endif
 
 bool setting_value(PocketOSSetting& setting, const char* text) {
     if (!setting.storage || !text) return false;
@@ -459,6 +501,46 @@ bool execute_command(PocketOS& os, const PocketOSReplCommandInfo& command,
         pocket_os_repl_clear(os);
         return true;
     }
+    if (equal_ci(name, "core status")) {
+        pocketos::publish_core_bridge(os);
+        write_format(os, "drivers %d, services %d, apps %d",
+                     state->service_registry.get_int("/SYSINFO/driver_count"),
+                     state->service_registry.get_int("/SYSINFO/service_count"),
+                     state->service_registry.get_int("/SYSINFO/app_count"));
+        write_format(os, "workload %d%%, loop %d us, draw %d us",
+                     state->service_registry.get_int("/SYSINFO/workload_pct"),
+                     state->service_registry.get_int("/SYSINFO/loop_us"),
+                     state->service_registry.get_int("/SYSINFO/draw_us"));
+        write_format(os, "state %d/%d bytes, framebuffer %d bytes",
+                     state->service_registry.get_int("/SYSINFO/state_bytes"),
+                     state->service_registry.get_int("/SYSINFO/state_capacity"),
+                     state->service_registry.get_int("/SYSINFO/framebuffer_bytes"));
+        write_format(os, "app %s, target %d FPS, animations %s",
+                     state->service_registry.get_string("/SYSINFO/current_app"),
+                     os.target_fps(), os.animations_enabled() ? "on" : "off");
+        return true;
+    }
+    if (equal_ci(name, "core fps")) {
+        if (tokens.count > 2) {
+            int fps = 0;
+            if (tokens.count != 3 || !parse_int(tokens.value[2], fps) ||
+                fps < 10 || fps > 60) return false;
+            os.set_target_fps(fps);
+        }
+        write_format(os, "%d FPS", os.target_fps());
+        return true;
+    }
+    if (equal_ci(name, "core animations")) {
+        bool enabled = os.animations_enabled();
+        if (tokens.count > 2) {
+            if (tokens.count != 3) return false;
+            if (equal_ci(tokens.value[2], "toggle")) enabled = !enabled;
+            else if (!parse_bool(tokens.value[2], enabled)) return false;
+            os.set_animations_enabled(enabled);
+        }
+        pocket_os_repl_write(os, enabled ? "on" : "off");
+        return true;
+    }
     if (equal_ci(name, "app list")) {
         for (size_t index = 0; index < state->app_count; ++index) {
             write_format(os, "%s - %s", state->apps[index].id,
@@ -469,6 +551,15 @@ bool execute_command(PocketOS& os, const PocketOSReplCommandInfo& command,
     if (equal_ci(name, "app launch")) {
         if (tokens.count != 3 || !os.app_launch(tokens.value[2])) return false;
         pocket_os_repl_write(os, "OK.");
+        return true;
+    }
+    if (equal_ci(name, "app next") || equal_ci(name, "app previous")) {
+        if (tokens.count != 2 || !state->app_count) return false;
+        const int count = static_cast<int>(state->app_count);
+        const int delta = equal_ci(name, "app next") ? 1 : -1;
+        const int next = (state->current_app + delta + count) % count;
+        if (!os.app_launch(state->apps[next].id)) return false;
+        write_format(os, "%s", state->apps[state->current_app].id);
         return true;
     }
     if (equal_ci(name, "app quick")) {
@@ -562,6 +653,21 @@ bool execute_command(PocketOS& os, const PocketOSReplCommandInfo& command,
                       &state->service_registry);
         return true;
     }
+    if (equal_ci(name, "service set")) {
+        if (tokens.count != 5) return false;
+        const char* service_id = nullptr;
+        for (size_t index = 0; index < state->service_count; ++index) {
+            if (equal_ci(state->services[index].id, tokens.value[2])) {
+                service_id = state->services[index].id;
+                break;
+            }
+        }
+        if (!service_id) return false;
+        os.app_service_set(service_id, tokens.value[3],
+                           parse_public_value(tokens.value[4]));
+        pocket_os_repl_write(os, "OK.");
+        return true;
+    }
     if (equal_ci(name, "registry get")) {
         if (tokens.count != 3) return false;
         PocketOSValue value;
@@ -610,6 +716,7 @@ bool execute_command(PocketOS& os, const PocketOSReplCommandInfo& command,
         return true;
     }
 #endif
+#if POCKET_OS_DRIVER_VIDEO
     if (equal_ci(name, "gfx reset")) {
         state->repl_canvas_enabled = false;
         state->repl_canvas_clear = false;
@@ -629,9 +736,27 @@ bool execute_command(PocketOS& os, const PocketOSReplCommandInfo& command,
         pocket_os_repl_write(os, "OK.");
         return true;
     }
+    if (equal_ci(name, "gfx crown")) {
+        int x = 0;
+        int y = 0;
+        int scale = 1;
+        if ((tokens.count != 4 && tokens.count != 5) ||
+            !parse_int(tokens.value[2], x) ||
+            !parse_int(tokens.value[3], y) ||
+            (tokens.count == 5 && !parse_int(tokens.value[4], scale)) ||
+            scale < 1 || scale > 8) return false;
+        pocketos::ReplDrawOp operation;
+        operation.type = pocketos::ReplDrawType::Crown;
+        operation.a = static_cast<int16_t>(x);
+        operation.b = static_cast<int16_t>(y);
+        operation.c = static_cast<int16_t>(scale);
+        append_draw(os, operation);
+        pocket_os_repl_write(os, "OK.");
+        return true;
+    }
     if (starts_ci(name, "gfx ")) {
         pocketos::ReplDrawOp operation;
-        int values[4] = {};
+        int values[6] = {};
         uint16_t color = 0;
         if (equal_ci(name, "gfx pixel")) {
             if (!parse_draw_numbers(tokens, 2, 2, values, color)) return false;
@@ -643,10 +768,22 @@ bool execute_command(PocketOS& os, const PocketOSReplCommandInfo& command,
             if (!parse_draw_numbers(tokens, 2, 4, values, color)) return false;
             operation.type = equal_ci(name, "gfx rect")
                 ? pocketos::ReplDrawType::Rect : pocketos::ReplDrawType::FillRect;
+        } else if (equal_ci(name, "gfx round_rect") ||
+                   equal_ci(name, "gfx fill_round_rect")) {
+            if (!parse_draw_numbers(tokens, 2, 5, values, color)) return false;
+            operation.type = equal_ci(name, "gfx round_rect")
+                ? pocketos::ReplDrawType::RoundRect
+                : pocketos::ReplDrawType::FillRoundRect;
         } else if (equal_ci(name, "gfx circle") || equal_ci(name, "gfx fill_circle")) {
             if (!parse_draw_numbers(tokens, 2, 3, values, color)) return false;
             operation.type = equal_ci(name, "gfx circle")
                 ? pocketos::ReplDrawType::Circle : pocketos::ReplDrawType::FillCircle;
+        } else if (equal_ci(name, "gfx triangle") ||
+                   equal_ci(name, "gfx fill_triangle")) {
+            if (!parse_draw_numbers(tokens, 2, 6, values, color)) return false;
+            operation.type = equal_ci(name, "gfx triangle")
+                ? pocketos::ReplDrawType::Triangle
+                : pocketos::ReplDrawType::FillTriangle;
         } else {
             return false;
         }
@@ -654,6 +791,8 @@ bool execute_command(PocketOS& os, const PocketOSReplCommandInfo& command,
         operation.b = static_cast<int16_t>(values[1]);
         operation.c = static_cast<int16_t>(values[2]);
         operation.d = static_cast<int16_t>(values[3]);
+        operation.e = static_cast<int16_t>(values[4]);
+        operation.f = static_cast<int16_t>(values[5]);
         operation.color = color;
         append_draw(os, operation);
         pocket_os_repl_write(os, "OK.");
@@ -687,6 +826,46 @@ bool execute_command(PocketOS& os, const PocketOSReplCommandInfo& command,
         pocket_os_repl_write(os, "OK.");
         return true;
     }
+    if (equal_ci(name, "gui panel") || equal_ci(name, "gui button")) {
+        const bool button = equal_ci(name, "gui button");
+        if (tokens.count != (button ? 7 : 6)) return false;
+        int values[4] = {};
+        for (int index = 0; index < 4; ++index) {
+            if (!parse_int(tokens.value[index + 2], values[index])) return false;
+        }
+        pocketos::ReplDrawOp operation;
+        operation.type = button ? pocketos::ReplDrawType::Button
+                                : pocketos::ReplDrawType::Panel;
+        operation.a = static_cast<int16_t>(values[0]);
+        operation.b = static_cast<int16_t>(values[1]);
+        operation.c = static_cast<int16_t>(values[2]);
+        operation.d = static_cast<int16_t>(values[3]);
+        if (button) {
+            pocketos::str_copy(operation.text, sizeof(operation.text),
+                               tokens.value[6]);
+        }
+        append_draw(os, operation);
+        pocket_os_repl_write(os, "OK.");
+        return true;
+    }
+    if (equal_ci(name, "gui progress")) {
+        if (tokens.count != 6) return false;
+        int values[4] = {};
+        for (int index = 0; index < 4; ++index) {
+            if (!parse_int(tokens.value[index + 2], values[index])) return false;
+        }
+        if (values[3] < 0 || values[3] > 100) return false;
+        pocketos::ReplDrawOp operation;
+        operation.type = pocketos::ReplDrawType::Progress;
+        operation.a = static_cast<int16_t>(values[0]);
+        operation.b = static_cast<int16_t>(values[1]);
+        operation.c = static_cast<int16_t>(values[2]);
+        operation.d = static_cast<int16_t>(values[3]);
+        append_draw(os, operation);
+        pocket_os_repl_write(os, "OK.");
+        return true;
+    }
+#endif
 #if POCKET_OS_SERVICE_AUDIO
     if (equal_ci(name, "audio beep")) {
         int hz = state->ui_beep_hz;
@@ -707,6 +886,30 @@ bool execute_command(PocketOS& os, const PocketOSReplCommandInfo& command,
             os.app_service_set("AUDIO", "muted", PocketOSValue::boolean(muted));
         }
         write_format(os, "%s", muted ? "muted" : "unmuted");
+        return true;
+    }
+    if (equal_ci(name, "audio volume")) {
+        int volume = state->service_registry.get_int("/AUDIO/volume",
+                                                      state->audio_volume);
+        if (tokens.count > 2) {
+            if (tokens.count != 3 || !parse_int(tokens.value[2], volume) ||
+                volume < 0 || volume > 100) return false;
+            os.app_service_set("AUDIO", "volume", PocketOSValue::integer(volume));
+        }
+        write_format(os, "%d%%", volume);
+        return true;
+    }
+#endif
+#if POCKET_OS_SERVICE_INPUT
+    if (equal_ci(name, "input status")) {
+        write_format(os, "touch %s at %d,%d",
+                     state->service_registry.get_bool("/INPUT/touching")
+                         ? "down" : "up",
+                     state->service_registry.get_int("/INPUT/x"),
+                     state->service_registry.get_int("/INPUT/y"));
+        write_format(os, "%d button(s), %d press(es)",
+                     state->service_registry.get_int("/INPUT/button_count"),
+                     state->service_registry.get_int("/INPUT/total_presses"));
         return true;
     }
 #endif
@@ -821,6 +1024,32 @@ bool execute_command(PocketOS& os, const PocketOSReplCommandInfo& command,
         }
         return true;
     }
+    if (equal_ci(name, "log level")) {
+        static const char* LEVELS[] = {"trace", "debug", "info", "warn", "error"};
+        if (tokens.count > 2) {
+            if (tokens.count != 3) return false;
+            int level = -1;
+            for (int index = 0; index < 5; ++index) {
+                if (equal_ci(tokens.value[2], LEVELS[index])) level = index;
+            }
+            if (level < 0) return false;
+            state->log_min_level = level;
+        }
+        pocket_os_repl_write(os, LEVELS[pocketos::clamp_int(
+            state->log_min_level, 0, 4)]);
+        return true;
+    }
+    if (equal_ci(name, "log serial")) {
+        bool enabled = state->log_serial;
+        if (tokens.count > 2) {
+            if (tokens.count != 3) return false;
+            if (equal_ci(tokens.value[2], "toggle")) enabled = !enabled;
+            else if (!parse_bool(tokens.value[2], enabled)) return false;
+            state->log_serial = enabled;
+        }
+        pocket_os_repl_write(os, enabled ? "on" : "off");
+        return true;
+    }
 #endif
     return false;
 }
@@ -905,6 +1134,29 @@ bool pocket_os_repl_execute(PocketOS& os, const char* line) {
     if (!command || !execute_command(os, *command, tokens)) {
         pocket_os_repl_write(os, "ERROR: invalid command or arguments. Type ? for help.");
         return false;
+    }
+    return true;
+}
+
+bool pocket_os_repl_execute_script(PocketOS& os, const char* script) {
+    if (!script) return false;
+    while (*script) {
+        char line[PocketOS::State::REPL_LINE_BYTES] = {};
+        size_t length = 0;
+        bool overflow = false;
+        while (*script && *script != '\n') {
+            if (*script != '\r') {
+                if (length + 1 < sizeof(line)) line[length++] = *script;
+                else overflow = true;
+            }
+            ++script;
+        }
+        if (*script == '\n') ++script;
+        if (overflow) {
+            pocket_os_repl_write(os, "ERROR: script line is too long.");
+            return false;
+        }
+        if (!pocket_os_repl_execute(os, line)) return false;
     }
     return true;
 }
@@ -1026,12 +1278,32 @@ void render_repl_overlay(PocketOS& os) {
                 graphics.fill_rect(operation.a, operation.b, operation.c, operation.d,
                                    operation.color);
                 break;
+            case ReplDrawType::RoundRect:
+                graphics.round_rect(operation.a, operation.b, operation.c,
+                                    operation.d, operation.e, operation.color,
+                                    false);
+                break;
+            case ReplDrawType::FillRoundRect:
+                graphics.round_rect(operation.a, operation.b, operation.c,
+                                    operation.d, operation.e, operation.color,
+                                    true);
+                break;
             case ReplDrawType::Circle:
                 graphics.circle(operation.a, operation.b, operation.c, operation.color);
                 break;
             case ReplDrawType::FillCircle:
                 graphics.fill_circle(operation.a, operation.b, operation.c,
                                      operation.color);
+                break;
+            case ReplDrawType::Triangle:
+                graphics.triangle(operation.a, operation.b, operation.c,
+                                  operation.d, operation.e, operation.f,
+                                  operation.color);
+                break;
+            case ReplDrawType::FillTriangle:
+                graphics.fill_triangle(operation.a, operation.b, operation.c,
+                                       operation.d, operation.e, operation.f,
+                                       operation.color);
                 break;
             case ReplDrawType::Text: {
                 int x = operation.a;
@@ -1043,6 +1315,23 @@ void render_repl_overlay(PocketOS& os) {
                               operation.color, operation.text);
                 break;
             }
+            case ReplDrawType::Crown:
+                graphics.image(pocket_os_crown_image(), operation.a,
+                               operation.b, operation.c, 0xFFFF);
+                break;
+            case ReplDrawType::Panel:
+                gui_panel(os, operation.a, operation.b, operation.c,
+                          operation.d, 20, true);
+                break;
+            case ReplDrawType::Button:
+                gui_button(os, operation.a, operation.b, operation.c,
+                           operation.d, operation.text, false, false);
+                break;
+            case ReplDrawType::Progress:
+                gui_progress(os, operation.a, operation.b, operation.c,
+                             operation.d / 100.0f,
+                             os.theme_color(ThemeAccentHigh), true);
+                break;
         }
     }
 }

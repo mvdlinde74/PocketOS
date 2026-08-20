@@ -21,6 +21,8 @@ bool driver_video_init(DriverContext& c) {
     c.push("ready", PocketOSValue::boolean(ready));
     c.push("width", PocketOSValue::integer(c.platform().video_width));
     c.push("height", PocketOSValue::integer(c.platform().video_height));
+    c.push("format", PocketOSValue::integer(
+        static_cast<int>(c.platform().video_format)));
     c.push("brightness", PocketOSValue::integer(s->display_brightness));
     c.push("orientation", PocketOSValue::integer(s->display_orientation));
     publish_video_telemetry(c);

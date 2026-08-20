@@ -36,6 +36,9 @@ size_t pocket_os_repl_command_count();
 const PocketOSReplCommandInfo* pocket_os_repl_command(size_t index);
 
 bool pocket_os_repl_execute(PocketOS& os, const char* line);
+// Executes newline-separated commands through the exact interactive parser.
+// Execution stops on the first malformed line and never allocates memory.
+bool pocket_os_repl_execute_script(PocketOS& os, const char* script);
 void pocket_os_repl_write(PocketOS& os, const char* text);
 void pocket_os_repl_clear(PocketOS& os);
 size_t pocket_os_repl_output_count(const PocketOS& os);

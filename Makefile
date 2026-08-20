@@ -6,3 +6,6 @@ null:
 
 waveshare:
 	sh build.sh waveshare
+
+acceptance:
+	sh build.sh acceptance
