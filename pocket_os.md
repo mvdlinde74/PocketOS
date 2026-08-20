@@ -177,8 +177,8 @@ The intention is to get from `main.cpp` into reusable PocketOS code as fast as p
 The root `build.sh` contains no compiler flags or SDK knowledge. With no
 arguments, it first builds and executes the `a-shell_gtest` pipeline. Only
 after every mandatory test and NULL cross-check passes does it start the
-Waveshare ESP32-S3 PlatformIO build with the complete default app catalogue.
-`VIDEO` remains the first catalogue entry and therefore the boot application.
+Linux SDL simulator with the complete default app catalogue. `VIDEO` remains
+the first catalogue entry and therefore the boot application.
 
 The default development command is:
 

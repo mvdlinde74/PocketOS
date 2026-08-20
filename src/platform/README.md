@@ -10,7 +10,7 @@ A target owns:
 - target-only dependencies.
 
 With no arguments, the repository-root `build.sh` runs `a-shell_gtest` first
-and starts the Waveshare PlatformIO build only after the tests pass. Explicit
+and starts the Linux SDL simulator only after the tests pass. Explicit
 target arguments still dispatch directly to one target; `sdl32` remains an
 alias for `linux_sdl`.
 
@@ -45,9 +45,9 @@ compiler exists.
 
 ### `waveshare_esp32s3_1_8_superamoled`
 
-Arduino/PlatformIO hardware target and second stage of the default test-gated
-root pipeline. It boots the complete catalogue into the `VIDEO` app. Enter the
-directory and run:
+Arduino/PlatformIO hardware target. It boots the complete catalogue into the
+`VIDEO` app and remains explicitly selectable from the root dispatcher. Enter
+the directory and run:
 
 ```sh
 pio run -t upload

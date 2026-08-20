@@ -11,12 +11,8 @@ From the repository root:
 sh build.sh sdl32
 ```
 
-This builds and launches SDL directly. The no-argument root command now runs
-the test-gated Waveshare PlatformIO build instead.
-
-```sh
-sh build.sh sdl32
-```
+This is also the second stage of the no-argument root command: GTest and the
+NULL cross-check must pass before SDL is built and launched.
 
 Build without launching:
 
