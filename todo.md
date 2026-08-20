@@ -1,6 +1,7 @@
 # TODO
 [ ] launcher now shows icons on panels, do not show the panels, only show the icon and name beneath it. If the icon is pressed, the whole panel "lights up" and the name/icon are now on a highlighted panel
 [ ] launcher can easilly fit 3 apps horizontally. Make sure launcer fills the whole screen with apps
+[ ] the icons for launcher are too small; can you scale them 2X and make the icons bigger?
 [ ] there is a PocketOS title-bar right now. That should be optional by the OS (POCKETOS_TITLE_BAR_ON). I don't care what's in there, as long as it's a GUI element and is aligned automaticly.
 [ ] If there are more apps than fit in the launcher, draw max 5 dots below the apps. Use these dots to indicate the page.
 [ ] When swiping up from the bottom, call the launcher (HOME function)
@@ -18,6 +19,9 @@
 [ ] FOUNTAIN: remove the gray panel and all the other clutter. Add a FPS text in the top-left corner. 
 [ ] RPL: I cannot type. When pressing the RPL window, make sure to popup a fullscreen keyboard and have text-input like that.
 [ ] PocketOS REPL SDL: pressing UP would recall last typed message, pressing DOWN would cycle up in history (default bash behavior)
+[ ] The acceptance test should render examples/01_hello_world
+[ ] On top of my GUI I want to have a "full-screen-frame". So a application in which none of the UI elements are being renderd.
+[ ] The should be a flappy bird game AND there should be a game library in the core of the OS. The gamelibrary uses GFX to blit sprites (with a given alpha-key, for instance #ff00ff or the RGB565 equivalent ). This functions should be in graphics, should be FAST and the game library should not care about this functionality, just call it. There should be a small ECS and properties like scale, rotate, etc should exist. The bird should jump, rotate and scale to make it nice. There will be 3 backgrounds: 1 pipes (foreground, one mountains (behind foreground) and one sky (behind mountains)). The bird should be a sprite. Make the flappy bird game like a showcase of what the game engine can do.
 
 
 
