@@ -7,6 +7,8 @@
 #include "pocket_os_core_alert.cpp"
 #include "pocket_os_services.cpp"
 #include "pocket_os_gui.cpp"
+#include "pocket_os_gui_objects.cpp"
 #include "pocket_os_apps_smoke.cpp"
+#include "pocket_os_quick_actions.cpp"
 #include "pocket_os_loop.cpp"
 int main(){return run_tests();}

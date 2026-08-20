@@ -72,12 +72,22 @@ using PocketOSAppUpdateFn = void (*)(PocketOSAppContext&);
 using PocketOSAppExitFn = void (*)(PocketOSAppContext&);
 using PocketOSAppEventFn = bool (*)(PocketOSAppContext&, const PocketOSEvent&);
 using PocketOSQuickActionFn = void (*)(PocketOSAppContext&);
+using PocketOSQuickActionValueFn = float (*)(PocketOSAppContext&);
+using PocketOSQuickActionSetFn = void (*)(PocketOSAppContext&, float);
+enum class PocketOSQuickActionKind : uint8_t { Button, Toggle, Slider };
 
 struct PocketOSQuickAction {
     char id[9] = {};
     const char* description = nullptr;
     PocketOSImage icon = {};
     PocketOSQuickActionFn invoke = nullptr;
+    PocketOSQuickActionKind kind = PocketOSQuickActionKind::Button;
+    PocketOSQuickActionValueFn value = nullptr;
+    PocketOSQuickActionSetFn set_value = nullptr;
+    float minimum = 0.0f;
+    float maximum = 1.0f;
+    float step = 1.0f;
+    const char* units = "";
 };
 
 struct PocketOSApp {
@@ -114,6 +124,7 @@ public:
     uint32_t millis() const;
     uint16_t width() const;
     uint16_t height() const;
+    int text_width(const char* value,int size) const;
 
     // PocketGUI
     void gui_page(const char* title, const char* subtitle = nullptr);

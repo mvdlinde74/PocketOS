@@ -137,6 +137,7 @@ struct PocketOS::State {
     bool dirty=true;uint32_t last_frame_ms=0,frame_count=0,fps_epoch_ms=0;float fps=0;uint32_t draw_us=0;
     bool video_frame_seen=false;uint32_t video_last_present_us=0;float video_frame_ms=0;
     bool previous_touch=false;int start_x=0,start_y=0,last_x=0,last_y=0;uint32_t gesture_started_ms=0;uint32_t old_left_count=0,old_right_count=0;
+    bool quick_actions_open=false;
     int target_fps=50;bool animations=true;int audio_volume=70;bool audio_muted=false;int display_brightness=80;int ui_beep_hz=760;
     bool theme_dark=false;
     pocketos::Theme light={{pocketos::rgb565(255,255,255),pocketos::rgb565(230,230,230),pocketos::rgb565(110,110,110),pocketos::rgb565(15,15,15),pocketos::rgb565(20,96,164),pocketos::rgb565(43,148,235)}};
@@ -155,6 +156,7 @@ inline PocketOSPlatform&P(PocketOS*os){return os->platform_;}
 void register_drivers(PocketOS&os);
 void register_services(PocketOS&os);
 void update_shell(PocketOS&os);
+void dispatch_shell_event(PocketOS&os,const PocketOSEvent&event);
 void render_shell_overlay(PocketOS&os);
 void publish_core_bridge(PocketOS&os);
 void core_log(PocketOS&os,LogLevel level,const char*source,const char*fmt,...);

@@ -1,7 +1,295 @@
 #include "pocketos/internal.h"
+#include "pocketos/gui.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+
 namespace pocketos {
-static void switch_app(PocketOS&os,int next){auto*s=S(&os);if(!s->app_count)return;if(next<0)next=(int)s->app_count-1;if(next>=(int)s->app_count)next=0;if(next==s->current_app)return;PocketOSAppContext oldc(&os,s->apps[s->current_app].id);if(s->apps[s->current_app].exit)s->apps[s->current_app].exit(oldc);s->current_app=next;PocketOSAppContext nc(&os,s->apps[next].id);if(s->apps[next].init)s->apps[next].init(nc);os.invalidate();os.app_beep(820,16);}
-static void dispatch(PocketOS&os,const PocketOSEvent&e){auto*s=S(&os);PocketOSAppContext c(&os,s->apps[s->current_app].id);if(s->apps[s->current_app].event&&s->apps[s->current_app].event(c,e)){os.invalidate();return;}if(e.type==PocketOSEventType::SwipeLeft)switch_app(os,s->current_app+1);else if(e.type==PocketOSEventType::SwipeRight)switch_app(os,s->current_app-1);}
-void update_shell(PocketOS&os){auto*s=S(&os);uint32_t now=os.clock_millis();bool down=s->hw.touching;if(down){s->last_x=s->hw.touch_x;s->last_y=s->hw.touch_y;}if(down&&!s->previous_touch){s->start_x=s->last_x;s->start_y=s->last_y;s->gesture_started_ms=now;}if(!down&&s->previous_touch){int dx=s->last_x-s->start_x,dy=s->last_y-s->start_y;PocketOSEvent e;e.x=s->last_x;e.y=s->last_y;e.dx=dx;e.dy=dy;e.duration_ms=now-s->gesture_started_ms;if(e.duration_ms<650&&abs(dx)<35&&abs(dy)<35)e.type=PocketOSEventType::Tap;else if(abs(dx)>abs(dy))e.type=dx<0?PocketOSEventType::SwipeLeft:PocketOSEventType::SwipeRight;else e.type=dy<0?PocketOSEventType::SwipeUp:PocketOSEventType::SwipeDown;dispatch(os,e);}s->previous_touch=down;if(s->hw.button_left_count!=s->old_left_count){s->old_left_count=s->hw.button_left_count;switch_app(os,s->current_app-1);}if(s->hw.button_right_count!=s->old_right_count){s->old_right_count=s->hw.button_right_count;switch_app(os,s->current_app+1);}}
-void render_shell_overlay(PocketOS&os){auto*s=S(&os);if(!s->alert_active)return;uint32_t age=os.clock_millis()-s->alert_start;if(age>=s->alert_duration){s->alert_active=false;return;}auto&g=s->graphics;int y=16;uint16_t bg=mix565(os.theme_color(ThemeBackgroundHigh),s->alert_accent?s->alert_accent:os.theme_color(ThemeAccentHigh),35);g.round_rect(18,y,g.width()-36,92,24,bg,true);g.text(34,y+16,2,os.theme_color(ThemeStandardHigh),s->alert_title);g.text(34,y+48,1,os.theme_color(ThemeStandardLow),s->alert_message);os.invalidate();}
+namespace {
+
+constexpr int MAX_VISIBLE_QUICK_ACTIONS = 4;
+
+float quick_action_value(PocketOSAppContext& context,
+                         PocketOSQuickAction& action) {
+    return action.value ? action.value(context) : action.minimum;
 }
+
+void invoke_quick_action(PocketOSAppContext& context, void* user) {
+    auto* action = static_cast<PocketOSQuickAction*>(user);
+    if (action && action->invoke) action->invoke(context);
+    context.beep(820, 18);
+    context.invalidate();
+}
+
+void set_quick_action(PocketOSAppContext& context, float value, void* user) {
+    auto* action = static_cast<PocketOSQuickAction*>(user);
+    if (action && action->set_value) action->set_value(context, value);
+    context.beep(820, 18);
+    context.invalidate();
+}
+
+class QuickActionCard final : public PocketGUIObject {
+public:
+    QuickActionCard(): PocketGUIObject({}) {}
+
+    void configure(PocketGUIRect bounds, PocketOSQuickAction* action) {
+        set_bounds(bounds);
+        action_ = action;
+    }
+
+    void render(PocketOSAppContext& context) override {
+        if (!visible_ || !action_) return;
+        context.gui_panel(bounds_.x, bounds_.y, bounds_.w, bounds_.h, 20, true);
+        context.text(bounds_.x + 16, bounds_.y + 13, 1,
+                     context.theme_color(2), action_->id);
+        const char* description = action_->description ? action_->description : "";
+        context.text(bounds_.x + 16, bounds_.y + 34, 2,
+                     context.theme_color(3), description);
+
+        if (action_->kind == PocketOSQuickActionKind::Toggle) {
+            PocketGUIToggle toggle(toggle_bounds(),
+                                   quick_action_value(context, *action_) >= 0.5f,
+                                   set_quick_action, action_);
+            toggle.render(context);
+        } else if (action_->kind == PocketOSQuickActionKind::Slider) {
+            char range[28];
+            snprintf(range, sizeof(range), "%.0f - %.0f%s", action_->minimum,
+                     action_->maximum, action_->units ? action_->units : "");
+            context.text(bounds_.x + bounds_.w - 16 - context.text_width(range, 1),
+                         bounds_.y + 15, 1, context.theme_color(2), range);
+            PocketGUISlider slider(slider_bounds(),
+                                   quick_action_value(context, *action_),
+                                   action_->minimum, action_->maximum,
+                                   action_->step, set_quick_action, action_);
+            slider.render(context);
+        } else {
+            PocketGUIButton button(button_bounds(), description,
+                                   invoke_quick_action, action_);
+            button.render(context);
+        }
+    }
+
+    bool event(PocketOSAppContext& context,
+               const PocketOSEvent& event) override {
+        if (!visible_ || !action_) return false;
+        if (action_->kind == PocketOSQuickActionKind::Toggle) {
+            PocketGUIToggle toggle(toggle_bounds(),
+                                   quick_action_value(context, *action_) >= 0.5f,
+                                   set_quick_action, action_);
+            return toggle.event(context, event);
+        }
+        if (action_->kind == PocketOSQuickActionKind::Slider) {
+            PocketGUISlider slider(slider_bounds(),
+                                   quick_action_value(context, *action_),
+                                   action_->minimum, action_->maximum,
+                                   action_->step, set_quick_action, action_);
+            return slider.event(context, event);
+        }
+        PocketGUIButton button(button_bounds(),
+                               action_->description ? action_->description : "",
+                               invoke_quick_action, action_);
+        return button.event(context, event);
+    }
+
+private:
+    PocketGUIRect toggle_bounds() const {
+        return {bounds_.x + bounds_.w - 112, bounds_.y + 29, 94, 36};
+    }
+
+    PocketGUIRect slider_bounds() const {
+        return {bounds_.x + 16, bounds_.y + 65, bounds_.w - 32, 52};
+    }
+
+    PocketGUIRect button_bounds() const {
+        return {bounds_.x + 16, bounds_.y + 58, bounds_.w - 32, 48};
+    }
+
+    PocketOSQuickAction* action_ = nullptr;
+};
+
+void build_quick_action_view(PocketOSAppContext& context, PocketOSApp& app,
+                             PocketGUIContainer& root,
+                             QuickActionCard* cards) {
+    int count = app.quick_actions ? app.quick_action_count : 0;
+    if (count > MAX_VISIBLE_QUICK_ACTIONS) count = MAX_VISIBLE_QUICK_ACTIONS;
+    int y = 78;
+    for (int i = 0; i < count; ++i) {
+        int height = 92;
+        if (app.quick_actions[i].kind == PocketOSQuickActionKind::Slider) {
+            height = 134;
+        } else if (app.quick_actions[i].kind == PocketOSQuickActionKind::Button) {
+            height = 118;
+        }
+        cards[i].configure({0, 0, context.width() - 36, height},
+                           &app.quick_actions[i]);
+        root.add_child(cards[i], 18, y, PocketGUIAlign::NorthWest);
+        y += height + 12;
+    }
+}
+
+void set_quick_actions_open(PocketOS& os, bool open) {
+    auto* state = S(&os);
+    if (!state->app_count || !state->apps[state->current_app].quick_actions ||
+        !state->apps[state->current_app].quick_action_count) {
+        open = false;
+    }
+    if (state->quick_actions_open == open) return;
+    state->quick_actions_open = open;
+    os.invalidate();
+    os.app_beep(open ? 900 : 680, 18);
+}
+
+void switch_app(PocketOS& os, int next) {
+    auto* state = S(&os);
+    if (!state->app_count) return;
+    if (next < 0) next = static_cast<int>(state->app_count) - 1;
+    if (next >= static_cast<int>(state->app_count)) next = 0;
+    if (next == state->current_app) return;
+    PocketOSAppContext old_context(&os, state->apps[state->current_app].id);
+    if (state->apps[state->current_app].exit) {
+        state->apps[state->current_app].exit(old_context);
+    }
+    state->quick_actions_open = false;
+    state->current_app = next;
+    PocketOSAppContext new_context(&os, state->apps[next].id);
+    if (state->apps[next].init) state->apps[next].init(new_context);
+    os.invalidate();
+    os.app_beep(820, 16);
+}
+
+void render_quick_actions(PocketOS& os) {
+    auto* state = S(&os);
+    PocketOSApp& app = state->apps[state->current_app];
+    PocketOSAppContext context(&os, app.id);
+    context.gui_page("CONTROLS", app.id);
+
+    PocketGUIContainer root({0, 0, context.width(), context.height()});
+    QuickActionCard cards[MAX_VISIBLE_QUICK_ACTIONS];
+    build_quick_action_view(context, app, root, cards);
+    root.render(context);
+
+    const char* hint = "SWIPE UP TO RETURN";
+    context.text((context.width() - context.text_width(hint, 1)) / 2,
+                 context.height() - 17, 1, context.theme_color(2), hint);
+}
+
+bool dispatch_quick_action_event(PocketOS& os, const PocketOSEvent& event) {
+    auto* state = S(&os);
+    PocketOSApp& app = state->apps[state->current_app];
+    PocketOSAppContext context(&os, app.id);
+    PocketGUIContainer root({0, 0, context.width(), context.height()});
+    QuickActionCard cards[MAX_VISIBLE_QUICK_ACTIONS];
+    build_quick_action_view(context, app, root, cards);
+    return root.event(context, event);
+}
+
+} // namespace
+
+void dispatch_shell_event(PocketOS& os, const PocketOSEvent& event) {
+    auto* state = S(&os);
+    if (!state->app_count) return;
+
+    if (state->quick_actions_open) {
+        if (event.type == PocketOSEventType::SwipeUp) {
+            set_quick_actions_open(os, false);
+        } else {
+            dispatch_quick_action_event(os, event);
+        }
+        return;
+    }
+
+    PocketOSApp& app = state->apps[state->current_app];
+    if (event.type == PocketOSEventType::SwipeDown &&
+        app.quick_action_count > 0) {
+        set_quick_actions_open(os, true);
+        return;
+    }
+
+    PocketOSAppContext context(&os, app.id);
+    if (app.event && app.event(context, event)) {
+        os.invalidate();
+        return;
+    }
+    if (event.type == PocketOSEventType::SwipeLeft) {
+        switch_app(os, state->current_app + 1);
+    } else if (event.type == PocketOSEventType::SwipeRight) {
+        switch_app(os, state->current_app - 1);
+    }
+}
+
+void update_shell(PocketOS& os) {
+    auto* state = S(&os);
+    const uint32_t now = os.clock_millis();
+    const bool down = state->hw.touching;
+    if (down) {
+        state->last_x = state->hw.touch_x;
+        state->last_y = state->hw.touch_y;
+    }
+    if (down && !state->previous_touch) {
+        state->start_x = state->last_x;
+        state->start_y = state->last_y;
+        state->gesture_started_ms = now;
+    }
+    if (!down && state->previous_touch) {
+        const int dx = state->last_x - state->start_x;
+        const int dy = state->last_y - state->start_y;
+        PocketOSEvent event;
+        event.x = state->last_x;
+        event.y = state->last_y;
+        event.dx = dx;
+        event.dy = dy;
+        event.duration_ms = now - state->gesture_started_ms;
+        if (event.duration_ms < 650 && abs(dx) < 35 && abs(dy) < 35) {
+            event.type = PocketOSEventType::Tap;
+        } else if (abs(dx) > abs(dy)) {
+            event.type = dx < 0 ? PocketOSEventType::SwipeLeft
+                                : PocketOSEventType::SwipeRight;
+        } else {
+            event.type = dy < 0 ? PocketOSEventType::SwipeUp
+                                : PocketOSEventType::SwipeDown;
+        }
+        dispatch_shell_event(os, event);
+    }
+    state->previous_touch = down;
+
+    if (state->hw.button_left_count != state->old_left_count) {
+        state->old_left_count = state->hw.button_left_count;
+        if (state->quick_actions_open) set_quick_actions_open(os, false);
+        else switch_app(os, state->current_app - 1);
+    }
+    if (state->hw.button_right_count != state->old_right_count) {
+        state->old_right_count = state->hw.button_right_count;
+        if (state->app_count == 1) {
+            set_quick_actions_open(os, !state->quick_actions_open);
+        } else {
+            switch_app(os, state->current_app + 1);
+        }
+    }
+}
+
+void render_shell_overlay(PocketOS& os) {
+    auto* state = S(&os);
+    if (state->quick_actions_open) render_quick_actions(os);
+    if (!state->alert_active) return;
+
+    const uint32_t age = os.clock_millis() - state->alert_start;
+    if (age >= state->alert_duration) {
+        state->alert_active = false;
+        return;
+    }
+    auto& graphics = state->graphics;
+    const int y = 16;
+    const uint16_t background = mix565(
+        os.theme_color(ThemeBackgroundHigh),
+        state->alert_accent ? state->alert_accent
+                            : os.theme_color(ThemeAccentHigh), 35);
+    graphics.round_rect(18, y, graphics.width() - 36, 92, 24,
+                        background, true);
+    graphics.text(34, y + 16, 2, os.theme_color(ThemeStandardHigh),
+                  state->alert_title);
+    graphics.text(34, y + 48, 1, os.theme_color(ThemeStandardLow),
+                  state->alert_message);
+    os.invalidate();
+}
+
+} // namespace pocketos

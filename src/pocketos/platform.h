@@ -62,6 +62,7 @@ struct PocketOSPlatform {
     uint16_t video_height = 448;
 
     bool (*init)(void* user, PocketOSPlatformState* state) = nullptr;
+    void (*shutdown)(void* user) = nullptr;
     void (*update)(void* user, PocketOSPlatformState* state) = nullptr;
     uint32_t (*millis)(void* user) = nullptr;
     uint32_t (*micros)(void* user) = nullptr;

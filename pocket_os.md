@@ -63,6 +63,7 @@ PocketOS/
     ├── pocketos/
     │   ├── pocket_os.h
     │   ├── app.h
+    │   ├── gui.h                      object-oriented PocketGUI API
     │   ├── platform.h
     │   ├── settings.h               target-settings bridge/defaults
     │   ├── internal.h
@@ -71,6 +72,7 @@ PocketOS/
     │   │   ├── registry.cpp
     │   │   ├── graphics.cpp
     │   │   ├── gui.cpp
+    │   │   ├── gui_objects.cpp
     │   │   ├── shell.cpp
     │   │   ├── bridge.cpp
     │   │   ├── logging.cpp
@@ -139,11 +141,15 @@ void setup() { pocket_os.init(); }
 void loop()  { pocket_os.loop(); }
 #else
 int main() {
-    if (!pocket_os.init()) return 1;
+    if (!pocket_os.init()) {
+        if (platform.shutdown) platform.shutdown(platform.user);
+        return 1;
+    }
     while (!platform.should_quit || !platform.should_quit(platform.user)) {
         pocket_os.loop();
         if (platform.delay_ms) platform.delay_ms(platform.user, 1);
     }
+    if (platform.shutdown) platform.shutdown(platform.user);
     return 0;
 }
 #endif
@@ -153,6 +159,9 @@ It does not select hardware, drivers, services or applications. The active targe
 
 - `pocket_os_platform_default()`, and
 - `pocket_os_settings.h`.
+
+Hosted targets can provide `PocketOSPlatform::shutdown` to stop asynchronous
+devices and release platform resources before their runtime libraries unload.
 
 The intention is to get from `main.cpp` into reusable PocketOS code as fast as possible.
 
@@ -261,7 +270,10 @@ sh build.sh sdl32 --no-run
 The SDL platform supports RGB565 video blits, mouse/finger touch, Left/Right
 hardware buttons, SDL audio output and microphone capture when available, host
 RTC, host free-space storage, serial-to-stdout, simulated IMU via I/J/K/L and a
-deterministic asynchronous network scan. Esc/Q exits the hosted process.
+deterministic asynchronous network scan. When a desktop terminal emulator is
+available, the launcher runs PocketOS inside a `PocketOS Console` terminal so
+the serial/log stream remains visible beside the SDL window. Esc/Q exits the
+hosted process.
 
 `platform_sdl.cpp` deliberately loads SDL2 dynamically, so no SDL development
 headers are necessary. A normal Ubuntu runtime package (`libsdl2-2.0-0`) is
@@ -470,6 +482,18 @@ enum class PocketOSImageType : uint8_t {
 
 PocketGUI uses only Core graphics primitives. This means GUI tests render entirely in memory on A-Shell/GTest and never need a real display SDK.
 
+`pocketos/gui.h` adds a small object-oriented layer over those primitives:
+
+- `PocketGUIObject` supplies bounds, visibility, rendering and event dispatch;
+- `PocketGUIContainer` aligns and dispatches to a fixed-capacity child list;
+- `PocketGUILabel`, `PocketGUIButton`, `PocketGUIToggle` and
+  `PocketGUISlider` provide reusable controls;
+- callback functions keep controls independent from applications and services.
+
+The layer deliberately uses no dynamic allocation, STL containers or external
+graphics framework. It preserves the object/container/clickable composition
+model while remaining suitable for the embedded image.
+
 ---
 
 # Future 800×480 screenshot target
@@ -586,6 +610,18 @@ and displays FPS, the last presented frame interval in milliseconds, and a
 48-sample frametime graph. The values flow from the VIDEO driver through the
 VIDEO service; the app does not bypass the service boundary.
 
+Swipe down from the VIDEO app to open its quick-action panel; swipe up to
+return. The right hardware button also toggles this panel while VIDEO is the
+only app. Its two controls are:
+
+- a light/dark toggle routed through the THEME service;
+- a 5-100% brightness slider routed through the VIDEO service and driver to
+  the platform brightness callback.
+
+Quick actions are typed as button, toggle or slider descriptors in `app.h`.
+The shell renders and dispatches them using the PocketGUI object layer, so an
+application declares behavior without owning global shell presentation.
+
 ---
 
 # Testing philosophy
@@ -603,8 +639,10 @@ Important test areas include:
 - alerts as Core shell semantics
 - service transformations
 - GUI using Core graphics only
+- object layout and toggle/slider event dispatch
 - list scrolling
 - single VIDEO app selection and rendering
+- VIDEO quick-action shell, theme and platform-brightness integration
 - scheduler/presentation loop
 
 The A-Shell target keeps broad driver/service coverage while selecting the same
@@ -684,7 +722,12 @@ sh build.sh
 
 This builds the same three target libraries (`pocket_os.o`,
 `pocket_os_platform.o`, `pocket_os_apps.o`), links a native desktop executable
-and launches PocketOS in an exact **368x448 RGB565** SDL window.
+and launches PocketOS in an exact **368x448 RGB565** SDL window. On graphical
+Linux desktops, it also opens a `PocketOS Console` live-log window that follows
+`build/PocketOS.log` while the SDL process runs independently. Zenity is used
+when available to avoid terminal-server/D-Bus coupling. The invoking shell
+mirrors the same log, so a missing desktop viewer does not delay the simulator
+or hide its output.
 
 The platform implementation is `src/platform/linux_sdl/platform_sdl.cpp`.
 PocketOS Core remains unaware of SDL. Core graphics rasterizes into the RGB565
@@ -699,6 +742,7 @@ Desktop mappings:
 - host clock -> RTC
 - host free disk -> storage
 - stdout -> serial logging
+- swipe down/up -> open/close the current app's quick actions
 - SDL audio queue/capture -> audio
 - simulated asynchronous scan -> network
 - Esc/Q -> hosted process quit

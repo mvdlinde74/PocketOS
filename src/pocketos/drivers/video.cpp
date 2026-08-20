@@ -21,13 +21,23 @@ bool driver_video_init(DriverContext& c) {
     c.push("ready", PocketOSValue::boolean(ready));
     c.push("width", PocketOSValue::integer(c.platform().video_width));
     c.push("height", PocketOSValue::integer(c.platform().video_height));
+    c.push("brightness", PocketOSValue::integer(s->display_brightness));
     publish_video_telemetry(c);
     return ready;
 }
 
 void driver_video_update(DriverContext& c) {
+    auto* s = S(c.os());
+    const int brightness = clamp_int(
+        c.own_int("brightness", s->display_brightness), 5, 100);
+    if (brightness != s->display_brightness) {
+        s->display_brightness = brightness;
+        if (c.platform().video_brightness) {
+            c.platform().video_brightness(c.platform().user, brightness);
+        }
+    }
     c.push("ready", PocketOSValue::boolean(c.hw().video_ready));
-    c.push("brightness", PocketOSValue::integer(S(c.os())->display_brightness));
+    c.push("brightness", PocketOSValue::integer(s->display_brightness));
     c.push("blit_us", PocketOSValue::integer((int)c.hw().video_blit_us));
     c.push("bytes", PocketOSValue::integer((int)c.hw().video_bytes_last));
     c.push("regions", PocketOSValue::integer((int)c.hw().video_regions_last));

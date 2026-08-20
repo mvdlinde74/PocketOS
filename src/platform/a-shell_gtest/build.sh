@@ -33,6 +33,7 @@ $ROOT/src/pocketos/core/logging.cpp \
 $ROOT/src/pocketos/core/contexts.cpp \
 $ROOT/src/pocketos/core/context.cpp \
 $ROOT/src/pocketos/core/gui.cpp \
+$ROOT/src/pocketos/core/gui_objects.cpp \
 $ROOT/src/pocketos/core/shell.cpp \
 $ROOT/src/pocketos/core/bridge.cpp \
 $ROOT/src/pocketos/core/pocket_os.cpp \

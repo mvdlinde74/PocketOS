@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <csignal>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -209,8 +210,11 @@ struct LinuxSDLState {
 };
 
 LinuxSDLState PLATFORM;
+volatile std::sig_atomic_t STOP_REQUESTED=0;
 
-void shutdown(){
+void request_stop(int){STOP_REQUESTED=1;}
+
+void platform_shutdown(void*){
     auto&s=PLATFORM;
     if(s.audio_in&&s.sdl.CloseAudioDevice)s.sdl.CloseAudioDevice(s.audio_in);
     if(s.audio_out&&s.sdl.CloseAudioDevice)s.sdl.CloseAudioDevice(s.audio_out);
@@ -231,6 +235,9 @@ bool platform_init(void*,PocketOSPlatformState*state){
     auto&s=PLATFORM;
     s.state=state;
     s.quit=false;
+    STOP_REQUESTED=0;
+    std::signal(SIGINT,request_stop);
+    std::signal(SIGTERM,request_stop);
     s.start=LinuxSDLState::Clock::now();
     s.framebuffer.assign(368u*448u,0);
 
@@ -453,20 +460,25 @@ void network_scan(void*){
     s.scan_finish_ms=s.ms()+650;
 }
 
-void serial_write(void*,const char*text){ if(text&&*text)std::printf("%s\n",text); }
+void serial_write(void*,const char*text){
+    if(text&&*text){
+        std::printf("%s\n",text);
+        std::fflush(stdout);
+    }
+}
 
 void restart(void*){
     char exe[4096];
     const ssize_t n=readlink("/proc/self/exe",exe,sizeof(exe)-1);
     if(n>0){
         exe[n]=0;
-        shutdown();
+        platform_shutdown(nullptr);
         execl(exe,exe,(char*)nullptr);
     }
     std::exit(0);
 }
 
-bool should_quit(void*){ return PLATFORM.quit; }
+bool should_quit(void*){ return PLATFORM.quit||STOP_REQUESTED!=0; }
 
 uint32_t milliseconds(void*){return PLATFORM.ms();}
 uint32_t microseconds(void*){return PLATFORM.us();}
@@ -479,6 +491,7 @@ PocketOSPlatform pocket_os_platform_default(){
     p.video_width=368;
     p.video_height=448;
     p.init=platform_init;
+    p.shutdown=platform_shutdown;
     p.update=platform_update;
     p.millis=milliseconds;
     p.micros=microseconds;

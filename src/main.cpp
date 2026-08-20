@@ -18,12 +18,16 @@ void loop()  { pocket_os.loop(); }
 #else
 
 int main() {
-    if (!pocket_os.init()) return 1;
+    if (!pocket_os.init()) {
+        if (platform.shutdown) platform.shutdown(platform.user);
+        return 1;
+    }
 
     while (!platform.should_quit || !platform.should_quit(platform.user)) {
         pocket_os.loop();
         if (platform.delay_ms) platform.delay_ms(platform.user, 1);
     }
+    if (platform.shutdown) platform.shutdown(platform.user);
     return 0;
 }
 

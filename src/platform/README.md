@@ -20,8 +20,9 @@ still dispatch directly to one target; `sdl32` is an alias for `linux_sdl`.
 Ubuntu desktop target and second stage of the default root pipeline. Builds and launches PocketOS in a native
 **368×448 RGB565** SDL2 window. It supports mouse/finger touch, Left/Right
 buttons, audio output/capture, RTC, host storage, stdout serial, simulated IMU
-and simulated asynchronous network discovery. SDL2 is loaded dynamically, so
-SDL development headers are not required.
+and simulated asynchronous network discovery. The launcher opens a dedicated
+desktop terminal for serial/log output when one is available. SDL2 is loaded
+dynamically, so SDL development headers are not required.
 
 ### `a-shell_gtest`
 
@@ -32,9 +33,10 @@ coverage tools happen to be installed.
 ### `null`
 
 Minimal deterministic host target. It has no hardware dependencies. VIDEO,
-its telemetry service, and SERIAL are enabled so the Core can boot and render,
-while the default app set is reduced to `VIDEO`. This target is expected to
-remain buildable everywhere a C++17 compiler exists.
+its telemetry service, THEME and SERIAL are enabled so the Core can boot and
+render the VIDEO app and its controls, while the default app set is reduced to
+`VIDEO`. This target is expected to remain buildable everywhere a C++17
+compiler exists.
 
 ### `waveshare_esp32s3_1_8_superamoled`
 

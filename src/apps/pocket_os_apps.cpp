@@ -1,4 +1,4 @@
-#include "pocketos/app.h"
+#include "pocketos/gui.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -44,6 +44,36 @@ constexpr float VIDEO_GRAPH_MAX_MS = 40.0f;
 static float VIDEO_FRAME_HISTORY[VIDEO_HISTORY_SIZE] = {};
 static int VIDEO_HISTORY_HEAD = 0;
 
+static float video_theme_value(PocketOSAppContext& c) {
+    return c.service_bool("THEME", "dark") ? 1.0f : 0.0f;
+}
+
+static void video_theme_set(PocketOSAppContext& c, float value) {
+    const bool dark = value >= 0.5f;
+    if (dark != c.service_bool("THEME", "dark")) {
+        c.service_set_bool("THEME", "toggle", true);
+    }
+    c.invalidate();
+}
+
+static float video_brightness_value(PocketOSAppContext& c) {
+    return static_cast<float>(c.service_int("VIDEO", "brightness", 80));
+}
+
+static void video_brightness_set(PocketOSAppContext& c, float value) {
+    c.service_set_int("VIDEO", "brightness", static_cast<int>(value));
+    c.invalidate();
+}
+
+static PocketOSQuickAction VIDEO_Q[] = {
+    {"THEME", "LIGHT / DARK", IMG_GENERIC, nullptr,
+     PocketOSQuickActionKind::Toggle, video_theme_value, video_theme_set,
+     0.0f, 1.0f, 1.0f, ""},
+    {"BRIGHT", "BRIGHTNESS", IMG_GENERIC, nullptr,
+     PocketOSQuickActionKind::Slider, video_brightness_value,
+     video_brightness_set, 5.0f, 100.0f, 5.0f, "%"}
+};
+
 static void video_init(PocketOSAppContext&) {
     memset(VIDEO_FRAME_HISTORY, 0, sizeof(VIDEO_FRAME_HISTORY));
     VIDEO_HISTORY_HEAD = 0;
@@ -71,8 +101,17 @@ static void video_update(PocketOSAppContext& c) {
 
     c.gui_metric(18, 78, 160, 112, "FPS", fps_text, 2);
     c.gui_metric(190, 78, 160, 112, "LAST FRAME", frame_text, 1);
-    c.text(18, 211, 1, c.theme_color(STD0), "FRAME TIME HISTORY");
-    c.text(c.width() - 72, 211, 1, c.theme_color(STD0), "40 MS MAX");
+    pocketos::PocketGUIContainer captions({18, 202, c.width() - 36, 26});
+    pocketos::PocketGUILabel history_label(
+        {0, 0, 120, 26}, "FRAME TIME HISTORY", 1, c.theme_color(STD0));
+    pocketos::PocketGUILabel max_label(
+        {0, 0, 54, 26}, "40 MS MAX", 1, c.theme_color(STD0),
+        pocketos::PocketGUITextAlign::Right);
+    captions.add_child(history_label, 0, 0,
+                       pocketos::PocketGUIAlign::NorthWest);
+    captions.add_child(max_label, 0, 0,
+                       pocketos::PocketGUIAlign::NorthEast);
+    captions.render(c);
     c.gui_sparkline(18, 232, c.width() - 36, 190,
                     graph, VIDEO_HISTORY_SIZE, VIDEO_ACCENT);
 }
@@ -422,7 +461,7 @@ static void hello_update(PocketOSAppContext& c) {
 static PocketOSApp APPS[] = {
 #if POCKET_OS_APP_VIDEO
     {"VIDEO", "Video driver telemetry", IMG_GENERIC, video_init, video_update,
-     nullptr, nullptr, nullptr, 0, nullptr, 0, VIDEO_ACCENT, true},
+     nullptr, nullptr, VIDEO_Q, 2, nullptr, 0, VIDEO_ACCENT, true},
 #endif
 #if POCKET_OS_APP_TIME
     {"TIME", "Fullscreen time", IMG_CLOCK, nullptr, time_update, nullptr,

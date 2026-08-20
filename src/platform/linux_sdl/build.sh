@@ -24,7 +24,7 @@ command -v "$CXX" >/dev/null 2>&1 || fail preflight "$CXX not found"
 
 CORE_SOURCES="\
 $ROOT/src/pocketos/core/registry.cpp $ROOT/src/pocketos/core/graphics.cpp $ROOT/src/pocketos/core/logging.cpp \
-$ROOT/src/pocketos/core/contexts.cpp $ROOT/src/pocketos/core/context.cpp $ROOT/src/pocketos/core/gui.cpp \
+$ROOT/src/pocketos/core/contexts.cpp $ROOT/src/pocketos/core/context.cpp $ROOT/src/pocketos/core/gui.cpp $ROOT/src/pocketos/core/gui_objects.cpp \
 $ROOT/src/pocketos/core/shell.cpp $ROOT/src/pocketos/core/bridge.cpp $ROOT/src/pocketos/core/pocket_os.cpp \
 $ROOT/src/pocketos/drivers/video.cpp $ROOT/src/pocketos/drivers/audio.cpp $ROOT/src/pocketos/drivers/input.cpp \
 $ROOT/src/pocketos/drivers/sensors.cpp $ROOT/src/pocketos/drivers/storage.cpp $ROOT/src/pocketos/drivers/network.cpp \
@@ -78,9 +78,53 @@ echo
 
 if [ "$RUN" -eq 1 ]; then
     echo "[4/4] launching PocketOS..."
-    echo "Close the window or press ESC/Q to return to your shell."
+    echo "Close the SDL window or press ESC/Q to stop PocketOS."
     echo
-    exec "$BUILD/PocketOS"
+
+    LOG_FILE="$BUILD/PocketOS.log"
+    : > "$LOG_FILE" || fail launch "cannot create $LOG_FILE"
+    "$BUILD/PocketOS" > "$LOG_FILE" 2>&1 &
+    POCKETOS_PID=$!
+    CONSOLE_PID=""
+
+    cleanup(){
+        kill "$POCKETOS_PID" 2>/dev/null || true
+        if [ -n "$CONSOLE_PID" ]; then
+            kill "$CONSOLE_PID" 2>/dev/null || true
+        fi
+    }
+    trap cleanup HUP INT TERM
+
+    if [ -n "${DISPLAY:-}" ] && command -v zenity >/dev/null 2>&1; then
+        echo "Opening the PocketOS Console log window."
+        sh "$TARGET_DIR/console_follow.sh" "$LOG_FILE" "$POCKETOS_PID" | \
+            zenity --text-info --auto-scroll --title="PocketOS Console" \
+                --width=720 --height=520 --font="Monospace 10" \
+                >/dev/null 2>&1 &
+        CONSOLE_PID=$!
+    elif [ -n "${DISPLAY:-}" ] && command -v x-terminal-emulator >/dev/null 2>&1; then
+        echo "Opening a PocketOS Console terminal viewer."
+        x-terminal-emulator --title="PocketOS Console" -- \
+            sh "$TARGET_DIR/console_follow.sh" "$LOG_FILE" "$POCKETOS_PID" \
+            >/dev/null 2>&1 &
+        CONSOLE_PID=$!
+    else
+        echo "Desktop terminal unavailable; using the build console only."
+    fi
+    echo "Log: $LOG_FILE"
+    echo
+
+    # Keep logs visible in task/integrated terminals even when the desktop
+    # terminal backend is missing or cannot connect to its D-Bus service.
+    tail --pid="$POCKETOS_PID" -n +1 -F "$LOG_FILE" || true
+    wait "$POCKETOS_PID"
+    STATUS=$?
+    if [ -n "$CONSOLE_PID" ]; then
+        kill "$CONSOLE_PID" 2>/dev/null || true
+        wait "$CONSOLE_PID" 2>/dev/null || true
+    fi
+    trap - HUP INT TERM
+    exit "$STATUS"
 else
     echo "[4/4] launch skipped (--no-run)"
 fi
