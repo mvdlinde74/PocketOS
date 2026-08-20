@@ -1,0 +1,12 @@
+#include "test.h"
+#include "pocket_os_core_registry.cpp"
+#include "pocket_os_graphics_primitives.cpp"
+#include "pocket_os_gui_render_icon.cpp"
+#include "pocket_os_driver_video.cpp"
+#include "pocket_os_core_beep.cpp"
+#include "pocket_os_core_alert.cpp"
+#include "pocket_os_services.cpp"
+#include "pocket_os_gui.cpp"
+#include "pocket_os_apps_smoke.cpp"
+#include "pocket_os_loop.cpp"
+int main(){return run_tests();}

@@ -1,0 +1,40 @@
+#include "pocketos/internal.h"
+
+namespace pocketos {
+
+// Services are selected independently from drivers.  A target can therefore
+// expose only the semantic layer it needs (for example VIDEO + THEME + one app
+// in a screenshot renderer).
+void register_services(PocketOS& os) {
+    auto* s = S(&os);
+    size_t n = 0;
+
+#if POCKET_OS_SERVICE_DATETIME
+    s->services[n++] = {"DATETIME", "Date and time", service_datetime_init, service_datetime_update, 200};
+#endif
+#if POCKET_OS_SERVICE_ORIENTATION
+    s->services[n++] = {"ORIENT", "Orientation", service_orientation_init, service_orientation_update, 20};
+#endif
+#if POCKET_OS_SERVICE_POWER
+    s->services[n++] = {"POWER", "Power state", service_power_init, service_power_update, 250};
+#endif
+#if POCKET_OS_SERVICE_STORAGE
+    s->services[n++] = {"STORAGE", "Storage state", service_storage_init, service_storage_update, 500};
+#endif
+#if POCKET_OS_SERVICE_NETWORK
+    s->services[n++] = {"NETWORK", "Network service", service_network_init, service_network_update, 50};
+#endif
+#if POCKET_OS_SERVICE_AUDIO
+    s->services[n++] = {"AUDIO", "Audio service", service_audio_init, service_audio_update, 10};
+#endif
+#if POCKET_OS_SERVICE_THEME
+    s->services[n++] = {"THEME", "Theme service", service_theme_init, service_theme_update, 25};
+#endif
+#if POCKET_OS_SERVICE_LOGGING
+    s->services[n++] = {"LOG", "Logging service", service_logging_init, service_logging_update, 10};
+#endif
+
+    s->service_count = n;
+}
+
+} // namespace pocketos

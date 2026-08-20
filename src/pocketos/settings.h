@@ -1,0 +1,110 @@
+#pragma once
+
+// ============================================================================
+// PocketOS target configuration bridge
+// ============================================================================
+// Every build target contributes exactly one pocket_os_settings.h through its
+// include path.  Core, drivers, services and apps consume only these feature
+// switches; they never need to know which concrete platform is selected.
+// ============================================================================
+
+#include "pocket_os_settings.h"
+
+// Drivers --------------------------------------------------------------------
+#ifndef POCKET_OS_DRIVER_VIDEO
+#define POCKET_OS_DRIVER_VIDEO 0
+#endif
+#ifndef POCKET_OS_DRIVER_AUDIO
+#define POCKET_OS_DRIVER_AUDIO 0
+#endif
+#ifndef POCKET_OS_DRIVER_INPUT
+#define POCKET_OS_DRIVER_INPUT 0
+#endif
+#ifndef POCKET_OS_DRIVER_SENSORS
+#define POCKET_OS_DRIVER_SENSORS 0
+#endif
+#ifndef POCKET_OS_DRIVER_STORAGE
+#define POCKET_OS_DRIVER_STORAGE 0
+#endif
+#ifndef POCKET_OS_DRIVER_NETWORK
+#define POCKET_OS_DRIVER_NETWORK 0
+#endif
+#ifndef POCKET_OS_DRIVER_SERIAL
+#define POCKET_OS_DRIVER_SERIAL 0
+#endif
+
+// Services -------------------------------------------------------------------
+#ifndef POCKET_OS_SERVICE_DATETIME
+#define POCKET_OS_SERVICE_DATETIME 0
+#endif
+#ifndef POCKET_OS_SERVICE_ORIENTATION
+#define POCKET_OS_SERVICE_ORIENTATION 0
+#endif
+#ifndef POCKET_OS_SERVICE_POWER
+#define POCKET_OS_SERVICE_POWER 0
+#endif
+#ifndef POCKET_OS_SERVICE_STORAGE
+#define POCKET_OS_SERVICE_STORAGE 0
+#endif
+#ifndef POCKET_OS_SERVICE_NETWORK
+#define POCKET_OS_SERVICE_NETWORK 0
+#endif
+#ifndef POCKET_OS_SERVICE_AUDIO
+#define POCKET_OS_SERVICE_AUDIO 0
+#endif
+#ifndef POCKET_OS_SERVICE_THEME
+#define POCKET_OS_SERVICE_THEME 0
+#endif
+#ifndef POCKET_OS_SERVICE_LOGGING
+#define POCKET_OS_SERVICE_LOGGING 0
+#endif
+
+// Default applications -------------------------------------------------------
+// A future screenshot/PPM target can set every app to 0 except the single app
+// it wants to render.  The app ABI and the large default-app source file do not
+// need to change.
+#ifndef POCKET_OS_APP_TIME
+#define POCKET_OS_APP_TIME 0
+#endif
+#ifndef POCKET_OS_APP_LEVEL
+#define POCKET_OS_APP_LEVEL 0
+#endif
+#ifndef POCKET_OS_APP_POWER
+#define POCKET_OS_APP_POWER 0
+#endif
+#ifndef POCKET_OS_APP_AIR
+#define POCKET_OS_APP_AIR 0
+#endif
+#ifndef POCKET_OS_APP_PERF
+#define POCKET_OS_APP_PERF 0
+#endif
+#ifndef POCKET_OS_APP_REGISTRY
+#define POCKET_OS_APP_REGISTRY 0
+#endif
+#ifndef POCKET_OS_APP_LOG
+#define POCKET_OS_APP_LOG 0
+#endif
+#ifndef POCKET_OS_APP_APPMGR
+#define POCKET_OS_APP_APPMGR 0
+#endif
+#ifndef POCKET_OS_APP_THEME
+#define POCKET_OS_APP_THEME 0
+#endif
+#ifndef POCKET_OS_APP_HELLO
+#define POCKET_OS_APP_HELLO 0
+#endif
+
+
+// Current PocketOS graphics/shell lifecycle requires a framebuffer-producing
+// VIDEO driver and at least one application.  A headless Core can be added
+// later as a separate target policy without weakening these guarantees.
+#if !POCKET_OS_DRIVER_VIDEO
+#error "PocketOS target must enable POCKET_OS_DRIVER_VIDEO"
+#endif
+
+#if !(POCKET_OS_APP_TIME || POCKET_OS_APP_LEVEL || POCKET_OS_APP_POWER || \
+      POCKET_OS_APP_AIR || POCKET_OS_APP_PERF || POCKET_OS_APP_REGISTRY || \
+      POCKET_OS_APP_LOG || POCKET_OS_APP_APPMGR || POCKET_OS_APP_THEME || \
+      POCKET_OS_APP_HELLO)
+#error "PocketOS target must enable at least one POCKET_OS_APP_*"
+#endif

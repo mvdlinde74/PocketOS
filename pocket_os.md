@@ -1,0 +1,690 @@
+# PocketOS 2.1 — target-oriented modular C++ micro-OS
+
+PocketOS is a deliberately small, freestanding-oriented C++ operating-system showcase for embedded devices. The project is designed so that the **same Core, drivers, services, graphics engine, GUI and applications can be compiled against completely different targets** without leaking target SDKs into the OS.
+
+The source tree now has two independent structures:
+
+1. the **OS architecture** (`core`, `drivers`, `services`, `apps`), and
+2. the **build target architecture** (`src/platform/<target>`).
+
+A target owns the compiler/toolchain integration and a `pocket_os_settings.h` file that composes the OS image for that target.
+
+---
+
+## The one dependency rule
+
+Dependencies point downward only:
+
+```text
+application
+    ↓ services only
+PocketGUI
+    ↓
+Core graphics engine
+    ↓
+Core / shell / registries / scheduler
+    ↓
+services
+    ↓ driver registry state
+platform-neutral drivers
+    ↓
+PocketOSPlatform ABI
+    ↓
+target implementation
+    ↓
+hardware / file / test harness / NULL
+```
+
+Important consequences:
+
+- applications never include Arduino, ESP-IDF, display-controller headers or platform headers;
+- services never call a concrete platform;
+- PocketGUI never draws through a hardware SDK;
+- the platform never owns circles, fonts, buttons or list views;
+- the VIDEO driver blits Core-rendered pixels to the selected target;
+- target build scripts and SDK files live inside the target directory.
+
+---
+
+# Repository layout
+
+```text
+PocketOS/
+├── build.sh                         root target dispatcher
+├── Makefile                         optional convenience wrapper
+├── pocket_os.md                     this document
+├── todo.md
+├── tests/
+│   └── ...
+└── src/
+    ├── main.cpp                     intentionally tiny
+    ├── apps/
+    │   └── pocket_os_apps.cpp       target-selectable default apps
+    ├── pocketos/
+    │   ├── pocket_os.h
+    │   ├── app.h
+    │   ├── platform.h
+    │   ├── settings.h               target-settings bridge/defaults
+    │   ├── internal.h
+    │   ├── core/
+    │   │   ├── pocket_os.cpp
+    │   │   ├── registry.cpp
+    │   │   ├── graphics.cpp
+    │   │   ├── gui.cpp
+    │   │   ├── shell.cpp
+    │   │   ├── bridge.cpp
+    │   │   ├── logging.cpp
+    │   │   ├── context.cpp
+    │   │   └── contexts.cpp
+    │   ├── drivers/
+    │   │   ├── video.cpp
+    │   │   ├── audio.cpp
+    │   │   ├── input.cpp
+    │   │   ├── sensors.cpp
+    │   │   ├── storage.cpp
+    │   │   ├── network.cpp
+    │   │   ├── serial.cpp
+    │   │   └── register.cpp
+    │   └── services/
+    │       ├── datetime.cpp
+    │       ├── orientation.cpp
+    │       ├── power.cpp
+    │       ├── storage.cpp
+    │       ├── network.cpp
+    │       ├── audio.cpp
+    │       ├── theme.cpp
+    │       ├── logging.cpp
+    │       └── register.cpp
+    └── platform/
+        ├── README.md
+        ├── linux_sdl/
+        │   ├── build.sh
+        │   ├── pocket_os_settings.h
+        │   ├── platform_sdl.cpp
+        │   └── README.md
+        ├── a-shell_gtest/
+        │   ├── build.sh
+        │   ├── pocket_os_settings.h
+        │   └── pocket_os_platform_gtest.cpp
+        ├── null/
+        │   ├── build.sh
+        │   ├── pocket_os_settings.h
+        │   └── pocket_os_platform_null.cpp
+        └── waveshare_esp32s3_1_8_superamoled/
+            ├── build.sh
+            ├── platformio.ini
+            ├── pocket_os_settings.h
+            └── pocket_os_platform_waveshare.cpp
+```
+
+The target directory is intentionally both **platform implementation** and **build target**. That keeps SDK/toolchain/configuration knowledge out of the repository root.
+
+---
+
+# `main.cpp`: stay boring
+
+`src/main.cpp` still has exactly one PocketOS include and one OS instance.
+Arduino targets expose `setup()/loop()`; hosted targets expose conventional
+`main()` and stop only when their platform requests process exit:
+
+```cpp
+#include "pocketos/pocket_os.h"
+
+static PocketOS pocket_os(pocket_os_platform_default());
+
+static PocketOSPlatform platform = pocket_os_platform_default();
+static PocketOS pocket_os(platform);
+
+#if defined(ARDUINO)
+void setup() { pocket_os.init(); }
+void loop()  { pocket_os.loop(); }
+#else
+int main() {
+    if (!pocket_os.init()) return 1;
+    while (!platform.should_quit || !platform.should_quit(platform.user))
+        pocket_os.loop();
+    return 0;
+}
+#endif
+```
+
+It does not select hardware, drivers, services or applications. The active target supplies:
+
+- `pocket_os_platform_default()`, and
+- `pocket_os_settings.h`.
+
+The intention is to get from `main.cpp` into reusable PocketOS code as fast as possible.
+
+---
+
+# Root build: target dispatcher
+
+The root `build.sh` contains no compiler flags or SDK knowledge. It only selects a target and enters that directory.
+
+The default on the Ubuntu development workstation is the SDL desktop target:
+
+```sh
+sh build.sh
+```
+
+which is equivalent to:
+
+```sh
+sh build.sh linux_sdl
+```
+
+It builds and launches the simulator. Other current targets:
+
+```sh
+sh build.sh a-shell_gtest
+sh build.sh null
+sh build.sh waveshare
+```
+
+Arguments after the target name are forwarded to that target. For example:
+
+```sh
+sh build.sh waveshare -t upload -t monitor
+```
+
+The root therefore remains stable as new platforms are added.
+
+---
+
+# Target settings: `pocket_os_settings.h`
+
+Every target has its own `pocket_os_settings.h`.
+
+This file describes the **OS image composition** for that target. Example:
+
+```cpp
+#define POCKET_OS_DRIVER_VIDEO   1
+#define POCKET_OS_DRIVER_AUDIO   0
+#define POCKET_OS_DRIVER_INPUT   0
+#define POCKET_OS_DRIVER_NETWORK 0
+#define POCKET_OS_DRIVER_SERIAL  1
+
+#define POCKET_OS_SERVICE_THEME  1
+#define POCKET_OS_SERVICE_LOGGING 0
+
+#define POCKET_OS_APP_TIME       0
+#define POCKET_OS_APP_HELLO      1
+```
+
+`src/pocketos/settings.h` includes the target file and supplies `0` defaults for unspecified optional features.
+
+Current PocketOS requires:
+
+- VIDEO enabled, because the Core renders into a framebuffer owned by the video capability;
+- at least one application enabled.
+
+Drivers and services are conditionally registered by their respective `register.cpp` files. Default app implementations are also wrapped in `#if POCKET_OS_APP_*`, so a one-app target **does not compile the other app implementations into its image**.
+
+This is important for future tiny/demo/screenshot targets.
+
+---
+
+# Current targets
+
+## 1. `linux_sdl` — default Ubuntu desktop target
+
+Location:
+
+```text
+src/platform/linux_sdl/
+```
+
+This is the default root target on the Ubuntu development workstation. It
+builds the same modular PocketOS libraries and links a native desktop simulator
+at the exact Waveshare logical resolution: **368×448 RGB565**.
+
+Canonical command:
+
+```sh
+sh build.sh
+```
+
+That command builds and immediately launches the simulator. Build only:
+
+```sh
+sh build.sh linux_sdl --no-run
+```
+
+The SDL platform supports RGB565 video blits, mouse/finger touch, Left/Right
+hardware buttons, SDL audio output and microphone capture when available, host
+RTC, host free-space storage, serial-to-stdout, simulated IMU via I/J/K/L and a
+deterministic asynchronous network scan. Esc/Q exits the hosted process.
+
+`platform_sdl.cpp` deliberately loads SDL2 dynamically, so no SDL development
+headers are necessary. A normal Ubuntu runtime package (`libsdl2-2.0-0`) is
+enough. Core/GUI code never includes SDL.
+
+---
+
+## 2. `a-shell_gtest` — portable test target
+
+Location:
+
+```text
+src/platform/a-shell_gtest/
+```
+
+This remains the canonical unit-test/coverage target for A-Shell/WASI and other
+portable Clang hosts. Invoke it explicitly:
+
+```sh
+sh build.sh a-shell_gtest
+```
+
+Its `build.sh`:
+
+1. compiles the modular Core/drivers/services;
+2. compiles the selected default apps;
+3. compiles the A-Shell/GTest platform;
+4. creates three pure relocatable libraries;
+5. links and executes all unit tests;
+6. cross-builds/runs the NULL target using NULL's own settings;
+7. reports LLVM coverage if `llvm-profdata` and `llvm-cov` exist.
+
+The aggregate `.o` libraries are linked as pure relocatable objects
+(`-nostdlib -Wl,-r`) so WASI CRT/startup symbols such as `_start` cannot leak
+into them.
+
+### Coverage
+
+If LLVM coverage tools are available, the target reports Core coverage. If a
+host does not provide them, coverage is explicitly reported unavailable while
+compile/tests/NULL-smoke remain mandatory.
+
+---
+
+## 3. `null` — minimum portable target
+
+
+Location:
+
+```text
+src/platform/null/
+```
+
+Build directly:
+
+```sh
+cd src/platform/null
+sh build.sh
+```
+
+or from root:
+
+```sh
+sh build.sh null
+```
+
+The NULL target is intentionally deterministic, single-threaded and free of `<thread>`/`<chrono>` dependencies. It supplies an in-memory framebuffer and virtual time.
+
+Its settings currently demonstrate target composition:
+
+- VIDEO: on
+- SERIAL: on
+- hardware-oriented drivers: off
+- semantic services: off
+- HELLO app: on
+- all other default apps: off
+
+That means the NULL target is not merely a different platform backend; it is a deliberately smaller PocketOS image.
+
+This target should remain the **always-buildable baseline** for any ordinary C++17 compiler.
+
+---
+
+## 3. Waveshare ESP32-S3 1.8" Super AMOLED
+
+Location:
+
+```text
+src/platform/waveshare_esp32s3_1_8_superamoled/
+```
+
+This directory is itself a PlatformIO project. Enter it and use PlatformIO normally:
+
+```sh
+cd src/platform/waveshare_esp32s3_1_8_superamoled
+pio run
+pio run -t upload
+pio run -t upload -t monitor
+```
+
+or via the root dispatcher:
+
+```sh
+sh build.sh waveshare
+sh build.sh waveshare -t upload -t monitor
+```
+
+`platformio.ini` points PlatformIO at the shared `src/` tree, includes this target directory so its `pocket_os_settings.h` is found, and filters out the NULL/A-Shell platform implementations.
+
+All ESP32/Arduino/Waveshare dependencies remain here. No PlatformIO configuration exists in the repository root.
+
+---
+
+# Library model
+
+Portable targets produce three relocatable object libraries:
+
+```text
+pocket_os.o
+pocket_os_platform.o
+pocket_os_apps.o
+```
+
+Meaning:
+
+```text
+pocket_os.o
+    Core
+    graphics
+    GUI
+    shell
+    registries
+    enabled driver implementations
+    enabled service implementations
+
+pocket_os_platform.o
+    exactly one target platform implementation
+
+pocket_os_apps.o
+    target-selected default applications
+```
+
+The target's `pocket_os_settings.h` is part of the compile contract, so these libraries are **target images**, not universal binaries. The source architecture is reusable; the concrete `.o` output reflects its target composition.
+
+PlatformIO naturally performs its own object/link pipeline for the ESP32 target rather than consuming the portable host aggregate objects.
+
+---
+
+# Video and graphics boundary
+
+This remains one of PocketOS's strictest design rules.
+
+## VIDEO driver / platform
+
+The platform is a pixel transporter. Its key video ABI is:
+
+```cpp
+uint16_t* video_framebuffer(void* user, size_t* capacity);
+void video_blit_rgb565(
+    void* user,
+    int x, int y,
+    int width, int height,
+    const uint16_t* pixels,
+    int stride);
+```
+
+A platform can optimize that operation however it likes: QSPI partial updates, DMA, file output, SDL texture updates, USB display transfer, etc.
+
+It does **not** own:
+
+- line algorithms,
+- rectangles,
+- circles,
+- triangles,
+- fonts,
+- image decoding,
+- widgets.
+
+## Core graphics engine
+
+`src/pocketos/core/graphics.cpp` renders into RGB565 and implements:
+
+- pixel
+- line
+- rectangle / fill
+- rounded rectangle
+- circle / fill
+- triangle / fill
+- text/glyphs
+- damage tracking
+- 1BPP resource rendering
+- RGB565 resource rendering
+
+`PocketOSImage` supports:
+
+```cpp
+enum class PocketOSImageType : uint8_t {
+    Mono1Bpp = 1,
+    RGB565 = 2
+};
+```
+
+1BPP 32×32 remains the preferred icon format because it is tiny and human-testable. RGB565 is available for rich bitmaps and generated resources.
+
+## PocketGUI
+
+PocketGUI uses only Core graphics primitives. This means GUI tests render entirely in memory on A-Shell/GTest and never need a real display SDK.
+
+---
+
+# Future 800×480 screenshot target
+
+For a dependency-free screenshot target, use **PPM/P6**, not PNG.
+
+PNG is compressed and requires either a library or a meaningful amount of format/deflate code. PPM is deliberately trivial:
+
+```text
+P6
+800 480
+255
+<raw RGB888 bytes>
+```
+
+A future target could be:
+
+```text
+src/platform/ppm_800x480/
+├── build.sh
+├── pocket_os_settings.h
+└── pocket_os_platform_ppm.cpp
+```
+
+Its settings can compile only the capability/application under test, for example:
+
+```cpp
+#define POCKET_OS_DRIVER_VIDEO 1
+#define POCKET_OS_DRIVER_SERIAL 0
+
+#define POCKET_OS_SERVICE_THEME 1
+
+#define POCKET_OS_APP_TIME 0
+#define POCKET_OS_APP_HELLO 1
+```
+
+The platform would:
+
+1. expose an 800×480 framebuffer;
+2. receive Core RGB565 blits;
+3. execute one or more OS frames;
+4. convert RGB565 to RGB888;
+5. write `screenshot.ppm`;
+6. compare pixels/hash/golden images in tests.
+
+The app and GUI would have no idea that their "screen" is a file.
+
+---
+
+# Drivers
+
+Drivers are platform-neutral owners of hardware capabilities and publish `/DRIVERS/...` state.
+
+Current selectable drivers:
+
+- `VIDEO`
+- `AUDIO`
+- `INPUT`
+- `SENSORS`
+- `STORAGE`
+- `NETWORK`
+- `SERIAL`
+
+Target settings control registration through `src/pocketos/drivers/register.cpp`.
+
+A disabled driver is not part of the target's scheduled driver set.
+
+---
+
+# Services
+
+Services translate driver state/commands into semantic application APIs.
+
+Current selectable services:
+
+- `DATETIME`
+- `ORIENT`
+- `POWER`
+- `STORAGE`
+- `NETWORK`
+- `AUDIO`
+- `THEME`
+- `LOG`
+
+Selection happens in `src/pocketos/services/register.cpp` via target settings.
+
+Applications continue to see services, never drivers.
+
+---
+
+# Applications
+
+The default applications intentionally remain in one file for now:
+
+```text
+src/apps/pocket_os_apps.cpp
+```
+
+Each app implementation has a compile-time guard such as:
+
+```cpp
+#if POCKET_OS_APP_HELLO
+// implementation
+#endif
+```
+
+and the app catalogue uses the same setting. This allows future targets to build one app without bringing every default app implementation into the image.
+
+Apps receive `PocketOSAppContext`: service access, PocketGUI, Core graphics, beep/alert semantics. They never receive the platform object.
+
+---
+
+# Testing philosophy
+
+Tests remain normal C++ translation units under `tests/` with no external package manager.
+
+Important test areas include:
+
+- typed/fixed registries
+- Core graphics primitives
+- readable 32×32 1BPP expected icon rendering
+- RGB565 image rendering
+- VIDEO blit boundary
+- beep routing through AUDIO service
+- alerts as Core shell semantics
+- service transformations
+- GUI using Core graphics only
+- list scrolling
+- default app rendering
+- scheduler/presentation loop
+
+The A-Shell target uses the full feature settings so the complete default OS is covered. It additionally rebuilds the NULL target with NULL's own minimal settings; this checks that feature selection actually compiles as a reduced image.
+
+---
+
+# Adding a new target
+
+Create:
+
+```text
+src/platform/my_target/
+├── build.sh and/or SDK project file
+├── pocket_os_settings.h
+└── pocket_os_platform_my_target.cpp
+```
+
+Then:
+
+1. implement `PocketOSPlatform` callbacks needed by the target;
+2. expose framebuffer storage and `video_blit_rgb565`;
+3. set width/height;
+4. populate `PocketOSPlatformState` from hardware or simulation;
+5. choose drivers/services/apps in `pocket_os_settings.h`;
+6. add the target to root `build.sh` if it should have a short alias;
+7. do not copy graphics/GUI/service logic into the target.
+
+A target may use clang, PlatformIO, CMake, a vendor SDK, or a tiny shell build. That tooling belongs **inside that target**.
+
+---
+
+# Freestanding direction
+
+PocketOS is freestanding-oriented rather than fully ISO `-ffreestanding` pure today.
+
+The architecture already avoids STL containers, Arduino and OS APIs in its public Core ABI and uses fixed-capacity state. Remaining hosted conveniences include small pieces of formatting/math/placement-new support.
+
+The target-oriented build structure strengthens this direction: compiler/runtime/SDK requirements are now target properties instead of repository-wide assumptions.
+
+---
+
+# Definition of done
+
+For a new PocketOS feature:
+
+- implementation lives in the correct Core/driver/service/app/platform layer;
+- target-specific code never leaks upward;
+- feature selection is represented in target settings when appropriate;
+- platform graphics remains RGB565 framebuffer/blit only;
+- GUI uses Core graphics;
+- unit tests exercise the portable behavior;
+- A-Shell default build stays green;
+- NULL target stays green;
+- hardware target configuration remains local to its platform directory.
+
+### A-Shell compiler wrapper noise
+
+A-Shell injects a linker input such as `-lunwind` into `clang++` invocations.
+During compile-only (`-c`) steps Clang would normally report that as
+`-Wunused-command-line-argument`. PocketOS suppresses **only that diagnostic**
+with `-Wno-unused-command-line-argument`; all normal C++ warnings remain fatal
+through `-Werror`.
+
+---
+
+## Linux SDL desktop target
+
+On an Ubuntu development workstation the repository root now defaults to the
+`linux_sdl` target:
+
+```sh
+sh build.sh
+```
+
+This builds the same three target libraries (`pocket_os.o`,
+`pocket_os_platform.o`, `pocket_os_apps.o`), links a native desktop executable
+and launches PocketOS in an exact **368x448 RGB565** SDL window.
+
+The platform implementation is `src/platform/linux_sdl/platform_sdl.cpp`.
+PocketOS Core remains unaware of SDL. Core graphics rasterizes into the RGB565
+framebuffer, the VIDEO driver requests a blit, and SDL only moves that rectangle
+to a streaming RGB565 texture.
+
+Desktop mappings:
+
+- mouse/finger -> touch driver
+- Left/Right keys -> hardware buttons
+- I/J/K/L -> simulated IMU tilt
+- host clock -> RTC
+- host free disk -> storage
+- stdout -> serial logging
+- SDL audio queue/capture -> audio
+- simulated asynchronous scan -> network
+- Esc/Q -> hosted process quit
+
+SDL2 is loaded dynamically at runtime, deliberately avoiding a compile-time
+`libsdl2-dev` dependency. Ubuntu normally only needs the SDL runtime package.

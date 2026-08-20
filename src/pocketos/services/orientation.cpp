@@ -1,0 +1,2 @@
+#include "pocketos/internal.h"
+namespace pocketos {bool service_orientation_init(ServiceContext&c){c.push("roll",PocketOSValue::real(0));c.push("pitch",PocketOSValue::real(0));return true;}void service_orientation_update(ServiceContext&c){float ax=c.driver_float("SENSORS","ax"),ay=c.driver_float("SENSORS","ay"),az=c.driver_float("SENSORS","az",1);c.push("roll",PocketOSValue::real(atan2f(ay,az)*57.2957795f));c.push("pitch",PocketOSValue::real(atan2f(-ax,sqrtf(ay*ay+az*az))*57.2957795f));}}
