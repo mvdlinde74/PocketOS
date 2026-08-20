@@ -34,7 +34,7 @@ http://domotica:8080/json.htm?type=command&param=switchscene&idx=1&switchcmd=On&
 [ ] SilkUI is really "slick" it can be disabled in the silk service, but when a element is pushed, it's faintly scaled up. Scrolling is pixel smooth; it is responsive and has "rubber band" limits. 
 [ ] When a app is running and the title bar is enabled; the PocketOS and logo are changed for the logo and name of the app.
 [ ] One app called "RAM" with a image of a chip who (just like a battery) drains. The chip will indicate the RAM memory (its written above it) and in the draining-bar; the percentage is shown.
-
+[ ] I would like a graph-library that draws a line-diagram with a gradient beneith it. Make it beautifull and moke it default voor the GUI library so all apps use it.
 
 
 
