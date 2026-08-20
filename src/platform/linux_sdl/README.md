@@ -38,11 +38,12 @@ viewer is cleaned up when SDL exits.
 
 - mouse / touchscreen: PocketOS touch
 - Left / Right or horizontal swipe: previous / next app
-- swipe down / up: open / close current-app quick actions
+- top-edge swipe down / swipe up: open / close current-app quick actions
 - I/J/K/L: simulated accelerometer tilt
 - Esc / Q: close the simulator
 
-The image boots into `VIDEO` and includes all 11 default apps. `VIDEO` exposes
+The image boots through the staged status animation into `LAUNCHER` and includes
+all 12 default apps. `VIDEO` exposes
 theme and brightness quick actions; `LEVEL` exposes angle zeroing; `AIR`
 exposes network scanning. `HELLO` remains available as the resource-rendering
 sample.

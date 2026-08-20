@@ -34,4 +34,7 @@ public:
     uint16_t rgb565(uint8_t r,uint8_t g,uint8_t b) const;
     void app_beep(int hz,int duration_ms);
     void app_alert(const char* source,const char* title,const char* message,uint32_t duration_ms,uint16_t accent);
+    void app_animate(float* property,float target,uint32_t duration_ms,uint32_t delay_ms=0);
+    bool app_launch(const char* app_id);
+    void app_restart();
 };

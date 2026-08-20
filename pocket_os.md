@@ -1,4 +1,4 @@
-# PocketOS 2.1 — target-oriented modular C++ micro-OS
+# PocketOS 2.2 - target-oriented modular C++ micro-OS
 
 PocketOS is a deliberately small, freestanding-oriented C++ operating-system showcase for embedded devices. The project is designed so that the **same Core, drivers, services, graphics engine, GUI and applications can be compiled against completely different targets** without leaking target SDKs into the OS.
 
@@ -70,6 +70,8 @@ PocketOS/
     │   ├── internal.h
     │   ├── core/
     │   │   ├── pocket_os.cpp
+    │   │   ├── animation.cpp
+    │   │   ├── boot.cpp
     │   │   ├── registry.cpp
     │   │   ├── graphics.cpp
     │   │   ├── gui.cpp
@@ -118,6 +120,16 @@ PocketOS/
         │   ├── build.sh
         │   ├── pocket_os_settings.h
         │   └── pocket_os_platform_null.cpp
+        ├── ppm_800x480/
+        │   ├── build.sh
+        │   ├── golden.sha256
+        │   ├── pocket_os_settings.h
+        │   └── pocket_os_platform_ppm.cpp
+        ├── freestanding/
+        │   ├── build.sh
+        │   ├── linker.ld
+        │   ├── runtime.cpp
+        │   └── pocket_os_settings.h
         └── waveshare_esp32s3_1_8_superamoled/
             ├── build.sh
             ├── platformio.ini
@@ -177,8 +189,8 @@ The intention is to get from `main.cpp` into reusable PocketOS code as fast as p
 The root `build.sh` contains no compiler flags or SDK knowledge. With no
 arguments, it first builds and executes the `a-shell_gtest` pipeline. Only
 after every mandatory test and NULL cross-check passes does it start the
-Linux SDL simulator with the complete default app catalogue. `VIDEO` remains
-the first catalogue entry and therefore the boot application.
+Linux SDL simulator with the complete default app catalogue. The staged boot
+screen transitions into the `LAUNCHER` application.
 
 The default development command is:
 
@@ -193,6 +205,8 @@ Individual targets remain directly selectable. The SDL target also accepts the
 sh build.sh sdl32
 sh build.sh a-shell_gtest
 sh build.sh null
+sh build.sh ppm_800x480
+sh build.sh freestanding
 sh build.sh waveshare
 ```
 
@@ -310,7 +324,8 @@ Its `build.sh`:
 4. creates three pure relocatable libraries;
 5. links and executes all unit tests;
 6. cross-builds/runs the NULL target using NULL's own settings;
-7. reports LLVM coverage if `llvm-profdata` and `llvm-cov` exist.
+7. compiles every platform settings header and rejects a known-invalid dependency configuration;
+8. reports LLVM coverage if `llvm-profdata` and `llvm-cov` exist.
 
 The aggregate `.o` libraries are linked as pure relocatable objects
 (`-nostdlib -Wl,-r`) so WASI CRT/startup symbols such as `_start` cannot leak
@@ -387,7 +402,7 @@ sh build.sh waveshare
 sh build.sh waveshare upload-monitor
 ```
 
-`platformio.ini` points PlatformIO at the shared `src/` tree, includes this target directory so its `pocket_os_settings.h` is found, and filters out the NULL/A-Shell platform implementations.
+`platformio.ini` points PlatformIO at the shared `src/` tree, includes this target directory so its `pocket_os_settings.h` is found, and filters out every other platform implementation.
 
 All ESP32/Arduino/Waveshare dependencies remain here. No PlatformIO configuration exists in the repository root.
 
@@ -515,9 +530,9 @@ model while remaining suitable for the embedded image.
 
 ---
 
-# Future 800×480 screenshot target
+# `ppm_800x480` screenshot target
 
-For a dependency-free screenshot target, use **PPM/P6**, not PNG.
+The dependency-free screenshot target uses **PPM/P6**, not PNG.
 
 PNG is compressed and requires either a library or a meaningful amount of format/deflate code. PPM is deliberately trivial:
 
@@ -528,37 +543,37 @@ P6
 <raw RGB888 bytes>
 ```
 
-A future target could be:
+The implemented target is:
 
 ```text
 src/platform/ppm_800x480/
 ├── build.sh
 ├── pocket_os_settings.h
-└── pocket_os_platform_ppm.cpp
+├── pocket_os_platform_ppm.cpp
+└── golden.sha256
 ```
 
-Its settings can compile only the capability/application under test, for example:
+Its settings compile only the capability/application under test:
 
 ```cpp
 #define POCKET_OS_DRIVER_VIDEO 1
-#define POCKET_OS_DRIVER_SERIAL 0
 
+#define POCKET_OS_SERVICE_VIDEO 1
 #define POCKET_OS_SERVICE_THEME 1
 
-#define POCKET_OS_APP_TIME 0
 #define POCKET_OS_APP_HELLO 1
 ```
 
-The platform would:
+The platform:
 
-1. expose an 800×480 framebuffer;
-2. receive Core RGB565 blits;
-3. execute one or more OS frames;
-4. convert RGB565 to RGB888;
-5. write `screenshot.ppm`;
-6. compare pixels/hash/golden images in tests.
+1. exposes an 800×480 framebuffer;
+2. receives Core RGB565 blits;
+3. executes enough frames to complete boot and render HELLO;
+4. converts RGB565 to RGB888;
+5. writes `screenshot.ppm`;
+6. compares the output SHA-256 with the checked-in golden signature.
 
-The app and GUI would have no idea that their "screen" is a file.
+The app and GUI have no idea that their "screen" is a file.
 
 ---
 
@@ -627,21 +642,22 @@ Apps receive `PocketOSAppContext`: service access, PocketGUI, Core graphics, bee
 The service-complete A-Shell/GTest, Linux SDL and Waveshare targets enable the
 complete default catalogue in this order:
 
-1. `VIDEO` - FPS, last-frame time, frame history, theme and brightness controls
-2. `TIME` - fullscreen RTC time
-3. `LEVEL` - orientation level with a zero-angle action
-4. `POWER` - battery, voltage and charging state
-5. `AIR` - network scan status and scan action
-6. `PERF` - draw, blit and framebuffer telemetry
-7. `REGISTRY` - typed system-registry inspector
-8. `LOG` - logging-service monitor
-9. `APPMGR` - installed-application catalogue
-10. `THEME` - light/dark theme selector and palette
-11. `HELLO` - resource image, panel and centered `Hello World!` sample
+1. `LAUNCHER` - paged 2x3 application grid
+2. `VIDEO` - FPS, last-frame time, frame history, theme and brightness controls
+3. `TIME` - fullscreen RTC time
+4. `LEVEL` - orientation level with a zero-angle action
+5. `POWER` - battery, voltage and charging state
+6. `AIR` - network scan status and scan action
+7. `PERF` - draw, blit and framebuffer telemetry
+8. `REGISTRY` - typed system-registry inspector
+9. `LOG` - logging-service monitor
+10. `APPMGR` - installed-application catalogue
+11. `THEME` - light/dark theme selector and palette
+12. `HELLO` - Press Me demo and five-second notification
 
-`VIDEO` is entry zero and starts at boot. Horizontal swipes and hardware
-Left/Right buttons move through the catalogue with wraparound. A downward swipe
-opens quick actions for the current app; an upward swipe returns. All screens
+`LAUNCHER` is entry zero and starts after the boot animation. Horizontal swipes
+and hardware Left/Right buttons move through the catalogue with wraparound. A
+top-edge downward swipe opens round quick actions; an upward swipe returns. All screens
 render through `PocketOSAppContext`, PocketGUI/Core graphics and the selected
 32px 2BPP system resource font. The minimal NULL target deliberately keeps only
 `HELLO` enabled.
@@ -670,6 +686,11 @@ Important test areas include:
 - complete app-catalogue selection and per-app rendering
 - swipe and hardware-button catalogue navigation with wraparound
 - VIDEO quick-action rendering and driver/service control
+- boot status staging and fade lifecycle
+- property animation timing and disabled-animation behavior
+- touch gesture recognition and shell precedence
+- launcher selection, Core restart and notification lifetime
+- every platform settings combination and negative dependency validation
 - scheduler/presentation loop
 
 The A-Shell target keeps broad driver/service coverage and selects the same
@@ -704,13 +725,14 @@ A target may use clang, PlatformIO, CMake, a vendor SDK, or a tiny shell build. 
 
 ---
 
-# Freestanding direction
+# Freestanding target
 
-PocketOS is freestanding-oriented rather than fully ISO `-ffreestanding` pure today.
-
-The architecture already avoids STL containers, Arduino and OS APIs in its public Core ABI and uses fixed-capacity state. Remaining hosted conveniences include small pieces of formatting/math/placement-new support.
-
-The target-oriented build structure strengthens this direction: compiler/runtime/SDK requirements are now target properties instead of repository-wide assumptions.
+`src/platform/freestanding` compiles with `-ffreestanding`, no exceptions, no
+RTTI, no stack protector and no CRT or host libraries. Its custom runtime
+supplies the memory, string, formatting, math and minimal C++ ABI functions used
+by PocketOS. A linker script retains global constructors, separates RX/RW load
+segments and produces a static executable ELF. The build fails if `nm` reports
+any unresolved symbol.
 
 ---
 

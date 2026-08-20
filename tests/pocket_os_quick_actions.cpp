@@ -5,6 +5,7 @@ TEST(VideoQuickActions_OpenRenderAndControlDriver) {
     TestPlatformState platform;
     auto os = make_os(platform);
     auto* state = os->state_;
+    EXPECT_TRUE(pocketos::shell_launch_app(*os, "VIDEO"));
     PocketOSApp& app = state->apps[state->current_app];
     EXPECT_STREQ(app.id, "VIDEO");
     EXPECT_EQ(app.quick_action_count, 2);
@@ -13,6 +14,8 @@ TEST(VideoQuickActions_OpenRenderAndControlDriver) {
 
     PocketOSEvent event;
     event.type = PocketOSEventType::SwipeDown;
+    event.y = 280;
+    event.dy = 268;
     pocketos::dispatch_shell_event(*os, event);
     EXPECT_TRUE(state->quick_actions_open);
 
@@ -21,8 +24,8 @@ TEST(VideoQuickActions_OpenRenderAndControlDriver) {
     EXPECT_TRUE(state->graphics.damage().valid);
 
     event.type = PocketOSEventType::Tap;
-    event.x = 280;
-    event.y = 175;
+    event.x = 97;
+    event.y = 230;
     pocketos::dispatch_shell_event(*os, event);
     pocketos::ServiceContext theme(os.get(), "THEME");
     pocketos::service_theme_update(theme);
@@ -30,7 +33,7 @@ TEST(VideoQuickActions_OpenRenderAndControlDriver) {
 
     platform.brightness = -1;
     event.x = 333;
-    event.y = 315;
+    event.y = 353;
     pocketos::dispatch_shell_event(*os, event);
     pocketos::ServiceContext video_service(os.get(), "VIDEO");
     pocketos::service_video_update(video_service);
@@ -48,13 +51,13 @@ TEST(LevelQuickAction_RendersAndInvokesButtonCard) {
     TestPlatformState platform;
     auto os = make_os(platform);
     auto* state = os->state_;
+    EXPECT_TRUE(pocketos::shell_launch_app(*os, "LEVEL"));
     PocketOSEvent event;
-    event.type = PocketOSEventType::SwipeLeft;
-    pocketos::dispatch_shell_event(*os, event);
-    pocketos::dispatch_shell_event(*os, event);
     EXPECT_STREQ(state->apps[state->current_app].id, "LEVEL");
 
     event.type = PocketOSEventType::SwipeDown;
+    event.y = 280;
+    event.dy = 268;
     pocketos::dispatch_shell_event(*os, event);
     EXPECT_TRUE(state->quick_actions_open);
     state->graphics.begin_frame();
@@ -62,8 +65,8 @@ TEST(LevelQuickAction_RendersAndInvokesButtonCard) {
     EXPECT_TRUE(state->graphics.damage().valid);
 
     event.type = PocketOSEventType::Tap;
-    event.x = 180;
-    event.y = 160;
+    event.x = 97;
+    event.y = 230;
     pocketos::dispatch_shell_event(*os, event);
     EXPECT_EQ(state->service_registry.get_int("/AUDIO/command"), 1);
 

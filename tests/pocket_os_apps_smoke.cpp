@@ -7,15 +7,15 @@ TEST(DefaultApps_ContainsAndRendersCompleteCatalogue) {
     size_t count = 0;
     PocketOSApp* apps = pocket_os_default_apps(count);
     constexpr const char* EXPECTED_IDS[] = {
-        "VIDEO", "TIME", "LEVEL", "POWER", "AIR", "PERF",
+        "LAUNCHER", "VIDEO", "TIME", "LEVEL", "POWER", "AIR", "PERF",
         "REGISTRY", "LOG", "APPMGR", "THEME", "HELLO"
     };
 
     EXPECT_EQ(count, sizeof(EXPECTED_IDS) / sizeof(EXPECTED_IDS[0]));
     EXPECT_EQ(os->state_->app_count, count);
     EXPECT_EQ(os->state_->current_app, 0);
-    EXPECT_STREQ(os->state_->apps[0].id, "VIDEO");
-    EXPECT_EQ(apps[0].quick_action_count, 2);
+    EXPECT_STREQ(os->state_->apps[0].id, "LAUNCHER");
+    EXPECT_EQ(apps[1].quick_action_count, 2);
 
     for (size_t i = 0; i < count; ++i) {
         EXPECT_STREQ(apps[i].id, EXPECTED_IDS[i]);
@@ -63,10 +63,10 @@ TEST(DefaultApps_HardwareButtonsNavigateCatalogue) {
     ++state->hw.button_right_count;
     pocketos::update_shell(*os);
     EXPECT_EQ(state->current_app, 1);
-    EXPECT_STREQ(state->apps[state->current_app].id, "TIME");
+    EXPECT_STREQ(state->apps[state->current_app].id, "VIDEO");
 
     ++state->hw.button_left_count;
     pocketos::update_shell(*os);
     EXPECT_EQ(state->current_app, 0);
-    EXPECT_STREQ(state->apps[state->current_app].id, "VIDEO");
+    EXPECT_STREQ(state->apps[state->current_app].id, "LAUNCHER");
 }

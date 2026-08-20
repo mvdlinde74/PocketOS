@@ -1,13 +1,13 @@
 # TODO
-[ ] a boot "screen". This will be animation that shows the 64x64 image and below that 32x32 pixel icons of the drivers/images being started. There are faint when not starting, blue when starting and solid when started. When all services/drivers are started the bootlogo fill "fade" away.
-[ ] the OS itself knows guestures: swipe left/right swipe up/down.
-[ ] swipe from left/right right/to left will trigger button 1 or 2
-[ ] swipe from top to bottom will show the "quick_action" screen
-[ ] the quick action screen consists of round icons that can quickly be pressed (for instance reset for core or light/dark for video).
-[ ] launcher is just a application that will show a grid of 2x3 icons. 
-[ ] I love the old "ipod-touch" and android scrollable tables: just a white background, light grey panels that are rounded and centered content boxes with strings or a icon and a string.
-[ ] PocketOS will have transition effects. When pressing a button or flicking a switch a animation is added. A animation is simple; it looks like a lerp function, and basicly tells the animation system what property should change in how much time.
-[ ] Create a "hello world" application that just shows a button "Press Me". When pressed the applicatoin sends a "notification". When the notification is received, it will be shown in the center of the screen in a rounded bar. The notification fades after 5 seconds. When the quick_actions screen is pulled; the notification is visible beneath the quick actions.
+- [x] Add an animated boot screen with the 64x64 crown, staged 32x32 driver/service status icons and a final fade.
+- [x] Recognize left, right, up and down swipe gestures in Core.
+- [x] Route horizontal swipes through the same previous/next behavior as hardware buttons 1 and 2.
+- [x] Open quick actions with a top-edge downward swipe.
+- [x] Render quick actions as round controls, including Core restart and VIDEO theme/brightness actions.
+- [x] Add a launcher application with a paged 2x3 icon grid.
+- [x] Render scrollable iPod/Android-style tables with rounded light panels and centered content.
+- [x] Add fixed-capacity property animations with lerp timing, delay and duration.
+- [x] Add the HELLO app, Press Me interaction and a five-second fading notification below quick actions.
 
 
 
@@ -37,15 +37,15 @@
 
 ## Next useful targets
 
-- [ ] `ppm_800x480` screenshot/golden-image target.
+- [x] `ppm_800x480` screenshot/golden-image target.
 - [x] Linux SDL/window target at exact 368×448 with video, touch, buttons, audio, RTC, storage, serial and simulator inputs.
-- [ ] Pure freestanding compiler/linker target with custom libc helpers.
+- [x] Pure freestanding compiler/linker target with custom libc helpers.
 
 ## Quality
 
-- [ ] Continue increasing branch coverage across GUI/shell/services.
-- [ ] Add target-setting dependency validation (for example AIR → NETWORK service).
-- [ ] Add explicit test that every documented target setting combination is valid.
+- [x] Increase branch coverage across boot, animations, gestures, quick actions, launcher and notifications.
+- [x] Add target-setting dependency validation (for example AIR requires NETWORK service).
+- [x] Test every documented target setting combination in the mandatory GTest pipeline.
 - [x] Add `linux_sdl` as default Ubuntu target at exact 368x448 RGB565.
 - [x] Linux SDL platform supports video blit, mouse/finger touch, hardware-button keys, audio output/capture, RTC, storage, serial, simulated IMU and simulated network scan.
 - [x] Keep SDL below the VIDEO driver: Core Graphics remains the only rasterizer.

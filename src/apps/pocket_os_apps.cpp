@@ -1,8 +1,12 @@
 #include "pocketos/gui.h"
 
+#if defined(POCKET_OS_FREESTANDING)
+#include "pocketos/freestanding_runtime.h"
+#else
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#endif
 
 // ============================================================================
 // PocketOS default applications
@@ -23,6 +27,81 @@ namespace {
 [[maybe_unused]] constexpr int ACC1 = 5;
 
 [[maybe_unused]] static const PocketOSImage& IMG_GENERIC = pocket_os_crown_image();
+
+// ----------------------------------------------------------------------------
+// LAUNCHER
+// ----------------------------------------------------------------------------
+#if POCKET_OS_APP_LAUNCHER
+constexpr uint16_t LAUNCHER_ACCENT = 0x259F;
+constexpr int LAUNCHER_PAGE_SIZE = 6;
+static int LAUNCHER_PAGE = 0;
+
+static void launcher_init(PocketOSAppContext&) {
+    LAUNCHER_PAGE = 0;
+}
+
+static const char* launcher_label(const char* id) {
+    if (!id) return "?";
+    if (strcmp(id, "REGISTRY") == 0) return "REG";
+    if (strcmp(id, "APPMGR") == 0) return "APPS";
+    return id;
+}
+
+static void launcher_update(PocketOSAppContext& c) {
+    const int total = c.service_int("APPMGR", "count");
+    const int app_count = total > 0 ? total - 1 : 0;
+    const int page_count = app_count > 0
+        ? (app_count + LAUNCHER_PAGE_SIZE - 1) / LAUNCHER_PAGE_SIZE : 1;
+    if (LAUNCHER_PAGE >= page_count) LAUNCHER_PAGE = page_count - 1;
+    char page[16];
+    snprintf(page, sizeof(page), "%d / %d", LAUNCHER_PAGE + 1, page_count);
+    c.gui_page("LAUNCHER", page);
+
+    constexpr int CARD_WIDTH = 160;
+    constexpr int CARD_HEIGHT = 104;
+    for (int slot = 0; slot < LAUNCHER_PAGE_SIZE; ++slot) {
+        const int item = 1 + LAUNCHER_PAGE * LAUNCHER_PAGE_SIZE + slot;
+        if (item >= total) break;
+        char key[24];
+        snprintf(key, sizeof(key), "item%d_id", item);
+        const char* id = c.service_string("APPMGR", key, "?");
+        const int column = slot % 2;
+        const int row = slot / 2;
+        const int x = 18 + column * 172;
+        const int y = 78 + row * 116;
+        c.gui_panel(x, y, CARD_WIDTH, CARD_HEIGHT, 22, true);
+        c.fill_circle(x + CARD_WIDTH / 2, y + 38, 29,
+                      c.theme_color(ACC1));
+        c.draw_image_scaled(pocket_os_crown_image(),
+                            x + CARD_WIDTH / 2 - 16, y + 22, 32, 32);
+        const char* label = launcher_label(id);
+        c.text(x + (CARD_WIDTH - c.text_width(label, 1)) / 2,
+               y + 67, 1, c.theme_color(STD1), label);
+    }
+}
+
+static bool launcher_event(PocketOSAppContext& c,
+                           const PocketOSEvent& event) {
+    const int total = c.service_int("APPMGR", "count");
+    const int app_count = total > 0 ? total - 1 : 0;
+    const int page_count = app_count > 0
+        ? (app_count + LAUNCHER_PAGE_SIZE - 1) / LAUNCHER_PAGE_SIZE : 1;
+    if (event.type == PocketOSEventType::SwipeUp && page_count > 1) {
+        LAUNCHER_PAGE = (LAUNCHER_PAGE + 1) % page_count;
+        return true;
+    }
+    if (event.type != PocketOSEventType::Tap || event.y < 78) return false;
+    const int column = event.x >= 184 ? 1 : 0;
+    const int row = (event.y - 78) / 116;
+    if (row < 0 || row >= 3) return false;
+    const int item = 1 + LAUNCHER_PAGE * LAUNCHER_PAGE_SIZE +
+                     row * 2 + column;
+    if (item >= total) return false;
+    char key[24];
+    snprintf(key, sizeof(key), "item%d_id", item);
+    return c.launch_app(c.service_string("APPMGR", key, ""));
+}
+#endif
 
 // ----------------------------------------------------------------------------
 // VIDEO
@@ -426,15 +505,31 @@ static bool theme_event(PocketOSAppContext& c, const PocketOSEvent& event) {
 // ----------------------------------------------------------------------------
 #if POCKET_OS_APP_HELLO
 constexpr uint16_t HELLO_ACCENT = 0xFBA0;
+static float HELLO_BUTTON_PRESS = 0.0f;
+static void hello_init(PocketOSAppContext&) {
+    HELLO_BUTTON_PRESS = 0.0f;
+}
 static void hello_update(PocketOSAppContext& c) {
-    constexpr int panel_y = 126;
-    constexpr int panel_height = 196;
+    constexpr int panel_y = 116;
+    constexpr int panel_height = 238;
     c.clear(c.theme_color(BG0));
     c.draw_image(pocket_os_crown_image(), (c.width() - 64) / 2, 32);
     c.gui_panel(24, panel_y, c.width() - 48, panel_height, 28, true);
-    c.center_text("Hello World!",
-                  panel_y + (panel_height - c.text_height()) / 2,
-                  1, c.theme_color(STD1));
+    c.center_text("Hello World!", panel_y + 44, 1, c.theme_color(STD1));
+    c.gui_button(62, panel_y + 126, c.width() - 124, 64, "Press Me",
+                 HELLO_BUTTON_PRESS > 0.2f, false);
+}
+
+static bool hello_event(PocketOSAppContext& c, const PocketOSEvent& event) {
+    if (event.type != PocketOSEventType::Tap || event.x < 62 ||
+        event.x >= c.width() - 62 || event.y < 242 || event.y >= 306) {
+        return false;
+    }
+    HELLO_BUTTON_PRESS = 1.0f;
+    c.animate(HELLO_BUTTON_PRESS, 0.0f, 220);
+    c.alert("HELLO", "Hello World!", 5000, HELLO_ACCENT);
+    c.beep(940, 24);
+    return true;
 }
 #endif
 
@@ -442,6 +537,11 @@ static void hello_update(PocketOSAppContext& c) {
 // Target-selected application catalogue
 // ----------------------------------------------------------------------------
 static PocketOSApp APPS[] = {
+#if POCKET_OS_APP_LAUNCHER
+    {"LAUNCHER", "Application launcher", IMG_GENERIC, launcher_init,
+     launcher_update, nullptr, launcher_event, nullptr, 0, nullptr, 0,
+     LAUNCHER_ACCENT, true},
+#endif
 #if POCKET_OS_APP_VIDEO
     {"VIDEO", "Video driver telemetry", IMG_GENERIC, video_init, video_update,
      nullptr, nullptr, VIDEO_Q, 2, nullptr, 0, VIDEO_ACCENT, true},
@@ -483,8 +583,8 @@ static PocketOSApp APPS[] = {
      theme_event, nullptr, 0, nullptr, 0, THEME_ACCENT, false},
 #endif
 #if POCKET_OS_APP_HELLO
-    {"HELLO", "Hello World", pocket_os_crown_image(), nullptr, hello_update, nullptr,
-     nullptr, nullptr, 0, nullptr, 0, HELLO_ACCENT, false},
+    {"HELLO", "Hello World", pocket_os_crown_image(), hello_init, hello_update, nullptr,
+     hello_event, nullptr, 0, nullptr, 0, HELLO_ACCENT, false},
 #endif
 };
 

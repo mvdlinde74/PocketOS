@@ -116,4 +116,37 @@ void Graphics::image(const PocketOSImage&img,int x,int y,int scale,uint16_t mono
     }
     damage(x,y,surface->width*scale,surface->height*scale);
 }
+
+void Graphics::image_scaled(const PocketOSImage&img,int x,int y,int w,int h,uint16_t mono){
+    const PocketOSSurface*surface=img.surface;
+    if(!ready()||!surface||!surface->data||w<=0||h<=0)return;
+    const bool rgb=surface->format==PocketOSSurfaceFormat::RGB565&&img.type==PocketOSImageType::RGB565;
+    const bool mask=surface->format!=PocketOSSurfaceFormat::RGB565&&img.type==PocketOSImageType::Mask;
+    if(!rgb&&!mask)return;
+    const uint16_t*source=rgb?static_cast<const uint16_t*>(surface->data):nullptr;
+    if(rgb&&surface->data_size<(size_t)surface->width*surface->height*sizeof(uint16_t))return;
+    for(int dy=0;dy<h;++dy){
+        const int sy=dy*surface->height/h;
+        for(int dx=0;dx<w;++dx){
+            const int px=x+dx,py=y+dy;
+            if(px<0||py<0||px>=width_||py>=height_)continue;
+            const int sx=dx*surface->width/w;
+            uint16_t&target=pixels_[(size_t)py*width_+px];
+            if(rgb){
+                target=source[(size_t)sy*surface->width+sx];
+            }else{
+                const uint8_t alpha=mask_sample(*surface,sx,sy);
+                if(alpha)target=alpha==255?mono:mix565(target,mono,alpha);
+            }
+        }
+    }
+    damage(x,y,w,h);
+}
+
+void Graphics::fade_to(uint16_t color,uint8_t amount){
+    if(!ready()||amount==0)return;
+    for(size_t i=0,n=(size_t)width_*height_;i<n;++i)
+        pixels_[i]=mix565(pixels_[i],color,amount);
+    damage(0,0,width_,height_);
+}
 }

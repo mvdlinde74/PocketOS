@@ -149,11 +149,15 @@ public:
     void text(int x,int y,int size,uint16_t color,const char* value);
     void center_text(const char* value,int y,int size,uint16_t color);
     void draw_image(const PocketOSImage& image,int x,int y,int scale=1,uint16_t mono_color=0xFFFF);
+    void draw_image_scaled(const PocketOSImage& image,int x,int y,int width,int height,uint16_t mono_color=0xFFFF);
 
     uint16_t theme_color(int slot) const;
     uint16_t rgb565(uint8_t r,uint8_t g,uint8_t b) const;
     void beep(int hz=-1,int duration_ms=24);
     void alert(const char* title,const char* message,uint32_t duration_ms=3000,uint16_t accent=0);
+    void animate(float& property,float target,uint32_t duration_ms,uint32_t delay_ms=0);
+    bool launch_app(const char* app_id);
+    void restart();
     void invalidate();
 
 private:

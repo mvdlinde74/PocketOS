@@ -10,7 +10,7 @@ CXX="${CXX:-clang++}"
 BUILD="$TARGET_DIR/build"
 COMMON="-std=c++17 -Wall -Wextra -Werror -Wno-unused-command-line-argument -pedantic -O0 -g -I$ROOT/src -I$ROOT/tests -I$TARGET_DIR"
 COV="-fprofile-instr-generate -fcoverage-mapping"
-BUILD_ID="2026-08-20-TARGETS-ASHELL-V1"
+BUILD_ID="2026-08-20-TARGETS-ASHELL-V2"
 
 fail(){ echo; echo "ERROR [$1]: $2"; exit 1; }
 command -v "$CXX" >/dev/null 2>&1 || fail preflight "$CXX not found"
@@ -32,6 +32,8 @@ $ROOT/src/pocketos/core/graphics.cpp \
 $ROOT/src/pocketos/core/logging.cpp \
 $ROOT/src/pocketos/core/contexts.cpp \
 $ROOT/src/pocketos/core/context.cpp \
+$ROOT/src/pocketos/core/animation.cpp \
+$ROOT/src/pocketos/core/boot.cpp \
 $ROOT/src/pocketos/core/gui.cpp \
 $ROOT/src/pocketos/core/gui_objects.cpp \
 $ROOT/src/pocketos/core/shell.cpp \
@@ -63,7 +65,7 @@ NULL_SRC="$ROOT/src/platform/null/pocket_os_platform_null.cpp"
 rm -rf "$BUILD" || fail clean "cannot remove build directory"
 mkdir -p "$BUILD/obj/core" "$BUILD/obj/apps" "$BUILD/obj/platform" || fail mkdir "cannot create build directory"
 
-echo "[1/5] compile libraries"
+echo "[1/6] compile libraries"
 CORE_OBJECTS=""; index=0
 for src in $CORE_SOURCES; do
     index=$((index+1)); obj="$BUILD/obj/core/core_$index.o"
@@ -83,14 +85,14 @@ $CXX -nostdlib $RELOC_EXTRA -Wl,-r $CORE_OBJECTS -o "$BUILD/pocket_os.o" || fail
 cp "$BUILD/obj/apps/apps.o" "$BUILD/pocket_os_apps.o" || fail library pocket_os_apps.o
 cp "$BUILD/obj/platform/platform.o" "$BUILD/pocket_os_platform.o" || fail library pocket_os_platform.o
 
-echo "[2/5] unit tests"
+echo "[2/6] unit tests"
 # shellcheck disable=SC2086
 $CXX $COMMON -DPOCKET_OS_PLATFORM_GTEST "$ROOT/tests/pocket_os_all_test.cpp" \
     "$BUILD/pocket_os.o" "$BUILD/pocket_os_apps.o" "$BUILD/pocket_os_platform.o" \
     -o "$BUILD/pocket_os_tests" || fail link-tests tests
 "$BUILD/pocket_os_tests" || fail tests "unit tests failed"
 
-echo "[3/5] NULL target cross-check"
+echo "[3/6] NULL target cross-check"
 # Compile the NULL backend using NULL's own settings, not this target's.
 NULL_SETTINGS="$ROOT/src/platform/null"
 NULL_COMMON="-std=c++17 -Wall -Wextra -Werror -Wno-unused-command-line-argument -pedantic -O0 -g -I$ROOT/src -I$ROOT/tests -I$NULL_SETTINGS"
@@ -113,7 +115,26 @@ $CXX $NULL_COMMON "$ROOT/tests/pocket_os_null_test.cpp" "$BUILD/null_pocket_os.o
 "$BUILD/null_smoke" || fail null-smoke run
 echo "NULL target: PASS"
 
-echo "[4/5] coverage"
+echo "[4/6] target settings matrix"
+for SETTINGS in "$ROOT"/src/platform/*/pocket_os_settings.h; do
+    SETTINGS_DIR=$(dirname "$SETTINGS")
+    SETTINGS_NAME=$(basename "$SETTINGS_DIR")
+    printf '  %-42s' "$SETTINGS_NAME"
+    $CXX -std=c++17 -Wall -Wextra -Werror -pedantic -fsyntax-only \
+        -I"$ROOT/src" -I"$SETTINGS_DIR" \
+        "$ROOT/tests/pocket_os_settings_contract.cpp" \
+        || fail settings "$SETTINGS_NAME"
+    echo "PASS"
+done
+
+INVALID_SETTINGS="$ROOT/tests/settings/invalid_air"
+if $CXX -std=c++17 -fsyntax-only -I"$ROOT/src" -I"$INVALID_SETTINGS" \
+    "$ROOT/tests/pocket_os_settings_contract.cpp" >/dev/null 2>&1; then
+    fail settings "invalid AIR configuration was accepted"
+fi
+echo "  invalid_air dependency rejection          PASS"
+
+echo "[5/6] coverage"
 PROFDATA=$(command -v llvm-profdata 2>/dev/null || true)
 LLVMCOV=$(command -v llvm-cov 2>/dev/null || true)
 if [ -n "$PROFDATA" ] && [ -n "$LLVMCOV" ]; then
@@ -122,12 +143,19 @@ if [ -n "$PROFDATA" ] && [ -n "$LLVMCOV" ]; then
     LLVM_PROFILE_FILE="$BUILD/pocket_os.profraw" "$BUILD/coverage" >/dev/null || fail coverage-run suite
     "$PROFDATA" merge -sparse "$BUILD/pocket_os.profraw" -o "$BUILD/pocket_os.profdata" || fail coverage profdata
     "$LLVMCOV" report "$BUILD/coverage" -instr-profile="$BUILD/pocket_os.profdata" \
-        "$ROOT/src/pocketos/core/pocket_os.cpp" "$ROOT/src/pocketos/core/graphics.cpp" "$ROOT/src/pocketos/core/registry.cpp"
+        "$ROOT/src/pocketos/core/pocket_os.cpp" \
+        "$ROOT/src/pocketos/core/animation.cpp" \
+        "$ROOT/src/pocketos/core/boot.cpp" \
+        "$ROOT/src/pocketos/core/graphics.cpp" \
+        "$ROOT/src/pocketos/core/gui.cpp" \
+        "$ROOT/src/pocketos/core/gui_objects.cpp" \
+        "$ROOT/src/pocketos/core/registry.cpp" \
+        "$ROOT/src/pocketos/core/shell.cpp"
 else
     echo "Coverage: unavailable on this host"
 fi
 
-echo "[5/5] done"
+echo "[6/6] done"
 echo "PocketOS target a-shell_gtest: PASS"
 echo "Libraries:"
 echo "  $BUILD/pocket_os.o"

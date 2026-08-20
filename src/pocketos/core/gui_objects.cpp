@@ -1,8 +1,12 @@
 #include "pocketos/gui.h"
 
+#if defined(POCKET_OS_FREESTANDING)
+#include "pocketos/freestanding_runtime.h"
+#else
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#endif
 
 namespace pocketos {
 namespace {

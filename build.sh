@@ -9,7 +9,7 @@ if [ "$#" -eq 0 ]; then
     echo "PocketOS [1/2] build and test a-shell_gtest"
     (cd "$ROOT/src/platform/a-shell_gtest" && sh ./build.sh) || exit $?
     echo
-    echo "PocketOS [2/2] build and run Linux SDL (11-app catalogue)"
+    echo "PocketOS [2/2] build and run Linux SDL (12-app catalogue)"
     cd "$ROOT/src/platform/linux_sdl" || exit 2
     exec sh ./build.sh
 fi
@@ -24,11 +24,15 @@ case "$TARGET" in
         TARGET_DIR="src/platform/a-shell_gtest" ;;
     null)
         TARGET_DIR="src/platform/null" ;;
+    ppm|ppm_800x480|screenshot)
+        TARGET_DIR="src/platform/ppm_800x480" ;;
+    freestanding|bare)
+        TARGET_DIR="src/platform/freestanding" ;;
     waveshare|waveshare_1_8|waveshare_esp32s3_1_8_superamoled)
         TARGET_DIR="src/platform/waveshare_esp32s3_1_8_superamoled" ;;
     *)
         echo "PocketOS: unknown target '$TARGET'"
-        echo "Available: sdl32, a-shell_gtest, null, waveshare"
+        echo "Available: sdl32, a-shell_gtest, null, ppm_800x480, freestanding, waveshare"
         exit 2 ;;
 esac
 

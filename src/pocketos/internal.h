@@ -6,11 +6,16 @@
 
 #include "pocketos/pocket_os.h"
 
-#include <math.h>
 #include <new>
+
+#if defined(POCKET_OS_FREESTANDING)
+#include "pocketos/freestanding_runtime.h"
+#else
+#include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
+#endif
 
 namespace pocketos {
 
@@ -97,6 +102,8 @@ public:
     void set_font(const PocketOSFont&font){font_=&font;}
     const PocketOSFont* font()const{return font_;}
     void image(const PocketOSImage&img,int x,int y,int scale,uint16_t mono_color);
+    void image_scaled(const PocketOSImage&img,int x,int y,int w,int h,uint16_t mono_color);
+    void fade_to(uint16_t color,uint8_t amount);
 private:
     void damage(int x,int y,int w,int h);
     void glyph(const PocketOSFont&font,int x,int y,int scale,uint16_t c,uint8_t ch);
@@ -107,6 +114,15 @@ private:
 
 enum ThemeSlot:uint8_t { ThemeBackgroundLow,ThemeBackgroundHigh,ThemeStandardLow,ThemeStandardHigh,ThemeAccentLow,ThemeAccentHigh,ThemeSlotCount };
 struct Theme{uint16_t color[ThemeSlotCount]={};};
+
+struct Animation {
+    float* property=nullptr;
+    float from=0.0f;
+    float to=0.0f;
+    uint32_t starts_ms=0;
+    uint32_t duration_ms=0;
+    bool active=false;
+};
 
 enum class LogLevel:uint8_t{Trace,Debug,Info,Warn,Error};
 struct LogRecord{uint32_t seq=0,ms=0;LogLevel level=LogLevel::Info;char source[9]={};char message[64]={};};
@@ -143,6 +159,12 @@ struct PocketOS::State {
     pocketos::DriverDescriptor drivers[12]={};size_t driver_count=0;
     pocketos::ServiceDescriptor services[10]={};size_t service_count=0;
 
+    bool boot_active=true;bool boot_fade_started=false;uint32_t boot_started_ms=0;float boot_fade=0.0f;
+    bool driver_init_ok[12]={};bool service_init_ok[10]={};
+    pocketos::Animation animation_slots[12]={};
+    float app_transition=1.0f;float quick_actions_progress=0.0f;float control_feedback=1.0f;
+    int feedback_x=0;int feedback_y=0;
+
     bool dirty=true;uint32_t last_frame_ms=0,frame_count=0,fps_epoch_ms=0;float fps=0;uint32_t draw_us=0;
     bool video_frame_seen=false;uint32_t video_last_present_us=0;float video_frame_ms=0;
     bool previous_touch=false;int start_x=0,start_y=0,last_x=0,last_y=0;uint32_t gesture_started_ms=0;uint32_t old_left_count=0,old_right_count=0;
@@ -167,6 +189,11 @@ void register_services(PocketOS&os);
 void update_shell(PocketOS&os);
 void dispatch_shell_event(PocketOS&os,const PocketOSEvent&event);
 void render_shell_overlay(PocketOS&os);
+bool shell_launch_app(PocketOS&os,const char*app_id);
+void update_animations(PocketOS&os);
+void animate(PocketOS&os,float*property,float target,uint32_t duration_ms,uint32_t delay_ms=0);
+void update_boot(PocketOS&os);
+void render_boot(PocketOS&os);
 void publish_core_bridge(PocketOS&os);
 void core_log(PocketOS&os,LogLevel level,const char*source,const char*fmt,...);
 

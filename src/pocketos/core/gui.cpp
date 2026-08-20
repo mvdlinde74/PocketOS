@@ -1,7 +1,11 @@
 #include "pocketos/internal.h"
 
+#if defined(POCKET_OS_FREESTANDING)
+#include "pocketos/freestanding_runtime.h"
+#else
 #include <stdio.h>
 #include <string.h>
+#endif
 
 namespace pocketos {
 namespace {

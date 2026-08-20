@@ -25,15 +25,15 @@ and simulated asynchronous network discovery. The launcher opens a dedicated
 desktop terminal for serial/log output when one is available. SDL2 is loaded
 dynamically, so SDL development headers are not required.
 
-The SDL, GTest and Waveshare profiles enable the same 11-app catalogue with
-`VIDEO` first. Left/Right buttons or horizontal swipes navigate apps; a downward
-swipe opens quick actions where an app provides them.
+The SDL, GTest and Waveshare profiles enable the same 12-app catalogue with
+`LAUNCHER` first. Left/Right buttons or horizontal swipes navigate apps; a
+top-edge downward swipe opens the round quick-action controls.
 
 ### `a-shell_gtest`
 
 Portable clang/WASI target. Builds the three relocatable libraries, executes
-all unit tests, cross-checks the NULL target and reports LLVM coverage when the
-coverage tools happen to be installed.
+all unit tests, cross-checks the NULL target, validates every platform settings
+header and reports LLVM coverage when the coverage tools happen to be installed.
 
 ### `null`
 
@@ -43,11 +43,23 @@ render, while the default app set is reduced to `HELLO`. This target is expected
 to remain buildable everywhere a C++17
 compiler exists.
 
+### `ppm_800x480`
+
+Dependency-free screenshot target. It boots a minimal VIDEO/THEME/HELLO image,
+writes `build/screenshot.ppm` in P6 format and compares its SHA-256 against the
+checked-in golden signature.
+
+### `freestanding`
+
+CRT-free compiler/linker target. It supplies the C, formatting, math and C++ ABI
+helpers used by PocketOS, links a static executable ELF through a custom linker
+script and rejects any unresolved symbols.
+
 ### `waveshare_esp32s3_1_8_superamoled`
 
 Arduino/PlatformIO hardware target. It boots the complete catalogue into the
-`VIDEO` app and remains explicitly selectable from the root dispatcher. Enter
-the directory and run:
+`LAUNCHER` app and remains explicitly selectable from the root dispatcher.
+Enter the directory and run:
 
 ```sh
 pio run -t upload
@@ -60,18 +72,5 @@ or from the repository root:
 sh build.sh waveshare upload-monitor
 ```
 
-## Future screenshot target
-
-A screenshot target should use a simple **PPM (P6)** writer rather than PNG.
-PPM is ideal here because it needs no external library: a tiny header followed
-by raw RGB bytes is enough. A future target such as
-`platform_800x480_ppm_dumper` can:
-
-1. provide an 800×480 RGB565 framebuffer,
-2. enable only VIDEO/THEME and the services its chosen app needs,
-3. enable exactly one `POCKET_OS_APP_*` macro,
-4. execute one frame,
-5. convert RGB565 to RGB888 and write `screenshot.ppm`,
-6. compare the result with a golden fixture or pixel/hash expectations.
-
-No Core/GUI code has to know that the "display" is a file.
+The hardware build filters every other platform directory, so exactly one
+`pocket_os_platform_default()` implementation enters the firmware image.

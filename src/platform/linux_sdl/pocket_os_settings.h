@@ -27,6 +27,7 @@
 #define POCKET_OS_SERVICE_LOGGING 1
 
 // Default applications
+#define POCKET_OS_APP_LAUNCHER 1
 #define POCKET_OS_APP_VIDEO 1
 #define POCKET_OS_APP_TIME 1
 #define POCKET_OS_APP_LEVEL 1
