@@ -1,4 +1,44 @@
 # TODO
+[ ] launcher now shows icons on panels, do not show the panels, only show the icon and name beneath it. If the icon is pressed, the whole panel "lights up" and the name/icon are now on a highlighted panel
+[ ] launcher can easilly fit 3 apps horizontally. Make sure launcer fills the whole screen with apps
+[ ] there is a PocketOS title-bar right now. That should be optional by the OS (POCKETOS_TITLE_BAR_ON). I don't care what's in there, as long as it's a GUI element and is aligned automaticly.
+[ ] If there are more apps than fit in the launcher, draw max 5 dots below the apps. Use these dots to indicate the page.
+[ ] When swiping up from the bottom, call the launcher (HOME function)
+[ ] Video-app: Make the FPS BIG. It's the most important thing here. The history is very fast (40ms) make this slower.
+[ ] Audio-app: to set volume should be a slider; it would be awesome to have 10 indicators (5 green, 3 yellow, 2 red) and have the volume visualized.
+[ ] Time-app: Use a BIG font (what's the biggest we got?) and add seconds to this. Display: HH:MM:ss
+[ ] Level-app: When I lay it down on the table, I see the blue dot jump from one side to the other... looks like a miscalculation
+[ ] GYRO-ACCEL-driver: don't touch it; it's perfect for now and a inspiration how the rest should look like.
+[ ] orientation-app: remove the ugly gray color of the panel.
+[ ] POWER: should have a state: icon of a plug or icon of a battery. That indicates if being fed from usb or battery.
+[ ] REGISTRY: scrolling should be WAY better.... it's almost hardly moving now. Just start on the scroll when a drag from the element is detected and make sure to keep spinning for a bit.
+[ ] LOG: Hardly readable. 
+[ ] THEME: When pressing a color, we should be able to edit it. Make a fullscreen color picker for this.
+[ ] ANIMATION: Perfect for now!
+[ ] FOUNTAIN: remove the gray panel and all the other clutter. Add a FPS text in the top-left corner. 
+[ ] RPL: I cannot type. When pressing the RPL window, make sure to popup a fullscreen keyboard and have text-input like that.
+[ ] PocketOS REPL SDL: pressing UP would recall last typed message, pressing DOWN would cycle up in history (default bash behavior)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# I think finished but need to be processed in todo.md
 - [x] Add an animated boot screen with the 64x64 crown, staged 32x32 driver/service status icons and a final fade.
 - [x] Recognize left, right, up and down swipe gestures in Core.
 - [x] Route horizontal swipes through the same previous/next behavior as hardware buttons 1 and 2.
