@@ -1,2 +1,0 @@
-#include "pocketos/internal.h"
-namespace pocketos {bool service_datetime_init(ServiceContext&c){c.push("hhmm",PocketOSValue::string("--:--"));return true;}void service_datetime_update(ServiceContext&c){int h=c.driver_int("SENSORS","hour"),m=c.driver_int("SENSORS","minute"),s=c.driver_int("SENSORS","second");char b[12];snprintf(b,sizeof(b),"%02d:%02d",h,m);c.push("hhmm",PocketOSValue::string(b));c.push("hour",PocketOSValue::integer(h));c.push("minute",PocketOSValue::integer(m));c.push("second",PocketOSValue::integer(s));}}

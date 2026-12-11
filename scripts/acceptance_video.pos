@@ -1,7 +1,0 @@
-# Universal display probe: all coordinates fit the 128x64 profile.
-gfx reset
-gfx clear #001018
-gfx line 0 0 63 63 #ffffff
-gfx fill_rect 8 12 20 16 #2b94eb
-gfx triangle 34 12 58 12 46 31 #ffff
-gui progress 8 42 48 65
