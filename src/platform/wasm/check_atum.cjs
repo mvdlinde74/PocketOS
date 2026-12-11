@@ -1,0 +1,18 @@
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const html = fs.readFileSync(process.argv[2], 'utf8');
+const stage = html.match(/const stage0=new Uint8Array\(\[([\d,]+)\]\)/);
+assert.ok(stage, 'ATUM stage 0 missing');
+const bytes = Uint8Array.from(stage[1].split(',').map(Number));
+const mod = new WebAssembly.Module(bytes);
+assert.deepEqual(WebAssembly.Module.imports(mod), []);
+assert.equal(new WebAssembly.Instance(mod, {}).exports.atum_boot(), 0x1337);
+const match = html.match(/const payload='([A-Za-z0-9+/=]+)', expected='([a-f0-9]{64})'/);
+assert.ok(match, 'PocketOS payload missing');
+const payload = Buffer.from(match[1], 'base64');
+assert.equal(crypto.createHash('sha256').update(payload).digest('hex'), match[2]);
+const core = new WebAssembly.Module(payload);
+assert.deepEqual(WebAssembly.Module.imports(core), []);
+assert.equal(new WebAssembly.Instance(core, {}).exports.boot(), 0x1337);
+console.log('PASS: ATUM stage 0, embedded payload SHA-256, PocketOS boot');
