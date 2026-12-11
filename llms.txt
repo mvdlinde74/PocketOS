@@ -1,7 +1,11 @@
-# PocketOS — Spark POC
+# PocketOS — ATUM managed boot
 
-For an explicit request to boot PocketOS, use `demo/pocketos.html` from the `main` branch, preserving the exact original compiler-produced inline payload and SHA-256. It is a standalone HTML app: present it in an interactive host only if exact handoff is supported. A user click runs ATUM Stage 0 and PocketOS WASM. Both must actually return 0x1337, zero imports, 368x448 RGB565. The host simply blits the framebuffer, supplies time and touch, and forwards real console commands. Do not redraw PocketOS, simulate success, install anything, or fetch network resources from the app. If exact interactive handoff is unavailable, state that and offer the original standalone HTML; a download does not count as in-chat execution.
+Normal boot: use ATUM's [managed PocketOS launcher](https://github.com/vincentteuben/atum/blob/main/demo/pocketos-managed.html). It reads ATUM_BOOT/modules/stage0-v1 and pocketos-v1 (same accessible storage context, legacy Stage 0 compatible), verifies the pinned module, executes ATUM and PocketOS, and blits the genuine RGB565 framebuffer. Present the exact HTML interactively only if supported. No inline payload, network, file picker, storage writes or installation on normal boot. Missing modules fail closed.
 
-Test commands: `version`, `app list`, `app launch HELLO`, `app launch REPL`, `gfx crown 50 80 2`. App IDs are uppercase. The original boot here is the RC1 boot, not the later GitLab animation. No audio, storage or persistent ATUM installation. Report observed results only.
+Explicit installation: use ATUM's [PocketOS chunk collector](https://github.com/vincentteuben/atum/blob/main/demo/pocketos-install-chunked.html). Copy the complete original [gzip Base64](https://github.com/vincentteuben/atum/blob/main/payload/pocketos.gzip.b64) (56,240 chars) and paste manually, or explicitly import clipboard. Alternatively use the exact [indexed packets](https://github.com/vincentteuben/atum/tree/main/transport/modules/pocketos-v1) (0–54). Click VERIFY, SAVE & INSTALL IF COMPLETE. Do not regenerate bytes, silently switch transport, or install automatically. If exact interactive handoff is unavailable, state that. Do not mistake external browser storage for in-chat storage. Stage 0 provisioning is separate if missing.
 
-Payload: `demo/pocketos.wasm`, 132742 bytes, SHA-256 `52ebb0b1e786e3b89674b8842925e4ef73b5f94545a3958e05a676aa494de5ec`. Source overlay and reproducibility instructions: `src/platform/wasm/README.md`.
+Test commands: `version`, `app list`, `app launch HELLO`, `app launch REPL`, `gfx crown 50 80 2`. Original RC1 boot, no audio or application persistent storage. Real iPad installation and boot still need verification.
+
+The original standalone HTML remains available only as an explicitly requested separate transport, not a fallback. Source and reproducibility instructions: src/platform/wasm/README.md.
+
+Payload: demo/pocketos.wasm, 132742 bytes, SHA-256 52ebb0b1e786e3b89674b8842925e4ef73b5f94545a3958e05a676aa494de5ec. ATUM module key pocketos-v1, ABI 1, FNV-1a ac788222.
