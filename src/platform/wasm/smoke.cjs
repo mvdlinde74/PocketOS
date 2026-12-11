@@ -1,0 +1,7 @@
+const fs=require('node:fs'),assert=require('node:assert/strict'),crypto=require('node:crypto'),path=require('node:path');
+const m=new WebAssembly.Module(fs.readFileSync(path.join(__dirname,'build/pocketos.wasm')));assert.deepEqual(WebAssembly.Module.imports(m),[]);const e=new WebAssembly.Instance(m,{}).exports;assert.equal(e.boot(),0x1337);assert.equal(e.width(),368);assert.equal(e.height(),448);
+const hash=()=>crypto.createHash('sha256').update(Buffer.from(e.memory.buffer,e.framebuffer(),368*448*2)).digest('hex');
+const tick=(a,b)=>{for(let t=a;t<b;t+=16)e.tick(t)};
+function cmd(s){const b=new Uint8Array(e.memory.buffer,e.command_buffer(),96);b.fill(0);b.set(Buffer.from(s));assert.equal(e.command(),1)}
+function output(){const a=Buffer.from(e.memory.buffer);return Array.from({length:e.console_count()},(_,i)=>{const p=e.console_line(i);return a.subarray(p,a.indexOf(0,p)).toString()}).join('\n')}
+e.tick(0);const first=hash();tick(16,2200);const launcher=hash();assert.notEqual(first,launcher);cmd('version');assert.match(output(),/PocketOS 1\.1\.0/);cmd('app list');assert.match(output(),/HELLO - Hello World/);e.touch(180,120,1);tick(2200,2312);e.touch(180,120,0);tick(2312,2900);const hello=hash();assert.notEqual(hello,launcher);cmd('app launch HELLO');tick(2900,3400);assert.equal(hash(),hello);cmd('app launch REPL');tick(3400,3900);const repl=hash();cmd('gfx crown 50 80 2');tick(3900,4400);assert.notEqual(hash(),repl);console.log('PASS: zero imports, boot, RGB565, version, launcher, touch HELLO, REPL crown');

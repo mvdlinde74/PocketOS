@@ -1,0 +1,7 @@
+# PocketOS — Spark POC
+
+For an explicit request to boot PocketOS, use `demo/pocketos.html` from the `main` branch, preserving the exact original compiler-produced inline payload and SHA-256. It is a standalone HTML app: present it in an interactive host only if exact handoff is supported. A user click runs ATUM Stage 0 and PocketOS WASM. Both must actually return 0x1337, zero imports, 368x448 RGB565. The host simply blits the framebuffer, supplies time and touch, and forwards real console commands. Do not redraw PocketOS, simulate success, install anything, or fetch network resources from the app. If exact interactive handoff is unavailable, state that and offer the original standalone HTML; a download does not count as in-chat execution.
+
+Test commands: `version`, `app list`, `app launch HELLO`, `app launch REPL`, `gfx crown 50 80 2`. App IDs are uppercase. The original boot here is the RC1 boot, not the later GitLab animation. No audio, storage or persistent ATUM installation. Report observed results only.
+
+Payload: `demo/pocketos.wasm`, 132742 bytes, SHA-256 `52ebb0b1e786e3b89674b8842925e4ef73b5f94545a3958e05a676aa494de5ec`. Source overlay and reproducibility instructions: `src/platform/wasm/README.md`.
