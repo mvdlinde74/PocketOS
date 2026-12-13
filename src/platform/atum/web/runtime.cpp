@@ -58,6 +58,7 @@ int abs(int value) { return value < 0 ? -value : value; }
 float fabsf(float value) { return value < 0.0f ? -value : value; }
 float fminf(float left, float right) { return left < right ? left : right; }
 float fmaxf(float left, float right) { return left > right ? left : right; }
+float floorf(float value) { return __builtin_floorf(value); }
 float roundf(float value) {
     return static_cast<float>(static_cast<int>(value + (value < 0.0f ? -0.5f : 0.5f)));
 }

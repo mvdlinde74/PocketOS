@@ -21,6 +21,7 @@ float fabsf(float value);
 float fminf(float left, float right);
 float fmaxf(float left, float right);
 float roundf(float value);
+float floorf(float value);
 float sqrtf(float value);
 float sinf(float value);
 float cosf(float value);
