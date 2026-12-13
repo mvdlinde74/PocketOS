@@ -364,6 +364,18 @@ int32_t run(void* opaque){
         apps.size(),t->presents,static_cast<unsigned long long>(t->audio_frames));
     p.restart(p.user);
     if(!p.should_quit(p.user))return -11;
+#ifdef POCKETOS_RAITH_LINUX
+    // Same reverse construction order as implicit RAII destruction.
+    // Log the boundary so an allocator abort cannot hide the failing owner.
+    std::fflush(stdout);
+    std::fputs("TEARDOWN | PocketOS\n",stderr);
+    os.reset();
+    std::fputs("TEARDOWN | platform adapter\n",stderr);
+    t.reset();
+    std::fputs("TEARDOWN | RAITH computer\n",stderr);
+    vm.reset();
+    std::fputs("TEARDOWN | complete\n",stderr);
+#endif
     return MAGIC;
 }
 }

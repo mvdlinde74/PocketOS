@@ -54,10 +54,13 @@ if [ "$MODE" = test ] || [ "$MODE" = sanitize ]; then
     done
     cp raith-boot.bin trusted.bin
     printf '\377' | dd of=raith-boot.bin bs=1 seek=12 count=1 conv=notrunc status=none
-    if "$OUT/$BIN" --smoke </dev/null; then
-        echo "FAIL: corrupt boot image accepted" >&2
+    status=0
+    "$OUT/$BIN" --smoke </dev/null || status=$?
+    if [ "$status" -ne 5 ]; then
+        echo "FAIL: corrupt boot image expected exit 5, got $status" >&2
         exit 1
     fi
+    echo "ATUM corrupt image: explicit rejection PASS"
     mv trusted.bin raith-boot.bin
     sha256sum -c boot.sha256
     cp launcher.ppm fountain.ppm hello.ppm "$OUT/"
