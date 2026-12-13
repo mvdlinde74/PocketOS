@@ -6,7 +6,8 @@
 <h1>PocketOS · Interactive candidate</h1><p>ATUM → RAITH → PocketOS · Original 800×480 RGB565 pixels · 10 apps · Offline</p>
 <canvas id="screen" width="800" height="480" aria-label="PocketOS display"></canvas>
 <p id="status" role="status">Ready. Start from a user gesture to enable sound.</p>
-<button id="start">IGNITE</button> <button id="pause" disabled>PAUSE</button>
+<button id="start">IGNITE</button> <button id="pause" disabled>PAUSE</button> <button id="sound" disabled>ENABLE SOUND</button>
+<p id="audioStatus" role="status">Audio not started.</p>
 <form id="console"><label for="command">Guest console</label><input id="command" maxlength="95" autocomplete="off" disabled><button id="submit" disabled>EXECUTE</button></form>
 <p>Use mouse or touch; swipe from the top for Quick Actions, from the bottom for Home. Storage is browser-origin local, if available; no network or sensor access. Serve from localhost for reliable origin storage.</p>
 <script>
@@ -20,19 +21,26 @@ let store=null;
 try{const candidate=window.localStorage;candidate.setItem(prefix+'probe','1');candidate.removeItem(prefix+'probe');store=candidate;}catch(_){}
 const storage={ready:()=>!!store,read:p=>{const s=store.getItem(prefix+p);return s===null?null:decode(s);},
 write(p,b){try{let total=b.length;for(let i=0;i<store.length;++i){const k=store.key(i);if(k.startsWith(prefix+'apps/')&&k!==prefix+p)total+=Math.ceil(store.getItem(k).length*3/4);}if(total>262144)return false;store.setItem(prefix+p,btoa(Array.from(b,c=>String.fromCharCode(c)).join('')));return true;}catch(_){return false;}}};
-let ac,gain,volume=0.7,sources=new Set();
+let ac,gain,volume=0.7,sources=new Set(),pcmFrames=0,audioError="";
+function audioStatus(){ $("audioStatus").textContent="Audio context: "+(ac?ac.state:"not created")+" | PCM frames queued: "+pcmFrames+(audioError?" | "+audioError:""); }
+async function enableSound(){
+ audioError="";
+ try{if(!ac){const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)throw Error("Web Audio unavailable");ac=new Audio();gain=ac.createGain();gain.gain.value=volume;gain.connect(ac.destination);ac.onstatechange=audioStatus;}if(ac.state!=="running")await ac.resume();}catch(e){audioError=e.message||String(e);}
+ audioStatus();
+}
+$("sound").onclick=enableSound;
 function stopAudio(){for(const s of sources){try{s.stop();}catch(_){}}sources.clear();}
 function attach(s){sources.add(s);s.onended=()=>sources.delete(s);s.connect(gain);s.start();}
 const audio={
  ready:()=>!!ac&&ac.state==='running',
  volume(v){volume=v/100;if(gain)gain.gain.value=volume;},
  tone(hz,ms){if(!this.ready())return;const s=ac.createOscillator(),level=ac.createGain();s.frequency.value=hz;level.gain.value=0.12;s.connect(level);level.connect(gain);sources.add(s);s.onended=()=>sources.delete(s);s.start();s.stop(ac.currentTime+ms/1000);},
- pcm(data,rate,channels){if(!this.ready())return false;const buffer=ac.createBuffer(channels,data.length/channels,rate);for(let c=0;c<channels;++c){const out=buffer.getChannelData(c);for(let i=0;i<out.length;++i)out[i]=data[i*channels+c]/32768;}const source=ac.createBufferSource();source.buffer=buffer;attach(source);return true;}
+ pcm(data,rate,channels){if(!this.ready())return false;const buffer=ac.createBuffer(channels,data.length/channels,rate);for(let c=0;c<channels;++c){const out=buffer.getChannelData(c);for(let i=0;i<out.length;++i)out[i]=data[i*channels+c]/32768;}const source=ac.createBufferSource();source.buffer=buffer;attach(source);pcmFrames+=data.length/channels;audioStatus();return true;}
 };
 let app,running=false,elapsed=0,epoch=0,generation=0,pointer=null,queue=[];
 function present(be){const out=image.data;for(let i=0,j=0;i<be.length;i+=2,j+=4){const p=be[i]<<8|be[i+1],r=p>>>11,g=p>>>5&63,b=p&31;out[j]=r<<3|r>>>2;out[j+1]=g<<2|g>>>4;out[j+2]=b<<3|b>>>2;out[j+3]=255;}ctx.putImageData(image,0,0);}
 function fail(e){running=false;++generation;stopAudio();$('status').textContent='FAIL | '+e.message;$('start').disabled=false;$('pause').disabled=true;$('command').disabled=$('submit').disabled=true;}
-function boot(){stopAudio();queue=[];pointer=null;app=bootInteractive(...modules.map(decode),{audio,storage});elapsed=0;}
+function boot(){stopAudio();pcmFrames=0;audioStatus();queue=[];pointer=null;app=bootInteractive(...modules.map(decode),{audio,storage});elapsed=0;}
 function resume(){running=true;epoch=performance.now()-elapsed;const ticket=++generation;$('pause').textContent='PAUSE';
 function tick(now){if(!running||ticket!==generation)return;try{
  elapsed=Math.max(elapsed,Math.round(now-epoch));if(queue.length)app.touch(...queue.shift());
@@ -41,8 +49,7 @@ function tick(now){if(!running||ticket!==generation)return;try{
  requestAnimationFrame(tick);
 }catch(e){fail(e);}}requestAnimationFrame(tick);}
 $('start').onclick=async()=>{running=false;++generation;$('start').disabled=true;try{
- if(!ac){const Audio=window.AudioContext||window.webkitAudioContext;if(Audio){ac=new Audio();gain=ac.createGain();gain.gain.value=volume;gain.connect(ac.destination);}}
- if(ac)try{await ac.resume();}catch(_){}
+ await enableSound();$("sound").disabled=false;
  boot();$('start').textContent='REBOOT';$('start').disabled=false;$('pause').disabled=false;$('command').disabled=$('submit').disabled=false;resume();
 }catch(e){fail(e);}};
 $('pause').onclick=()=>{if(!app)return;if(running){running=false;++generation;queue=[];pointer=null;app.touch(false,0,0);stopAudio();$('pause').textContent='RESUME';}else resume();};
