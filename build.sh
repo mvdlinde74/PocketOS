@@ -2,6 +2,9 @@
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 cd "$ROOT"
+if [ "${1:-}" = raith-null ]; then
+    exec sh src/platform/raith_null/build.sh
+fi
 if [ "${1:-}" = atum ]; then
     exec sh src/platform/atum/build.sh "${2:-spark}"
 fi

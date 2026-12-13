@@ -46,3 +46,16 @@ jobs:
           name: PocketOS-FOUNTAIN
           path: src/platform/atum/build/web/fountain.html
           if-no-files-found: error
+  raith-null:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang
+      - run: sh build.sh raith-null
+      - run: git diff --exit-code
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PocketOS-RAITH-NULL
+          path: src/platform/raith_null/build/*.ppm
+          if-no-files-found: error

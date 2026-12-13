@@ -35,3 +35,5 @@ Interactive hosted Linux x86_64 (SDL2 runtime): `sh build.sh atum burner`. Autom
 Offline WebAssembly FOUNTAIN demo: `sh build.sh atum web`. Builds separate real ATUM, RAITH and PocketOS WASM modules, verifies pixel transport, and generates a self-contained HTML runner. See [web target](src/platform/atum/web/README.md).
 
 CI: [PocketOS acceptance](https://github.com/vincentteuben/PocketOS/actions/workflows/acceptance.yml) runs desktop build, native FLAME/BURNER and WASM FOUNTAIN on clean checkouts. Native BOOT v4 requires an explicit reinstall of old BURNER storage (see target documentation).
+
+RAITH NULL laboratory: `sh build.sh raith-null` ([target notes](src/platform/raith_null/README.md)).

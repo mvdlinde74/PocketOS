@@ -1,0 +1,294 @@
+#include "pocketos/internal.h"
+#include "raith_null.h"
+#include "target/posix/bootloader.h"
+#include <array>
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <memory>
+
+using raith::null_target::Computer;
+namespace {
+constexpr int W=800,H=480;
+constexpr int32_t MAGIC=0x1337;
+using FileResult=Filesystem::Result;
+
+struct Adapter {
+    Computer& vm;
+    std::array<uint16_t,W*H> native{};
+    unsigned presents=0;
+    int orientation=90;
+    uint64_t audio_frames=0, audio_anchor=0;
+    const int16_t* pcm=nullptr;
+    uint64_t pcm_count=0, pcm_cursor=0;
+    uint32_t pcm_rate=0;
+    uint8_t pcm_channels=0;
+    unsigned tone_hz=0;
+    uint64_t tone_left=0,tone_phase=0;
+    explicit Adapter(Computer& machine):vm(machine){}
+};
+Adapter& a(void* p){return *static_cast<Adapter*>(p);}
+
+void audio_update(Adapter& t) {
+    auto& vm=t.vm;
+    const uint64_t now=vm.timer.micros();
+    const uint64_t due=(now-t.audio_anchor)*Audio::SAMPLE_RATE/1000000;
+    if(!due)return;
+    const uint32_t count=static_cast<uint32_t>(std::min<uint64_t>(due,4096));
+    t.audio_anchor=now;
+    // The virtual sink consumes previous frames; no physical audio device.
+    vm.audio.clear();
+    std::array<int16_t,8192> block{};
+    uint32_t generated=0;
+    for(uint32_t i=0;i<count;++i){
+        if(t.pcm&&t.pcm_cursor/Audio::SAMPLE_RATE<t.pcm_count){
+            const auto idx=(t.pcm_cursor/Audio::SAMPLE_RATE)*t.pcm_channels;
+            block[2*i]=t.pcm[idx];
+            block[2*i+1]=t.pcm[idx+(t.pcm_channels==2)];
+            t.pcm_cursor+=t.pcm_rate;
+            generated=i+1;
+        }else if(t.tone_left){
+            const int16_t sample=(t.tone_phase%Audio::SAMPLE_RATE<Audio::SAMPLE_RATE/2)?2000:-2000;
+            block[2*i]=block[2*i+1]=sample;
+            t.tone_phase+=t.tone_hz;
+            --t.tone_left;
+            generated=i+1;
+        }
+    }
+    t.audio_frames+=vm.audio.write(block.data(),generated);
+}
+
+void update(void* p,PocketOSPlatformState* s) {
+    auto& t=a(p);
+    auto& vm=t.vm;
+    audio_update(t);
+    s->video_ready=s->touch_ready=s->buttons_ready=s->audio_ready=s->storage_ready=s->serial_ready=true;
+    s->network_ready=true;
+    Touch::Contact contact{};
+    s->touching=vm.touch.get(&contact,1)==1;
+    if(s->touching){
+        s->touch_x=static_cast<uint16_t>(std::clamp(contact.x,0,(t.orientation%180?W:H)-1));
+        s->touch_y=static_cast<uint16_t>(std::clamp(contact.y,0,(t.orientation%180?H:W)-1));
+    }
+    Keyboard::Event key{};
+    while(vm.keyboard.read(key)){
+        if(!key.pressed)continue;
+        if(key.key==80)++s->button_left_count;
+        if(key.key==79)++s->button_right_count;
+        if(key.key==44)++s->jump_count;
+        if(key.key==40)++s->primary_count;
+    }
+    s->move_x=float(vm.keyboard.is_down(79))-float(vm.keyboard.is_down(80));
+    s->move_y=float(vm.keyboard.is_down(82))-float(vm.keyboard.is_down(81));
+    Gamepad::State game{};
+    if(vm.gamepad.get(game)){
+        if(!s->move_x)s->move_x=game.left_x/32767.0f;
+        if(!s->move_y)s->move_y=game.left_y/32767.0f;
+        s->look_x=game.right_x/32767.0f;
+        s->look_y=game.right_y/32767.0f;
+    }
+    float ax=0,ay=0,az=0;
+    s->imu_ready=vm.accelerometer.get(ax,ay,az)&&vm.gyroscope.get(s->gyro_x,s->gyro_y,s->gyro_z);
+    s->accel_x=ax/9.80665f;s->accel_y=ay/9.80665f;s->accel_z=az/9.80665f;
+    Clock::Time time{};
+    s->rtc_ready=vm.clock.get_time(time);
+    s->rtc_hour=time.hour;s->rtc_minute=time.minute;s->rtc_second=time.second;
+    uint8_t battery=0;
+    s->power_ready=vm.power.get_battery_percent(battery);
+    s->battery_percent=battery;s->charging=vm.power.is_charging();s->usb_power=vm.power.is_external_power();
+    s->storage_mb=vm.filesystem.free_bytes()/1048576u;
+    int16_t samples[128];
+    const uint32_t count=vm.microphone.read(samples,128);
+    float peak=0;
+    for(uint32_t i=0;i<count;++i)peak=std::max(peak,std::abs(float(samples[i]))/32768.0f);
+    s->microphone_level=peak;
+    s->wifi_scanning=false;
+    s->wifi_count=vm.network.is_connected()?1:0;
+    s->wifi_rssi=vm.network.is_connected()?-40:0;
+    std::snprintf(s->wifi_ssid,sizeof s->wifi_ssid,"%s",vm.network.is_connected()?"RAITH-NULL":"-");
+    // Feed the original console parser using the virtual byte stream.
+    uint8_t ch=0;
+    while(s->console_text_length<sizeof(s->console_text)-1&&vm.console.read(&ch,1)==1){
+        if(ch=='\n'){++s->console_submit_count;break;}
+        if(ch=='\b'){++s->console_backspace_count;break;}
+        if(ch>=32)s->console_text[s->console_text_length++]=static_cast<char>(ch);
+    }
+    s->console_text[s->console_text_length]=0;
+}
+bool init(void* p,PocketOSPlatformState* s){if(!s)return false;update(p,s);return true;}
+uint32_t millis(void* p){return static_cast<uint32_t>(a(p).vm.timer.millis());}
+uint32_t micros(void* p){return static_cast<uint32_t>(a(p).vm.timer.micros());}
+void delay(void* p,uint32_t ms){a(p).vm.timer.advance(uint64_t(ms)*1000);}
+uint16_t* framebuffer(void* p,size_t* n){if(n)*n=W*H;return a(p).native.data();}
+void orientation(void* p,int d){a(p).orientation=d;}
+void blit(void* p,int x,int y,int w,int h,const uint16_t* src,int stride){
+    auto& t=a(p);
+    if(!src||w<=0||h<=0||stride<w)return;
+    auto& d=t.vm.display;
+    if(t.orientation==90){
+        for(int j=0;j<h;++j)d.blit_rgb565(x,y+j,w,1,src+j*stride);
+    }else{
+        for(int j=0;j<h;++j)for(int i=0;i<w;++i){
+            int px=x+i,py=y+j,dx=px,dy=py;
+            if(t.orientation==0){dx=W-1-py;dy=px;}
+            if(t.orientation==180){dx=py;dy=H-1-px;}
+            if(t.orientation==270){dx=W-1-px;dy=H-1-py;}
+            d.set_pixel(dx,dy,src[j*stride+i]);
+        }
+    }
+    ++t.presents;
+}
+void console_write(void* p,const char* text){
+    if(!text)return;
+    auto& c=a(p).vm.console;
+    c.write(text,static_cast<uint32_t>(std::strlen(text)));
+    c.write("\n",1);
+}
+bool storage_read(void* p,const char* path,void* out,size_t cap,size_t* n){
+    uint32_t size=0;
+    if(n)*n=0;
+    if(cap>UINT32_MAX)return false;
+    auto r=a(p).vm.filesystem.read(path,out,static_cast<uint32_t>(cap),size);
+    if(n)*n=size;
+    return r==FileResult::Ok;
+}
+bool storage_write(void* p,const char* path,const void* data,size_t n){
+    if(n>UINT32_MAX)return false;
+    auto& fs=a(p).vm.filesystem;
+    auto r=fs.update(path,data,static_cast<uint32_t>(n));
+    if(r==FileResult::NotFound)r=fs.create(path,data,static_cast<uint32_t>(n));
+    return r==FileResult::Ok;
+}
+int http(void* p,const char* method,const char* url,const char*,char* out,size_t cap){
+    if(!out||!cap||cap>UINT32_MAX)return -1;
+    out[0]=0;
+    if(!method||std::strcmp(method,"GET"))return -1;
+    uint32_t n=0;uint16_t status=0;
+    if(!a(p).vm.http.get(url,out,static_cast<uint32_t>(cap-1),n,status,1000))return -1;
+    out[n]=0;
+    return status;
+}
+void scan(void*){} // Network has connection state, not a scan method.
+bool play(void* p,const int16_t* data,size_t count,uint32_t rate,uint8_t channels){
+    if(!data||!count||!rate||(channels!=1&&channels!=2))return false;
+    auto& t=a(p);
+    t.pcm=data;t.pcm_count=count;t.pcm_cursor=0;t.pcm_rate=rate;t.pcm_channels=channels;
+    return true;
+}
+void tone(void* p,int hz,int ms){
+    auto& t=a(p);
+    t.tone_hz=static_cast<unsigned>(std::max(0,hz));
+    t.tone_left=hz>0&&ms>0?uint64_t(ms)*Audio::SAMPLE_RATE/1000:0;
+    t.tone_phase=0;
+}
+void volume(void* p,int v){a(p).vm.audio.set_volume(static_cast<uint8_t>(std::clamp(v,0,100)));}
+void restart(void* p){a(p).vm.system.reset();}
+bool quit(void* p){return a(p).vm.system.request!=raith::null_target::NullSystem::Request::None;}
+
+PocketOSPlatform platform(Adapter& t){
+    PocketOSPlatform p;
+    p.user=&t;p.video_width=W;p.video_height=H;p.video_format=PocketOSPixelFormat::RGB565;
+    p.button_count=2;p.init=init;p.update=update;p.millis=millis;p.micros=micros;p.delay_ms=delay;
+    p.video_framebuffer=framebuffer;p.video_blit_rgb565=blit;p.video_orientation=orientation;
+    p.console_write=console_write;p.serial_write=console_write;p.storage_read=storage_read;p.storage_write=storage_write;
+    p.audio_play_pcm_s16=play;p.audio_tone=tone;p.audio_volume=volume;p.network_scan=scan;p.network_http=http;
+    p.restart=restart;p.should_quit=quit;
+    return p;
+}
+
+bool equal_pixels(const Adapter& t){
+    if(t.orientation!=90)return false;
+    const auto* bytes=static_cast<const uint8_t*>(t.vm.display.pixels());
+    for(size_t i=0;i<t.native.size();++i)
+        if(bytes[2*i]!=(t.native[i]>>8)||bytes[2*i+1]!=(t.native[i]&255u))return false;
+    return true;
+}
+bool capture(const Adapter& t,const char* path){
+    std::ofstream out(path,std::ios::binary);
+    out<<"P6\n800 480\n255\n";
+    const auto* bytes=static_cast<const uint8_t*>(t.vm.display.pixels());
+    for(size_t i=0;i<t.native.size();++i){
+        uint16_t v=static_cast<uint16_t>((uint16_t(bytes[2*i])<<8)|bytes[2*i+1]);
+        unsigned r=v>>11,g=(v>>5)&63,b=v&31;
+        const unsigned char rgb[]={static_cast<unsigned char>((r<<3)|(r>>2)),
+            static_cast<unsigned char>((g<<2)|(g>>4)),static_cast<unsigned char>((b<<3)|(b>>2))};
+        out.write(reinterpret_cast<const char*>(rgb),sizeof rgb);
+    }
+    out.close();
+    return out.good();
+}
+bool command(Computer& vm,const std::string& line){
+    return vm.console.input.push(reinterpret_cast<const uint8_t*>(line.data()),line.size())==line.size();
+}
+bool active(PocketOS& os,const char* id){
+    auto* s=pocketos::S(&os);
+    return !s->boot_active&&s->app_count&&s->current_app>=0&&
+        size_t(s->current_app)<s->app_count&&!std::strcmp(s->apps[s->current_app].id,id)&&s->app_transition>=0.999f;
+}
+bool tick(PocketOS& os,Adapter& t,unsigned count){
+    for(unsigned i=0;i<count;++i){
+        const auto before=t.presents;
+        os.loop();
+        if(t.presents!=before&&!equal_pixels(t))return false;
+        uint8_t sink[256];
+        while(t.vm.console.output.pop(sink,sizeof sink)){}
+        t.vm.timer.advance(20000);
+    }
+    return true;
+}
+struct Context {int32_t (*entry)(void*);Bootloader* boot=nullptr;unsigned calls=0;};
+int32_t run(void* opaque){
+    auto& c=*static_cast<Context*>(opaque);
+    ++c.calls;
+    auto vm=std::make_unique<Computer>(*c.boot);
+    vm->network.connect("RAITH-NULL","");
+    vm->http.fixture("http://127.0.0.1:8088/",200,"RAITH NULL");
+    auto t=std::make_unique<Adapter>(*vm);
+    auto os=std::make_unique<PocketOS>(platform(*t));
+    if(!os->init()||!tick(*os,*t,240)||!active(*os,"LAUNCHER")||!capture(*t,"launcher.ppm")||!t->audio_frames)return -1;
+    auto* s=pocketos::S(os.get());
+    if(s->app_count!=31)return -2;
+    std::vector<std::string> apps;
+    for(size_t i=0;i<s->app_count;++i)apps.emplace_back(s->apps[i].id);
+    for(const auto& id:apps){
+        if(!command(*vm,"app launch "+id+"\n")||!tick(*os,*t,18)||!active(*os,id.c_str())){
+            std::fprintf(stderr,"App smoke failed: %s\n",id.c_str());return -3;
+        }
+        if(id=="FOUNTAIN"&&!capture(*t,"fountain.ppm"))return -4;
+        std::printf("APP PASS | %s\n",id.c_str());
+    }
+    if(!command(*vm,"app launch HELLO\n")||!tick(*os,*t,18)||!active(*os,"HELLO")||!capture(*t,"hello.ppm"))return -5;
+    // Storage and HTTP travel through the same platform ABI used by apps.
+    const char data[]="null";char out[8]={};size_t n=0;
+    auto p=platform(*t);
+    if(!p.storage_write(p.user,"apps/probe",data,sizeof data)||
+       !p.storage_read(p.user,"apps/probe",out,sizeof out,&n)||n!=sizeof data||std::strcmp(data,out)||
+       p.network_http(p.user,"GET","http://127.0.0.1:8088/",nullptr,out,sizeof out)!=-1)return -6;
+    char response[32];
+    if(p.network_http(p.user,"GET","http://127.0.0.1:8088/",nullptr,response,sizeof response)!=200||
+       std::strcmp(response,"RAITH NULL"))return -7;
+    // Exercise injected touch through the actual HELLO event path.
+    vm->touch.update(1,400,270,true);
+    if(!tick(*os,*t,3))return -8;
+    vm->touch.update(1,400,270,false);
+    if(!tick(*os,*t,4)||!s->alert_active)return -9;
+    if(!command(*vm,"app launch LAUNCHER\n")||!tick(*os,*t,18)||!active(*os,"LAUNCHER"))return -10;
+    std::printf("RAITH NULL PocketOS | %zu apps launched | %u presents | RGB565 exact | %llu virtual audio frames\n",
+        apps.size(),t->presents,static_cast<unsigned long long>(t->audio_frames));
+    p.restart(p.user);
+    if(!p.should_quit(p.user))return -11;
+    return MAGIC;
+}
+}
+int main(){
+    // Same trusted v4 context trampoline as native PocketOS BURNER.
+    constexpr uint8_t image[]={0x42,0x4f,0x4f,0x54,4,0,1,0,2,0,0,0,0,0,0,0,0x4e,0xc9,0x25,0x57,0xff,0x27};
+    Context c{run};
+    PosixBootloader atum("storage.bin",&c);c.boot=&atum;
+    if(!atum.capacity())return 1;
+    for(size_t i=0;i<sizeof image;++i)if(!atum.write(i,image[i]))return 2;
+    int32_t result=-1;
+    if(!atum.write(12,1)||atum.boot(0,&result)||result!=-1||c.calls||!atum.write(12,0))return 3;
+    if(!atum.boot(0,&result)||result!=MAGIC||c.calls!=1){std::fprintf(stderr,"NULL boot returned %d\n",result);return 4;}
+    std::puts("ATUM -> RAITH NULL -> PocketOS PASS | 0x1337");
+}
