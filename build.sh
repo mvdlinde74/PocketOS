@@ -2,6 +2,9 @@
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 cd "$ROOT"
+if [ "${1:-}" = atum ]; then
+    exec sh src/platform/atum/build.sh
+fi
 CXX=${CXX:-clang++}
 TARGET=src/platform/linux_sdl
 ROOT=.

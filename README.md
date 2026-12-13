@@ -23,3 +23,7 @@ Use Esc or Q in the device window to exit. The separate CONSOLE window accepts
 PocketOS commands. Build output and locally saved application data are ignored
 by Git. Network applications retain the original behavior; the default app
 server is localhost. No Radio integration has been added.
+
+## ATUM SPARK
+
+Linux x86_64: `sh build.sh atum` — original 800x480 RGB565 Silk hero-frame via the pinned ATUM native bootstrap. See [target details](src/platform/atum/README.md). The default SDL build remains unchanged.
