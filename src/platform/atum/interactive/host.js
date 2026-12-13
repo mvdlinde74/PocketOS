@@ -19,6 +19,7 @@ function bootInteractive(burner, raithImage, pocketImage, devices) {
     const allowedPath = p => /^apps\/[a-zA-Z0-9_.-]{1,48}$/.test(p) && !p.endsWith('/..');
     const storageLimit = 65536;
     const device = {
+        network_online:()=>devices.network?.online()===true?1:0,
         battery_read(){const b=devices.battery?.sample();return b&&Number.isInteger(b.percent)&&b.percent>=0&&b.percent<=100&&typeof b.charging==='boolean'?2*b.percent+Number(b.charging):-1;},
         atan2: (y,x)=>Math.atan2(y,x),
         imu_read(ptr){const a=devices.motion?.sample();if(!Array.isArray(a)||a.length!==6||!a.every(Number.isFinite))return 0;new Float32Array(pocket.memory.buffer,ptr>>>0,6).set(a);return 1;},
@@ -107,6 +108,7 @@ function bootInteractive(burner, raithImage, pocketImage, devices) {
             bytes(pocket.pocket_command_buffer(),data.length).set(data);
             return pocket.pocket_command(data.length)===1;
         },
+        networkStatus:()=>pocket.pocket_network_status(),
         powerPercent:()=>pocket.pocket_power_percent(),
         powerCharging:()=>pocket.pocket_power_charging(),
         imuReady:()=>pocket.pocket_imu_ready()===1,

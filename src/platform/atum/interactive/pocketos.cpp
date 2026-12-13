@@ -2,6 +2,7 @@
 #include "pocketos/console.h"
 
 extern "C" {
+__attribute__((import_module("pocket_host"), import_name("network_online"))) int host_network_online();
 __attribute__((import_module("pocket_host"), import_name("battery_read"))) int host_battery_read();
 __attribute__((import_module("pocket_host"), import_name("imu_read"))) int host_imu_read(float* values);
 __attribute__((import_module("pocket_host"), import_name("atan2"))) float host_atan2(float y,float x);
@@ -33,6 +34,7 @@ void update(void*,PocketOSPlatformState* s) {
     s->touching=down; s->touch_x=x; s->touch_y=y;
     s->audio_ready=host_audio_ready()!=0;
     s->storage_ready=host_storage_ready()!=0;
+    s->network_ready=host_network_online()==1;
     const int battery=host_battery_read();
     s->power_ready=battery>=0 && (battery/2)<=100;
     s->battery_percent=s->power_ready?battery/2:0;
@@ -122,3 +124,4 @@ extern "C" int pocket_imu_ready(){return os&&pocketos::S(os)->service_registry.g
 extern "C" float pocket_imu_roll(){return os?pocketos::S(os)->service_registry.get_float("/ORIENT/roll"):0;}
 extern "C" int pocket_power_percent(){return os&&pocketos::S(os)->service_registry.get_bool("/POWER/ready")?pocketos::S(os)->service_registry.get_int("/POWER/percent"):-1;}
 extern "C" int pocket_power_charging(){return os&&pocketos::S(os)->service_registry.get_bool("/POWER/ready")?int(pocketos::S(os)->service_registry.get_bool("/POWER/charging")):-1;}
+extern "C" int pocket_network_status(){return os? pocketos::S(os)->service_registry.get_int("/NETWORK/browser_online",-1):-1;}

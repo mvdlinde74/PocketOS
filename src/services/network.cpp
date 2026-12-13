@@ -11,6 +11,9 @@ bool service_network_init(ServiceContext& c)
 void service_network_update(ServiceContext& c)
 {
     auto* s = S(c.os());
+#if POCKET_OS_WEB_NETWORK
+    c.push("browser_online",PocketOSValue::integer(c.hw().network_ready?1:0));
+#endif
 
     // Forward a one-shot scan request to the platform-facing driver.
     if (s->service_registry.get_bool("/NETWORK/scan_request", false)) {

@@ -6,6 +6,10 @@ constexpr uint16_t AIR_ACCENT = 0x55BF;
 static bool AIR_WAS_SCANNING = false;
 
 static void air_scan(PocketOSAppContext& c) {
+    #if POCKET_OS_WEB_NETWORK
+    c.alert("AIR", "WiFi scan unavailable in browser",2500,AIR_ACCENT);
+    return;
+    #endif
     c.service_set_bool("NETWORK", "scan_request", true);
     AIR_WAS_SCANNING = true;
     c.beep(920, 18);
@@ -17,6 +21,13 @@ static PocketOSQuickAction AIR_Q[] = {
 
 static void air_update(PocketOSAppContext& c) {
     c.gui_page("AIR", "NETWORK");
+#if POCKET_OS_WEB_NETWORK
+    c.gui_panel(18,86,c.width()-36,130,24,true);
+    c.center_text(c.service_int("NETWORK","browser_online")==1?"BROWSER ONLINE":"BROWSER OFFLINE",130,PocketOSTextSize::Normal,c.theme_color(STD1));
+    c.center_text("Internet reachability not verified",260,PocketOSTextSize::Small,c.theme_color(STD0));
+    c.center_text("WiFi scan / SSID / RSSI unavailable",302,PocketOSTextSize::Small,c.theme_color(STD0));
+    return;
+#endif
 
     const bool scanning = c.service_bool("NETWORK", "scanning");
     const int count = c.service_int("NETWORK", "count");
