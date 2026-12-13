@@ -53,7 +53,7 @@ def main():
             require(storage.read_bytes() == pristine, "Boot modified storage")
         print(f"Cold boots: {BOOTS}/{BOOTS} | raw + PPM exact | storage unchanged", flush=True)
 
-        for offset, mask in ((0, 1), (4, 4), (6, 1), (8, 2), (12, 2), (16, 1), (20, 1)):
+        for offset, mask in ((0, 1), (4, 1), (6, 1), (8, 2), (12, 1), (16, 1), (20, 1)):
             damaged = bytearray(pristine)
             damaged[offset] ^= mask
             storage.write_bytes(damaged)
@@ -61,7 +61,7 @@ def main():
             require(not (work / "frame.rgb565").exists() and
                     not (work / "screenshot.ppm").exists(), "Rejected boot rendered a frame")
             require(storage.read_bytes() == damaged, "Rejected boot modified storage")
-        print("Invalid images: 7/7 rejected before entry", flush=True)
+        print("Invalid images: 7/7 rejected before entry (including in-range entry offset)", flush=True)
         storage.write_bytes(pristine)
         run(exe, work, "--boot-only", "cold boot PASS | 0x1337")
         check_frame(work)

@@ -12,8 +12,8 @@ cd "$ROOT"
 CXX=${CXX:-clang++}
 BUILD="$TARGET/build"
 mkdir -p "$BUILD"
-REF=4892f7fa0c927e933148eaf86b6be623a5d367bf
-ATUM=${ATUM_DIR:-"$BUILD/atum"}
+REF=235cc76ee0e51faa3487a875a4f2c26d9e31c93a
+ATUM=${ATUM_DIR:-"$BUILD/atum-$REF"}
 if [ ! -d "$ATUM" ]; then
     git clone --no-checkout https://github.com/vincentteuben/atum.git "$ATUM"
     git -C "$ATUM" checkout --detach "$REF"
@@ -23,7 +23,8 @@ ATUM=$(CDPATH= cd -- "$ATUM" && pwd)
 check() { [ "$(git hash-object "$ATUM/$1")" = "$2" ] || { echo "ATUM source mismatch: $1"; exit 1; }; }
 check include/Bootloader.h 91c3b19f5edd2b526474075e456e022a59f08fbf
 check include/target/posix/bootloader.h 26b9792929e4d683850be0fe7bc8ba1e357da617
-check src/target/posix/bootloader.cpp 0b2bcbdb432e77d1f0979a8243105c66e4e04f9c
+check src/target/posix/bootloader.cpp 0fb7be66f5a00bcddf1b465e251ceb2071d71b77
+check include/native_image.h 4d92a28513837f22ce83bfd10d8e55b725519718
 ROOT=.
 . ./src/sources.sh
 if [ "$MODE" = burner ] || [ "$MODE" = burner-test ]; then
@@ -46,12 +47,13 @@ rm -f "$BUILD/screenshot.ppm" "$BUILD/frame.rgb565" "$BUILD/storage.bin"
     "$TARGET/spark.cpp" "$ATUM/src/target/posix/bootloader.cpp" -o "$BUILD/PocketOS-ATUM"
 cd "$BUILD"
 # x86-64 SysV: jmp *(%rdi), where RDI points to Context.entry.
-# BOOT v2, machine 1, entry offset 0, CRC32 of executable payload.
+# BOOT v4, machine 1, entry offset 0, CRC32 of header and payload.
 python3 - <<'PY'
 import struct, zlib
 payload = bytes.fromhex('ff 27')
 with open('kernel.img', 'wb') as f:
-    f.write(struct.pack('<4sHHIII', b'BOOT', 2, 1, len(payload), 0, zlib.crc32(payload)))
+    prefix = struct.pack('<4sHHII', b'BOOT', 4, 1, len(payload), 0)
+    f.write(prefix + struct.pack('<I', zlib.crc32(payload, zlib.crc32(prefix))))
     f.write(payload)
 PY
 ./PocketOS-ATUM

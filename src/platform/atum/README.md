@@ -119,3 +119,21 @@ PocketOS BURNER acceptance PASS
 SPARK and FLAME rerun: original golden PPM exact, 32/32 cold boots,
 7/7 contract-invalid images rejected and recovery PASS. Fresh GitHub
 checkout and CI remain to be qualified.
+
+## P0 migration — native header integrity
+
+Native targets now pin ATUM 235cc76ee0e51faa3487a875a4f2c26d9e31c93a.
+BOOT v4 covers the first 16 header bytes and the payload with CRC32; the
+entry ABI and offset are checked by the upstream loader itself. The FLAME
+negative suite includes an in-range entry-offset mutation. The fixed-image
+BURNER guard remains defense in depth. Old v2 BURNER storage is deliberately
+not bootable with the new loader: run the newly built PocketOS-BURNER
+with --install explicitly to replace its own trusted bootstrap. The build
+uses a revision-specific dependency directory to avoid stale cached ATUM
+sources. The offline WASM target still uses its pinned WASM v1 ABI.
+CRC is not authentication; use trusted images and exclusive storage.
+
+The GitHub Actions workflow runs desktop compilation, native FLAME (which
+includes SPARK), native BURNER smoke acceptance, and the full WASM FOUNTAIN
+pixel test on independent clean checkouts. Actual workflow status is the
+authority; these instructions do not imply a green CI result.
