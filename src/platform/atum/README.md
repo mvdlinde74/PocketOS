@@ -70,3 +70,52 @@ The seven negative cases above are specifically contract-invalid images,
 not proof that arbitrary corrupt headers or untrusted native code are safe.
 Use only trusted locally generated images. Header integrity and isolation
 remain open before BURNER. No ATUM upstream or PocketOS Core changes here.
+
+## BURNER — hosted interactive PocketOS
+
+On Linux x86_64 with the SDL2 runtime installed:
+
+    sh build.sh atum burner
+
+The build installs the trusted ATUM v2 bootstrap only when its separate
+persistent storage file is absent. Subsequent boots use that stored image.
+The actual pinned ATUM loader hands off to the host-linked original PocketOS
+Core and shared SDL platform at 800x480 RGB565. The event loop continues
+until the device window closes; the original CONSOLE window is available.
+Use Esc/Q in the device window to exit. To restart without compiling:
+
+    cd src/platform/atum/build/burner
+    ./PocketOS-BURNER
+
+Use `./PocketOS-BURNER --install` explicitly to repair the trusted bootstrap.
+The complete 22-byte image is checked before invoking the loader, including
+the header entry-offset that failed FLAME's exploratory corruption test.
+This is a fixed-image guard, not a general ATUM header-integrity fix, and
+assumes exclusive trusted local storage. No arbitrary downloaded code.
+
+The BURNER profile uses 25 original desktop applications; network and
+automatic orientation services and their dependent apps are disabled.
+It reuses the SDL adapter with configurable native dimensions. Default
+desktop dimensions stay 368x448. No Core, graphics, font or Silk changes.
+
+    sh build.sh atum burner-test
+
+Bounded local acceptance uses SDL dummy video/audio drivers and independent
+processes. The actual original CONSOLE parser launches HELLO and returns to
+LAUNCHER after the boot animation. It checks all frame sizes, differing
+HELLO pixels, the unchanged persistent storage, missing-image rejection,
+entry-offset and payload corruption rejection, and explicit recovery.
+This does not test physical mouse, touch, speakers, all 25 apps, or long-run
+stability. No real network/Radio TX. The full OS is host-linked, not a
+self-contained relocatable ATUM kernel; browser and embedded targets remain open.
+
+Local evidence on Linux x86_64 from the archive-backed source build and
+pinned ATUM loader:
+```
+BURNER cold starts: 2/2 | launcher / HELLO / launcher | 25 apps
+Header and payload corruption: 2/2 rejected | recovery PASS
+PocketOS BURNER acceptance PASS
+```
+SPARK and FLAME rerun: original golden PPM exact, 32/32 cold boots,
+7/7 contract-invalid images rejected and recovery PASS. Fresh GitHub
+checkout and CI remain to be qualified.

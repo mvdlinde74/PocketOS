@@ -29,3 +29,5 @@ server is localhost. No Radio integration has been added.
 Linux x86_64: `sh build.sh atum` — original 800x480 RGB565 Silk hero-frame via the pinned ATUM native bootstrap. See [target details](src/platform/atum/README.md). The default SDL build remains unchanged.
 
 For bounded cold-boot acceptance: `sh build.sh atum flame` (32 fresh processes, exact pixel hashes, invalid-image checks and recovery).
+
+Interactive hosted Linux x86_64 (SDL2 runtime): `sh build.sh atum burner`. Automated acceptance: `sh build.sh atum burner-test`. The BURNER profile starts at 800x480 RGB565 via the pinned ATUM bootstrap, with network disabled.

@@ -1,4 +1,5 @@
 #include "pocketos/platform.h"
+#include "pocketos/settings.h"
 
 #if !defined(ARDUINO_ARCH_ESP32) && !defined(POCKET_OS_PLATFORM_GTEST)
 
@@ -261,6 +262,16 @@ struct SDLApi {
     }
 };
 
+// Native portrait dimensions; a landscape target starts at orientation 90.
+#ifndef POCKETOS_SDL_PORTRAIT_WIDTH
+#define POCKETOS_SDL_PORTRAIT_WIDTH 368
+#define POCKETOS_SDL_PORTRAIT_HEIGHT 448
+#endif
+constexpr int portrait_width = POCKETOS_SDL_PORTRAIT_WIDTH;
+constexpr int portrait_height = POCKETOS_SDL_PORTRAIT_HEIGHT;
+constexpr int device_width(int orientation) { return orientation % 180 ? portrait_height : portrait_width; }
+constexpr int device_height(int orientation) { return orientation % 180 ? portrait_width : portrait_height; }
+
 struct LinuxSDLState {
     static constexpr int CONSOLE_WIDTH=720;
     static constexpr int CONSOLE_HEIGHT=560;
@@ -278,7 +289,7 @@ struct LinuxSDLState {
     int audio_rate=48000;
     int volume=70;
     int brightness=80;
-    int orientation=0;
+    int orientation=POCKETOS_DEFAULT_ORIENTATION;
     bool quit=false;
     bool key_i=false,key_j=false,key_k=false,key_l=false;
     bool key_w=false,key_a=false,key_s=false,key_d=false;
@@ -327,8 +338,8 @@ void platform_shutdown(void*){
 
 void set_touch(PocketOSPlatformState&st,int x,int y,bool down){
     auto&s=PLATFORM;
-    const int width=s.orientation%180?448:368;
-    const int height=s.orientation%180?368:448;
+    const int width=device_width(s.orientation);
+    const int height=device_height(s.orientation);
     if(s.orientation==180){x=width-1-x;y=height-1-y;}
     st.touch_x=(uint16_t)std::clamp(x,0,width-1);
     st.touch_y=(uint16_t)std::clamp(y,0,height-1);
@@ -345,7 +356,7 @@ bool platform_init(void*,PocketOSPlatformState*state){
     s.start=LinuxSDLState::Clock::now();
     s.title_epoch_ms=0;
     s.title_frame_count=0;
-    s.framebuffer.assign(368u*448u,0);
+    s.framebuffer.assign(static_cast<size_t>(portrait_width)*portrait_height,0);
     s.console_framebuffer.assign(
         static_cast<size_t>(LinuxSDLState::CONSOLE_WIDTH) *
         LinuxSDLState::CONSOLE_HEIGHT, 0);
@@ -369,14 +380,14 @@ bool platform_init(void*,PocketOSPlatformState*state){
     int console_x=SDL_WINDOWPOS_CENTERED;
     int console_y=SDL_WINDOWPOS_CENTERED;
     SDL_DisplayMode display{};
-    if(s.sdl.GetCurrentDisplayMode(0,&display)==0&&display.w>=1160){
-        const int total_width=LinuxSDLState::CONSOLE_WIDTH+32+368;
+    if(s.sdl.GetCurrentDisplayMode(0,&display)==0&&display.w>=LinuxSDLState::CONSOLE_WIDTH+32+device_width(s.orientation)+40){
+        const int total_width=LinuxSDLState::CONSOLE_WIDTH+32+device_width(s.orientation);
         console_x=std::max(24,(display.w-total_width)/2);
         console_y=std::max(24,(display.h-LinuxSDLState::CONSOLE_HEIGHT)/2);
         window_x=console_x+LinuxSDLState::CONSOLE_WIDTH+32;
-        window_y=std::max(24,(display.h-448)/2);
+        window_y=std::max(24,(display.h-device_height(s.orientation))/2);
     }
-    s.window=s.sdl.CreateWindow("PocketOS - Desktop SDL",window_x,window_y,368,448,SDL_WINDOW_SHOWN);
+    s.window=s.sdl.CreateWindow("PocketOS - Desktop SDL",window_x,window_y,device_width(s.orientation),device_height(s.orientation),SDL_WINDOW_SHOWN);
     if(!s.window){
         std::fprintf(stderr,"PocketOS SDL: CreateWindow failed: %s\n",s.sdl.GetError());
         return false;
@@ -389,7 +400,7 @@ bool platform_init(void*,PocketOSPlatformState*state){
         return false;
     }
 
-    s.texture=s.sdl.CreateTexture(s.renderer,SDL_PIXELFORMAT_RGB565,SDL_TEXTUREACCESS_STREAMING,368,448);
+    s.texture=s.sdl.CreateTexture(s.renderer,SDL_PIXELFORMAT_RGB565,SDL_TEXTUREACCESS_STREAMING,device_width(s.orientation),device_height(s.orientation));
     if(!s.texture){
         std::fprintf(stderr,"PocketOS SDL: CreateTexture RGB565 failed: %s\n",s.sdl.GetError());
         return false;
@@ -554,10 +565,10 @@ void platform_update(void*,PocketOSPlatformState*state){
                 break;
             case SDL_FINGERDOWN:
             case SDL_FINGERMOTION:
-                set_touch(*state,(int)(e.tfinger.x*(s.orientation%180?448.0f:368.0f)),(int)(e.tfinger.y*(s.orientation%180?368.0f:448.0f)),true);
+                set_touch(*state,(int)(e.tfinger.x*(device_width(s.orientation))),(int)(e.tfinger.y*(device_height(s.orientation))),true);
                 break;
             case SDL_FINGERUP:
-                set_touch(*state,(int)(e.tfinger.x*(s.orientation%180?448.0f:368.0f)),(int)(e.tfinger.y*(s.orientation%180?368.0f:448.0f)),false);
+                set_touch(*state,(int)(e.tfinger.x*(device_width(s.orientation))),(int)(e.tfinger.y*(device_height(s.orientation))),false);
                 break;
             case SDL_KEYDOWN:
                 if(e.key.repeat)break;
@@ -686,12 +697,12 @@ void video_orientation(void*,int degrees){
     auto&s=PLATFORM;
     s.orientation=degrees;
     if(s.window&&s.sdl.SetWindowSize){
-        s.sdl.SetWindowSize(s.window,degrees%180?448:368,degrees%180?368:448);
+        s.sdl.SetWindowSize(s.window,device_width(degrees),device_height(degrees));
     }
     if(s.renderer&&s.sdl.DestroyTexture&&s.sdl.CreateTexture){
         if(s.texture)s.sdl.DestroyTexture(s.texture);
-        const int width=degrees%180?448:368;
-        const int height=degrees%180?368:448;
+        const int width=device_width(degrees);
+        const int height=device_height(degrees);
         s.texture=s.sdl.CreateTexture(s.renderer,SDL_PIXELFORMAT_RGB565,
             SDL_TEXTUREACCESS_STREAMING,width,height);
     }
@@ -845,8 +856,8 @@ void delay_ms(void*,uint32_t ms){if(PLATFORM.sdl.Delay)PLATFORM.sdl.Delay(ms);}
 
 PocketOSPlatform pocket_os_platform_default(){
     PocketOSPlatform p;
-    p.video_width=368;
-    p.video_height=448;
+    p.video_width=device_width(POCKETOS_DEFAULT_ORIENTATION);
+    p.video_height=device_height(POCKETOS_DEFAULT_ORIENTATION);
     p.init=platform_init;
     p.shutdown=platform_shutdown;
     p.update=platform_update;

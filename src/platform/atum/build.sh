@@ -1,15 +1,14 @@
 #!/bin/sh
 set -eu
 MODE=${1:-spark}
-case "$MODE" in spark|flame) ;; *) echo 'Usage: build.sh [spark|flame]' >&2; exit 1 ;; esac
+case "$MODE" in spark|flame|burner|burner-test) ;; *) echo 'Usage: build.sh [spark|flame|burner|burner-test]' >&2; exit 1 ;; esac
 TARGET=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ROOT=$(CDPATH= cd -- "$TARGET/../../.." && pwd)
 cd "$ROOT"
-[ "$(uname -s):$(uname -m)" = Linux:x86_64 ] || { echo 'SPARK requires Linux x86_64'; exit 1; }
+[ "$(uname -s):$(uname -m)" = Linux:x86_64 ] || { echo 'ATUM target requires Linux x86_64'; exit 1; }
 CXX=${CXX:-clang++}
 BUILD="$TARGET/build"
 mkdir -p "$BUILD"
-rm -f "$BUILD/screenshot.ppm" "$BUILD/frame.rgb565" "$BUILD/storage.bin"
 REF=4892f7fa0c927e933148eaf86b6be623a5d367bf
 ATUM=${ATUM_DIR:-"$BUILD/atum"}
 if [ ! -d "$ATUM" ]; then
@@ -24,6 +23,21 @@ check include/target/posix/bootloader.h 26b9792929e4d683850be0fe7bc8ba1e357da617
 check src/target/posix/bootloader.cpp 0b2bcbdb432e77d1f0979a8243105c66e4e04f9c
 ROOT=.
 . ./src/sources.sh
+if [ "$MODE" = burner ] || [ "$MODE" = burner-test ]; then
+    RUN="$BUILD/burner"
+    mkdir -p "$RUN"
+    "$CXX" -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -DATUM_BURNER_NULL \
+        -Isrc -I"$TARGET/burner" -I"$ATUM/include" $POCKETOS_ALL_SOURCES $POCKETOS_APP_SOURCES \
+        src/platform/linux_sdl/platform_sdl.cpp "$TARGET/burner/burner.cpp" \
+        "$ATUM/src/target/posix/bootloader.cpp" -ldl -o "$RUN/PocketOS-BURNER"
+    cd "$RUN"
+    if [ "$MODE" = burner-test ]; then
+        exec python3 "$TARGET/burner/test.py" "$RUN/PocketOS-BURNER"
+    fi
+    if [ ! -e burner-storage.bin ]; then ./PocketOS-BURNER --install; fi
+    exec ./PocketOS-BURNER
+fi
+rm -f "$BUILD/screenshot.ppm" "$BUILD/frame.rgb565" "$BUILD/storage.bin"
 "$CXX" -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -DATUM_BURNER_NULL \
     -Isrc -I"$TARGET" -I"$ATUM/include" $POCKETOS_ALL_SOURCES $POCKETOS_APP_SOURCES \
     "$TARGET/spark.cpp" "$ATUM/src/target/posix/bootloader.cpp" -o "$BUILD/PocketOS-ATUM"
