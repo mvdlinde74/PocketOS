@@ -26,15 +26,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16700132972/zip" > candidate.zip
-          echo '2aea34416e66d141dee31a71e39ad56e34c3a665729b17debf535f8c74431300  candidate.zip' | sha256sum -c -
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16701463011/zip" > candidate.zip
+          echo 'e93bcb106e721da36af07953ce88c509325a087763682793fec41026bf4214ca  candidate.zip' | sha256sum -c -
           mkdir -p site
           python3 - <<'PY'
           from zipfile import ZipFile
           from pathlib import Path
           with ZipFile('candidate.zip') as archive:
               data = archive.read('pocketos.html')
-          assert b'31 apps' in data and b'IGNITE' in data
+          assert all(token in data for token in (b'31 apps', b'IGNITE', b'TEST SOUND', b'REPLAY GUEST PCM', b'ENABLE KEYBOARD'))
           assert all(token not in data for token in (b'@burner.wasm@', b'@raith.img@', b'@pocketos.img@'))
           Path('site/index.html').write_bytes(data)
           PY

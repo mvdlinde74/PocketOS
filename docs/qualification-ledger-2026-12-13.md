@@ -41,3 +41,12 @@ Do not tag a final G8 release from automated results alone. Protect the pixels.
 ## Physical iPad failure report — 2026-12-13 23:54 CET
 
 Owner reported no keyboard response and no audible sound while testing the local a-Shell/Safari preview. Exact loaded revision and diagnostic state were not provided. Physical keyboard and audio acceptance: FAIL (owner report); root cause undetermined. The next candidate broadens keyboard delivery and exposes event/guest-axis diagnostics, separates host sound from guest PCM, and allows explicit replay. CI and a new device test are required. No G8 release sign-off.
+
+## Diagnostic candidate — CI evidence after physical failure
+
+Revision [b7980cf62fb120b2b648af9c774ecf90ad7be6c8](https://github.com/vincentteuben/PocketOS/commit/b7980cf62fb120b2b648af9c774ecf90ad7be6c8) passed all three workflows:
+- [Interactive WASM #25](https://github.com/vincentteuben/PocketOS/actions/runs/49175543167): actual Chromium and WebKit checks for host oscillator scheduling, guest PCM replay, keyboard delivery and fallback, in addition to the prior regression suite.
+- [PocketOS acceptance #41](https://github.com/vincentteuben/PocketOS/actions/runs/49175543185).
+- [RAITH Linux #39](https://github.com/vincentteuben/PocketOS/actions/runs/49175543250).
+
+Physical retest artifact: [16701463011](https://github.com/vincentteuben/PocketOS/actions/runs/49175543167/artifacts/16701463011), digest SHA-256 `e93bcb106e721da36af07953ce88c509325a087763682793fec41026bf4214ca`. Replace the previous local HTML and reload, check that TEST SOUND, REPLAY GUEST PCM and ENABLE KEYBOARD are visible. Start, test an audible host tone and original guest clip separately, then enable keyboard and press W or ArrowUp. Record audio context, guest peak, queued frames, keyboard event count and axes, plus audible and visible outcomes. The prior physical failure remains open; CI cannot establish actual iPad hardware behavior. The opt-in Pages workflow now stages this exact artifact; publication remains disabled without explicit owner approval.
