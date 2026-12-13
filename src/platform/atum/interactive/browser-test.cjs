@@ -31,6 +31,8 @@ const server=createServer({html,pkg,onRequest:url=>calls.push(url)});
  const read=key=>page.evaluate(k=>localStorage.getItem('pocketos.interactive.v1:apps/'+k),key);
  await page.goto(url);await page.locator('#start').click();await waitApp('LAUNCHER');
  await page.waitForFunction(()=>/PCM frames queued: [1-9][0-9]*/.test(document.querySelector('#audioStatus').textContent),null,{timeout:15000});
+ await page.locator('#installBoot').click();
+ await page.waitForFunction(()=>document.querySelector('#bootStatus').textContent.includes('installed and verified'),null,{timeout:15000});
  await click(400,120);await waitApp('CORE');
  await launch('APPSTORE');await click(400,250);await page.waitForTimeout(500);
  assert.equal(calls.length,0,'HTTP must be disabled initially');
@@ -41,7 +43,16 @@ const server=createServer({html,pkg,onRequest:url=>calls.push(url)});
  await page.locator('#pause').click();const paused=await status.textContent();await page.waitForTimeout(250);assert.equal(await status.textContent(),paused);await page.locator('#pause').click();
  await page.locator('#start').click();await waitApp('LAUNCHER');assert.deepEqual(Buffer.from(await read('hello.pos'),'base64'),pkg);
  await page.reload();await page.locator('#start').click();await waitApp('LAUNCHER');assert.deepEqual(Buffer.from(await read('hello.pos'),'base64'),pkg);
+ assert.match(await page.locator('#bootStatus').textContent(),/installed cache/);
+ await page.evaluate(()=>new Promise((resolve,reject)=>{
+  const req=indexedDB.open('pocketos.boot.v1',1);
+  req.onerror=()=>reject(req.error);
+  req.onsuccess=()=>{const db=req.result,tx=db.transaction('images','readwrite');tx.objectStore('images').put([new Uint8Array([0])],'trusted-bundle');tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(tx.error);};};
+ }));
+ await page.reload();await page.locator('#start').click();await waitApp('LAUNCHER');
+ assert.match(await page.locator('#bootStatus').textContent(),/cache rejected/);
+ await page.locator('#clearBoot').click();await page.waitForFunction(()=>document.querySelector('#bootStatus').textContent.includes('cache cleared'));
  assert.deepEqual(errors,[]);
- console.log(engine+' PASS | actual generated HTML | user gesture PCM | '+(mobile?'touch':'mouse')+' canvas launcher | opt-in real local HTTP | localStorage reboot/reload | pause/resume');
+ console.log(engine+' PASS | actual generated HTML | user gesture PCM | '+(mobile?'touch':'mouse')+' canvas launcher | opt-in real local HTTP | localStorage reboot/reload | IndexedDB install/reload/corruption fallback | pause/resume');
  }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(e=>{console.error(e);process.exitCode=1;});
