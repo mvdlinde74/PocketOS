@@ -38,6 +38,12 @@ const server=createServer({html,pkg,onRequest:url=>calls.push(url)});
  const beforeReplay=await page.evaluate(()=>pcmFrames);
  await page.locator('#replaySound').click();
  await page.waitForFunction(n=>pcmFrames>n,beforeReplay);
+ await page.locator('#mediaTest').click();
+ await page.waitForFunction(()=>document.querySelector('#mediaAudio').currentTime>0,{},{timeout:10000});
+ await page.locator('#mediaGuest').click();
+ await page.waitForFunction(()=>document.querySelector('#mediaStatus').textContent.includes('Guest WAV | playback started'),null,{timeout:10000});
+ await page.waitForFunction(()=>document.querySelector('#mediaAudio').currentTime>0,null,{timeout:10000});
+ await page.evaluate(()=>document.querySelector('#mediaAudio').pause());
  await click(400,120);await waitApp('CORE');
  // Real browser key events must cross the original guest INPUT service.
  await launch('INPUT');

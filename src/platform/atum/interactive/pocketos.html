@@ -12,6 +12,8 @@
 <button id="http">ENABLE LOCAL HTTP</button><p id="httpStatus" role="status">HTTP disabled. Requires configured same-origin API.</p>
 <button id="installBoot" disabled>INSTALL BOOT IMAGES</button><button id="clearBoot">CLEAR BOOT CACHE</button><p id="bootStatus" role="status">Embedded boot images available.</p>
 <p><button id="testSound">TEST SOUND</button><button id="replaySound" disabled>REPLAY GUEST PCM</button></p>
+<p><button id="mediaTest">TEST MEDIA WAV</button><button id="mediaGuest" disabled>PLAY GUEST WAV</button><button id="mediaMode">ENABLE MEDIA MODE</button></p>
+<audio id="mediaAudio" controls preload="none"></audio><p id="mediaStatus" role="status">Independent HTML media path not tested.</p>
 <p id="audioStatus" role="status">Audio not started.</p>
 <button id="keyboard" disabled>ENABLE KEYBOARD</button><p id="keyStatus" role="status">Keyboard not enabled.</p>
 <form id="console"><label for="command">Guest console</label><input id="command" maxlength="95" autocomplete="off" disabled><button id="submit" disabled>EXECUTE</button></form>
@@ -111,6 +113,45 @@ $("testSound").onclick=async()=>{
  await pending;audioStatus();
 };
 $("replaySound").onclick=async()=>{await enableSound();if(lastPCM)playPCM(...lastPCM);};
+// Explicit HTMLMediaElement fallback: same signed interleaved PCM, no Web Audio graph.
+function waveBytes(data,rate,channels){
+ const out=new Uint8Array(44+data.length*2),view=new DataView(out.buffer);
+ const ascii=(offset,value)=>{for(let i=0;i<value.length;i++)out[offset+i]=value.charCodeAt(i);};
+ ascii(0,'RIFF');view.setUint32(4,out.length-8,true);ascii(8,'WAVE');ascii(12,'fmt ');
+ view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,channels,true);
+ view.setUint32(24,rate,true);view.setUint32(28,rate*channels*2,true);view.setUint16(32,channels*2,true);view.setUint16(34,16,true);
+ ascii(36,'data');view.setUint32(40,data.length*2,true);
+ for(let i=0;i<data.length;i++)view.setInt16(44+2*i,data[i],true);
+ return out;
+}
+let mediaURL=null;
+function playMedia(data,rate,channels,label){
+ const el=$('mediaAudio');
+ try{
+  el.pause();if(mediaURL)URL.revokeObjectURL(mediaURL);
+  mediaURL=URL.createObjectURL(new Blob([waveBytes(data,rate,channels)],{type:'audio/wav'}));
+  el.src=mediaURL;el.muted=false;el.volume=0.5;
+  $('mediaStatus').textContent=label+' | play requested';
+  // Must call play synchronously in the user's click handler.
+  const result=el.play();
+  if(result)result.then(()=>$('mediaStatus').textContent=label+' | playback started',e=>$('mediaStatus').textContent=label+' | '+e.message);
+ }catch(e){$('mediaStatus').textContent=label+' | '+e.message;}
+}
+$('mediaTest').onclick=()=>{
+ const rate=22050,n=rate/2,data=new Int16Array(n);
+ for(let i=0;i<n;i++)data[i]=Math.round(6000*Math.sin(2*Math.PI*880*i/rate)*Math.min(1,i/220,(n-1-i)/220));
+ playMedia(data,rate,1,'Host WAV');
+};
+$('mediaGuest').onclick=()=>{if(lastPCM)playMedia(...lastPCM,'Guest WAV');};
+$('mediaMode').onclick=async()=>{
+ try{
+  const session=window.navigator?.audioSession;
+  if(!session)throw Error('Audio Session API unavailable');
+  session.type='playback';$('mediaStatus').textContent='Audio session: '+session.type+' | retry sound';
+  await enableSound();
+ }catch(e){$('mediaStatus').textContent=e.message;}
+};
+$('mediaAudio').onerror=()=>{$('mediaStatus').textContent='Media error '+($('mediaAudio').error?.code||'unknown');};
 function stopAudio(){for(const s of sources){try{s.stop();}catch(_){}}sources.clear();}
 function attach(s){sources.add(s);s.onended=()=>sources.delete(s);s.connect(gain);s.start();}
 function playPCM(data,rate,channels){
@@ -128,7 +169,7 @@ const audio={
  pcm(data,rate,channels){
   // Preserve the most recent guest clip even if the device context is interrupted.
   lastPCM=[data.slice(),rate,channels];peak=0;for(const sample of data)peak=Math.max(peak,Math.abs(sample));
-  $("replaySound").disabled=false;audioStatus();return playPCM(data,rate,channels);
+  $("replaySound").disabled=false;$("mediaGuest").disabled=false;audioStatus();return playPCM(data,rate,channels);
  }
 };
 const clock={seconds(){const d=new Date();return d.getHours()*3600+d.getMinutes()*60+d.getSeconds();}};
@@ -167,7 +208,7 @@ const network={online:()=>window.navigator?.onLine===true,async request(path,max
 let app,running=false,elapsed=0,epoch=0,generation=0,pointer=null,queue=[];
 function present(be){const out=image.data;for(let i=0,j=0;i<be.length;i+=2,j+=4){const p=be[i]<<8|be[i+1],r=p>>>11,g=p>>>5&63,b=p&31;out[j]=r<<3|r>>>2;out[j+1]=g<<2|g>>>4;out[j+2]=b<<3|b>>>2;out[j+3]=255;}ctx.putImageData(image,0,0);}
 function fail(e){bootVerified=false;running=false;++generation;stopAudio();$('status').textContent='FAIL | '+e.message;$('start').disabled=false;$('pause').disabled=true;$('command').disabled=$('submit').disabled=true;}
-function boot(){stopAudio();pcmFrames=0;lastPCM=null;peak=0;$('replaySound').disabled=true;audioStatus();queue=[];pointer=null;keyMask=0;keyboardEnabled=true;keyEvents=0;lastKey='none';bootVerified=false;app=bootInteractive(...bootImages,{audio,storage,clock,motion,battery,network});bootVerified=true;elapsed=0;$('keyboard').disabled=false;keyStatus();bootControls();}
+function boot(){stopAudio();pcmFrames=0;lastPCM=null;peak=0;$('replaySound').disabled=true;$('mediaGuest').disabled=true;audioStatus();queue=[];pointer=null;keyMask=0;keyboardEnabled=true;keyEvents=0;lastKey='none';bootVerified=false;app=bootInteractive(...bootImages,{audio,storage,clock,motion,battery,network});bootVerified=true;elapsed=0;$('keyboard').disabled=false;keyStatus();bootControls();}
 function resume(){running=true;epoch=performance.now()-elapsed;const ticket=++generation;$('pause').textContent='PAUSE';
 function tick(now){if(!running||ticket!==generation)return;try{
  elapsed=Math.max(elapsed,Math.round(now-epoch));if(queue.length)app.touch(...queue.shift());

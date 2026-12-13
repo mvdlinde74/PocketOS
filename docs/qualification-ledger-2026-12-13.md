@@ -50,3 +50,7 @@ Revision [b7980cf62fb120b2b648af9c774ecf90ad7be6c8](https://github.com/vincentte
 - [RAITH Linux #39](https://github.com/vincentteuben/PocketOS/actions/runs/49175543250).
 
 Physical retest artifact: [16701463011](https://github.com/vincentteuben/PocketOS/actions/runs/49175543167/artifacts/16701463011), digest SHA-256 `e93bcb106e721da36af07953ce88c509325a087763682793fec41026bf4214ca`. Replace the previous local HTML and reload, check that TEST SOUND, REPLAY GUEST PCM and ENABLE KEYBOARD are visible. Start, test an audible host tone and original guest clip separately, then enable keyboard and press W or ArrowUp. Record audio context, guest peak, queued frames, keyboard event count and axes, plus audible and visible outcomes. The prior physical failure remains open; CI cannot establish actual iPad hardware behavior. The opt-in Pages workflow now stages this exact artifact; publication remains disabled without explicit owner approval.
+
+## Physical retest — 2026-12-14 00:14 CET
+
+Owner reports keyboard works on physical iPad. Keyboard: PASS (owner report). Both independent Web Audio test tone and guest PCM replay remain inaudible: audio FAIL. Exact context state, volume and output routing not supplied. WebKit silent-mode/session behavior is a hypothesis, not a confirmed root cause. Next candidate adds explicit HTML media WAV playback (independent of Web Audio), exact guest PCM WAV and optional playback session selection. No automatic change to the device's silent-mode policy. Retest required.
