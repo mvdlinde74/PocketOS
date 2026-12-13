@@ -1,0 +1,302 @@
+#pragma once
+
+#include <stddef.h>
+#include <stdint.h>
+
+#include "pocketos/resource.h"
+#include "pocketos/settings.h"
+#include "pocketos/version.h"
+
+class PocketOS;
+
+constexpr size_t POCKETOS_POS_MAX_BYTES = 768;
+constexpr size_t POCKETOS_MAX_APPS = 32;
+constexpr size_t POCKETOS_PRIVATE_MEMORY_BYTES = 256;
+constexpr size_t POCKETOS_IPC_MESSAGE_CAPACITY = 16;
+constexpr size_t POCKETOS_IPC_PAYLOAD_BYTES = 48;
+constexpr size_t POCKETOS_ANIMATION_CAPACITY = 12;
+constexpr size_t POCKETOS_DRIVER_CAPACITY = 12;
+constexpr size_t POCKETOS_SERVICE_CAPACITY = 12;
+
+enum PocketOSCapability : uint32_t {
+    PocketOSCapabilityNone = 0,
+    PocketOSCapabilityVideo = POCKETOS_CAP_VIDEO,
+    PocketOSCapabilityTouch = POCKETOS_CAP_TOUCH,
+    PocketOSCapabilityButtons = POCKETOS_CAP_BUTTONS,
+    PocketOSCapabilityAudioOut = POCKETOS_CAP_AUDIO_OUT,
+    PocketOSCapabilityAudioIn = POCKETOS_CAP_AUDIO_IN,
+    PocketOSCapabilityOrientation = POCKETOS_CAP_ORIENTATION,
+    PocketOSCapabilityRTC = POCKETOS_CAP_RTC,
+    PocketOSCapabilityPower = POCKETOS_CAP_POWER,
+    PocketOSCapabilityStorage = POCKETOS_CAP_STORAGE,
+    PocketOSCapabilityNetwork = POCKETOS_CAP_NETWORK,
+    PocketOSCapabilitySerial = POCKETOS_CAP_SERIAL,
+};
+
+struct PocketOSAppManifest {
+    const char* display_name = nullptr;
+    PocketOSVersion version = POCKETOS_VERSION;
+    PocketOSVersion minimum_os_version = POCKETOS_VERSION;
+    uint32_t required_capabilities = PocketOSCapabilityNone;
+    uint32_t optional_capabilities = PocketOSCapabilityNone;
+};
+
+enum class PocketOSAppCompatibility : uint8_t {
+    Compatible,
+    MissingRequiredCapability,
+    MinimumOSVersionTooHigh,
+};
+
+constexpr uint32_t pocket_os_target_capabilities() {
+    return POCKET_OS_TARGET_CAPABILITIES;
+}
+
+constexpr PocketOSAppCompatibility pocket_os_app_compatibility(
+        const PocketOSAppManifest& manifest,
+        uint32_t target_capabilities = pocket_os_target_capabilities(),
+        PocketOSVersion os_version = POCKETOS_VERSION) {
+    return !pocket_os_version_at_least(os_version, manifest.minimum_os_version)
+        ? PocketOSAppCompatibility::MinimumOSVersionTooHigh
+        : ((manifest.required_capabilities & ~target_capabilities) != 0
+               ? PocketOSAppCompatibility::MissingRequiredCapability
+               : PocketOSAppCompatibility::Compatible);
+}
+
+enum class PocketOSThemeColor : uint8_t {
+    Background,
+    Surface,
+    TextMuted,
+    Text,
+    Accent,
+    AccentBright,
+};
+
+enum class PocketOSValueType : uint8_t { Empty, Bool, Int, Float, String };
+
+struct PocketOSValue {
+    PocketOSValueType type = PocketOSValueType::Empty;
+    union { bool b; int32_t i; float f; };
+    char s[40] = {};
+
+    static PocketOSValue boolean(bool value);
+    static PocketOSValue integer(int32_t value);
+    static PocketOSValue real(float value);
+    static PocketOSValue string(const char* value);
+};
+
+enum class PocketOSSettingType : uint8_t { Bool, Int, Float };
+// Settings are deliberately plain typed metadata over stable app-owned
+// storage. PocketGUI can render them and the Core CONSOLE can enumerate/get/set
+// them without either subsystem knowing an application's implementation.
+struct PocketOSSetting {
+    const char* key = nullptr;
+    const char* label = nullptr;
+    PocketOSSettingType type = PocketOSSettingType::Bool;
+    void* storage = nullptr;
+    float minimum = 0.0f;
+    float maximum = 1.0f;
+    float step = 1.0f;
+    const char* units = "";
+};
+
+enum class PocketOSEventType : uint8_t {
+    Tap, SwipeLeft, SwipeRight, SwipeUp, SwipeDown,
+    DragStart, Drag, DragEnd
+};
+struct PocketOSEvent {
+    PocketOSEventType type = PocketOSEventType::Tap;
+    int16_t x = 0;
+    int16_t y = 0;
+    int16_t dx = 0;
+    int16_t dy = 0;
+    uint32_t duration_ms = 0;
+};
+
+struct PocketOSListViewState {
+    int selected = 0;
+    float scroll = 0.0f;
+    float target_scroll = 0.0f;
+    int row_height = 56;
+    float velocity = 0.0f;
+    int last_drag_y = 0;
+    bool dragging = false;
+};
+struct PocketOSListViewLayout {
+    int first = 0;
+    int last = -1;
+    int top = 82;
+    int bottom = 432;
+    int row_height = 56;
+    float scroll = 0.0f;
+    int item_count = 0;
+};
+
+class PocketOSAppContext;
+using PocketOSAppInitFn = void (*)(PocketOSAppContext&);
+using PocketOSAppUpdateFn = void (*)(PocketOSAppContext&);
+using PocketOSAppExitFn = void (*)(PocketOSAppContext&);
+using PocketOSAppEventFn = bool (*)(PocketOSAppContext&, const PocketOSEvent&);
+using PocketOSQuickActionFn = void (*)(PocketOSAppContext&);
+using PocketOSQuickActionValueFn = float (*)(PocketOSAppContext&);
+using PocketOSQuickActionSetFn = void (*)(PocketOSAppContext&, float);
+enum class PocketOSQuickActionKind : uint8_t { Button, Toggle, Slider };
+
+// Quick actions form the same shared control surface: the shell renders every
+// compiled app's descriptors, while `app quick` discovers and invokes them
+// through the public app catalogue. Callbacks can run while their owning app is
+// not focused and before its init callback, so they must not depend on active
+// app lifecycle state. Put shared state in a service or initialize it statically.
+struct PocketOSQuickAction {
+    char id[9] = {};
+    const char* description = nullptr;
+    PocketOSImage icon = {};
+    PocketOSQuickActionFn invoke = nullptr;
+    PocketOSQuickActionKind kind = PocketOSQuickActionKind::Button;
+    PocketOSQuickActionValueFn value = nullptr;
+    PocketOSQuickActionSetFn set_value = nullptr;
+    float minimum = 0.0f;
+    float maximum = 1.0f;
+    float step = 1.0f;
+    const char* units = "";
+};
+
+struct PocketOSApp {
+    char id[12] = {};
+    const char* description = nullptr;
+    PocketOSImage icon = {};
+    PocketOSAppInitFn init = nullptr;
+    PocketOSAppUpdateFn update = nullptr;
+    PocketOSAppExitFn exit = nullptr;
+    PocketOSAppEventFn event = nullptr;
+    PocketOSQuickAction* quick_actions = nullptr;
+    uint8_t quick_action_count = 0;
+    PocketOSSetting* settings = nullptr;
+    uint8_t setting_count = 0;
+    uint16_t accent = 0;
+    bool favourite = false;
+    // Full-screen frames opt out of every Silk chrome element while keeping
+    // input routing, notifications and transitions available.
+    bool fullscreen = false;
+    uint16_t permissions = 0;
+    PocketOSAppManifest manifest = {};
+};
+
+enum class PocketOSCoreMode : uint8_t { OneTick, SleepyCore, NoBrakes };
+enum PocketOSPermission : uint16_t {
+    PocketOSPermissionNone = 0,
+    PocketOSPermissionNetwork = 1u << 0,
+    PocketOSPermissionStorageRead = 1u << 1,
+    PocketOSPermissionStorageWrite = 1u << 2,
+    PocketOSPermissionSharedMemory = 1u << 3
+};
+struct PocketOSIPCMessage {
+    uint32_t sequence = 0;
+    char sender[12] = {};
+    char target[12] = {};
+    char topic[20] = {};
+    char payload[POCKETOS_IPC_PAYLOAD_BYTES] = {};
+};
+
+// Applications see services + PocketGUI/graphics. They never see drivers or
+// the platform ABI directly.
+class PocketOSAppContext {
+public:
+    PocketOSAppContext(PocketOS* os, const char* app_id);
+
+    bool service_bool(const char* service, const char* key, bool fallback = false) const;
+    int service_int(const char* service, const char* key, int fallback = 0) const;
+    float service_float(const char* service, const char* key, float fallback = 0.0f) const;
+    const char* service_string(const char* service, const char* key, const char* fallback = "") const;
+    void service_set_bool(const char* service, const char* key, bool value);
+    void service_set_int(const char* service, const char* key, int value);
+    void service_set_float(const char* service, const char* key, float value);
+    void service_set_string(const char* service, const char* key, const char* value);
+
+    uint32_t millis() const;
+    uint32_t micros() const;
+    uint16_t width() const;
+    uint16_t height() const;
+    int text_width(const char* value,PocketOSTextSize size) const;
+    int text_height(PocketOSTextSize size=PocketOSTextSize::Normal) const;
+
+    // PocketGUI
+    void gui_page(const char* title, const char* subtitle = nullptr);
+    void gui_panel(int x,int y,int w,int h,int radius=22,bool elevated=false);
+    void gui_button(int x,int y,int w,int h,const char* label,bool pressed=false,bool selected=false);
+    void gui_toggle(int x,int y,int w,bool on);
+    void gui_progress(int x,int y,int w,float value,uint16_t accent=0,bool knob=false);
+    void gui_metric(int x,int y,int w,int h,const char* label,const char* value,int style=0);
+    void gui_list_row(int x,int y,int w,const char* left,const char* right=nullptr,bool selected=false);
+    void gui_status_chip(int x,int y,const char* text,bool good=true);
+    void gui_sparkline(int x,int y,int w,int h,const float* values,int count,uint16_t accent=0);
+    void gui_line_graph(int x,int y,int w,int h,const float* values,int count,uint16_t accent=0);
+    void gui_gauge(int cx,int cy,int radius,float value,uint16_t accent=0);
+    PocketOSListViewLayout gui_list_begin(PocketOSListViewState& state,const char* title,const char* subtitle,int item_count,int row_height=56);
+    void gui_list_item(const PocketOSListViewLayout& layout,int index,const char* primary,const char* secondary=nullptr,const char* badge=nullptr,bool warning=false);
+    void gui_list_end(const PocketOSListViewLayout& layout,const PocketOSListViewState& state);
+    bool gui_list_event(PocketOSListViewState& state,const PocketOSEvent& event,int item_count);
+
+    // Graphics engine. These all render into the Core-owned RGB565 framebuffer.
+    void clear(uint16_t color);
+    void pixel(int x,int y,uint16_t color);
+    void line(int x0,int y0,int x1,int y1,uint16_t color);
+    void rect(int x,int y,int w,int h,uint16_t color);
+    void fill_rect(int x,int y,int w,int h,int radius,uint16_t color);
+    void circle(int x,int y,int radius,uint16_t color);
+    void fill_circle(int x,int y,int radius,uint16_t color);
+    void triangle(int x0,int y0,int x1,int y1,int x2,int y2,uint16_t color);
+    void fill_triangle(int x0,int y0,int x1,int y1,int x2,int y2,uint16_t color);
+    void text(int x,int y,PocketOSTextSize size,uint16_t color,const char* value);
+    void center_text(const char* value,int y,PocketOSTextSize size,uint16_t color);
+    void draw_icon_chip(const PocketOSImage& image,int cx,int cy,int radius,
+                        uint16_t circle_color,uint16_t icon_color,
+                        int icon_size=32);
+    void draw_image(const PocketOSImage& image,int x,int y,int scale=1,uint16_t mono_color=0xFFFF);
+    void draw_image_scaled(const PocketOSImage& image,int x,int y,int width,int height,uint16_t mono_color=0xFFFF);
+    void draw_sprite(const PocketOSImage& image,int x,int y,int width,int height,
+                     uint16_t alpha_key=0xF81F,bool flip_x=false,bool flip_y=false,
+                     int rotation_degrees=0);
+
+    uint16_t theme_color(PocketOSThemeColor slot) const;
+    uint16_t rgb565(uint8_t r,uint8_t g,uint8_t b) const;
+    void beep(int hz=-1,int duration_ms=24);
+    void alert(const char* title,const char* message,uint32_t duration_ms=3000,uint16_t accent=0);
+    void animate(float& property,float target,uint32_t duration_ms,uint32_t delay_ms=0);
+    bool launch_app(const char* app_id);
+    void restart();
+    int target_fps() const;
+    void set_target_fps(int fps);
+    PocketOSCoreMode core_mode() const;
+    void set_core_mode(PocketOSCoreMode mode);
+    bool animations_enabled() const;
+    void set_animations_enabled(bool enabled);
+    void invalidate();
+    int http_request(const char* method,const char* url,const char* body,
+                     char* output,size_t capacity);
+    int http_get(const char* url,char* output,size_t capacity);
+    bool read_file(const char* path,void* output,size_t capacity,size_t& size);
+    bool write_file(const char* path,const void* data,size_t size);
+    bool publish(const char* target,const char* topic,const char* payload);
+    bool read_message(uint32_t after_sequence,PocketOSIPCMessage& message);
+    void* private_memory(size_t requested_size=POCKETOS_PRIVATE_MEMORY_BYTES);
+    static constexpr size_t private_memory_capacity() {
+        return POCKETOS_PRIVATE_MEMORY_BYTES;
+    }
+
+    // Shared kernel CONSOLE state. The hosted auxiliary window and CONSOLE app use
+    // this same bounded history; applications do not parse commands locally.
+    bool console_execute(const char* line);
+    bool console_execute_script(const char* script);
+    bool run_package(const char* package, size_t size);
+    void console_write(const char* line);
+    size_t console_output_count() const;
+    const char* console_output_line(size_t index) const;
+    const char* console_input() const;
+    void console_clear();
+
+private:
+    PocketOS* os_ = nullptr;
+    const char* app_id_ = nullptr;
+};
+
+PocketOSApp* pocket_os_default_apps(size_t& count);

@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+cd "$ROOT"
+CXX=${CXX:-clang++}
+TARGET=src/platform/linux_sdl
+ROOT=.
+. ./src/sources.sh
+mkdir -p build
+"$CXX" -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -Isrc -I"$TARGET" \
+    $POCKETOS_ALL_SOURCES $POCKETOS_APP_SOURCES "$TARGET/platform_sdl.cpp" src/main.cpp \
+    -ldl -o build/PocketOS
+printf '%s\n' 'PocketOS build: PASS (build/PocketOS)'

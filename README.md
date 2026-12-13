@@ -1,32 +1,25 @@
-# PocketOS — Hello World
+# PocketOS 1.1.0
 
-> Every rebirth begins with a single spark.
+The restored native desktop baseline, from the original PocketOS source archive
+(commit recorded in the archive comment: `47d31394f75bc8300cea96d29c5e7ca812fabc15`).
 
-`0x1337`
+One target: Linux/SDL2. All original desktop application switches remain enabled.
+The original core, application ABI, VM, drivers, services, resources, contracts
+and package example are retained. Historical build pipelines, other targets,
+release tooling, tests and saved application state are not part of this baseline.
 
-PocketOS returns to the beginning. The previous implementation is history; the next incarnation starts here.
+## Build and run
 
-## Proof of existence
+On Ubuntu/Debian:
 
-The final supplied GitLab snapshot identifies itself as PocketOS 1.1.0. Its original Git commit ID is recorded in the ZIP archive comment:
-
-```text
-0169215253b281cece9062d09a397d97b8c40335
+```sh
+sudo apt install clang libsdl2-2.0-0
+sh build.sh
+./build/PocketOS
 ```
 
-| Artifact | Value |
-| --- | --- |
-| Original archive | `pocketos-master.zip` |
-| Size | 153131479 bytes |
-| SHA-256 | `e4bc6be81587c8596aa481f716a6bf33077c4a0e0d8b46dbfbec188a99dfb9ee` |
-| Archive upload | Pending — exceeds GitHub's 100 MiB regular Git file limit |
-
-The GitHub repository was cleared in [commit 46faa3ca](https://github.com/vincentteuben/PocketOS/commit/46faa3ca8fd16c62e9be990f1920db5e004b8bcd), preserving its earlier history. The supplied GitLab archive is a separate historical snapshot; its checksum identifies the exact file, not a reconstruction.
-
-## Rise of the Fenix
-
-The contracts remain. The rest begins again.
-
-Hello, World.
-
-❤️💛💚
+SDL2 is loaded dynamically; no SDL2 development headers are required.
+Use Esc or Q in the device window to exit. The separate CONSOLE window accepts
+PocketOS commands. Build output and locally saved application data are ignored
+by Git. Network applications retain the original behavior; the default app
+server is localhost. No Radio integration has been added.

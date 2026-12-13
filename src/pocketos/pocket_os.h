@@ -1,0 +1,77 @@
+#pragma once
+
+#include <stddef.h>
+#include <stdint.h>
+
+#include "pocketos/platform.h"
+#include "pocketos/app.h"
+#include "pocketos/console.h"
+
+class PocketOS {
+public:
+    explicit PocketOS(PocketOSPlatform platform);
+    ~PocketOS();
+    PocketOS(const PocketOS&) = delete;
+    PocketOS& operator=(const PocketOS&) = delete;
+
+    bool init();
+    void loop();
+    void invalidate();
+    void log_info(const char* source,const char* message);
+
+    // The fixed-storage implementation ABI is visible only when internal.h
+    // includes this file. Public consumers get an opaque private layout and
+    // cannot couple themselves to registries, drivers or shell state.
+#if defined(POCKETOS_INTERNAL_ABI)
+public:
+#else
+private:
+#endif
+    struct State;
+#ifndef POCKETOS_STATE_STORAGE_BYTES
+#define POCKETOS_STATE_STORAGE_BYTES 90112
+#endif
+    static constexpr size_t STATE_STORAGE_BYTES = POCKETOS_STATE_STORAGE_BYTES;
+    alignas(max_align_t) uint8_t state_storage_[STATE_STORAGE_BYTES] = {};
+    State* state_ = nullptr;
+    PocketOSPlatform platform_;
+
+#if defined(POCKETOS_INTERNAL_ABI)
+public:
+#else
+private:
+#endif
+    bool app_service_get(const char* service,const char* key,PocketOSValue& out) const;
+    void app_service_set(const char* service,const char* key,const PocketOSValue& value);
+    uint32_t clock_millis() const;
+    uint32_t clock_micros() const;
+
+    uint16_t theme_color(int slot) const;
+    uint16_t rgb565(uint8_t r,uint8_t g,uint8_t b) const;
+    void app_beep(int hz,int duration_ms);
+    void app_alert(const char* source,const char* title,const char* message,uint32_t duration_ms,uint16_t accent);
+    void app_animate(float* property,float target,uint32_t duration_ms,uint32_t delay_ms=0);
+    bool app_launch(const char* app_id);
+    void app_restart();
+
+public:
+    void set_target_fps(int fps);
+    PocketOSCoreMode core_mode() const;
+    void set_core_mode(PocketOSCoreMode mode);
+    void set_animations_enabled(bool enabled);
+    int target_fps() const;
+    bool animations_enabled() const;
+
+#if defined(POCKETOS_INTERNAL_ABI)
+public:
+#else
+private:
+#endif
+    int app_http_request(const char* app_id,const char* method,const char* url,
+                         const char* body,char* output,size_t capacity);
+    bool app_storage_read(const char* app_id,const char* path,void* output,size_t capacity,size_t* size);
+    bool app_storage_write(const char* app_id,const char* path,const void* data,size_t size);
+    bool app_ipc_publish(const char* app_id,const char* target,const char* topic,const char* payload);
+    bool app_ipc_read(const char* app_id,uint32_t after_sequence,PocketOSIPCMessage& message) const;
+    void* app_private_memory(const char* app_id,size_t requested_size);
+};

@@ -1,0 +1,5 @@
+# PocketOS bounded graphics/GUI script package
+gfx reset
+gfx clear #071c
+gui label -1 80 big #ffffff "SD APP"
+gui label -1 190 normal #5ac8fa "Hello from hello.pos"
