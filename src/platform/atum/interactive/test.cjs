@@ -86,7 +86,7 @@ async function testHTTP(){
  const settle=()=>new Promise(resolve=>setImmediate(resolve));
  launch('DOMOTICA');tap(150,130);await settle();tick(24);assert.equal(app.alert(),true);assert.deepEqual(httpCalls,['/pocketos-api/scene/off']);
  launch('APPSTORE');tap(400,250);await settle();tick(24);assert.deepEqual(files.get('apps/hello.pos'),pkg);
- tap(400,330);assert.equal(app.active(),'APPSTORE');
+ tap(400,330);assert.equal(app.active(),'APPSTORE');assert.equal(app.nativePixels()[100*800+10],0x071c,'Package clear did not reach native framebuffer');assert.ok(app.command('gfx reset'));tick(24);
  httpStatus=503;tap(400,250);await settle();tick(24);assert.deepEqual(files.get('apps/hello.pos'),pkg);
  assert.deepEqual(httpCalls,['/pocketos-api/scene/off','/pocketos-api/hello.pos','/pocketos-api/hello.pos']);
  console.log('HTTP fixture PASS | DOMOTICA single request | APPSTORE install / run path / failed update preservation');

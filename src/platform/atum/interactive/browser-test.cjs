@@ -40,6 +40,18 @@ const server=createServer({html,pkg,onRequest:url=>calls.push(url)});
  await page.waitForFunction(()=>localStorage.getItem('pocketos.interactive.v1:apps/hello.pos')!==null,null,{timeout:15000});
  assert.deepEqual(Buffer.from(await read('hello.pos'),'base64'),pkg);
  assert.deepEqual(calls,['/pocketos-api/hello.pos']);
+ // The downloaded original package clears the canvas to RGB565 0x071c.
+ // Sample away from its text and compare the real browser canvas output.
+ await click(400,330);
+ await page.waitForFunction(()=>{
+  const p=document.querySelector('#screen').getContext('2d').getImageData(10,100,1,1).data;
+  return p[0]===0&&p[1]===227&&p[2]===231&&p[3]===255;
+ },null,{timeout:15000});
+ await page.locator('#command').fill('gfx reset');await page.locator('#submit').click();
+ await page.waitForFunction(()=>{
+  const p=document.querySelector('#screen').getContext('2d').getImageData(10,100,1,1).data;
+  return p[0]!==0||p[1]!==227||p[2]!==231;
+ },null,{timeout:15000});
  await page.locator('#pause').click();const paused=await status.textContent();await page.waitForTimeout(250);assert.equal(await status.textContent(),paused);await page.locator('#pause').click();
  await page.locator('#start').click();await waitApp('LAUNCHER');assert.deepEqual(Buffer.from(await read('hello.pos'),'base64'),pkg);
  await page.reload();await page.locator('#start').click();await waitApp('LAUNCHER');assert.deepEqual(Buffer.from(await read('hello.pos'),'base64'),pkg);
@@ -53,6 +65,6 @@ const server=createServer({html,pkg,onRequest:url=>calls.push(url)});
  assert.match(await page.locator('#bootStatus').textContent(),/cache rejected/);
  await page.locator('#clearBoot').click();await page.waitForFunction(()=>document.querySelector('#bootStatus').textContent.includes('cache cleared'));
  assert.deepEqual(errors,[]);
- console.log(engine+' PASS | actual generated HTML | user gesture PCM | '+(mobile?'touch':'mouse')+' canvas launcher | opt-in real local HTTP | localStorage reboot/reload | IndexedDB install/reload/corruption fallback | pause/resume');
+ console.log(engine+' PASS | actual generated HTML | user gesture PCM | '+(mobile?'touch':'mouse')+' canvas launcher | opt-in real local HTTP | package RGB565 pixel oracle | localStorage reboot/reload | IndexedDB install/reload/corruption fallback | pause/resume');
  }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(e=>{console.error(e);process.exitCode=1;});
