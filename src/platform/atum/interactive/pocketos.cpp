@@ -2,6 +2,7 @@
 #include "pocketos/console.h"
 
 extern "C" {
+__attribute__((import_module("pocket_host"), import_name("clock_seconds"))) int host_clock_seconds();
 __attribute__((import_module("pocket_host"), import_name("storage_ready"))) int host_storage_ready();
 __attribute__((import_module("pocket_host"), import_name("read"))) int host_read(const char*, void*, size_t);
 __attribute__((import_module("pocket_host"), import_name("write"))) int host_write(const char*, const void*, size_t);
@@ -26,6 +27,9 @@ void update(void*,PocketOSPlatformState* s) {
     s->touching=down; s->touch_x=x; s->touch_y=y;
     s->audio_ready=host_audio_ready()!=0;
     s->storage_ready=host_storage_ready()!=0;
+    const int seconds=host_clock_seconds();
+    s->rtc_ready=seconds>=0 && seconds<86400;
+    if(s->rtc_ready){s->rtc_hour=seconds/3600;s->rtc_minute=(seconds/60)%60;s->rtc_second=seconds%60;}
     // The guest storage bridge has a per-file bound; do not report host disk space.
     s->storage_mb=0;
 }
@@ -85,4 +89,11 @@ extern "C" int pocket_command(unsigned n){
     if(!os||n>=sizeof command||pocketos::S(os)->boot_active)return 0;
     command[n]=0;
     return pocket_os_console_execute(*os,command)?1:0;
+}
+extern "C" const char* pocket_clock_text(){
+    return os?pocketos::S(os)->service_registry.get_string("/DATETIME/hhmmss",""):"";
+}
+extern "C" const char* pocket_ipc_payload(){
+    static PocketOSIPCMessage message;
+    return os&&os->app_ipc_read("EVENTRX",0,message)?message.payload:"";
 }

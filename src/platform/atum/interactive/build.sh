@@ -17,13 +17,13 @@ CORE=$(printf '%s\n' $POCKETOS_CORE_SOURCES | grep -v '/performance.cpp$' | tr '
     -fno-threadsafe-statics -fno-use-cxa-atexit -nostdlib -ffunction-sections -fdata-sections \
     -DPOCKET_OS_FREESTANDING=1 -I"$TARGET" -I"$WEB" -Isrc $CORE $POCKETOS_RESOURCE_SOURCES \
     $POCKETOS_RUNTIME_SOURCES $POCKETOS_APP_SOURCES \
-    src/drivers/video.cpp src/drivers/input.cpp src/drivers/audio.cpp src/drivers/storage.cpp src/drivers/register.cpp \
-    src/services/video.cpp src/services/input.cpp src/services/audio.cpp src/services/storage.cpp src/services/theme.cpp src/services/logging.cpp src/services/register.cpp \
+    src/drivers/video.cpp src/drivers/input.cpp src/drivers/audio.cpp src/drivers/storage.cpp src/drivers/sensors.cpp src/drivers/register.cpp \
+    src/services/video.cpp src/services/input.cpp src/services/audio.cpp src/services/storage.cpp src/services/theme.cpp src/services/logging.cpp src/services/datetime.cpp src/services/register.cpp \
     "$TARGET/pocketos.cpp" "$WEB/runtime.cpp" -Wl,--no-entry -Wl,--export-memory -Wl,--strip-all \
     -Wl,--export=__wasm_call_ctors -Wl,--export=kernel -Wl,--export=pocket_frame \
     -Wl,--export=pocket_pixels -Wl,--export=pocket_blits -Wl,--export=pocket_active \
     -Wl,--export=pocket_touch -Wl,--export=pocket_count -Wl,--export=pocket_alert \
-    -Wl,--export=pocket_reset -Wl,--export=pocket_command_buffer -Wl,--export=pocket_command \
+    -Wl,--export=pocket_clock_text -Wl,--export=pocket_ipc_payload -Wl,--export=pocket_reset -Wl,--export=pocket_command_buffer -Wl,--export=pocket_command \
     -o "$OUT/pocketos.wasm"
 python3 "$WEB/render.py" "$OUT" --pack
 node "$TARGET/test.cjs" "$OUT"
