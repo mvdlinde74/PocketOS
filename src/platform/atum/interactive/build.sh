@@ -6,6 +6,7 @@ cd "$ROOT"
 WEB="$ROOT/src/platform/atum/web"
 OUT="$ROOT/src/platform/atum/build/interactive"
 mkdir -p "$OUT"
+rm -f "$OUT/pocketos.html"
 # Keep the accepted FOUNTAIN target and its pin checks unchanged.
 WEB_BUILD_DIR="$OUT/base" sh "$WEB/build.sh"
 cp "$OUT/base/burner.wasm" "$OUT/base/raith.wasm" "$OUT/"

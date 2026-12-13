@@ -4,7 +4,7 @@ This separate target is the first step from the accepted FOUNTAIN demo to the fu
 
 Run from repository root:
 
-    sh src/platform/atum/interactive/build.sh
+    sh build.sh atum interactive
 
 Then serve the output from localhost:
 

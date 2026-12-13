@@ -49,3 +49,7 @@ sh build.sh raith-linux
 This explicit new target uses the real pinned ATUM loader and RAITH's SDL3/POSIX computer. Terminal stdin is the CONSOLE; the 800x480 RAITH window is the display. See [target notes](src/platform/raith_linux/README.md). The default SDL2 baseline remains unchanged. This is not yet a qualified release.
 
 The [hosted acceptance workflow](https://github.com/vincentteuben/PocketOS/actions/workflows/raith-linux.yml) runs optimized, ASan/UBSan and ASan-instrumented SDL variants. Build #12 passed all three, including independent PCM regression. See the target notes for outstanding physical acceptance.
+
+## Interactive WebAssembly candidate
+
+`sh build.sh atum interactive` builds an isolated ten-app candidate on the real ATUM/RAITH WASM boot path, with pointer input, browser audio and guest file storage. See [interactive target and acceptance scope](src/platform/atum/interactive/README.md). This is not the full catalogue or a qualified release; native and FOUNTAIN targets remain unchanged.

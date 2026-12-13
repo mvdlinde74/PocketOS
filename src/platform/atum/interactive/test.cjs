@@ -4,9 +4,9 @@ const path=require('node:path');
 const {bootInteractive}=require('./host.js');
 const inputs=['burner.wasm','raith.img','pocketos.img'].map(n=>fs.readFileSync(path.join(process.argv[2],n)));
 const files=new Map();
-let pcmFrames=0;
+let pcmFrames=0, writes=0;
 const devices={
-    storage:{ready:()=>true,read:p=>files.get(p),write:(p,b)=>{files.set(p,b.slice());return true;}},
+    storage:{ready:()=>true,read:p=>files.get(p),write:(p,b)=>{files.set(p,b.slice());++writes;return true;}},
     audio:{ready:()=>true,volume:()=>{},tone:()=>{},pcm:(b,r,c)=>{pcmFrames+=b.length/c;return true;}}
 };
 let app,ms;
@@ -24,9 +24,10 @@ cold();
 tap(133,120);assert.equal(app.active(),'CORE','Original launcher did not dispatch tap');
 launch('HELLO');tap(400,270);assert.ok(app.alert(),'Original HELLO did not receive tap');
 launch('TODO');tap(730,445);tap(40,170);tap(400,375);
-const stored=files.get('apps/todo.dat');assert.ok(stored&&stored.includes(81),'TODO Q not stored');
-const expected=stored.slice();
+const stored=files.get('apps/todo.dat');assert.ok(stored&&stored[8]===1&&stored[16]===81&&stored[17]===0,'TODO Q not stored in first item');
+const expected=stored.slice(), writesBefore=writes;
 cold();launch('TODO');
+assert.equal(writes,writesBefore,'TODO did not load the saved database');
 assert.deepEqual(files.get('apps/todo.dat'),expected,'TODO data changed after fresh boot');
 assert.ok(pcmFrames>0,'No original PCM delivered to test sink');
 assert.ok(app.blits()>0);
