@@ -11,7 +11,16 @@ All three GitHub Actions workflows were verified completed/success on that revis
 
 The qualified browser artifact is PocketOS-interactive-candidate, artifact ID 16700482208, on interactive run #19. Download from the run's Artifacts section while available. The archive contains the standalone HTML and read-only loopback APPSTORE server. Do not equate this evidence with later commits or a physical device pass.
 
-Keyboard support and real browser keyboard-event regression were added after the frozen revision. Their full workflow acceptance must be established separately before promoting them.
+## Keyboard qualification update
+
+The subsequent source revision [ee2a4c2030ed3f3b72050b85d29c899d416bbf62](https://github.com/vincentteuben/PocketOS/commit/ee2a4c2030ed3f3b72050b85d29c899d416bbf62) and documentation revision [54ae78da76b653c50b35b139ab6818a89222d448](https://github.com/vincentteuben/PocketOS/commit/54ae78da76b653c50b35b139ab6818a89222d448) both have three completed/success workflows. Latest tested revision evidence:
+- [Interactive WASM #22](https://github.com/vincentteuben/PocketOS/actions/runs/49172221626): includes original INPUT service keyboard axes, action counts, actual browser key events, key release and console focus isolation.
+- [PocketOS acceptance #38](https://github.com/vincentteuben/PocketOS/actions/runs/49172221536).
+- [RAITH Linux #36](https://github.com/vincentteuben/PocketOS/actions/runs/49172221526).
+
+Use the artifact PocketOS-interactive-candidate (ID 16700132972, SHA-256 digest `2aea34416e66d141dee31a71e39ad56e34c3a665729b17debf535f8c74431300`) from run #22 for physical qualification. Record that artifact's source revision, not this later ledger update. Automated evidence does not establish physical speaker output, Safari on an actual iPad, or G8.
+
+The automated baseline is frozen for physical testing; avoid adding unrelated features to the acceptance candidate. Further architecture work may continue separately without invalidating the frozen evidence.
 
 ## Release gates still open
 
