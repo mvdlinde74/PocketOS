@@ -7,7 +7,7 @@ replaced. The native ATUM v4 loader validates and executes the trusted
 host-linked context trampoline; this is not yet a standalone relocated OS
 image. A normal restart does not reinstall the image. PocketOS reset requests
 recreate the virtual computer; application files live in a separate guest image.
-Run from the root with Git, Clang, pkg-config and SDL3 development libraries.
+Run from the root with Git, Clang, pkg-config and SDL3 development libraries (3.2.2 or newer).
 
 `sh build.sh raith-linux test` runs two separate dummy SDL processes after one
 install, exercises the original app catalogue and RGB565 comparison, and
@@ -54,7 +54,8 @@ with it off. All other loader checks and all PocketOS checks remain active.
 The optimized workflow still runs independently. No tests are skipped.
 
 The diagnostics now keep -O2 in both optimized and instrumented executables.
-CI additionally builds the same pinned SDL 3.2.0 with ASan in its C source,
+CI additionally builds the same pinned SDL 3.2.2 with ASan in its C source,
 logs each RAITH SDL resource-release boundary, and attempts a symbolized GDB
 backtrace after a failed optimized run. That diagnostic rerun cannot convert
-an earlier failure into a pass. These changes are not a root-cause fix.
+an earlier failure into a pass. SDL 3.2.0 failed with a heap-use-after-free in the S16-to-F32 audio conversion path. Upstream SDL 3.2.2 adds scratch allocation when gain differs from unity even with matching input/output formats. The version bump is a targeted candidate fix; full acceptance must establish whether the observed failure is gone.
+See https://github.com/libsdl-org/SDL/releases/tag/release-3.2.2.

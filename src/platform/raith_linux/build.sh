@@ -6,7 +6,7 @@ cd "$ROOT"
 MODE=${1:-run}
 case "$MODE" in run|build|test|sanitize) ;; *) echo "Use run, build, test or sanitize" >&2; exit 1;; esac
 [ "$(uname -s):$(uname -m)" = Linux:x86_64 ] || { echo "RAITH Linux requires Linux x86_64"; exit 1; }
-pkg-config --exists sdl3 || { echo "SDL3 development libraries required (pkg-config sdl3)"; exit 1; }
+pkg-config --atleast-version=3.2.2 sdl3 || { echo "SDL3 >= 3.2.2 development libraries required (audio gain fix)"; exit 1; }
 OUT="$TARGET/build"
 mkdir -p "$OUT"
 get() {
