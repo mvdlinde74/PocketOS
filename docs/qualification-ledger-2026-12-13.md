@@ -37,3 +37,7 @@ The automated baseline is frozen for physical testing; avoid adding unrelated fe
 Physical tests must record the exact revision, device, OS/browser, outcome and observed limitations. Use the existing [iPad protocol](../src/platform/atum/interactive/README.md#physical-ipad-acceptance-manual) and [RAITH Linux ledger](../src/platform/raith_linux/README.md#g8-acceptance-ledger).
 
 Do not tag a final G8 release from automated results alone. Protect the pixels.
+
+## Physical iPad failure report — 2026-12-13 23:54 CET
+
+Owner reported no keyboard response and no audible sound while testing the local a-Shell/Safari preview. Exact loaded revision and diagnostic state were not provided. Physical keyboard and audio acceptance: FAIL (owner report); root cause undetermined. The next candidate broadens keyboard delivery and exposes event/guest-axis diagnostics, separates host sound from guest PCM, and allows explicit replay. CI and a new device test are required. No G8 release sign-off.

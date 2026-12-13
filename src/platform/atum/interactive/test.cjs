@@ -83,6 +83,11 @@ async function testAudioGesture(){
  api.context().state='suspended';assert.equal(api.audio.ready(),false);
  await node('sound').onclick();assert.equal(created,1);assert.equal(resumes,2);assert.ok(api.audio.ready());
  assert.match(node('audioStatus').textContent,/PCM frames queued: 4/);
+ api.context().state='suspended';
+ assert.equal(api.audio.pcm(new Int16Array([0,200,-200,0]),22050,1),false);
+ assert.equal(node('replaySound').disabled,false);
+ await node('replaySound').onclick();assert.equal(starts,2);
+ assert.match(node('audioStatus').textContent,/PCM frames queued: 8/);
  console.log('Browser audio gesture recovery PASS (host double; speaker unverified)');
 }
 async function testHTTP(){
