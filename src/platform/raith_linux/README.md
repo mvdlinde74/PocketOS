@@ -41,3 +41,14 @@ Manual Ubuntu acceptance (not yet executed):
 - Run a prolonged session and check resource usage.
 - Network, sensors, microphone and GPIO remain explicitly unsupported;
   qualify separately before advertising their functions as working.
+
+## Memory diagnostics
+
+`sh build.sh raith-linux sanitize` runs the full existing acceptance twice
+with Clang ASan, UBSan, leak detection, symbols and frame pointers. The only
+exception is UBSan's compiler-specific function metadata check in the ATUM
+loader translation unit: a native BOOT trampoline is raw machine code with
+no Clang metadata preceding its mapped entry. A local isolated mmap/trampoline
+probe reproduced a sanitizer-only SEGV with that check on and returned 42
+with it off. All other loader checks and all PocketOS checks remain active.
+The optimized workflow still runs independently. No tests are skipped.
