@@ -18,7 +18,7 @@ CORE=$(printf '%s\n' $POCKETOS_CORE_SOURCES | grep -v '/performance.cpp$' | tr '
     -DPOCKET_OS_FREESTANDING=1 -I"$TARGET" -I"$WEB" -Isrc $CORE $POCKETOS_RESOURCE_SOURCES \
     $POCKETOS_RUNTIME_SOURCES $POCKETOS_APP_SOURCES \
     src/drivers/video.cpp src/drivers/input.cpp src/drivers/audio.cpp src/drivers/storage.cpp src/drivers/register.cpp \
-    src/services/video.cpp src/services/input.cpp src/services/audio.cpp src/services/storage.cpp src/services/theme.cpp src/services/register.cpp \
+    src/services/video.cpp src/services/input.cpp src/services/audio.cpp src/services/storage.cpp src/services/theme.cpp src/services/logging.cpp src/services/register.cpp \
     "$TARGET/pocketos.cpp" "$WEB/runtime.cpp" -Wl,--no-entry -Wl,--export-memory -Wl,--strip-all \
     -Wl,--export=__wasm_call_ctors -Wl,--export=kernel -Wl,--export=pocket_frame \
     -Wl,--export=pocket_pixels -Wl,--export=pocket_blits -Wl,--export=pocket_active \
