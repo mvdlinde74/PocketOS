@@ -24,7 +24,7 @@ jobs:
           set -eu
           if [ "$MODE" = sanitize-sdl ]; then
               # Instrument the actual dependency, not just its caller.
-              cmake -S sdl -B /tmp/sdl-build -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_C_FLAGS="-fsanitize=address -fno-omit-frame-pointer" -DCMAKE_SHARED_LINKER_FLAGS="-fsanitize=address" -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF -DSDL_UNIX_CONSOLE_BUILD=ON
+              cmake -S sdl -B /tmp/sdl-build -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_C_FLAGS="-fsanitize=address -fno-omit-frame-pointer" -DCMAKE_SHARED_LINKER_FLAGS="-fsanitize=address" -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address" -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF -DSDL_UNIX_CONSOLE_BUILD=ON
           else
               cmake -S sdl -B /tmp/sdl-build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF -DSDL_UNIX_CONSOLE_BUILD=ON
           fi
