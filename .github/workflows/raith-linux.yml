@@ -32,6 +32,17 @@ jobs:
           cmake --build /tmp/sdl-build --parallel 2
           sudo cmake --install /tmp/sdl-build
           sudo ldconfig
+      - name: PCM conversion and playback regression
+        env:
+          MODE: ${{ matrix.mode }}
+          SDL_AUDIO_DRIVER: dummy
+        run: |
+          set -eu
+          flags="-O2 -g"
+          if [ "$MODE" != test ]; then flags="$flags -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"; fi
+          if [ "$MODE" = sanitize-sdl ]; then flags="$flags -shared-libasan"; fi
+          clang++ -std=c++17 $flags -Wall -Wextra -Werror tests/hosted_pcm.cpp $(pkg-config --cflags --libs sdl3) -o /tmp/hosted-pcm
+          timeout 30 /tmp/hosted-pcm
       - name: Full hosted acceptance
         env:
           MODE: ${{ matrix.mode }}
