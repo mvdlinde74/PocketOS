@@ -125,6 +125,9 @@ function bootInteractive(burner, raithImage, pocketImage, devices) {
         alert:()=>!!pocket.pocket_alert(),
         reset:()=>!!pocket.pocket_reset(),
         touch:(down,x,y)=>pocket.pocket_touch(down?1:0,x,y),
+        keys:mask=>pocket.pocket_keys(mask),
+        action:id=>pocket.pocket_action(id),
+        inputProbe:field=>pocket.pocket_input_probe(field),
         command(text){
             const data=new TextEncoder().encode(text);
             if(data.length>=96||data.includes(0))return false;

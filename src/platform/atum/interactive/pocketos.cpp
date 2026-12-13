@@ -27,12 +27,21 @@ uint32_t time_ms=0,blits=0;
 bool down=false,reset=false;
 uint16_t x=0,y=0;
 char command[96]={};
+unsigned keys=0;
+uint32_t jump=0,primary=0,secondary=0,reset_action=0,select_action=0;
+int8_t slot=-1;
 alignas(PocketOS) unsigned char storage[sizeof(PocketOS)];
 PocketOS* os=nullptr;
 
 void update(void*,PocketOSPlatformState* s) {
     s->video_ready=s->touch_ready=true;
     s->touching=down; s->touch_x=x; s->touch_y=y;
+    s->move_x=float(bool(keys&8))-float(bool(keys&4));
+    s->move_y=float(bool(keys&1))-float(bool(keys&2));
+    s->look_x=float(bool(keys&32))-float(bool(keys&16));
+    s->look_y=float(bool(keys&128))-float(bool(keys&64));
+    s->jump_count=jump;s->primary_count=primary;s->secondary_count=secondary;
+    s->reset_count=reset_action;s->select_count=select_action;s->selected_slot=slot;
     s->audio_ready=host_audio_ready()!=0;
     s->storage_ready=host_storage_ready()!=0;
     s->network_ready=host_network_online()==1;
@@ -94,6 +103,28 @@ extern "C" void pocket_touch(int pressed,int px,int py){
     down=pressed!=0;
     x=static_cast<uint16_t>(pocketos::clamp_int(px,0,W-1));
     y=static_cast<uint16_t>(pocketos::clamp_int(py,0,H-1));
+}
+extern "C" void pocket_keys(unsigned mask){keys=mask&255u;}
+extern "C" void pocket_action(unsigned action){
+    switch(action){case 0:++jump;break;case 1:++primary;break;case 2:++secondary;break;case 3:++reset_action;break;
+    default:if(action>=4&&action<=9){slot=static_cast<int8_t>(action-4);++select_action;}break;}
+}
+extern "C" int pocket_input_probe(unsigned field){
+    if(!os)return 0;
+    auto& reg=pocketos::S(os)->service_registry;
+    switch(field){
+      case 0:return static_cast<int>(reg.get_float("/INPUT/move_x"));
+      case 1:return static_cast<int>(reg.get_float("/INPUT/move_y"));
+      case 2:return static_cast<int>(reg.get_float("/INPUT/look_x"));
+      case 3:return static_cast<int>(reg.get_float("/INPUT/look_y"));
+      case 4:return reg.get_int("/INPUT/jump_count");
+      case 5:return reg.get_int("/INPUT/primary_count");
+      case 6:return reg.get_int("/INPUT/secondary_count");
+      case 7:return reg.get_int("/INPUT/reset_count");
+      case 8:return reg.get_int("/INPUT/select_count");
+      case 9:return reg.get_int("/INPUT/selected_slot",-1);
+      default:return 0;
+    }
 }
 extern "C" uint16_t* pocket_pixels(){return pixels;}
 extern "C" uint32_t pocket_blits(){return blits;}

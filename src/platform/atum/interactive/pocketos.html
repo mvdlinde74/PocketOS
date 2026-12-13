@@ -4,7 +4,7 @@
 :root{color-scheme:dark;font:16px system-ui,sans-serif;background:#101510;color:#e8eee8}body{max-width:900px;margin:auto;padding:16px}canvas{display:block;width:100%;height:auto;aspect-ratio:5/3;background:#000;touch-action:none;user-select:none}button,input{font:inherit;padding:10px;margin:4px}#status{white-space:pre-wrap;font:13px monospace}form{display:flex;flex-wrap:wrap}input{flex:1}
 </style></head><body>
 <h1>PocketOS · Interactive candidate</h1><p>ATUM → RAITH → PocketOS · Original 800×480 RGB565 pixels · 31 apps · Offline-capable</p>
-<canvas id="screen" width="800" height="480" aria-label="PocketOS display"></canvas>
+<canvas id="screen" tabindex="0" width="800" height="480" aria-label="PocketOS display"></canvas>
 <p id="status" role="status">Ready. Start from a user gesture to enable sound.</p>
 <button id="start">IGNITE</button> <button id="pause" disabled>PAUSE</button> <button id="sound" disabled>ENABLE SOUND</button>
 <button id="motion">ENABLE MOTION</button><p id="motionStatus" role="status">IMU not enabled.</p>
@@ -13,7 +13,7 @@
 <button id="installBoot" disabled>INSTALL BOOT IMAGES</button><button id="clearBoot">CLEAR BOOT CACHE</button><p id="bootStatus" role="status">Embedded boot images available.</p>
 <p id="audioStatus" role="status">Audio not started.</p>
 <form id="console"><label for="command">Guest console</label><input id="command" maxlength="95" autocomplete="off" disabled><button id="submit" disabled>EXECUTE</button></form>
-<p>Use mouse or touch; swipe from the top for Quick Actions, from the bottom for Home. Storage is browser-origin local, if available; optional same-origin HTTP; motion sensors require explicit permission. Serve from localhost for reliable origin storage.</p>
+<p>Use mouse or touch; focus the canvas for WASD movement, IJKL look, Space jump, F/E actions, R reset and 1–6 slots; swipe from the top for Quick Actions, from the bottom for Home. Storage is browser-origin local, if available; optional same-origin HTTP; motion sensors require explicit permission. Serve from localhost for reliable origin storage.</p>
 <script>
 /* HOST */
 const $=id=>document.getElementById(id);
@@ -131,7 +131,7 @@ const network={online:()=>window.navigator?.onLine===true,async request(path,max
 let app,running=false,elapsed=0,epoch=0,generation=0,pointer=null,queue=[];
 function present(be){const out=image.data;for(let i=0,j=0;i<be.length;i+=2,j+=4){const p=be[i]<<8|be[i+1],r=p>>>11,g=p>>>5&63,b=p&31;out[j]=r<<3|r>>>2;out[j+1]=g<<2|g>>>4;out[j+2]=b<<3|b>>>2;out[j+3]=255;}ctx.putImageData(image,0,0);}
 function fail(e){bootVerified=false;running=false;++generation;stopAudio();$('status').textContent='FAIL | '+e.message;$('start').disabled=false;$('pause').disabled=true;$('command').disabled=$('submit').disabled=true;}
-function boot(){stopAudio();pcmFrames=0;audioStatus();queue=[];pointer=null;bootVerified=false;app=bootInteractive(...bootImages,{audio,storage,clock,motion,battery,network});bootVerified=true;elapsed=0;bootControls();}
+function boot(){stopAudio();pcmFrames=0;audioStatus();queue=[];pointer=null;keyMask=0;bootVerified=false;app=bootInteractive(...bootImages,{audio,storage,clock,motion,battery,network});bootVerified=true;elapsed=0;bootControls();}
 function resume(){running=true;epoch=performance.now()-elapsed;const ticket=++generation;$('pause').textContent='PAUSE';
 function tick(now){if(!running||ticket!==generation)return;try{
  elapsed=Math.max(elapsed,Math.round(now-epoch));if(queue.length)app.touch(...queue.shift());
@@ -144,16 +144,26 @@ $('start').onclick=async()=>{if(bootBusy)return;running=false;++generation;bootB
  await enableSound();$("sound").disabled=false;
  bootImages=await selectBootImages();boot();$('start').textContent='REBOOT';$('start').disabled=false;$('pause').disabled=false;$('command').disabled=$('submit').disabled=false;resume();
 }catch(e){fail(e);}finally{bootBusy=false;bootControls();}};
-$('pause').onclick=()=>{if(!app)return;if(running){running=false;++generation;queue=[];pointer=null;app.touch(false,0,0);stopAudio();$('pause').textContent='RESUME';}else resume();};
+$('pause').onclick=()=>{if(!app)return;if(running){running=false;++generation;cancelInput();stopAudio();$('pause').textContent='RESUME';}else resume();};
 function coords(e){const r=screen.getBoundingClientRect();return [Math.max(0,Math.min(799,Math.floor((e.clientX-r.left)*800/r.width))),Math.max(0,Math.min(479,Math.floor((e.clientY-r.top)*480/r.height)))];}
 function push(d,e,move=false){const item=[d,...coords(e)];if(move&&queue.length&&queue[queue.length-1][0]&&queue[queue.length-1].move)queue.pop();item.move=move;queue.push(item);}
-screen.onpointerdown=e=>{if(!running||pointer!==null)return;pointer=e.pointerId;screen.setPointerCapture(pointer);push(true,e);};
+screen.onpointerdown=e=>{if(!running||pointer!==null)return;screen.focus({preventScroll:true});pointer=e.pointerId;screen.setPointerCapture(pointer);push(true,e);};
 screen.onpointermove=e=>{if(running&&e.pointerId===pointer)push(true,e,true);};
 function release(e){if(e.pointerId!==pointer)return;push(true,e,true);push(false,e);pointer=null;}
-function cancelInput(){queue=[];pointer=null;if(app)app.touch(false,0,0);}
+function cancelInput(){queue=[];pointer=null;keyMask=0;if(app){app.touch(false,0,0);app.keys(0);}}
 screen.onpointerup=release;
 screen.onpointercancel=()=>cancelInput();
 screen.onlostpointercapture=e=>{if(pointer===e.pointerId)cancelInput();};
+let keyMask=0;
+const keyBits={KeyW:1,KeyS:2,KeyA:4,KeyD:8,KeyJ:16,KeyL:32,KeyI:64,KeyK:128};
+const actionKeys={Space:0,KeyF:1,KeyE:2,KeyR:3,Digit1:4,Digit2:5,Digit3:6,Digit4:7,Digit5:8,Digit6:9};
+screen.onkeydown=e=>{
+ if(!running||!app||e.altKey||e.ctrlKey||e.metaKey)return;
+ if(Object.hasOwn(keyBits,e.code)){e.preventDefault();keyMask|=keyBits[e.code];app.keys(keyMask);}
+ else if(Object.hasOwn(actionKeys,e.code)){e.preventDefault();if(!e.repeat)app.action(actionKeys[e.code]);}
+};
+screen.onkeyup=e=>{if(Object.hasOwn(keyBits,e.code)){e.preventDefault();keyMask&=~keyBits[e.code];if(app)app.keys(keyMask);}};
+screen.onblur=cancelInput;
 window.onblur=cancelInput;
 document.onvisibilitychange=()=>{if(document.hidden)cancelInput();};
 $('console').onsubmit=e=>{e.preventDefault();if(app&&running){if(!app.command($('command').value))$('status').textContent='Guest command rejected';$('command').value='';}};

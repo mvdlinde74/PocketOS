@@ -22,7 +22,7 @@ CORE=$POCKETOS_CORE_SOURCES
     "$TARGET/pocketos.cpp" "$TARGET/allocator.cpp" "$WEB/runtime.cpp" -Wl,--no-entry -Wl,--export-memory -Wl,--strip-all \
     -Wl,--export=__wasm_call_ctors -Wl,--export=kernel -Wl,--export=pocket_frame \
     -Wl,--export=pocket_pixels -Wl,--export=pocket_blits -Wl,--export=pocket_active \
-    -Wl,--export=pocket_touch -Wl,--export=pocket_count -Wl,--export=pocket_alert \
+    -Wl,--export=pocket_keys -Wl,--export=pocket_action -Wl,--export=pocket_input_probe -Wl,--export=pocket_touch -Wl,--export=pocket_count -Wl,--export=pocket_alert \
     -Wl,--export=pocket_network_status -Wl,--export=pocket_power_percent -Wl,--export=pocket_power_charging -Wl,--export=pocket_imu_ready -Wl,--export=pocket_imu_roll -Wl,--export=pocket_heap_test -Wl,--export=pocket_perf_complete -Wl,--export=pocket_clock_text -Wl,--export=pocket_ipc_payload -Wl,--export=pocket_reset -Wl,--export=pocket_command_buffer -Wl,--export=pocket_command \
     -o "$OUT/pocketos.wasm"
 python3 "$WEB/render.py" "$OUT" --pack
