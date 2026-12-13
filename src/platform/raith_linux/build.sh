@@ -16,13 +16,13 @@ get() {
     fi
     [ "$(git -C "$OUT/$1" rev-parse HEAD)" = "$3" ] && [ -z "$(git -C "$OUT/$1" status --porcelain --untracked-files=all)" ]
 }
-get raith raith 14ac0860b90aac4eb345ae08c9ade40f991dd779
+get raith-411f2c9 raith 411f2c902c68eac0d2efa5f6a499a7f6fcdf9757
 get contracts PocketOS-Contracts 063d75f391faf867a241f6aace271fb7f73f171f
 get atum atum 235cc76ee0e51faa3487a875a4f2c26d9e31c93a
 ROOT=.
 . ./src/sources.sh
 "${CXX:-clang++}" -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -DATUM_BURNER_NULL -DPOCKETOS_RAITH_LINUX \
-    -Isrc -I"$TARGET" -I"$OUT/raith/include" -I"$OUT/contracts" -I"$OUT/atum/include" $(pkg-config --cflags sdl3) \
+    -Isrc -I"$TARGET" -I"$OUT/raith-411f2c9/include" -I"$OUT/contracts" -I"$OUT/atum/include" $(pkg-config --cflags sdl3) \
     $POCKETOS_ALL_SOURCES $POCKETOS_APP_SOURCES "$TARGET/../raith_null/main.cpp" \
     "$OUT/atum/src/target/posix/bootloader.cpp" $(pkg-config --libs sdl3) -o "$OUT/PocketOS-RAITH"
 cd "$OUT"
@@ -33,11 +33,19 @@ if [ "$MODE" = test ]; then
     cd "$RUN"
     "$OUT/PocketOS-RAITH" --install
     sha256sum raith-boot.bin > boot.sha256
-    for run in 1 2; do
-        SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 90 "$OUT/PocketOS-RAITH" --smoke </dev/null
+    for mode in --smoke --smoke-restart; do
+        SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy timeout 90 "$OUT/PocketOS-RAITH" "$mode" </dev/null
         sha256sum -c boot.sha256
         test -s pocketos-files.rfs
     done
+    cp raith-boot.bin trusted.bin
+    printf '\\377' | dd of=raith-boot.bin bs=1 seek=12 count=1 conv=notrunc status=none
+    if "$OUT/PocketOS-RAITH" --smoke </dev/null; then
+        echo "FAIL: corrupt boot image accepted" >&2
+        exit 1
+    fi
+    mv trusted.bin raith-boot.bin
+    sha256sum -c boot.sha256
     cp launcher.ppm fountain.ppm hello.ppm "$OUT/"
     exit 0
 fi

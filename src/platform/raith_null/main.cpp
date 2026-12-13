@@ -289,7 +289,7 @@ struct Context {
     Bootloader* boot=nullptr;
     unsigned calls=0;
 #ifdef POCKETOS_RAITH_LINUX
-    bool smoke=false,reset=false;
+    bool smoke=false,reset=false,expect_persistence=false;
 #endif
 };
 int32_t run(void* opaque){
@@ -303,6 +303,12 @@ int32_t run(void* opaque){
     auto t=std::make_unique<Adapter>(*vm);
     auto os=std::make_unique<PocketOS>(platform(*t));
 #ifdef POCKETOS_RAITH_LINUX
+    if(c.expect_persistence) {
+        char persisted[8]{};
+        uint32_t size=0;
+        if(vm->filesystem.read("apps/probe",persisted,sizeof persisted,size)!=FileResult::Ok||
+           size!=5||std::strcmp(persisted,"null")) return -13;
+    }
     if(!os->init()) return -1;
     if(!c.smoke) {
         while(vm->poll()) {
@@ -315,7 +321,7 @@ int32_t run(void* opaque){
         return MAGIC;
     }
     if(!tick(*os,*t,240)||!active(*os,"LAUNCHER")||!capture(*t,"launcher.ppm"))return -1;
-    if(vm->audio.ready()&&!t->audio_frames)return -1;
+    if(!vm->audio.ready()||!t->audio_frames)return -1;
 #else
     if(!os->init()||!tick(*os,*t,240)||!active(*os,"LAUNCHER")||!capture(*t,"launcher.ppm")||!t->audio_frames)return -1;
 #endif
@@ -364,14 +370,15 @@ int32_t run(void* opaque){
 #ifdef POCKETOS_RAITH_LINUX
 int main(int argc,char** argv){
     const bool install=argc==2&&!std::strcmp(argv[1],"--install");
-    const bool smoke=argc==2&&!std::strcmp(argv[1],"--smoke");
+    const bool expect_persistence=argc==2&&!std::strcmp(argv[1],"--smoke-restart");
+    const bool smoke=expect_persistence||(argc==2&&!std::strcmp(argv[1],"--smoke"));
     if(argc!=1&&!install&&!smoke) return 1;
     constexpr char storage[]="raith-boot.bin";
     constexpr uint8_t image[]={0x42,0x4f,0x4f,0x54,4,0,1,0,2,0,0,0,0,0,0,0,0x4e,0xc9,0x25,0x57,0xff,0x27};
     if(!install&&!std::filesystem::is_regular_file(storage)) {
         std::fputs("ATUM: no installed image; run --install explicitly\n",stderr);return 2;
     }
-    Context c{run};c.smoke=smoke;
+    Context c{run};c.smoke=smoke;c.expect_persistence=expect_persistence;
     PosixBootloader atum(storage,&c);c.boot=&atum;
     if(!atum.capacity()) return 3;
     if(install) {

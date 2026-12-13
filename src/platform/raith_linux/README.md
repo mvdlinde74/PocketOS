@@ -20,3 +20,24 @@ compiled; unsupported functions cannot be qualified by launching an app.
 Terminal stdin/stdout provide console I/O. IRIE is not a dependency.
 Manual rotation, audio timing, persistent storage crash recovery, security,
 all app features and full G8 acceptance remain open.
+
+## G8 acceptance ledger
+
+Automated (workflow must actually pass): exact original Silk golden via
+the separate ATUM FLAME test; 31 catalogue launches on the hosted RAITH
+target; RGB565 pixel comparison in landscape; HELLO touch path; PCM queue
+acceptance without skipping unavailable dummy audio; guest storage read
+before mutation in the second process; unchanged ATUM image and corrupted
+image rejection. This does not certify screen readback or speaker output.
+
+Manual Ubuntu acceptance (not yet executed):
+- Confirm Silk and launcher appearance against the frozen original.
+- Use real mouse, keyboard, touch and gamepad where available; verify all
+  orientations and focus loss.
+- Verify audible output without gaps; exercise volume and application audio.
+- Exercise each application's functions, not merely its launch.
+- Save state, close the process, restart and verify restored state.
+- Request PocketOS reset; verify return to the launcher without reinstall.
+- Run a prolonged session and check resource usage.
+- Network, sensors, microphone and GPIO remain explicitly unsupported;
+  qualify separately before advertising their functions as working.
