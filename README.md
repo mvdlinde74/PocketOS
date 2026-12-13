@@ -40,10 +40,12 @@ RAITH NULL laboratory: `sh build.sh raith-null` ([target notes](src/platform/rai
 
 ## RAITH Linux hosted integration candidate
 
-With SDL3 development libraries and pkg-config installed on Linux x86_64:
+With SDL3 development libraries (3.2.2 or newer) and pkg-config installed on Linux x86_64:
 
 ```sh
 sh build.sh raith-linux
 ```
 
 This explicit new target uses the real pinned ATUM loader and RAITH's SDL3/POSIX computer. Terminal stdin is the CONSOLE; the 800x480 RAITH window is the display. See [target notes](src/platform/raith_linux/README.md). The default SDL2 baseline remains unchanged. This is not yet a qualified release.
+
+The [hosted acceptance workflow](https://github.com/vincentteuben/PocketOS/actions/workflows/raith-linux.yml) runs optimized, ASan/UBSan and ASan-instrumented SDL variants. Build #12 passed all three, including independent PCM regression. See the target notes for outstanding physical acceptance.

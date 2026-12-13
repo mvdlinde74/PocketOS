@@ -33,16 +33,7 @@ jobs:
           sudo cmake --install /tmp/sdl-build
           sudo ldconfig
       - name: PCM conversion and playback regression
-        env:
-          MODE: ${{ matrix.mode }}
-          SDL_AUDIO_DRIVER: dummy
-        run: |
-          set -eu
-          flags="-O2 -g"
-          if [ "$MODE" != test ]; then flags="$flags -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"; fi
-          if [ "$MODE" = sanitize-sdl ]; then flags="$flags -shared-libasan"; fi
-          clang++ -std=c++17 $flags -Wall -Wextra -Werror tests/hosted_pcm.cpp $(pkg-config --cflags --libs sdl3) -o /tmp/hosted-pcm
-          timeout 30 /tmp/hosted-pcm
+        run: sh tests/hosted_pcm.sh ${{ matrix.mode }}
       - name: Full hosted acceptance
         env:
           MODE: ${{ matrix.mode }}
@@ -60,6 +51,7 @@ jobs:
           test -x "$BIN"
           sudo apt-get update && sudo apt-get install -y gdb
           RUN=$(mktemp -d)
+          trap 'rm -rf "$RUN"' EXIT
           cd "$RUN"
           "$BIN" --install
           RAITH_TRACE_TEARDOWN=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy \

@@ -57,5 +57,14 @@ The diagnostics now keep -O2 in both optimized and instrumented executables.
 CI additionally builds the same pinned SDL 3.2.2 with ASan in its C source,
 logs each RAITH SDL resource-release boundary, and attempts a symbolized GDB
 backtrace after a failed optimized run. That diagnostic rerun cannot convert
-an earlier failure into a pass. SDL 3.2.0 failed with a heap-use-after-free in the S16-to-F32 audio conversion path. Upstream SDL 3.2.2 adds scratch allocation when gain differs from unity even with matching input/output formats. The version bump is a targeted candidate fix; full acceptance must establish whether the observed failure is gone.
+an earlier failure into a pass. SDL 3.2.0 failed with a heap-use-after-free in the S16-to-F32 audio conversion path. Upstream SDL 3.2.2 adds scratch allocation when gain differs from unity even with matching input/output formats. The version bump passed all three hosted modes in [build #12](https://github.com/vincentteuben/PocketOS/actions/runs/49073046571), including the independent PCM regression. This is automated qualification only, not physical audio acceptance.
 See https://github.com/libsdl-org/SDL/releases/tag/release-3.2.2.
+
+## Standalone audio regression
+
+Run `sh tests/hosted_pcm.sh test` or `sh tests/hosted_pcm.sh sanitize`
+from a checkout with Clang and SDL3 development libraries. The test verifies
+S16 stereo to F32 mono gain conversion, variable PCM block sizes, volume
+changes, dummy playback and buffer drain without loading ATUM or PocketOS.
+The `sanitize-sdl` mode requires an ASan-instrumented SDL3 built using the
+shared Clang runtime as in CI. It is not a test of physical speaker output.
