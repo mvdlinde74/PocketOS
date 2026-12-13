@@ -52,3 +52,9 @@ no Clang metadata preceding its mapped entry. A local isolated mmap/trampoline
 probe reproduced a sanitizer-only SEGV with that check on and returned 42
 with it off. All other loader checks and all PocketOS checks remain active.
 The optimized workflow still runs independently. No tests are skipped.
+
+The diagnostics now keep -O2 in both optimized and instrumented executables.
+CI additionally builds the same pinned SDL 3.2.0 with ASan in its C source,
+logs each RAITH SDL resource-release boundary, and attempts a symbolized GDB
+backtrace after a failed optimized run. That diagnostic rerun cannot convert
+an earlier failure into a pass. These changes are not a root-cause fix.

@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [test, sanitize]
+        mode: [test, sanitize, sanitize-sdl]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -17,12 +17,43 @@ jobs:
           repository: libsdl-org/SDL
           ref: release-3.2.0
           path: sdl
-      - run: |
-          cmake -S sdl -B /tmp/sdl-build -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF -DSDL_UNIX_CONSOLE_BUILD=ON
+      - name: Build pinned SDL3
+        env:
+          MODE: ${{ matrix.mode }}
+        run: |
+          set -eu
+          if [ "$MODE" = sanitize-sdl ]; then
+              # Instrument the actual dependency, not just its caller.
+              cmake -S sdl -B /tmp/sdl-build -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_C_FLAGS="-fsanitize=address -fno-omit-frame-pointer" -DCMAKE_SHARED_LINKER_FLAGS="-fsanitize=address" -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF -DSDL_UNIX_CONSOLE_BUILD=ON
+          else
+              cmake -S sdl -B /tmp/sdl-build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF -DSDL_UNIX_CONSOLE_BUILD=ON
+          fi
           cmake --build /tmp/sdl-build --parallel 2
           sudo cmake --install /tmp/sdl-build
           sudo ldconfig
-      - run: sh build.sh raith-linux ${{ matrix.mode }}
+      - name: Full hosted acceptance
+        env:
+          MODE: ${{ matrix.mode }}
+        run: |
+          if [ "$MODE" = sanitize-sdl ]; then
+              sh build.sh raith-linux sanitize
+          else
+              sh build.sh raith-linux "$MODE"
+          fi
+      - name: Optimized failure backtrace
+        if: failure() && matrix.mode == 'test'
+        run: |
+          set -eu
+          BIN="$PWD/src/platform/raith_linux/build/PocketOS-RAITH"
+          test -x "$BIN"
+          sudo apt-get update && sudo apt-get install -y gdb
+          RUN=$(mktemp -d)
+          cd "$RUN"
+          "$BIN" --install
+          RAITH_TRACE_TEARDOWN=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy \
+            timeout 180 gdb --batch --return-child-result \
+            -ex 'set pagination off' -ex 'run < /dev/null' \
+            -ex 'thread apply all bt full' --args "$BIN" --smoke
       - uses: actions/upload-artifact@v4
         with:
           name: PocketOS-RAITH-Linux-frames-${{ matrix.mode }}

@@ -16,16 +16,17 @@ get() {
     fi
     [ "$(git -C "$OUT/$1" rev-parse HEAD)" = "$3" ] && [ -z "$(git -C "$OUT/$1" status --porcelain --untracked-files=all)" ]
 }
-get raith-411f2c9 raith 411f2c902c68eac0d2efa5f6a499a7f6fcdf9757
+get raith-7de9ef0 raith 7de9ef0bfb1319b0975514757b614388cdae6420
 get contracts PocketOS-Contracts 063d75f391faf867a241f6aace271fb7f73f171f
 get atum atum 235cc76ee0e51faa3487a875a4f2c26d9e31c93a
 ROOT=.
 . ./src/sources.sh
 FLAGS=-O2
+if [ "$MODE" = test ]; then FLAGS="-O2 -g"; fi
 BIN=PocketOS-RAITH
 LOADER_FLAGS=
 if [ "$MODE" = sanitize ]; then
-    FLAGS="-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
+    FLAGS="-O2 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
     BIN=PocketOS-RAITH-SAN
     # The validated raw BOOT entry has no Clang function-type metadata.
     # Keep ASan and all other UBSan checks on the loader, and every check on the OS.
@@ -36,7 +37,7 @@ fi
 "${CXX:-clang++}" -std=c++17 $FLAGS $LOADER_FLAGS -Wall -Wextra -Werror -pedantic -DATUM_BURNER_NULL \
     -I"$OUT/atum/include" -c "$OUT/atum/src/target/posix/bootloader.cpp" -o "$OUT/$BIN-bootloader.o"
 "${CXX:-clang++}" -std=c++17 $FLAGS -Wall -Wextra -Werror -pedantic -DATUM_BURNER_NULL -DPOCKETOS_RAITH_LINUX \
-    -Isrc -I"$TARGET" -I"$OUT/raith-411f2c9/include" -I"$OUT/contracts" -I"$OUT/atum/include" $(pkg-config --cflags sdl3) \
+    -Isrc -I"$TARGET" -I"$OUT/raith-7de9ef0/include" -I"$OUT/contracts" -I"$OUT/atum/include" $(pkg-config --cflags sdl3) \
     $POCKETOS_ALL_SOURCES $POCKETOS_APP_SOURCES "$TARGET/../raith_null/main.cpp" \
     "$OUT/$BIN-bootloader.o" $(pkg-config --libs sdl3) -o "$OUT/$BIN"
 cd "$OUT"
@@ -48,7 +49,7 @@ if [ "$MODE" = test ] || [ "$MODE" = sanitize ]; then
     "$OUT/$BIN" --install
     sha256sum raith-boot.bin > boot.sha256
     for mode in --smoke --smoke-restart; do
-        SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy timeout 180 "$OUT/$BIN" "$mode" </dev/null
+        RAITH_TRACE_TEARDOWN=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy timeout 180 "$OUT/$BIN" "$mode" </dev/null
         sha256sum -c boot.sha256
         test -s pocketos-files.rfs
     done
