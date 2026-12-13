@@ -1,0 +1,64 @@
+name: PocketOS Safari HTTPS preview
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/safari-preview.yml'
+  workflow_dispatch:
+    inputs:
+      publish_public:
+        description: 'I authorize public internet access to the compiled PocketOS preview'
+        required: true
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Fetch and verify frozen qualified artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16700132972/zip" > candidate.zip
+          echo '2aea34416e66d141dee31a71e39ad56e34c3a665729b17debf535f8c74431300  candidate.zip' | sha256sum -c -
+          mkdir -p site
+          python3 - <<'PY'
+          from zipfile import ZipFile
+          from pathlib import Path
+          with ZipFile('candidate.zip') as archive:
+              data = archive.read('pocketos.html')
+          assert b'31 apps' in data and b'IGNITE' in data
+          assert all(token not in data for token in (b'@burner.wasm@', b'@raith.img@', b'@pocketos.img@'))
+          Path('site/index.html').write_bytes(data)
+          PY
+          touch site/.nojekyll
+          sha256sum site/index.html
+      - name: Stage exact compiled HTML for Pages
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_public && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  publish:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_public && github.ref == 'refs/heads/main'
+    needs: prepare
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pocketos-pages
+      cancel-in-progress: false
+    steps:
+      - name: Publish approved compiled preview
+        id: deployment
+        uses: actions/deploy-pages@v4
