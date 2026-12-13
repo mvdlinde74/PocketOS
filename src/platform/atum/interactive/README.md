@@ -1,0 +1,21 @@
+# PocketOS interactive WebAssembly candidate (G1)
+
+This separate target is the first step from the accepted FOUNTAIN demo to the full 31-app hosted browser OS. It does **not** replace the accepted native baseline or FOUNTAIN.
+
+Run from repository root:
+
+    sh src/platform/atum/interactive/build.sh
+
+Then serve the output from localhost:
+
+    python3 -m http.server 8080 --bind 127.0.0.1 --directory src/platform/atum/build/interactive
+
+Open http://127.0.0.1:8080/pocketos.html and click IGNITE. The script first runs the original FOUNTAIN regression using its pinned upstream sources, then builds a separate PocketOS module and runs its own Node acceptance test before publishing HTML.
+
+Scope: ten original apps (LAUNCHER, CORE, VIDEO, INPUT, AUDIO, STORAGE, THEME, FOUNTAIN, HELLO, TODO); mouse/touch via the original shell input ABI, original PCM and test tones via Web Audio, bounded browser-origin localStorage for guest files, fresh-module restart. ATUM validates two independent BOOT images and RAITH's real framebuffer is the only displayed pixel source. Browser input/audio/storage are host adapters; the current RAITH web ABI is display-only. The guest console uses the original command parser. No simulated sensors, network, or public deployment. No persistent ATUM installation, keyboard/gamepad or orientation qualification. LocalStorage is synchronous and origin-bound; it is not crash-durable disk storage or cross-chat persistence. The browser's audio lifecycle and physical touch/storage must be tested separately.
+
+Acceptance gate: Node tests verify original launcher tap, HELLO tap, TODO guest storage across fresh modules, original PCM delivery to a test sink, RGB565 equality and ATUM rejection of corrupt images. A real browser must verify sound, gestures, reload persistence, reset and focus handling. Do not mark this target accepted before these tests run.
+
+Remaining: all 31 apps, freestanding runtime coverage (including PERF allocator and real microsecond clock), full RAITH computer contracts for input/audio/storage, hardware capability mapping, persistent ATUM package installation, browser automation and G8. The original Ubuntu tag remains the reference.
+
+Protect the pixels.
