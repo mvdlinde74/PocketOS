@@ -52,4 +52,4 @@ The [hosted acceptance workflow](https://github.com/vincentteuben/PocketOS/actio
 
 ## Interactive WebAssembly candidate
 
-`sh build.sh atum interactive` builds an isolated ten-app candidate on the real ATUM/RAITH WASM boot path, with pointer input, browser audio and guest file storage. See [interactive target and acceptance scope](src/platform/atum/interactive/README.md). This is not the full catalogue or a qualified release; native and FOUNTAIN targets remain unchanged.
+`sh build.sh atum interactive` builds an isolated 31-app candidate on the real ATUM/RAITH WASM boot path, with pointer input, browser audio and guest file storage. See [interactive target and acceptance scope](src/platform/atum/interactive/README.md). All 31 original apps launch in the automated target, with capability limitations documented in the target README. This is not a qualified release; native and FOUNTAIN targets remain unchanged. See the [qualification ledger](docs/qualification-ledger-2026-12-13.md) for frozen CI evidence and open G8 gates.

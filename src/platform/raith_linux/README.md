@@ -57,7 +57,7 @@ The diagnostics now keep -O2 in both optimized and instrumented executables.
 CI additionally builds the same pinned SDL 3.2.2 with ASan in its C source,
 logs each RAITH SDL resource-release boundary, and attempts a symbolized GDB
 backtrace after a failed optimized run. That diagnostic rerun cannot convert
-an earlier failure into a pass. SDL 3.2.0 failed with a heap-use-after-free in the S16-to-F32 audio conversion path. Upstream SDL 3.2.2 adds scratch allocation when gain differs from unity even with matching input/output formats. The version bump passed all three hosted modes in [build #12](https://github.com/vincentteuben/PocketOS/actions/runs/49073046571), including the independent PCM regression. This is automated qualification only, not physical audio acceptance.
+an earlier failure into a pass. SDL 3.2.0 failed with a heap-use-after-free in the S16-to-F32 audio conversion path. Upstream SDL 3.2.2 adds scratch allocation when gain differs from unity even with matching input/output formats. The version bump passed all three hosted modes in [build #12](https://github.com/vincentteuben/PocketOS/actions/runs/49073046571), including the independent PCM regression. All three hosted modes also passed on the frozen 889b0e0 revision in [build #33](https://github.com/vincentteuben/PocketOS/actions/runs/49171759394). This is automated qualification only, not physical audio acceptance.
 See https://github.com/libsdl-org/SDL/releases/tag/release-3.2.2.
 
 ## Standalone audio regression
