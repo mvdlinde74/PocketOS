@@ -80,7 +80,25 @@ bool save_frame() {
 }
 }
 
-int main() {
+int main(int argc, char** argv) {
+    if (argc == 2 && (std::strcmp(argv[1], "--boot-only") == 0 ||
+                      std::strcmp(argv[1], "--reject-only") == 0)) {
+        Context context{run};
+        PosixBootloader atum("storage.bin", &context);
+        if (!atum.capacity()) return 9;
+        int32_t result = -1;
+        const bool booted = atum.boot(0, &result);
+        if (std::strcmp(argv[1], "--reject-only") == 0) {
+            if (booted || result != -1 || context.calls) return 10;
+            std::puts("ATUM rejected image before PocketOS entry");
+            return 0;
+        }
+        if (!booted || result != MAGIC || context.calls != 1) return 11;
+        if (!save_frame()) return 12;
+        std::puts("ATUM -> PocketOS cold boot PASS | 0x1337");
+        return 0;
+    }
+    if (argc != 1) return 13;
     std::ifstream input("kernel.img", std::ios::binary);
     const std::vector<uint8_t> image((std::istreambuf_iterator<char>(input)), {});
     if (image.size() != 22) return 1;

@@ -27,3 +27,5 @@ server is localhost. No Radio integration has been added.
 ## ATUM SPARK
 
 Linux x86_64: `sh build.sh atum` — original 800x480 RGB565 Silk hero-frame via the pinned ATUM native bootstrap. See [target details](src/platform/atum/README.md). The default SDL build remains unchanged.
+
+For bounded cold-boot acceptance: `sh build.sh atum flame` (32 fresh processes, exact pixel hashes, invalid-image checks and recovery).

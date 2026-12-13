@@ -1,5 +1,7 @@
 #!/bin/sh
 set -eu
+MODE=${1:-spark}
+case "$MODE" in spark|flame) ;; *) echo 'Usage: build.sh [spark|flame]' >&2; exit 1 ;; esac
 TARGET=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ROOT=$(CDPATH= cd -- "$TARGET/../../.." && pwd)
 cd "$ROOT"
@@ -39,3 +41,6 @@ PY
 [ "$(wc -c < frame.rgb565)" -eq 768000 ]
 printf '%s  %s\n' 52223a10b571d166357a29513dc833dd0cbf476f6881238ccd7a0f578036fe0b screenshot.ppm | sha256sum -c -
 echo 'Golden image: PASS'
+if [ "$MODE" = flame ]; then
+    python3 "$TARGET/flame.py" "$BUILD/PocketOS-ATUM" "$BUILD/storage.bin"
+fi
