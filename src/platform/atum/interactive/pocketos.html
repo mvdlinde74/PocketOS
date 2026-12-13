@@ -3,12 +3,13 @@
 <style>
 :root{color-scheme:dark;font:16px system-ui,sans-serif;background:#101510;color:#e8eee8}body{max-width:900px;margin:auto;padding:16px}canvas{display:block;width:100%;height:auto;aspect-ratio:5/3;background:#000;touch-action:none;user-select:none}button,input{font:inherit;padding:10px;margin:4px}#status{white-space:pre-wrap;font:13px monospace}form{display:flex;flex-wrap:wrap}input{flex:1}
 </style></head><body>
-<h1>PocketOS · Interactive candidate</h1><p>ATUM → RAITH → PocketOS · Original 800×480 RGB565 pixels · 29 apps · Offline-capable</p>
+<h1>PocketOS · Interactive candidate</h1><p>ATUM → RAITH → PocketOS · Original 800×480 RGB565 pixels · 31 apps · Offline-capable</p>
 <canvas id="screen" width="800" height="480" aria-label="PocketOS display"></canvas>
 <p id="status" role="status">Ready. Start from a user gesture to enable sound.</p>
 <button id="start">IGNITE</button> <button id="pause" disabled>PAUSE</button> <button id="sound" disabled>ENABLE SOUND</button>
 <button id="motion">ENABLE MOTION</button><p id="motionStatus" role="status">IMU not enabled.</p>
 <button id="battery">CHECK BATTERY</button><p id="batteryStatus" role="status">Battery not requested.</p>
+<button id="http">ENABLE LOCAL HTTP</button><p id="httpStatus" role="status">HTTP disabled. Requires configured same-origin API.</p>
 <p id="audioStatus" role="status">Audio not started.</p>
 <form id="console"><label for="command">Guest console</label><input id="command" maxlength="95" autocomplete="off" disabled><button id="submit" disabled>EXECUTE</button></form>
 <p>Use mouse or touch; swipe from the top for Quick Actions, from the bottom for Home. Storage is browser-origin local, if available; browser connection status only; motion sensors require explicit permission. Serve from localhost for reliable origin storage.</p>
@@ -59,7 +60,19 @@ let batteryManager=null;
 const battery={sample(){const b=batteryManager;if(!b||!Number.isFinite(b.level)||b.level<0||b.level>1||typeof b.charging!=="boolean")return null;return {percent:Math.round(b.level*100),charging:b.charging};}};
 function batteryStatus(){const b=battery.sample();$("batteryStatus").textContent=b?b.percent+"% | "+(b.charging?"charging":"not charging"):"Battery data unavailable.";}
 $("battery").onclick=async()=>{try{if(!batteryManager){if(typeof window.navigator?.getBattery!=="function")throw Error("Battery API unavailable");batteryManager=await window.navigator.getBattery();batteryManager.addEventListener("levelchange",batteryStatus);batteryManager.addEventListener("chargingchange",batteryStatus);}batteryStatus();}catch(e){batteryManager=null;$("batteryStatus").textContent=e.message;}};
-const network={online:()=>window.navigator?.onLine===true};
+let httpEnabled=false;
+$("http").onclick=()=>{httpEnabled=!httpEnabled;$("http").textContent=httpEnabled?"DISABLE LOCAL HTTP":"ENABLE LOCAL HTTP";$("httpStatus").textContent=httpEnabled?"Local HTTP enabled; only configured API paths.":"HTTP disabled.";};
+const network={online:()=>window.navigator?.onLine===true,async request(path,max){
+ if(!httpEnabled||!window.location||!/^https?:$/.test(window.location.protocol))throw Error("HTTP disabled");
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),5000);
+ try{
+  const response=await fetch(path,{method:"GET",credentials:"omit",redirect:"error",cache:"no-store",signal:controller.signal});
+  if(!response.body)return {status:response.status,bytes:new Uint8Array()};
+  const reader=response.body.getReader(),out=new Uint8Array(max);let n=0;
+  try{while(true){const {done,value}=await reader.read();if(done)break;if(n+value.length>max){await reader.cancel();throw Error("Response too large");}out.set(value,n);n+=value.length;}}finally{reader.releaseLock();}
+  return {status:response.status,bytes:out.slice(0,n)};
+ }finally{clearTimeout(timer);}
+}};
 let app,running=false,elapsed=0,epoch=0,generation=0,pointer=null,queue=[];
 function present(be){const out=image.data;for(let i=0,j=0;i<be.length;i+=2,j+=4){const p=be[i]<<8|be[i+1],r=p>>>11,g=p>>>5&63,b=p&31;out[j]=r<<3|r>>>2;out[j+1]=g<<2|g>>>4;out[j+2]=b<<3|b>>>2;out[j+3]=255;}ctx.putImageData(image,0,0);}
 function fail(e){running=false;++generation;stopAudio();$('status').textContent='FAIL | '+e.message;$('start').disabled=false;$('pause').disabled=true;$('command').disabled=$('submit').disabled=true;}

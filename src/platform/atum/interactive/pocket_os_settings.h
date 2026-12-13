@@ -50,3 +50,10 @@
 #define POCKET_OS_DRIVER_NETWORK 1
 #define POCKET_OS_SERVICE_NETWORK 1
 #define POCKET_OS_APP_AIR 1
+#define POCKET_OS_APP_DOMOTICA 1
+#define POCKET_OS_APP_APPSTORE 1
+#define POCKETOS_APP_SERVER_URL "/pocketos-api"
+#define POCKETOS_DOMOTICA_OFF_URL "/pocketos-api/scene/off"
+#define POCKETOS_DOMOTICA_FULL_URL "/pocketos-api/scene/full"
+#define POCKETOS_DOMOTICA_COZY_URL "/pocketos-api/scene/cozy"
+#define POCKETOS_DOMOTICA_PAUPER_URL "/pocketos-api/scene/pauper"

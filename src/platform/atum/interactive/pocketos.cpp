@@ -2,6 +2,7 @@
 #include "pocketos/console.h"
 
 extern "C" {
+__attribute__((import_module("pocket_host"), import_name("http_get"))) int host_http_get(const char*,char*,size_t);
 __attribute__((import_module("pocket_host"), import_name("network_online"))) int host_network_online();
 __attribute__((import_module("pocket_host"), import_name("battery_read"))) int host_battery_read();
 __attribute__((import_module("pocket_host"), import_name("imu_read"))) int host_imu_read(float* values);
@@ -66,6 +67,10 @@ bool pcm(void*,const int16_t* data,size_t count,uint32_t rate,uint8_t channels){
     return host_pcm(data,count,rate,channels)==1;
 }
 void volume(void*,int v){host_volume(v);}
+int http(void*,const char* method,const char* url,const char* body,char* output,size_t capacity){
+    if(!method||strcmp(method,"GET")!=0||body||!output||!capacity)return -1;
+    return host_http_get(url,output,capacity);
+}
 void restart(void*){reset=true;}
 }
 extern "C" int32_t kernel(){
@@ -76,6 +81,7 @@ extern "C" int32_t kernel(){
     p.video_framebuffer=fb;p.video_blit_rgb565=blit;
     p.storage_read=read;p.storage_write=write;
     p.audio_tone=tone;p.audio_play_pcm_s16=pcm;p.audio_volume=volume;
+    p.network_http=http;
     p.restart=restart;
     os=new(storage) PocketOS(p);
     return os->init()?0x1337:-2;

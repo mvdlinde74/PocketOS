@@ -7,8 +7,9 @@ const files=new Map();
 let pcmFrames=0, writes=0, nonSilent=false;
 let seconds=12*3600+34*60+56;
 let imu=null,battery=null,online=false;
+const httpCalls=[];let httpStatus=200;const pkg=new TextEncoder().encode('gfx reset\ngfx clear #071c\n');
 const devices={
-    network:{online:()=>online},
+    network:{online:()=>online,request:async url=>{httpCalls.push(url);return {status:httpStatus,bytes:url.endsWith('/hello.pos')?pkg:new Uint8Array()};}},
     battery:{sample:()=>battery},
     motion:{sample:()=>imu},
     clock:{seconds:()=>seconds},
@@ -16,7 +17,7 @@ const devices={
     audio:{ready:()=>true,volume:()=>{},tone:()=>{},pcm:(b,r,c)=>{assert.ok(b instanceof Int16Array);assert.ok(r>=8000&&r<=192000);assert.ok(c===1||c===2);assert.equal(b.length%c,0);pcmFrames+=b.length/c;nonSilent ||= b.some(sample=>sample!==0);return true;}}
 };
 let app,ms;
-function cold(){app=bootInteractive(...inputs,devices);ms=0;assert.equal(app.count(),29);tick(300);assert.equal(app.active(),'LAUNCHER');}
+function cold(){app=bootInteractive(...inputs,devices);ms=0;assert.equal(app.count(),31);tick(300);assert.equal(app.active(),'LAUNCHER');}
 function tick(n=1){
     for(let i=0;i<n;++i){
         const be=app.frame(ms); ms+=16;
@@ -38,7 +39,7 @@ assert.equal(writes,writesBefore,'TODO did not load the saved database');
 assert.deepEqual(files.get('apps/todo.dat'),expected,'TODO data changed after fresh boot');
 assert.ok(pcmFrames>0,'No original PCM delivered to test sink');
 assert.ok(nonSilent,'Startup PCM contains no non-zero samples');
-for(const id of ['CORE','VIDEO','INPUT','AUDIO','STORAGE','THEME','FOUNTAIN','HELLO','TODO','ANIMATION','FULLSCREEN','CONSOLE','RAM','REGISTRY','LOG','APPMGR','FLAPPY','GROVEGUARD','EVENTTX','EVENTRX','TIME','POCKETCUBE','PERF','LEVEL','GYROACCEL','ORIENTATION','POWER','AIR','LAUNCHER'])launch(id);
+for(const id of ['CORE','VIDEO','INPUT','AUDIO','STORAGE','THEME','FOUNTAIN','HELLO','TODO','ANIMATION','FULLSCREEN','CONSOLE','RAM','REGISTRY','LOG','APPMGR','FLAPPY','GROVEGUARD','EVENTTX','EVENTRX','TIME','POCKETCUBE','PERF','LEVEL','GYROACCEL','ORIENTATION','POWER','AIR','DOMOTICA','APPSTORE','LAUNCHER'])launch(id);
 assert.equal(app.imuReady(),false);imu=[0,1,1,0,0,0];launch('LEVEL');assert.equal(app.imuReady(),true);assert.ok(Math.abs(app.imuRoll()-45)<0.1);imu=null;tick(10);assert.equal(app.imuReady(),false);
 launch('AIR');assert.equal(app.networkStatus(),0);online=true;tick(20);assert.equal(app.networkStatus(),1);online=false;tick(20);assert.equal(app.networkStatus(),0);
 assert.equal(app.powerPercent(),-1);battery={percent:73,charging:true};launch('POWER');tick(20);assert.equal(app.powerPercent(),73);assert.equal(app.powerCharging(),1);battery={percent:0,charging:false};tick(40);assert.equal(app.powerPercent(),0);assert.equal(app.powerCharging(),0);battery=null;tick(40);assert.equal(app.powerPercent(),-1);
@@ -55,7 +56,7 @@ cold();launch('POCKETCUBE');launch('LAUNCHER');assert.ok(files.has('apps/pocketc
 launch('CONSOLE');assert.ok(app.command('version'));tick(4);assert.equal(app.active(),'CONSOLE');
 launch('LAUNCHER');assert.equal(app.command('app launch NO_SUCH_APP'),false);
 assert.ok(app.blits()>0);
-console.log('Interactive candidate PASS | 29 apps launched | browser connection status | battery valid/unavailable | IMU valid/unavailable | PERF 31 cases | PocketCube save | RTC and IPC payload | launcher and HELLO touch | TODO storage | startup PCM | RGB565 exact | two cold boots | CRC rejection');
+console.log('Interactive candidate PASS | 31 apps launched | browser connection status | battery valid/unavailable | IMU valid/unavailable | PERF 31 cases | PocketCube save | RTC and IPC payload | launcher and HELLO touch | TODO storage | startup PCM | RGB565 exact | two cold boots | CRC rejection');
 
 // Exercise the actual browser audio lifecycle with a controlled host double.
 // This does not claim that a real device speaker produced sound.
@@ -81,4 +82,13 @@ async function testAudioGesture(){
  assert.match(node('audioStatus').textContent,/PCM frames queued: 4/);
  console.log('Browser audio gesture recovery PASS (host double; speaker unverified)');
 }
-testAudioGesture().catch(e=>{console.error(e);process.exitCode=1;});
+async function testHTTP(){
+ const settle=()=>new Promise(resolve=>setImmediate(resolve));
+ launch('DOMOTICA');tap(150,130);await settle();tick(24);assert.equal(app.alert(),true);assert.deepEqual(httpCalls,['/pocketos-api/scene/off']);
+ launch('APPSTORE');tap(400,250);await settle();tick(24);assert.deepEqual(files.get('apps/hello.pos'),pkg);
+ tap(400,330);assert.equal(app.active(),'APPSTORE');
+ httpStatus=503;tap(400,250);await settle();tick(24);assert.deepEqual(files.get('apps/hello.pos'),pkg);
+ assert.deepEqual(httpCalls,['/pocketos-api/scene/off','/pocketos-api/hello.pos','/pocketos-api/hello.pos']);
+ console.log('HTTP fixture PASS | DOMOTICA single request | APPSTORE install / run path / failed update preservation');
+}
+(async()=>{await testHTTP();await testAudioGesture();})().catch(e=>{console.error(e);process.exitCode=1;});

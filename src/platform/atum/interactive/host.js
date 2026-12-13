@@ -18,7 +18,30 @@ function bootInteractive(burner, raithImage, pocketImage, devices) {
     }
     const allowedPath = p => /^apps\/[a-zA-Z0-9_.-]{1,48}$/.test(p) && !p.endsWith('/..');
     const storageLimit = 65536;
+    const requests=new Map();
+    const allowedHTTP=new Set(['/pocketos-api/hello.pos','/pocketos-api/scene/off','/pocketos-api/scene/full','/pocketos-api/scene/cozy','/pocketos-api/scene/pauper']);
     const device = {
+        http_get(urlPtr,out,cap){
+            try{
+                const url=string(urlPtr);
+                if(!allowedHTTP.has(url)||cap<2||cap>770)return -1;
+                const view=bytes(out,cap);view[0]=0;
+                let entry=requests.get(url);
+                if(!entry){
+                    if(!devices.network?.request||requests.size>=5)return -1;
+                    entry={done:false};requests.set(url,entry);
+                    Promise.resolve().then(()=>devices.network.request(url,cap-1)).then(result=>{entry.result=result;entry.done=true;},()=>{entry.done=true;});
+                    return -2;
+                }
+                if(!entry.done)return -2;
+                requests.delete(url);
+                const result=entry.result;
+                if(!result||!Number.isInteger(result.status)||result.status<100||result.status>599)return -1;
+                const data=result.bytes;
+                if(!(data instanceof Uint8Array)||data.length>=cap||data.includes(0))return -1;
+                view.set(data);view[data.length]=0;return result.status;
+            }catch(_){return -1;}
+        },
         network_online:()=>devices.network?.online()===true?1:0,
         battery_read(){const b=devices.battery?.sample();return b&&Number.isInteger(b.percent)&&b.percent>=0&&b.percent<=100&&typeof b.charging==='boolean'?2*b.percent+Number(b.charging):-1;},
         atan2: (y,x)=>Math.atan2(y,x),
