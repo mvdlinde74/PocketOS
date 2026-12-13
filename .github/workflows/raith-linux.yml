@@ -5,7 +5,11 @@ permissions:
 jobs:
   hosted:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [test, sanitize]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -18,9 +22,9 @@ jobs:
           cmake --build /tmp/sdl-build --parallel 2
           sudo cmake --install /tmp/sdl-build
           sudo ldconfig
-      - run: sh build.sh raith-linux test
+      - run: sh build.sh raith-linux ${{ matrix.mode }}
       - uses: actions/upload-artifact@v4
         with:
-          name: PocketOS-RAITH-Linux-frames
+          name: PocketOS-RAITH-Linux-frames-${{ matrix.mode }}
           path: src/platform/raith_linux/build/*.ppm
           if-no-files-found: error
