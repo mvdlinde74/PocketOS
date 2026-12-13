@@ -2,6 +2,9 @@
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 cd "$ROOT"
+if [ "${1:-}" = raith-linux ]; then
+    exec sh src/platform/raith_linux/build.sh "${2:-run}"
+fi
 if [ "${1:-}" = raith-null ]; then
     exec sh src/platform/raith_null/build.sh
 fi

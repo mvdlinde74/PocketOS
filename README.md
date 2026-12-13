@@ -37,3 +37,13 @@ Offline WebAssembly FOUNTAIN demo: `sh build.sh atum web`. Builds separate real 
 CI: [PocketOS acceptance](https://github.com/vincentteuben/PocketOS/actions/workflows/acceptance.yml) runs desktop build, native FLAME/BURNER and WASM FOUNTAIN on clean checkouts. Native BOOT v4 requires an explicit reinstall of old BURNER storage (see target documentation).
 
 RAITH NULL laboratory: `sh build.sh raith-null` ([target notes](src/platform/raith_null/README.md)).
+
+## RAITH Linux hosted integration candidate
+
+With SDL3 development libraries and pkg-config installed on Linux x86_64:
+
+```sh
+sh build.sh raith-linux
+```
+
+This explicit new target uses the real pinned ATUM loader and RAITH's SDL3/POSIX computer. Terminal stdin is the CONSOLE; the 800x480 RAITH window is the display. See [target notes](src/platform/raith_linux/README.md). The default SDL2 baseline remains unchanged. This is not yet a qualified release.

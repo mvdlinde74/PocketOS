@@ -1,0 +1,4 @@
+#pragma once
+#include "../raith_null/pocket_os_settings.h"
+#undef POCKET_OS_TARGET_NAME
+#define POCKET_OS_TARGET_NAME "raith_linux"

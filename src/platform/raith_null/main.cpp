@@ -1,5 +1,10 @@
 #include "pocketos/internal.h"
+#ifdef POCKETOS_RAITH_LINUX
+#include "raith_linux.h"
+#include <filesystem>
+#else
 #include "raith_null.h"
+#endif
 #include "target/posix/bootloader.h"
 #include <array>
 #include <cstdio>
@@ -7,7 +12,11 @@
 #include <fstream>
 #include <memory>
 
+#ifdef POCKETOS_RAITH_LINUX
+using raith::linux_target::Computer;
+#else
 using raith::null_target::Computer;
+#endif
 namespace {
 constexpr int W=800,H=480;
 constexpr int32_t MAGIC=0x1337;
@@ -34,10 +43,17 @@ void audio_update(Adapter& t) {
     const uint64_t now=vm.timer.micros();
     const uint64_t due=(now-t.audio_anchor)*Audio::SAMPLE_RATE/1000000;
     if(!due)return;
+#ifdef POCKETOS_RAITH_LINUX
+    const uint32_t count=static_cast<uint32_t>(std::min<uint64_t>(due,vm.audio.available()));
+    if(!count) return;
+    // Never clear pending real PCM to make room for a new frame.
+    t.audio_anchor=now;
+#else
     const uint32_t count=static_cast<uint32_t>(std::min<uint64_t>(due,4096));
     t.audio_anchor=now;
-    // The virtual sink consumes previous frames; no physical audio device.
+    // The deterministic NULL sink consumes previous frames.
     vm.audio.clear();
+#endif
     std::array<int16_t,8192> block{};
     uint32_t generated=0;
     for(uint32_t i=0;i<count;++i){
@@ -63,12 +79,24 @@ void update(void* p,PocketOSPlatformState* s) {
     auto& vm=t.vm;
     audio_update(t);
     s->video_ready=s->touch_ready=s->buttons_ready=s->audio_ready=s->storage_ready=s->serial_ready=true;
+#ifdef POCKETOS_RAITH_LINUX
+    s->network_ready=false;
+    s->audio_ready=vm.audio.ready();
+#else
     s->network_ready=true;
+#endif
     Touch::Contact contact{};
     s->touching=vm.touch.get(&contact,1)==1;
     if(s->touching){
-        s->touch_x=static_cast<uint16_t>(std::clamp(contact.x,0,(t.orientation%180?W:H)-1));
-        s->touch_y=static_cast<uint16_t>(std::clamp(contact.y,0,(t.orientation%180?H:W)-1));
+        int x=contact.x,y=contact.y;
+#ifdef POCKETOS_RAITH_LINUX
+        // Inverse of the physical RGB565 rotation performed by blit().
+        if(t.orientation==0){x=contact.y;y=W-1-contact.x;}
+        if(t.orientation==180){x=H-1-contact.y;y=contact.x;}
+        if(t.orientation==270){x=W-1-contact.x;y=H-1-contact.y;}
+#endif
+        s->touch_x=static_cast<uint16_t>(std::clamp(x,0,(t.orientation%180?W:H)-1));
+        s->touch_y=static_cast<uint16_t>(std::clamp(y,0,(t.orientation%180?H:W)-1));
     }
     Keyboard::Event key{};
     while(vm.keyboard.read(key)){
@@ -118,7 +146,13 @@ void update(void* p,PocketOSPlatformState* s) {
 bool init(void* p,PocketOSPlatformState* s){if(!s)return false;update(p,s);return true;}
 uint32_t millis(void* p){return static_cast<uint32_t>(a(p).vm.timer.millis());}
 uint32_t micros(void* p){return static_cast<uint32_t>(a(p).vm.timer.micros());}
-void delay(void* p,uint32_t ms){a(p).vm.timer.advance(uint64_t(ms)*1000);}
+void delay(void* p,uint32_t ms){
+#ifdef POCKETOS_RAITH_LINUX
+    a(p).vm.delay(ms);
+#else
+    a(p).vm.timer.advance(uint64_t(ms)*1000);
+#endif
+}
 uint16_t* framebuffer(void* p,size_t* n){if(n)*n=W*H;return a(p).native.data();}
 void orientation(void* p,int d){a(p).orientation=d;}
 void blit(void* p,int x,int y,int w,int h,const uint16_t* src,int stride){
@@ -172,11 +206,17 @@ void scan(void*){} // Network has connection state, not a scan method.
 bool play(void* p,const int16_t* data,size_t count,uint32_t rate,uint8_t channels){
     if(!data||!count||!rate||(channels!=1&&channels!=2))return false;
     auto& t=a(p);
+#ifdef POCKETOS_RAITH_LINUX
+    if(!t.vm.audio.ready()) return false;
+#endif
     t.pcm=data;t.pcm_count=count;t.pcm_cursor=0;t.pcm_rate=rate;t.pcm_channels=channels;
     return true;
 }
 void tone(void* p,int hz,int ms){
     auto& t=a(p);
+#ifdef POCKETOS_RAITH_LINUX
+    if(!t.vm.audio.ready()) return;
+#endif
     t.tone_hz=static_cast<unsigned>(std::max(0,hz));
     t.tone_left=hz>0&&ms>0?uint64_t(ms)*Audio::SAMPLE_RATE/1000:0;
     t.tone_phase=0;
@@ -228,24 +268,57 @@ bool active(PocketOS& os,const char* id){
 bool tick(PocketOS& os,Adapter& t,unsigned count){
     for(unsigned i=0;i<count;++i){
         const auto before=t.presents;
+#ifdef POCKETOS_RAITH_LINUX
+        if(!t.vm.poll()) return false;
+#endif
         os.loop();
         if(t.presents!=before&&!equal_pixels(t))return false;
+#ifdef POCKETOS_RAITH_LINUX
+        if(t.presents!=before&&!t.vm.present()) return false;
+        t.vm.delay(20);
+#else
         uint8_t sink[256];
         while(t.vm.console.output.pop(sink,sizeof sink)){}
         t.vm.timer.advance(20000);
+#endif
     }
     return true;
 }
-struct Context {int32_t (*entry)(void*);Bootloader* boot=nullptr;unsigned calls=0;};
+struct Context {
+    int32_t (*entry)(void*);
+    Bootloader* boot=nullptr;
+    unsigned calls=0;
+#ifdef POCKETOS_RAITH_LINUX
+    bool smoke=false,reset=false;
+#endif
+};
 int32_t run(void* opaque){
     auto& c=*static_cast<Context*>(opaque);
     ++c.calls;
     auto vm=std::make_unique<Computer>(*c.boot);
+#ifndef POCKETOS_RAITH_LINUX
     vm->network.connect("RAITH-NULL","");
     vm->http.fixture("http://127.0.0.1:8088/",200,"RAITH NULL");
+#endif
     auto t=std::make_unique<Adapter>(*vm);
     auto os=std::make_unique<PocketOS>(platform(*t));
+#ifdef POCKETOS_RAITH_LINUX
+    if(!os->init()) return -1;
+    if(!c.smoke) {
+        while(vm->poll()) {
+            const auto before=t->presents;
+            os->loop();
+            if(t->presents!=before&&!vm->present()) return -12;
+            vm->delay(1);
+        }
+        c.reset=vm->system.request==raith::null_target::NullSystem::Request::Reset;
+        return MAGIC;
+    }
+    if(!tick(*os,*t,240)||!active(*os,"LAUNCHER")||!capture(*t,"launcher.ppm"))return -1;
+    if(vm->audio.ready()&&!t->audio_frames)return -1;
+#else
     if(!os->init()||!tick(*os,*t,240)||!active(*os,"LAUNCHER")||!capture(*t,"launcher.ppm")||!t->audio_frames)return -1;
+#endif
     auto* s=pocketos::S(os.get());
     if(s->app_count!=31)return -2;
     std::vector<std::string> apps;
@@ -265,21 +338,63 @@ int32_t run(void* opaque){
        !p.storage_read(p.user,"apps/probe",out,sizeof out,&n)||n!=sizeof data||std::strcmp(data,out)||
        p.network_http(p.user,"GET","http://127.0.0.1:8088/",nullptr,out,sizeof out)!=-1)return -6;
     char response[32];
+#ifdef POCKETOS_RAITH_LINUX
+    if(p.network_http(p.user,"GET","http://127.0.0.1:8088/",nullptr,response,sizeof response)!=-1)return -7;
+#else
     if(p.network_http(p.user,"GET","http://127.0.0.1:8088/",nullptr,response,sizeof response)!=200||
        std::strcmp(response,"RAITH NULL"))return -7;
+#endif
     // Exercise injected touch through the actual HELLO event path.
     vm->touch.update(1,400,270,true);
     if(!tick(*os,*t,3))return -8;
     vm->touch.update(1,400,270,false);
     if(!tick(*os,*t,4)||!s->alert_active)return -9;
     if(!command(*vm,"app launch LAUNCHER\n")||!tick(*os,*t,18)||!active(*os,"LAUNCHER"))return -10;
+#ifdef POCKETOS_RAITH_LINUX
+    std::printf("RAITH Linux PocketOS | %zu apps launched | %u presents | RGB565 exact | %llu queued audio frames\n",
+#else
     std::printf("RAITH NULL PocketOS | %zu apps launched | %u presents | RGB565 exact | %llu virtual audio frames\n",
+#endif
         apps.size(),t->presents,static_cast<unsigned long long>(t->audio_frames));
     p.restart(p.user);
     if(!p.should_quit(p.user))return -11;
     return MAGIC;
 }
 }
+#ifdef POCKETOS_RAITH_LINUX
+int main(int argc,char** argv){
+    const bool install=argc==2&&!std::strcmp(argv[1],"--install");
+    const bool smoke=argc==2&&!std::strcmp(argv[1],"--smoke");
+    if(argc!=1&&!install&&!smoke) return 1;
+    constexpr char storage[]="raith-boot.bin";
+    constexpr uint8_t image[]={0x42,0x4f,0x4f,0x54,4,0,1,0,2,0,0,0,0,0,0,0,0x4e,0xc9,0x25,0x57,0xff,0x27};
+    if(!install&&!std::filesystem::is_regular_file(storage)) {
+        std::fputs("ATUM: no installed image; run --install explicitly\n",stderr);return 2;
+    }
+    Context c{run};c.smoke=smoke;
+    PosixBootloader atum(storage,&c);c.boot=&atum;
+    if(!atum.capacity()) return 3;
+    if(install) {
+        for(size_t i=0;i<sizeof image;++i) if(!atum.write(i,image[i])) return 4;
+    }
+    for(size_t i=0;i<sizeof image;++i) {
+        uint8_t value=0;
+        if(!atum.read(i,&value)||value!=image[i]) {
+            std::fputs("ATUM: trusted image mismatch; explicit reinstall required\n",stderr);return 5;
+        }
+    }
+    if(install) return 0;
+    do {
+        c.calls=0;c.reset=false;
+        int32_t result=-1;
+        if(!atum.boot(0,&result)||result!=MAGIC||c.calls!=1) {
+            std::fprintf(stderr,"ATUM -> RAITH -> PocketOS failed: %d\n",result);return 6;
+        }
+    } while(c.reset);
+    std::puts("ATUM -> RAITH Linux -> PocketOS PASS | 0x1337");
+    return 0;
+}
+#else
 int main(){
     // Same trusted v4 context trampoline as native PocketOS BURNER.
     constexpr uint8_t image[]={0x42,0x4f,0x4f,0x54,4,0,1,0,2,0,0,0,0,0,0,0,0x4e,0xc9,0x25,0x57,0xff,0x27};
@@ -292,3 +407,5 @@ int main(){
     if(!atum.boot(0,&result)||result!=MAGIC||c.calls!=1){std::fprintf(stderr,"NULL boot returned %d\n",result);return 4;}
     std::puts("ATUM -> RAITH NULL -> PocketOS PASS | 0x1337");
 }
+
+#endif
