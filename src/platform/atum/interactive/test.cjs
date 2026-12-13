@@ -6,13 +6,15 @@ const inputs=['burner.wasm','raith.img','pocketos.img'].map(n=>fs.readFileSync(p
 const files=new Map();
 let pcmFrames=0, writes=0, nonSilent=false;
 let seconds=12*3600+34*60+56;
+let imu=null;
 const devices={
+    motion:{sample:()=>imu},
     clock:{seconds:()=>seconds},
     storage:{ready:()=>true,read:p=>files.get(p),write:(p,b)=>{files.set(p,b.slice());++writes;return true;}},
     audio:{ready:()=>true,volume:()=>{},tone:()=>{},pcm:(b,r,c)=>{assert.ok(b instanceof Int16Array);assert.ok(r>=8000&&r<=192000);assert.ok(c===1||c===2);assert.equal(b.length%c,0);pcmFrames+=b.length/c;nonSilent ||= b.some(sample=>sample!==0);return true;}}
 };
 let app,ms;
-function cold(){app=bootInteractive(...inputs,devices);ms=0;assert.equal(app.count(),24);tick(300);assert.equal(app.active(),'LAUNCHER');}
+function cold(){app=bootInteractive(...inputs,devices);ms=0;assert.equal(app.count(),27);tick(300);assert.equal(app.active(),'LAUNCHER');}
 function tick(n=1){
     for(let i=0;i<n;++i){
         const be=app.frame(ms); ms+=16;
@@ -34,7 +36,8 @@ assert.equal(writes,writesBefore,'TODO did not load the saved database');
 assert.deepEqual(files.get('apps/todo.dat'),expected,'TODO data changed after fresh boot');
 assert.ok(pcmFrames>0,'No original PCM delivered to test sink');
 assert.ok(nonSilent,'Startup PCM contains no non-zero samples');
-for(const id of ['CORE','VIDEO','INPUT','AUDIO','STORAGE','THEME','FOUNTAIN','HELLO','TODO','ANIMATION','FULLSCREEN','CONSOLE','RAM','REGISTRY','LOG','APPMGR','FLAPPY','GROVEGUARD','EVENTTX','EVENTRX','TIME','POCKETCUBE','PERF','LAUNCHER'])launch(id);
+for(const id of ['CORE','VIDEO','INPUT','AUDIO','STORAGE','THEME','FOUNTAIN','HELLO','TODO','ANIMATION','FULLSCREEN','CONSOLE','RAM','REGISTRY','LOG','APPMGR','FLAPPY','GROVEGUARD','EVENTTX','EVENTRX','TIME','POCKETCUBE','PERF','LEVEL','GYROACCEL','ORIENTATION','LAUNCHER'])launch(id);
+assert.equal(app.imuReady(),false);imu=[0,1,1,0,0,0];launch('LEVEL');assert.equal(app.imuReady(),true);assert.ok(Math.abs(app.imuRoll()-45)<0.1);imu=null;tick(10);assert.equal(app.imuReady(),false);
 assert.ok(app.heapTest(),'Bounded allocator reuse/exhaustion failed');
 launch('PERF');for(let i=0;i<150&&!app.perfComplete();++i)tick(1);assert.ok(app.perfComplete(),'Original PERF suite did not complete');
 launch('FLAPPY');tap(400,220);assert.equal(app.active(),'FLAPPY');
@@ -48,7 +51,7 @@ cold();launch('POCKETCUBE');launch('LAUNCHER');assert.ok(files.has('apps/pocketc
 launch('CONSOLE');assert.ok(app.command('version'));tick(4);assert.equal(app.active(),'CONSOLE');
 launch('LAUNCHER');assert.equal(app.command('app launch NO_SUCH_APP'),false);
 assert.ok(app.blits()>0);
-console.log('Interactive candidate PASS | 24 apps launched | PERF 31 cases | PocketCube save | RTC and IPC payload | launcher and HELLO touch | TODO storage | startup PCM | RGB565 exact | two cold boots | CRC rejection');
+console.log('Interactive candidate PASS | 27 apps launched | IMU valid/unavailable | PERF 31 cases | PocketCube save | RTC and IPC payload | launcher and HELLO touch | TODO storage | startup PCM | RGB565 exact | two cold boots | CRC rejection');
 
 // Exercise the actual browser audio lifecycle with a controlled host double.
 // This does not claim that a real device speaker produced sound.

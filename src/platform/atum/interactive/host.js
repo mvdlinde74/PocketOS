@@ -19,6 +19,8 @@ function bootInteractive(burner, raithImage, pocketImage, devices) {
     const allowedPath = p => /^apps\/[a-zA-Z0-9_.-]{1,48}$/.test(p) && !p.endsWith('/..');
     const storageLimit = 65536;
     const device = {
+        atan2: (y,x)=>Math.atan2(y,x),
+        imu_read(ptr){const a=devices.motion?.sample();if(!Array.isArray(a)||a.length!==6||!a.every(Number.isFinite))return 0;new Float32Array(pocket.memory.buffer,ptr>>>0,6).set(a);return 1;},
         clock_micros: () => Math.floor(performance.now()*1000)>>>0,
         clock_seconds: () => { const n=devices.clock.seconds(); return Number.isInteger(n)&&n>=0&&n<86400?n:-1; },
         storage_ready: () => devices.storage.ready() ? 1 : 0,
@@ -104,6 +106,8 @@ function bootInteractive(burner, raithImage, pocketImage, devices) {
             bytes(pocket.pocket_command_buffer(),data.length).set(data);
             return pocket.pocket_command(data.length)===1;
         },
+        imuReady:()=>pocket.pocket_imu_ready()===1,
+        imuRoll:()=>pocket.pocket_imu_roll(),
         heapTest:()=>pocket.pocket_heap_test()===1,
         perfComplete:()=>pocket.pocket_perf_complete()===1,
         clockText:()=>string(pocket.pocket_clock_text()),

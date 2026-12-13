@@ -2,6 +2,8 @@
 #include "pocketos/console.h"
 
 extern "C" {
+__attribute__((import_module("pocket_host"), import_name("imu_read"))) int host_imu_read(float* values);
+__attribute__((import_module("pocket_host"), import_name("atan2"))) float host_atan2(float y,float x);
 __attribute__((import_module("pocket_host"), import_name("clock_micros"))) uint32_t host_clock_micros();
 __attribute__((import_module("pocket_host"), import_name("clock_seconds"))) int host_clock_seconds();
 __attribute__((import_module("pocket_host"), import_name("storage_ready"))) int host_storage_ready();
@@ -12,6 +14,8 @@ __attribute__((import_module("pocket_host"), import_name("tone"))) void host_ton
 __attribute__((import_module("pocket_host"), import_name("pcm"))) int host_pcm(const int16_t*, size_t, uint32_t, uint8_t);
 __attribute__((import_module("pocket_host"), import_name("volume"))) void host_volume(int);
 }
+
+extern "C" float atan2f(float y,float x){return host_atan2(y,x);}
 
 namespace {
 constexpr int W=800,H=480;
@@ -28,6 +32,8 @@ void update(void*,PocketOSPlatformState* s) {
     s->touching=down; s->touch_x=x; s->touch_y=y;
     s->audio_ready=host_audio_ready()!=0;
     s->storage_ready=host_storage_ready()!=0;
+    float motion[6]={};s->imu_ready=host_imu_read(motion)==1;
+    if(s->imu_ready){s->accel_x=motion[0];s->accel_y=motion[1];s->accel_z=motion[2];s->gyro_x=motion[3];s->gyro_y=motion[4];s->gyro_z=motion[5];}
     const int seconds=host_clock_seconds();
     s->rtc_ready=seconds>=0 && seconds<86400;
     if(s->rtc_ready){s->rtc_hour=seconds/3600;s->rtc_minute=(seconds/60)%60;s->rtc_second=seconds%60;}
@@ -106,3 +112,5 @@ extern "C" int pocket_perf_complete(){
     }
     return 0;
 }
+extern "C" int pocket_imu_ready(){return os&&pocketos::S(os)->service_registry.get_bool("/ORIENT/ready");}
+extern "C" float pocket_imu_roll(){return os?pocketos::S(os)->service_registry.get_float("/ORIENT/roll"):0;}

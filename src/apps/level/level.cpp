@@ -21,6 +21,9 @@ static PocketOSQuickAction LEVEL_Q[] = {
 
 static void level_update(PocketOSAppContext& c) {
     c.gui_page("LEVEL", "IMU");
+#if POCKET_OS_WEB_IMU
+    if(!c.service_bool("ORIENT","ready")){c.center_text("IMU UNAVAILABLE",240,PocketOSTextSize::Small,c.theme_color(STD1));return;}
+#endif
 
     const float roll = c.service_float("ORIENT", "roll") - LEVEL_ROLL_ZERO;
     const float pitch = c.service_float("ORIENT", "pitch") - LEVEL_PITCH_ZERO;

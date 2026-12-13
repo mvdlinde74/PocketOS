@@ -22,6 +22,9 @@ static PocketOSQuickAction ORIENTATION_Q[] = {
 
 static void orientation_update(PocketOSAppContext& c) {
     c.gui_page("ORIENTATION", "SERVICE");
+#if POCKET_OS_WEB_IMU
+    if(!c.service_bool("ORIENT","ready")){c.center_text("IMU UNAVAILABLE",240,PocketOSTextSize::Small,c.theme_color(STD1));return;}
+#endif
     const bool landscape = c.service_bool("ORIENT", "landscape");
     const bool locked = c.service_bool("ORIENT", "locked");
     const char* mode = c.service_string("ORIENT", "mode", "PORTRAIT");

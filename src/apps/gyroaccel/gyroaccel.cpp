@@ -36,6 +36,9 @@ static void motion_bar(PocketOSAppContext& c, int x, const char* axis,
 
 static void gyroaccel_update(PocketOSAppContext& c) {
     c.gui_page("GYRO / ACCEL", "RAW IMU");
+#if POCKET_OS_WEB_IMU
+    if(!c.service_bool("ORIENT","ready")){c.center_text("IMU UNAVAILABLE",240,PocketOSTextSize::Small,c.theme_color(STD1));return;}
+#endif
     const char* axes[] = {"X", "Y", "Z"};
     const int gyro_x[] = {18, 72, 126};
     const int accel_x[] = {210, 264, 318};
