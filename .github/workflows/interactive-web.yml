@@ -16,6 +16,12 @@ jobs:
           node-version: '22'
       - run: sudo apt-get update && sudo apt-get install -y clang lld
       - run: sh build.sh atum interactive
+      - name: Install pinned browser test runner
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pocketos-browser" --no-audit --no-fund --save-exact playwright@1.51.1
+          "$RUNNER_TEMP/pocketos-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Real Chromium acceptance
+        run: NODE_PATH="$RUNNER_TEMP/pocketos-browser/node_modules" node src/platform/atum/interactive/browser-test.cjs src/platform/atum/build/interactive/pocketos.html
       - run: git diff --exit-code
       - uses: actions/upload-artifact@v4
         with:

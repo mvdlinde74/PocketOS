@@ -12,7 +12,7 @@
 <button id="http">ENABLE LOCAL HTTP</button><p id="httpStatus" role="status">HTTP disabled. Requires configured same-origin API.</p>
 <p id="audioStatus" role="status">Audio not started.</p>
 <form id="console"><label for="command">Guest console</label><input id="command" maxlength="95" autocomplete="off" disabled><button id="submit" disabled>EXECUTE</button></form>
-<p>Use mouse or touch; swipe from the top for Quick Actions, from the bottom for Home. Storage is browser-origin local, if available; browser connection status only; motion sensors require explicit permission. Serve from localhost for reliable origin storage.</p>
+<p>Use mouse or touch; swipe from the top for Quick Actions, from the bottom for Home. Storage is browser-origin local, if available; optional same-origin HTTP; motion sensors require explicit permission. Serve from localhost for reliable origin storage.</p>
 <script>
 /* HOST */
 const $=id=>document.getElementById(id);
@@ -95,6 +95,11 @@ function push(d,e,move=false){const item=[d,...coords(e)];if(move&&queue.length&
 screen.onpointerdown=e=>{if(!running||pointer!==null)return;pointer=e.pointerId;screen.setPointerCapture(pointer);push(true,e);};
 screen.onpointermove=e=>{if(running&&e.pointerId===pointer)push(true,e,true);};
 function release(e){if(e.pointerId!==pointer)return;push(true,e,true);push(false,e);pointer=null;}
-screen.onpointerup=release;screen.onpointercancel=release;screen.onlostpointercapture=release;
+function cancelInput(){queue=[];pointer=null;if(app)app.touch(false,0,0);}
+screen.onpointerup=release;
+screen.onpointercancel=()=>cancelInput();
+screen.onlostpointercapture=e=>{if(pointer===e.pointerId)cancelInput();};
+window.onblur=cancelInput;
+document.onvisibilitychange=()=>{if(document.hidden)cancelInput();};
 $('console').onsubmit=e=>{e.preventDefault();if(app&&running){if(!app.command($('command').value))$('status').textContent='Guest command rejected';$('command').value='';}};
 </script></body></html>
