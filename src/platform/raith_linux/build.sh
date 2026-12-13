@@ -25,9 +25,11 @@ FLAGS=-O2
 if [ "$MODE" = test ]; then FLAGS="-O2 -g"; fi
 BIN=PocketOS-RAITH
 LOADER_FLAGS=
+LINK_FLAGS=
 if [ "$MODE" = sanitize ]; then
     FLAGS="-O2 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
     BIN=PocketOS-RAITH-SAN
+    if [ "${POCKETOS_SHARED_ASAN:-0}" = 1 ]; then LINK_FLAGS=-shared-libasan; fi
     # The validated raw BOOT entry has no Clang function-type metadata.
     # Keep ASan and all other UBSan checks on the loader, and every check on the OS.
     LOADER_FLAGS=-fno-sanitize=function
@@ -39,7 +41,7 @@ fi
 "${CXX:-clang++}" -std=c++17 $FLAGS -Wall -Wextra -Werror -pedantic -DATUM_BURNER_NULL -DPOCKETOS_RAITH_LINUX \
     -Isrc -I"$TARGET" -I"$OUT/raith-7de9ef0/include" -I"$OUT/contracts" -I"$OUT/atum/include" $(pkg-config --cflags sdl3) \
     $POCKETOS_ALL_SOURCES $POCKETOS_APP_SOURCES "$TARGET/../raith_null/main.cpp" \
-    "$OUT/$BIN-bootloader.o" $(pkg-config --libs sdl3) -o "$OUT/$BIN"
+    "$OUT/$BIN-bootloader.o" $LINK_FLAGS $(pkg-config --libs sdl3) -o "$OUT/$BIN"
 cd "$OUT"
 if [ "$MODE" = build ]; then exit 0; fi
 if [ "$MODE" = test ] || [ "$MODE" = sanitize ]; then

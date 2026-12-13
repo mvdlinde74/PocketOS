@@ -23,8 +23,9 @@ jobs:
         run: |
           set -eu
           if [ "$MODE" = sanitize-sdl ]; then
-              # Instrument the actual dependency, not just its caller.
-              cmake -S sdl -B /tmp/sdl-build -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_C_FLAGS="-fsanitize=address -fno-omit-frame-pointer" -DCMAKE_SHARED_LINKER_FLAGS="-fsanitize=address" -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address" -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF -DSDL_UNIX_CONSOLE_BUILD=ON
+              # Use one shared Clang ASan runtime for SDL and its caller.
+              echo "LD_LIBRARY_PATH=$(clang -print-resource-dir)/lib/linux${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
+              cmake -S sdl -B /tmp/sdl-build -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_C_FLAGS="-fsanitize=address -fno-omit-frame-pointer" -DCMAKE_SHARED_LINKER_FLAGS="-fsanitize=address -shared-libasan" -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address -shared-libasan" -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF -DSDL_UNIX_CONSOLE_BUILD=ON
           else
               cmake -S sdl -B /tmp/sdl-build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF -DSDL_UNIX_CONSOLE_BUILD=ON
           fi
@@ -36,7 +37,7 @@ jobs:
           MODE: ${{ matrix.mode }}
         run: |
           if [ "$MODE" = sanitize-sdl ]; then
-              sh build.sh raith-linux sanitize
+              CXX=clang++ POCKETOS_SHARED_ASAN=1 sh build.sh raith-linux sanitize
           else
               sh build.sh raith-linux "$MODE"
           fi
@@ -52,7 +53,7 @@ jobs:
           "$BIN" --install
           RAITH_TRACE_TEARDOWN=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy \
             timeout 180 gdb --batch --return-child-result \
-            -ex 'set pagination off' -ex 'run < /dev/null' \
+            -ex 'set pagination off' -ex 'set debuginfod enabled off' -ex 'run --smoke < /dev/null' \
             -ex 'thread apply all bt full' --args "$BIN" --smoke
       - uses: actions/upload-artifact@v4
         with:
