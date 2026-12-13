@@ -1,18 +1,12 @@
 // Real Chromium acceptance against the generated HTML, not a DOM double.
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const http=require('node:http');
+const {createServer}=require('./serve.cjs');
 const {chromium}=require('playwright');
 const html=fs.readFileSync(process.argv[2]);
 const pkg=fs.readFileSync('packages/hello.pos');
 const calls=[];
-const server=http.createServer((req,res)=>{
- if(req.method!=='GET'){res.writeHead(405).end();return;}
- if(req.url==='/pocketos.html'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(html);return;}
- if(req.url==='/pocketos-api/hello.pos'){calls.push(req.url);res.writeHead(200,{'Content-Type':'text/plain'}).end(pkg);return;}
- if(req.url?.startsWith('/pocketos-api/')){calls.push(req.url);res.writeHead(501).end();return;}
- res.writeHead(404).end();
-});
+const server=createServer({html,pkg,onRequest:url=>calls.push(url)});
 (async()=>{
  let browser;
  try{
@@ -22,6 +16,11 @@ const server=http.createServer((req,res)=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  const url='http://127.0.0.1:'+server.address().port+'/pocketos.html';
  const status=page.locator('#status');
+ const blocked=await page.request.get(url.replace('/pocketos.html','/pocketos-api/scene/off'));
+ assert.equal(blocked.status(),501);
+ assert.equal((await page.request.post(url)).status(),405);
+ assert.equal((await page.request.get(url.replace('/pocketos.html','/unknown'))).status(),404);
+ calls.length=0;
  const waitApp=id=>page.waitForFunction(id=>document.querySelector('#status').textContent.includes(' | '+id+' | 31 apps'),id,{timeout:30000});
  const launch=async id=>{await page.locator('#command').fill('app launch '+id);await page.locator('#submit').click();await waitApp(id);};
  const click=async(x,y)=>{const canvas=page.locator('#screen');await canvas.scrollIntoViewIfNeeded();const b=await canvas.boundingBox();await page.mouse.click(b.x+x*b.width/800,b.y+y*b.height/480,{delay:100});};

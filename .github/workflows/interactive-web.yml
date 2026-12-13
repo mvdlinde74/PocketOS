@@ -22,9 +22,16 @@ jobs:
           "$RUNNER_TEMP/pocketos-browser/node_modules/.bin/playwright" install --with-deps chromium
       - name: Real Chromium acceptance
         run: NODE_PATH="$RUNNER_TEMP/pocketos-browser/node_modules" node src/platform/atum/interactive/browser-test.cjs src/platform/atum/build/interactive/pocketos.html
+      - name: Assemble portable read-only browser package
+        run: |
+          cp src/platform/atum/interactive/serve.cjs src/platform/atum/build/interactive/serve.cjs
+          cp packages/hello.pos src/platform/atum/build/interactive/hello.pos
       - run: git diff --exit-code
       - uses: actions/upload-artifact@v4
         with:
           name: PocketOS-interactive-candidate
-          path: src/platform/atum/build/interactive/pocketos.html
+          path: |
+            src/platform/atum/build/interactive/pocketos.html
+            src/platform/atum/build/interactive/serve.cjs
+            src/platform/atum/build/interactive/hello.pos
           if-no-files-found: error
