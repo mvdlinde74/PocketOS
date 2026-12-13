@@ -4,10 +4,10 @@ const path=require('node:path');
 const {bootInteractive}=require('./host.js');
 const inputs=['burner.wasm','raith.img','pocketos.img'].map(n=>fs.readFileSync(path.join(process.argv[2],n)));
 const files=new Map();
-let pcmFrames=0, writes=0;
+let pcmFrames=0, writes=0, nonSilent=false;
 const devices={
     storage:{ready:()=>true,read:p=>files.get(p),write:(p,b)=>{files.set(p,b.slice());++writes;return true;}},
-    audio:{ready:()=>true,volume:()=>{},tone:()=>{},pcm:(b,r,c)=>{pcmFrames+=b.length/c;return true;}}
+    audio:{ready:()=>true,volume:()=>{},tone:()=>{},pcm:(b,r,c)=>{assert.ok(b instanceof Int16Array);assert.ok(r>=8000&&r<=192000);assert.ok(c===1||c===2);assert.equal(b.length%c,0);pcmFrames+=b.length/c;nonSilent ||= b.some(sample=>sample!==0);return true;}}
 };
 let app,ms;
 function cold(){app=bootInteractive(...inputs,devices);ms=0;assert.equal(app.count(),10);tick(300);assert.equal(app.active(),'LAUNCHER');}
@@ -30,5 +30,34 @@ cold();launch('TODO');
 assert.equal(writes,writesBefore,'TODO did not load the saved database');
 assert.deepEqual(files.get('apps/todo.dat'),expected,'TODO data changed after fresh boot');
 assert.ok(pcmFrames>0,'No original PCM delivered to test sink');
+assert.ok(nonSilent,'Startup PCM contains no non-zero samples');
+for(const id of ['CORE','VIDEO','INPUT','AUDIO','STORAGE','THEME','FOUNTAIN','HELLO','TODO','LAUNCHER'])launch(id);
+assert.equal(app.command('app launch NO_SUCH_APP'),false);
 assert.ok(app.blits()>0);
-console.log('Interactive candidate PASS | 10 apps compiled | launcher and HELLO touch | TODO storage | startup PCM | RGB565 exact | two cold boots | CRC rejection');
+console.log('Interactive candidate PASS | 10 apps launched | launcher and HELLO touch | TODO storage | startup PCM | RGB565 exact | two cold boots | CRC rejection');
+
+// Exercise the actual browser audio lifecycle with a controlled host double.
+// This does not claim that a real device speaker produced sound.
+async function testAudioGesture(){
+ const html=fs.readFileSync(path.join(__dirname,'pocketos.html'),'utf8');
+ const js=html.match(/<script>([\s\S]*)<\/script>/)[1];
+ const nodes=new Map();
+ function node(id){if(!nodes.has(id))nodes.set(id,{textContent:'',getContext:()=>({createImageData:()=>({data:new Uint8ClampedArray(800*480*4)})})});return nodes.get(id);}
+ let created=0,resumes=0,starts=0;
+ class AudioDouble{
+  constructor(){++created;this.state='suspended';this.destination={};}
+  createGain(){return {gain:{value:0},connect(){}};}
+  async resume(){++resumes;this.state='running';if(this.onstatechange)this.onstatechange();}
+  createBuffer(c,n){return {getChannelData:()=>new Float32Array(n)};}
+  createBufferSource(){return {connect(){},start(){++starts;}};}
+ }
+ const api=new Function('window','document',js+'\nreturn {audio,context:()=>ac};')({AudioContext:AudioDouble},{getElementById:node});
+ await node('sound').onclick();assert.equal(created,1);assert.equal(resumes,1);assert.ok(api.audio.ready());
+ assert.ok(api.audio.pcm(new Int16Array([0,100,-100,0]),22050,1));assert.equal(starts,1);
+ assert.match(node('audioStatus').textContent,/PCM frames queued: 4/);
+ api.context().state='suspended';assert.equal(api.audio.ready(),false);
+ await node('sound').onclick();assert.equal(created,1);assert.equal(resumes,2);assert.ok(api.audio.ready());
+ assert.match(node('audioStatus').textContent,/PCM frames queued: 4/);
+ console.log('Browser audio gesture recovery PASS (host double; speaker unverified)');
+}
+testAudioGesture().catch(e=>{console.error(e);process.exitCode=1;});
