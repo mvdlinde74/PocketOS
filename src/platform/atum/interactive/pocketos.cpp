@@ -2,6 +2,7 @@
 #include "pocketos/console.h"
 
 extern "C" {
+__attribute__((import_module("pocket_host"), import_name("clock_micros"))) uint32_t host_clock_micros();
 __attribute__((import_module("pocket_host"), import_name("clock_seconds"))) int host_clock_seconds();
 __attribute__((import_module("pocket_host"), import_name("storage_ready"))) int host_storage_ready();
 __attribute__((import_module("pocket_host"), import_name("read"))) int host_read(const char*, void*, size_t);
@@ -35,7 +36,7 @@ void update(void*,PocketOSPlatformState* s) {
 }
 bool init(void* u,PocketOSPlatformState* s){update(u,s);return true;}
 uint32_t millis(void*){return time_ms;}
-uint32_t micros(void*){return time_ms*1000u;}
+uint32_t micros(void*){return host_clock_micros();}
 uint16_t* fb(void*,size_t* n){if(n)*n=W*H;return pixels;}
 void blit(void*,int,int,int,int,const uint16_t*,int){++blits;}
 bool read(void*,const char* path,void* data,size_t cap,size_t* n){
@@ -96,4 +97,12 @@ extern "C" const char* pocket_clock_text(){
 extern "C" const char* pocket_ipc_payload(){
     static PocketOSIPCMessage message;
     return os&&os->app_ipc_read("EVENTRX",0,message)?message.payload:"";
+}
+extern "C" int pocket_perf_complete(){
+    if(!os)return 0;
+    for(size_t i=0;i<pocket_os_console_output_count(*os);++i){
+        const char* line=pocket_os_console_output_line(*os,i);
+        if(line&&strcmp(line,"Benchmarks: 31 / 31")==0)return 1;
+    }
+    return 0;
 }

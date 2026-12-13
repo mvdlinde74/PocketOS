@@ -12,7 +12,7 @@ const devices={
     audio:{ready:()=>true,volume:()=>{},tone:()=>{},pcm:(b,r,c)=>{assert.ok(b instanceof Int16Array);assert.ok(r>=8000&&r<=192000);assert.ok(c===1||c===2);assert.equal(b.length%c,0);pcmFrames+=b.length/c;nonSilent ||= b.some(sample=>sample!==0);return true;}}
 };
 let app,ms;
-function cold(){app=bootInteractive(...inputs,devices);ms=0;assert.equal(app.count(),23);tick(300);assert.equal(app.active(),'LAUNCHER');}
+function cold(){app=bootInteractive(...inputs,devices);ms=0;assert.equal(app.count(),24);tick(300);assert.equal(app.active(),'LAUNCHER');}
 function tick(n=1){
     for(let i=0;i<n;++i){
         const be=app.frame(ms); ms+=16;
@@ -34,7 +34,9 @@ assert.equal(writes,writesBefore,'TODO did not load the saved database');
 assert.deepEqual(files.get('apps/todo.dat'),expected,'TODO data changed after fresh boot');
 assert.ok(pcmFrames>0,'No original PCM delivered to test sink');
 assert.ok(nonSilent,'Startup PCM contains no non-zero samples');
-for(const id of ['CORE','VIDEO','INPUT','AUDIO','STORAGE','THEME','FOUNTAIN','HELLO','TODO','ANIMATION','FULLSCREEN','CONSOLE','RAM','REGISTRY','LOG','APPMGR','FLAPPY','GROVEGUARD','EVENTTX','EVENTRX','TIME','POCKETCUBE','LAUNCHER'])launch(id);
+for(const id of ['CORE','VIDEO','INPUT','AUDIO','STORAGE','THEME','FOUNTAIN','HELLO','TODO','ANIMATION','FULLSCREEN','CONSOLE','RAM','REGISTRY','LOG','APPMGR','FLAPPY','GROVEGUARD','EVENTTX','EVENTRX','TIME','POCKETCUBE','PERF','LAUNCHER'])launch(id);
+assert.ok(app.heapTest(),'Bounded allocator reuse/exhaustion failed');
+launch('PERF');for(let i=0;i<150&&!app.perfComplete();++i)tick(1);assert.ok(app.perfComplete(),'Original PERF suite did not complete');
 launch('FLAPPY');tap(400,220);assert.equal(app.active(),'FLAPPY');
 assert.equal(app.ipcPayload(),'');
 launch('EVENTTX');tap(400,280);assert.ok(app.alert(),'Original IPC sender did not receive tap');
@@ -46,7 +48,7 @@ cold();launch('POCKETCUBE');launch('LAUNCHER');assert.ok(files.has('apps/pocketc
 launch('CONSOLE');assert.ok(app.command('version'));tick(4);assert.equal(app.active(),'CONSOLE');
 launch('LAUNCHER');assert.equal(app.command('app launch NO_SUCH_APP'),false);
 assert.ok(app.blits()>0);
-console.log('Interactive candidate PASS | 23 apps launched | PocketCube save | RTC and IPC payload | launcher and HELLO touch | TODO storage | startup PCM | RGB565 exact | two cold boots | CRC rejection');
+console.log('Interactive candidate PASS | 24 apps launched | PERF 31 cases | PocketCube save | RTC and IPC payload | launcher and HELLO touch | TODO storage | startup PCM | RGB565 exact | two cold boots | CRC rejection');
 
 // Exercise the actual browser audio lifecycle with a controlled host double.
 // This does not claim that a real device speaker produced sound.
