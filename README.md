@@ -31,3 +31,5 @@ Linux x86_64: `sh build.sh atum` — original 800x480 RGB565 Silk hero-frame via
 For bounded cold-boot acceptance: `sh build.sh atum flame` (32 fresh processes, exact pixel hashes, invalid-image checks and recovery).
 
 Interactive hosted Linux x86_64 (SDL2 runtime): `sh build.sh atum burner`. Automated acceptance: `sh build.sh atum burner-test`. The BURNER profile starts at 800x480 RGB565 via the pinned ATUM bootstrap, with network disabled.
+
+Offline WebAssembly FOUNTAIN demo: `sh build.sh atum web`. Builds separate real ATUM, RAITH and PocketOS WASM modules, verifies pixel transport, and generates a self-contained HTML runner. See [web target](src/platform/atum/web/README.md).

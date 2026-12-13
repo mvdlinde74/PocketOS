@@ -1,6 +1,9 @@
 #!/bin/sh
 set -eu
 MODE=${1:-spark}
+if [ "$MODE" = web ]; then
+    exec sh "$(dirname "$0")/web/build.sh"
+fi
 case "$MODE" in spark|flame|burner|burner-test) ;; *) echo 'Usage: build.sh [spark|flame|burner|burner-test]' >&2; exit 1 ;; esac
 TARGET=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ROOT=$(CDPATH= cd -- "$TARGET/../../.." && pwd)
