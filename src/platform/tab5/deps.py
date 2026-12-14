@@ -9,7 +9,7 @@ project = Path(env.subst("$PROJECT_DIR")) if env is not None else Path(__file__)
 root = project / ".pio" / "tab5-deps"
 root.mkdir(parents=True, exist_ok=True)
 for name, repo, revision in (
-    ("raith", "vincentteuben/raith", "2b898bdc8c6e97e20e1117f926c9ad6364b671c7"),
+    ("raith", "vincentteuben/raith", "ebefaf62d00745b123378be6cabf0c2073008b83"),
     ("contracts", "vincentteuben/PocketOS-Contracts", "b84042492a00d497d0939b10d534b3abf23e6bcb"),
     ("demo", "vincentteuben/Demo", "53b94e46a6ead9dd92e0c5e413f7dce9ba1b6c9d"),
     ("rasta", "vincentteuben/rasta", "624cc32cc7e5521e9ffc41d77cff378053fa0297"),

@@ -26,7 +26,10 @@ uint64_t interval_scanout_us=0,interval_scanout_bytes=0;
 uint32_t interval_peak_scanout_us=0;
 unsigned interval_dma_frames=0;
 uint64_t interval_stage_us=0,interval_copy_us=0;
-Tab5CopyBenchmark copy_benchmark;
+Tab5CopyBenchmark copy_benchmark, rotation_benchmark;
+bool direct_failed=false;
+unsigned interval_direct_frames=0;
+uint64_t interval_direct_us=0;
 
 void update(void*,PocketOSPlatformState* s){
     M5.update();
@@ -70,8 +73,21 @@ void blit(void*,int x,int y,int w,int h,const uint16_t* src,int stride){
     }
     const uint32_t start=::micros();
     const bool full=(rotation!=90)||(x==0&&y==0&&w==W&&h==H);
+    const bool compare_rotation=full&&rotation==90&&copy_benchmark.done()&&!direct_failed;
+    const bool try_direct=compare_rotation&&rotation_benchmark.use_dma();
+    // Benchmark end-to-end direct rotation against the winning staged route.
+    bool direct=false;
+    if(try_direct){
+        direct=scanout->present_full_direct(src)==ESP_OK;
+        if(!direct){
+            direct_failed=true;
+            Serial.println("TAB5 | direct rotation rejected; staged fallback");
+        }
+    }
     // Compare the same native portrait transfer, not tiled versus DMA.
     scanout->enable_native_dma(full&&copy_benchmark.use_dma());
+    uint32_t staged=start;
+    if(!direct){
     if(rotation==90){
         if(x==0&&y==0&&w==W&&h==H){
             scanout->blit_rgb565(x,y,w,h,src);
@@ -93,14 +109,23 @@ void blit(void*,int x,int y,int w,int h,const uint16_t* src,int stride){
         scanout->blit_rgb565(0,0,W,H,rotated);
         scanout->end_native_frame();
     }
-    const uint32_t staged=::micros();
+    staged=::micros();
     if(scanout->present()!=ESP_OK){
         display_ready=false;Serial.println("TAB5 | RAITH present FAIL");return;
     }
+    }
     const uint32_t finished=::micros();
     const uint32_t elapsed=finished-start;
-    interval_stage_us+=staged-start;
-    interval_copy_us+=finished-staged;
+    if(direct){++interval_direct_frames;interval_direct_us+=elapsed;}
+    else{interval_stage_us+=staged-start;interval_copy_us+=finished-staged;}
+    if(compare_rotation&&!rotation_benchmark.done()){
+        if(rotation_benchmark.record(elapsed,direct)){
+            Serial.printf("TAB5 | ROTATE BENCH | staged %.2f ms (%u) | direct %.2f ms (%u) | selected %s\n",
+                rotation_benchmark.mean(false)/1000.0,rotation_benchmark.samples(false),
+                rotation_benchmark.mean(true)/1000.0,rotation_benchmark.samples(true),
+                rotation_benchmark.use_dma()&&!direct_failed?"DIRECT":"STAGED");
+        }
+    }
     if(full&&!copy_benchmark.done()){
         if(copy_benchmark.record(finished-staged,scanout->last_present_dma())){
             Serial.printf("TAB5 | COPY BENCH | CPU %.2f ms (%u) | DMA %.2f ms (%u) | selected %s\n",
@@ -160,14 +185,16 @@ void loop(){
     const uint32_t now=::millis();
     const uint32_t elapsed=now-last_report;
     if(elapsed>=5000){
-        const unsigned n=frames-reported_frames;
+        const unsigned n=frames-reported_frames, staged_n=n-interval_direct_frames;
         constexpr auto psram=MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT;
         constexpr auto internal=MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT;
-        Serial.printf("TAB5 | frames %u | FPS %.2f | scanout mean %.2f ms peak %.2f ms | stage %.2f ms copy %.2f ms | bytes/frame %u | DMA %u/%u | PPA rotation %u | PSRAM free %u largest %u | internal free %u largest %u\n",
+        Serial.printf("TAB5 | frames %u | FPS %.2f | scanout mean %.2f ms peak %.2f ms | stage %.2f ms copy %.2f ms | direct %.2f ms (%u/%u) | bytes/frame %u | DMA %u/%u | PPA rotation %u | PSRAM free %u largest %u | internal free %u largest %u\n",
             frames,n*1000.0/elapsed,n?interval_scanout_us/(1000.0*n):0.0,
             interval_peak_scanout_us/1000.0,
-            n?interval_stage_us/(1000.0*n):0.0,
-            n?interval_copy_us/(1000.0*n):0.0,
+            staged_n?interval_stage_us/(1000.0*staged_n):0.0,
+            staged_n?interval_copy_us/(1000.0*staged_n):0.0,
+            interval_direct_frames?interval_direct_us/(1000.0*interval_direct_frames):0.0,
+            interval_direct_frames,n,
             n?unsigned(interval_scanout_bytes/n):0u,
             interval_dma_frames,n,unsigned(scanout->rotation_active()),
             unsigned(heap_caps_get_free_size(psram)),
@@ -179,6 +206,7 @@ void loop(){
         interval_stage_us=interval_copy_us=0;
         interval_peak_scanout_us=0;
         interval_dma_frames=0;
+        interval_direct_frames=0;interval_direct_us=0;
         last_report=now;
     }
     delay(1);

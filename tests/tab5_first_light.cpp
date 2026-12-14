@@ -3,7 +3,9 @@
 #include <cstring>
 #include <vector>
 #include <set>
+#include <utility>
 #include "copy_benchmark.h"
+#include <raith/include/tab5_rotate.h>
 namespace {
 constexpr int W=1280,H=720;
 struct Harness {
@@ -31,6 +33,18 @@ void print(void* p,const char* line){
 void tick(PocketOS& os,Harness& a,int count){for(int i=0;i<count;++i){a.ms+=20;os.loop();}}
 }
 int main(){
+    // Exact direct-rotation parity against the physical DSI index mapping,
+    // including odd dimensions and partial edge tiles. Guard both buffers.
+    for(const auto dims: {std::pair<int,int>{1,1},{35,17},{63,65},{1280,720}}){
+        const int w=dims.first,h=dims.second;
+        std::vector<uint16_t> src(size_t(w)*h+2,0xa55a),dst(size_t(w)*h+2,0xdead);
+        for(size_t i=0;i<size_t(w)*h;++i)src[i+1]=uint16_t(i*7919u+(i>>16));
+        raith_tab5_rotate_rgb565(src.data()+1,dst.data()+1,w,h);
+        if(src.front()!=0xa55a||src.back()!=0xa55a||dst.front()!=0xdead||dst.back()!=0xdead)return 16;
+        for(int y=0;y<h;++y)for(int x=0;x<w;++x)
+            if(dst[1+size_t(x)*h+h-1-y]!=src[1+size_t(y)*w+x])return 17;
+    }
+    std::puts("TAB5 | direct rotation exact RGB565 mapping PASS");
     // Compare equal workloads and reject a failed DMA path. No hardware
     // throughput claim: these are deterministic selection policy tests.
     for(int mode=0;mode<3;++mode){

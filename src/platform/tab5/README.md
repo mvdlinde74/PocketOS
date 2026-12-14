@@ -123,3 +123,21 @@ method and select the faster; DMA fallback selects CPU immediately.
 The serial report separates staging/rotation from the final copy and
 prints the benchmark selection. Partial presents are excluded. No hardware
 speedup is claimed until the next physical measurement.
+
+## Third performance pass — 2026-12-14
+Physical revision d137e42: Genesis 5.07 FPS, Rasta Rampage 6.61 FPS,
+Type Gallery 4.62 FPS, Prism 4.60 FPS, Pocket GUI 7.02 FPS. Native transfer
+benchmark: CPU 28.43 ms vs DMA 40.98 ms; CPU selected. Steady scanout ~74 ms,
+including ~45.6 ms staging. Rasta Rampage is 8.4x the initial physical result.
+
+New candidate: RAITH's direct CPU tiled rotation writes the full logical
+frame directly into the DSI buffer and flushes it, bypassing PPA staging
+and the extra full frame copy. It does not change SPECTACLE resolution or
+Core/overlay semantics. Compare eight full staged and eight direct presents
+(after two warmups each) following the original CPU/DMA benchmark. Select
+only the faster working route. Direct is limited to complete landscape
+frames; partial/rotated frames use the staged path, with lazy staging
+resynchronization in RAITH. The host test checks exact portrait mapping
+and guarded bounds. Serial reports ROTATE BENCH, direct sample count and
+separate timing. Like the previous scanout, this is not VSYNC page flipping;
+physical display artifacts and actual speed remain acceptance gates.
