@@ -330,13 +330,34 @@ int32_t run(void* opaque){
     if(!os->init()||!tick(*os,*t,240)||!active(*os,"LAUNCHER")||!capture(*t,"launcher.ppm")||!t->audio_frames)return -1;
 #endif
     auto* s=pocketos::S(os.get());
-    if(s->app_count!=31)return -2;
+    // Keep an exact baseline and account explicitly for opt-in applications.
+    constexpr size_t expected_apps=31+(POCKET_OS_APP_RIDDIM?1u:0u);
+    if(s->app_count!=expected_apps){
+        std::fprintf(stderr,"App count mismatch: expected %zu, got %zu\n",expected_apps,s->app_count);
+        return -2;
+    }
     std::vector<std::string> apps;
     for(size_t i=0;i<s->app_count;++i)apps.emplace_back(s->apps[i].id);
     for(const auto& id:apps){
         if(!command(*vm,"app launch "+id+"\n")||!tick(*os,*t,18)||!active(*os,id.c_str())){
             std::fprintf(stderr,"App smoke failed: %s\n",id.c_str());return -3;
         }
+#if POCKET_OS_APP_RIDDIM
+        if(id=="RIDDIM"){
+            PocketOSAppContext app(os.get(),"RIDDIM");
+            auto& current=s->apps[s->current_app];
+            PocketOSEvent preview{};
+            preview.type=PocketOSEventType::Tap;
+            preview.x=50;preview.y=100;
+            if(!current.event || !current.event(app,preview) || !t->pcm || t->pcm_count!=25600 || t->pcm_rate!=16000 || t->pcm_channels!=1){
+                std::fprintf(stderr,"RIDDIM preview PCM submission failed\n");return -13;
+            }
+            if(!tick(*os,*t,8) || !t->pcm_cursor){
+                std::fprintf(stderr,"RIDDIM preview PCM did not advance\n");return -13;
+            }
+            std::puts("RIDDIM preview PCM submission and consumption PASS");
+        }
+#endif
         if(id=="FOUNTAIN"&&!capture(*t,"fountain.ppm"))return -4;
         std::printf("APP PASS | %s\n",id.c_str());
     }
