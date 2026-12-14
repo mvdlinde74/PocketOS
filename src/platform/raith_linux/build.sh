@@ -19,6 +19,7 @@ get() {
 get raith-3253675 raith 32536750e4de87a344820447c5cb55f1d68712c4
 get contracts PocketOS-Contracts 063d75f391faf867a241f6aace271fb7f73f171f
 get atum atum 235cc76ee0e51faa3487a875a4f2c26d9e31c93a
+get demo Demo 459c9fabc9bf0221f3f61367e2a2a23c059c7b6b
 ROOT=.
 . ./src/sources.sh
 FLAGS=-O2
@@ -36,12 +37,19 @@ if [ "$MODE" = sanitize ]; then
     export ASAN_OPTIONS=detect_leaks=1:halt_on_error=1
     export UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1
 fi
+# Build the pinned original desktop Demo as its own library so RASTA's
+# concrete Display type stays distinct from the PocketOS hardware contract.
+DEMO_BUILD="$OUT/demo-build-$BIN"
+cmake -S "$OUT/demo" -B "$DEMO_BUILD" -DDEMO_HEADLESS=ON \
+    -DBUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_CXX_COMPILER="${CXX:-clang++}" -DCMAKE_CXX_FLAGS="$FLAGS"
+cmake --build "$DEMO_BUILD" --target logo --parallel 2
 "${CXX:-clang++}" -std=c++17 $FLAGS $LOADER_FLAGS -Wall -Wextra -Werror -pedantic -DATUM_BURNER_NULL \
     -I"$OUT/atum/include" -c "$OUT/atum/src/target/posix/bootloader.cpp" -o "$OUT/$BIN-bootloader.o"
 "${CXX:-clang++}" -std=c++17 $FLAGS -Wall -Wextra -Werror -pedantic -DATUM_BURNER_NULL -DPOCKETOS_RAITH_LINUX \
-    -Isrc -I"$TARGET" -I"$OUT/raith-3253675/include" -I"$OUT/contracts" -I"$OUT/atum/include" $(pkg-config --cflags sdl3) \
+    -Isrc -I"$TARGET" -I"$OUT" -I"$OUT/raith-3253675/include" -I"$OUT/contracts" -I"$OUT/atum/include" $(pkg-config --cflags sdl3) \
     $POCKETOS_ALL_SOURCES $POCKETOS_APP_SOURCES "$TARGET/../raith_null/main.cpp" \
-    "$OUT/$BIN-bootloader.o" $LINK_FLAGS $(pkg-config --libs sdl3) -o "$OUT/$BIN"
+    "$OUT/$BIN-bootloader.o" "$DEMO_BUILD/liblogo.a" "$DEMO_BUILD/_deps/tinyxml2-build/libtinyxml2.a" $LINK_FLAGS $(pkg-config --libs sdl3) -o "$OUT/$BIN"
 cd "$OUT"
 if [ "$MODE" = build ]; then exit 0; fi
 if [ "$MODE" = test ] || [ "$MODE" = sanitize ]; then
@@ -66,7 +74,7 @@ if [ "$MODE" = test ] || [ "$MODE" = sanitize ]; then
     echo "ATUM corrupt image: explicit rejection PASS"
     mv trusted.bin raith-boot.bin
     sha256sum -c boot.sha256
-    cp launcher.ppm fountain.ppm hello.ppm "$OUT/"
+    cp launcher.ppm fountain.ppm hello.ppm spectacle.ppm "$OUT/"
     exit 0
 fi
 if [ ! -e raith-boot.bin ]; then ./PocketOS-RAITH --install; fi

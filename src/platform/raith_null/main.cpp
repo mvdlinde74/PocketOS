@@ -366,7 +366,7 @@ int32_t run(void* opaque){
 #endif
     auto* s=pocketos::S(os.get());
     // Keep an exact baseline and account explicitly for opt-in applications.
-    constexpr size_t expected_apps=31+(POCKET_OS_APP_RIDDIM?1u:0u);
+    constexpr size_t expected_apps=31+(POCKET_OS_APP_RIDDIM?1u:0u)+(POCKET_OS_APP_SPECTACLE?1u:0u);
     if(s->app_count!=expected_apps){
         std::fprintf(stderr,"App count mismatch: expected %zu, got %zu\n",expected_apps,s->app_count);
         return -2;
@@ -462,6 +462,18 @@ int32_t run(void* opaque){
             if(!tap(320,52)||!t->pcm_loop)return -20;
             if(!tap(int(app.width())-48,17)||!tick(*os,*t,18)||!active(*os,"LAUNCHER")||t->pcm_loop)return -20;
             std::puts("RIDDIM fullscreen HOME and loop cleanup PASS");
+        }
+#endif
+#if POCKET_OS_APP_SPECTACLE
+        if(id=="SPECTACLE"){
+            // A 16:9 native show on the 800x480 landscape guest is letterboxed.
+            if(!capture(*t,"spectacle.ppm"))return -21;
+            for(int x=0;x<W;++x)if(t->native[x]!=0)return -21;
+            bool colored=false;
+            for(int y=15;y<H-15;++y)for(int x=0;x<W;++x)
+                colored|=t->native[y*W+x]!=0;
+            if(!colored)return -21;
+            std::puts("SPECTACLE desktop letterboxed frame PASS");
         }
 #endif
         if(id=="FOUNTAIN"&&!capture(*t,"fountain.ppm"))return -4;

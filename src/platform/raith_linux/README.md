@@ -68,3 +68,12 @@ S16 stereo to F32 mono gain conversion, variable PCM block sizes, volume
 changes, dummy playback and buffer drain without loading ATUM or PocketOS.
 The `sanitize-sdl` mode requires an ASan-instrumented SDL3 built using the
 shared Clang runtime as in CI. It is not a test of physical speaker output.
+
+## Ubuntu desktop follow-up
+
+The hosted target enables RIDDIM and SPECTACLE. SPECTACLE builds the pinned
+Demo desktop renderer with CMake and requires cmake and Python 3 in addition
+to the existing tools. Its original 1280x720 RGB565 output is letterboxed into
+the PocketOS framebuffer; the Cardputer direct-render path is unchanged.
+Resize/maximize and F11 fullscreen are host-only controls. Physical acceptance
+of the new features is pending.
