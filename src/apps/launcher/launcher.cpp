@@ -4,7 +4,7 @@
 #if POCKET_OS_APP_LAUNCHER
 constexpr uint16_t LAUNCHER_ACCENT = 0x259F;
 constexpr int LAUNCHER_TILE_HEIGHT = 96;
-constexpr int LAUNCHER_TILE_WIDTH = 112;
+constexpr int LAUNCHER_TILE_WIDTH = LAUNCHER_TILE_HEIGHT;
 constexpr int LAUNCHER_GAP = 12;
 constexpr int LAUNCHER_LABEL_GAP = 5;
 constexpr int LAUNCHER_TOP = 55;
@@ -30,7 +30,7 @@ struct LauncherLayout {
         // Compact devices use a fixed compact profile, based on the short edge.
         const bool compact = (width < height ? width : height) <= 160;
         tile_height = compact ? 40 : LAUNCHER_TILE_HEIGHT;
-        tile_width = compact ? 46 : LAUNCHER_TILE_WIDTH;
+        tile_width = compact ? 40 : LAUNCHER_TILE_WIDTH;
         cell_width = tile_width + LAUNCHER_GAP;
         cell_height = tile_height + LAUNCHER_LABEL_GAP +
                       c.text_height(PocketOSTextSize::Small) + LAUNCHER_GAP;
@@ -112,6 +112,32 @@ static void launcher_fit_label(PocketOSAppContext& c, const char* label,
     out[0] = 0;
 }
 
+static pocketos_launcher_icons::Raster* launcher_icon_masks() {
+    static pocketos_launcher_icons::Raster masks[POCKETOS_LAUNCHER_ICON_CACHE_SLOTS];
+    return masks;
+}
+
+// Compact single-app launcher: square tile and label, with shared hit bounds.
+struct LauncherSingleTile {
+    int x, y, side, label_y, hint_y;
+    explicit LauncherSingleTile(PocketOSAppContext& c) {
+        const int font = c.text_height(PocketOSTextSize::Small);
+        hint_y = c.height() - font - 2;
+        const int top = 51;
+        const int available = hint_y - top - font - 6;
+        side = available < 40 ? available : 40;
+        if (side > c.width()) side = c.width();
+        if (side < 0) side = 0;
+        x = (c.width() - side) / 2;
+        y = top + (available - side) / 2;
+        label_y = y + side + 3;
+    }
+    bool hit(int px, int py) const {
+        return side > 0 && px >= x && px < x + side &&
+               py >= y && py < y + side;
+    }
+};
+
 static void launcher_update(PocketOSAppContext& c) {
     const int total = c.service_int("APPMGR", "count");
 #if POCKET_OS_APP_SPECTACLE
@@ -119,10 +145,28 @@ static void launcher_update(PocketOSAppContext& c) {
     // Compact two-app target: preserve the normal launcher on larger displays.
     if (c.width() > 160 && c.height() <= 160 && app_count == 1) {
         c.clear(c.theme_color(BG0));
-        c.fill_rect(16, 51, c.width()-32, 54, 9, c.theme_color(ACC1));
-        c.draw_image_scaled(pocket_os_app_icon("SPECTACLE"), 26, 62, 32, 32, c.theme_color(BG0));
-        c.text(68, 68, PocketOSTextSize::Small, c.theme_color(BG0), "SPECTACLE");
-        c.center_text("ENTER / SPACE", 112, PocketOSTextSize::Small, c.theme_color(STD1));
+        const LauncherSingleTile tile(c);
+        const uint16_t accent = c.theme_color(ACC1);
+        if (tile.side > 0) {
+            c.fill_rect(tile.x, tile.y, tile.side, tile.side, tile.side/6, accent);
+            const int icon_size = tile.side * 64 / 100;
+            const int ix = tile.x + (tile.side-icon_size)/2;
+            const int iy = tile.y + (tile.side-icon_size)/2;
+            auto& mask = launcher_icon_masks()[0];
+            const uint16_t ink = launcher_icon_color(accent);
+            if (icon_size > 0 && mask.render("SPECTACLE", icon_size)) {
+                const PocketOSSurface surface{PocketOSSurfaceFormat::Mask4Bpp,
+                    static_cast<uint16_t>(icon_size), static_cast<uint16_t>(icon_size),
+                    static_cast<size_t>((icon_size*icon_size+1)/2), mask.pixels};
+                const PocketOSImage image{PocketOSImageType::Mask, &surface};
+                c.draw_image(image, ix, iy, 1, ink);
+            } else if (icon_size > 0) {
+                c.draw_image_scaled(pocket_os_app_icon("SPECTACLE"), ix, iy,
+                                    icon_size, icon_size, ink);
+            }
+            c.center_text("Spectacle", tile.label_y, PocketOSTextSize::Small, c.theme_color(STD1));
+        }
+        c.center_text("ENTER / SPACE", tile.hint_y, PocketOSTextSize::Small, c.theme_color(STD1));
         return;
     }
 #endif
@@ -160,8 +204,7 @@ static void launcher_update(PocketOSAppContext& c) {
         const int vector_size = tile_height * 64 / 100;
         // Desktop targets retain one mask per visible slot. Embedded targets
         // default to a single scratch mask, keeping their existing RAM budget.
-        static pocketos_launcher_icons::Raster masks[POCKETOS_LAUNCHER_ICON_CACHE_SLOTS];
-        auto& icon_raster = masks[slot % POCKETOS_LAUNCHER_ICON_CACHE_SLOTS];
+        auto& icon_raster = launcher_icon_masks()[slot % POCKETOS_LAUNCHER_ICON_CACHE_SLOTS];
         const bool vector = layout.tile_height == LAUNCHER_TILE_HEIGHT && icon_raster.render(id, vector_size);
         const int fallback_size = tile_height * 55 / 100;
         const int icon_size = vector ? vector_size : (fallback_size > 0 ? fallback_size : 1);
@@ -214,8 +257,7 @@ static bool launcher_event(PocketOSAppContext& c,
 #if POCKET_OS_APP_SPECTACLE
     if (c.width() > 160 && c.height() <= 160 && c.service_int("APPMGR", "count") == 2 &&
         event.type == PocketOSEventType::Tap) {
-        if (event.x >= 16 && event.x < c.width()-16 &&
-            event.y >= 51 && event.y < 105 && event.y < c.height())
+        if (LauncherSingleTile(c).hit(event.x, event.y))
             return c.launch_app("SPECTACLE");
         return false;
     }
