@@ -356,6 +356,22 @@ int32_t run(void* opaque){
                 std::fprintf(stderr,"RIDDIM preview PCM did not advance\n");return -13;
             }
             std::puts("RIDDIM preview PCM submission and consumption PASS");
+            auto tap=[&](int x,int y){
+                PocketOSEvent e{};e.type=PocketOSEventType::Tap;
+                e.x=static_cast<int16_t>(x);e.y=static_cast<int16_t>(y);
+                return current.event(app,e);
+            };
+            const int row=(int(app.height())-170)/8;
+            const int tab=int(app.width())-98, mute=int(app.width())-114;
+            if(!tap(tab,100))return -14;
+            for(int track=0;track<8;++track)
+                if(!tap(mute,129+track*row))return -14;
+            if(!tap(50,100)||!t->pcm)return -14;
+            for(uint64_t i=0;i<t->pcm_count;++i)if(t->pcm[i]!=0)return -14;
+            for(int track=0;track<8;++track)
+                if(!tap(mute,129+track*row))return -14;
+            if(!tap(tab,100))return -14;
+            std::puts("RIDDIM mixer mute UI and silent PCM PASS");
         }
 #endif
         if(id=="FOUNTAIN"&&!capture(*t,"fountain.ppm"))return -4;

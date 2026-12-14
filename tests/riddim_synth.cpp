@@ -20,6 +20,15 @@ int main() {
     for(size_t i=0;i<n;++i) assert(b[i]==0);
     p.muted=0;p.solo=1;
     assert(s.render(p,b.data(),b.size()) && a!=b);
+    p.solo=0;
+    for(unsigned t=0;t<8;++t)p.level[t]=0;
+    assert(s.render(p,b.data(),b.size()));
+    for(size_t i=0;i<n;++i)assert(b[i]==0);
+    p.level[0]=100;
+    assert(s.render(p,a.data(),a.size()));
+    p.level[0]=50;
+    assert(s.render(p,b.data(),b.size()));
+    for(size_t i=0;i<n;++i)assert(b[i]>=a[i]/2-1 && b[i]<=a[i]/2+1);
     p.bpm=201;
     assert(!s.render(p,b.data(),b.size()));
     std::puts("RIDDIM synth PASS");

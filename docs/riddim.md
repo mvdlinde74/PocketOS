@@ -22,3 +22,6 @@ Deterministic sample-clock scheduling, simultaneous voices, live edits, bar-boun
 
 ## First Beat preview implementation
 Windows opt-in: RIDDIM launcher app, editable 8x16 grid, tempo adjustment and one-bar PCM audition. Two static mono buffers preserve the borrowed PCM lifetime on the current hosted adapter (replacement occurs on the Core thread). The existing platform hook is one-shot playback, not live streaming; edits apply on the next preview. Synth is deterministic fixed-point PCM with eight synthesized voices and level/mute/solo model. No claim of live looping, stop, independent audio thread, song persistence, other targets or human listening acceptance. Headless CI covers scheduler and synth. Windows build/listening still requires qualification.
+
+## Mixer preview
+PATTERN/MIXER view toggle; per-track 0–100% gain, mute and solo controls. Edits take effect on the next one-bar audition (not during the already queued clip). Hosted smoke exercises the actual mixer event callbacks and verifies all-muted PCM is silent. The existing clip transport remains unchanged.

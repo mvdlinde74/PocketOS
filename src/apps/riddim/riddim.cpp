@@ -4,10 +4,13 @@ static riddim::Pattern riddim_pattern;
 static riddim::Synth riddim_synth;
 static int16_t riddim_pcm[2][riddim::Synth::max_frames];
 static unsigned riddim_buffer=0;
+static bool riddim_mixer=false;
 static const char* riddim_status="EDIT PADS / PREVIEW ONE BAR";
 static const char* const riddim_names[]={"KICK","CLAP","HAT","OPEN","BASS","LEAD","CHIP","FX"};
 static int riddim_cell(PocketOSAppContext& c){return (int(c.width())-84)/16;}
 static int riddim_row(PocketOSAppContext& c){return (int(c.height())-170)/8;}
+static int riddim_tab_x(PocketOSAppContext& c){return int(c.width())-108;}
+static int riddim_gain_width(PocketOSAppContext& c){return int(c.width())-208;}
 static void riddim_update(PocketOSAppContext& c){
     c.gui_page("RIDDIM","POCKET GROOVEBOX");
     const int cell=riddim_cell(c), row=riddim_row(c);
@@ -17,10 +20,24 @@ static void riddim_update(PocketOSAppContext& c){
     c.gui_button(116,82,44,36,"-");
     c.gui_button(168,82,44,36,"+");
     c.text(220,92,PocketOSTextSize::Small,c.theme_color(STD1),bpm);
+    c.gui_button(riddim_tab_x(c),82,96,36,riddim_mixer?"PATTERN":"MIXER",false,riddim_mixer);
     for(unsigned t=0;t<8;++t){
         const int y=128+int(t)*row;
         const uint16_t color=t<4?c.rgb565(238,75,64):t==4?c.rgb565(242,192,52):t<6?c.rgb565(58,205,110):c.rgb565(54,199,220);
         c.text(12,y+3,PocketOSTextSize::Small,color,riddim_names[t]);
+        if(riddim_mixer){
+            const int gain_width=riddim_gain_width(c);
+            const int gx=74, gy=y+row/3, gh=row/3;
+            c.fill_rect(gx,gy,gain_width,gh,2,c.theme_color(BG1));
+            const int fill=gain_width*riddim_pattern.level[t]/100;
+            if(fill>0)c.fill_rect(gx,gy,fill,gh,2,color);
+            char level[8];snprintf(level,sizeof(level),"%u%%",unsigned(riddim_pattern.level[t]));
+            c.text(gx, y+1, PocketOSTextSize::Small,c.theme_color(STD1),level);
+            const int bx=int(c.width())-124;
+            c.gui_button(bx,y,52,row-3,"M",false,(riddim_pattern.muted&(1u<<t))!=0);
+            c.gui_button(bx+56,y,52,row-3,"S",false,(riddim_pattern.solo&(1u<<t))!=0);
+            continue;
+        }
         for(unsigned s=0;s<16;++s){
             const int x=74+int(s)*cell;
             const bool on=(riddim_pattern.pads[t]&(1u<<s))!=0;
@@ -31,10 +48,14 @@ static void riddim_update(PocketOSAppContext& c){
     c.text(12,128+8*row+5,PocketOSTextSize::Small,c.theme_color(STD0),riddim_status);
 }
 static bool riddim_event(PocketOSAppContext& c,const PocketOSEvent& e){
-    if(e.type!=PocketOSEventType::Tap) return false;
+    const bool tap=e.type==PocketOSEventType::Tap;
+    if(!tap && !(riddim_mixer && e.type==PocketOSEventType::Drag)) return false;
     const int cell=riddim_cell(c), row=riddim_row(c);
     if(cell<4 || row<8) return false;
-    if(e.y>=82 && e.y<118){
+    if(tap && e.y>=82 && e.y<118){
+        if(e.x>=riddim_tab_x(c) && e.x<riddim_tab_x(c)+96){
+            riddim_mixer=!riddim_mixer;c.invalidate();return true;
+        }
         if(e.x>=12 && e.x<108){
             const unsigned next=1-riddim_buffer;
             const auto n=riddim::Synth::frames_for(riddim_pattern.bpm);
@@ -47,7 +68,19 @@ static bool riddim_event(PocketOSAppContext& c,const PocketOSEvent& e){
         else return false;
         c.invalidate();return true;
     }
-    if(e.x>=74 && e.x<74+16*cell && e.y>=128 && e.y<128+8*row){
+    if(riddim_mixer && e.y>=128 && e.y<128+8*row){
+        const unsigned t=unsigned((e.y-128)/row);
+        const int gx=74, gw=riddim_gain_width(c), bx=int(c.width())-124;
+        if(e.x>=gx && e.x<gx+gw){
+            riddim_pattern.level[t]=uint8_t((e.x-gx)*100/(gw-1));
+        }else if(tap && e.x>=bx && e.x<bx+52){
+            riddim_pattern.muted^=uint8_t(1u<<t);
+        }else if(tap && e.x>=bx+56 && e.x<bx+108){
+            riddim_pattern.solo^=uint8_t(1u<<t);
+        }else return false;
+        riddim_status="MIXER EDIT / PREVIEW TO HEAR";c.invalidate();return true;
+    }
+    if(tap && !riddim_mixer && e.x>=74 && e.x<74+16*cell && e.y>=128 && e.y<128+8*row){
         const unsigned t=unsigned((e.y-128)/row),s=unsigned((e.x-74)/cell);
         riddim_pattern.pads[t]^=uint16_t(1u<<s);
         c.invalidate();return true;
