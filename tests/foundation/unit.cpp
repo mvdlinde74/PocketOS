@@ -3,6 +3,7 @@
 #include "pocketos/internal.h"
 #include "abi/application.h"
 #include "runtime/app_instance.h"
+#include "vm/vm.h"
 
 TEST(CoreRegistry_ValueAndCapacity){using namespace pocketos;FixedRegistry<2> r;EXPECT_TRUE(r.set("/a",PocketOSValue::integer(7),1));EXPECT_TRUE(r.set("/b",PocketOSValue::boolean(true),2));EXPECT_FALSE(r.set("/c",PocketOSValue::real(3),3));EXPECT_EQ(r.get_int("/a"),7);EXPECT_TRUE(r.get_bool("/b"));EXPECT_EQ(r.size(),2u);EXPECT_STREQ(r.nth(0)->path,"/a");EXPECT_TRUE(registry_hash("abc")!=0);EXPECT_TRUE(value_equal(PocketOSValue::integer(1),PocketOSValue::integer(1)));EXPECT_FALSE(value_equal(PocketOSValue::integer(1),PocketOSValue::integer(2)));}
 
@@ -165,6 +166,68 @@ TEST(Resources_CrownKeepsNestedRGB565SurfaceAndRenders) {
     bool has_artwork = false;
     for (uint16_t pixel : framebuffer) if (pixel != 0xFFFF) has_artwork = true;
     EXPECT_TRUE(has_artwork);
+}
+
+
+ // Batch 3: recovered from RC1 tests/pocket_os_vm.cpp.
+namespace { int vm_clears=0,vm_texts=0;
+PocketOSAbiStatus vm_clear(PocketOSAbiAppHandle*,uint16_t){++vm_clears;return POCKETOS_ABI_OK;}
+PocketOSAbiStatus vm_text(PocketOSAbiAppHandle*,int32_t,int32_t,uint32_t,uint16_t,const char*,size_t){++vm_texts;return POCKETOS_ABI_OK;}
+}
+
+TEST(VM_LoadValidateInstantiateAndRunHelloWorld) {
+    const uint8_t package[]={ 'P','V','M','1', 16,0, 23,0, 0,0,4,0,19,0,19,0,
+      1,0,0,0, 2,4,0,6,0,1,0xFF,0xFF,5,'H','e','l','l','o',0, 3,0,0,0 };
+    PocketOSVm vm; EXPECT_TRUE(pocket_os_vm_load(vm,package,sizeof(package)));
+    EXPECT_TRUE(pocket_os_vm_instantiate(vm));
+    PocketOSAbiGraphicsApi gfx={sizeof(gfx),POCKETOS_APP_ABI_VERSION,vm_clear,nullptr,nullptr,nullptr,nullptr,vm_text};
+    PocketOSAbiSystemApi sys{}; sys.struct_size=sizeof(sys);sys.version=POCKETOS_APP_ABI_VERSION;
+    PocketOSAbiServiceApi svc{};svc.struct_size=sizeof(svc);svc.version=POCKETOS_APP_ABI_VERSION;
+    PocketOSAbiIoApi io{};io.struct_size=sizeof(io);io.version=POCKETOS_APP_ABI_VERSION;
+    PocketOSApplicationAbi abi={sizeof(abi),POCKETOS_APP_ABI_VERSION,reinterpret_cast<PocketOSAbiAppHandle*>(1),&sys,&svc,&gfx,&io};
+    EXPECT_EQ(pocket_os_vm_run(vm,abi,PocketOSVmLifecycle::Init),PocketOSVmStatus::Halted);
+    EXPECT_EQ(vm_clears,1); EXPECT_EQ(pocket_os_vm_run(vm,abi,PocketOSVmLifecycle::Update),PocketOSVmStatus::Halted); EXPECT_EQ(vm_texts,1);
+}
+
+// New negative tests; not counted as historical recovery.
+TEST(VM_RejectsMalformedPackages) {
+    uint8_t package[]={'P','V','M','1',0,0,1,0,0,0,0,0,0,0,0,0,0};
+    PocketOSVm vm;
+    EXPECT_FALSE(pocket_os_vm_load(vm,nullptr,0));
+    EXPECT_EQ(vm.status,PocketOSVmStatus::InvalidPackage);
+    EXPECT_FALSE(pocket_os_vm_load(vm,package,15));
+    EXPECT_EQ(vm.status,PocketOSVmStatus::InvalidPackage);
+    package[0]='X';
+    EXPECT_FALSE(pocket_os_vm_load(vm,package,sizeof(package)));
+    EXPECT_EQ(vm.status,PocketOSVmStatus::InvalidPackage);
+    package[0]='P';
+    package[8]=1;
+    EXPECT_FALSE(pocket_os_vm_load(vm,package,sizeof(package)));
+    EXPECT_EQ(vm.status,PocketOSVmStatus::InvalidPackage);
+    package[8]=0;
+    package[16]=0xFF;
+    EXPECT_FALSE(pocket_os_vm_load(vm,package,sizeof(package)));
+    EXPECT_EQ(vm.status,PocketOSVmStatus::InvalidInstruction);
+    EXPECT_FALSE(pocket_os_vm_instantiate(vm));
+}
+TEST(VM_EnforcesMemoryAndPackageBounds) {
+    uint8_t package[]={'P','V','M','1',0,2,1,0,0,0,0,0,0,0,0,0,0};
+    PocketOSVm vm;
+    EXPECT_TRUE(pocket_os_vm_load(vm,package,sizeof(package)));
+    EXPECT_EQ(vm.memory_size,POCKETOS_VM_MEMORY_BYTES);
+    vm.memory[POCKETOS_VM_MEMORY_BYTES-1]=0xAA;
+    EXPECT_TRUE(pocket_os_vm_instantiate(vm));
+    EXPECT_EQ(vm.memory[POCKETOS_VM_MEMORY_BYTES-1],0);
+    package[4]=1;
+    EXPECT_FALSE(pocket_os_vm_load(vm,package,sizeof(package)));
+    EXPECT_EQ(vm.status,PocketOSVmStatus::MemoryBounds);
+    package[4]=0;
+    package[6]=2;
+    EXPECT_FALSE(pocket_os_vm_load(vm,package,sizeof(package)));
+    EXPECT_EQ(vm.status,PocketOSVmStatus::MemoryBounds);
+    const uint8_t too_large[POCKETOS_VM_CODE_BYTES+1]={};
+    EXPECT_FALSE(pocket_os_vm_load(vm,too_large,sizeof(too_large)));
+    EXPECT_EQ(vm.status,PocketOSVmStatus::InvalidPackage);
 }
 
 int main(){return run_tests();}
