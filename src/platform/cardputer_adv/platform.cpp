@@ -165,7 +165,7 @@ void setup() {
     Serial.begin(115200);
     pinMode(38,OUTPUT);digitalWrite(38,LOW);
     SPI.begin(36,-1,35,37);
-    lcd.init(135,240);lcd.setRotation(1);lcd.fillScreen(ST77XX_BLACK);
+    lcd.init(135,240);lcd.setRotation(3);lcd.fillScreen(ST77XX_BLACK);
     digitalWrite(38,HIGH);
     display_ready=lcd.width()==W&&lcd.height()==H;
     Serial.println("PocketOS Cardputer ADV | ATUM boot");
