@@ -1,0 +1,11 @@
+# Commands that remain meaningful in a framebuffer-free PocketOS image.
+version
+core animations off
+core fps 25
+core status
+driver list
+driver status SERIAL
+service list
+service status LOG
+log level debug
+log serial on

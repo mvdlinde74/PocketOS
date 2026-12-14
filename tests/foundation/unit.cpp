@@ -1288,4 +1288,46 @@ TEST(CONSOLE_RoutesVideoAndApplicationControls) {
     EXPECT_TRUE(console_has(*os, "drivers 7, services 10, apps 31"));
 }
 
+
+// Batch 10: RC1 tests/pocket_os_scripts.cpp, REPL renamed CONSOLE.
+namespace {
+bool load_script(const char* name,char* output,size_t capacity){
+    char path[512];
+    snprintf(path,sizeof(path),"scripts/%s",name);
+    FILE* file=fopen(path,"rb");
+    if(!file)return false;
+    const size_t length=fread(output,1,capacity-1,file);
+    const bool complete=feof(file)!=0&&!ferror(file);
+    fclose(file);
+    output[length]=0;
+    return complete;
+}
+}
+TEST(Scripts_RunRepositoryFilesAndValidateVideoOutput){
+    TestPlatformState platform;
+    auto os=make_os(platform);
+    char script[4096]={};
+    EXPECT_TRUE(load_script("system_smoke.pos",script,sizeof(script)));
+    EXPECT_TRUE(pocket_os_console_execute_script(*os,script));
+    EXPECT_EQ(os->target_fps(),30);
+    EXPECT_FALSE(os->animations_enabled());
+    EXPECT_STREQ(os->state_->apps[os->state_->current_app].id,"CORE");
+    EXPECT_TRUE(load_script("acceptance_video.pos",script,sizeof(script)));
+    EXPECT_TRUE(pocket_os_console_execute_script(*os,script));
+    EXPECT_TRUE(os->state_->console_canvas_enabled);
+    EXPECT_EQ(os->state_->console_draw_count,static_cast<size_t>(4));
+    os->state_->graphics.begin_frame();
+    pocketos::render_console_overlay(*os);
+    const uint16_t* pixels=os->state_->graphics.pixels();
+    EXPECT_EQ(pixels[0],0xFFFFu);
+    EXPECT_EQ(pixels[12*os->state_->graphics.width()+8],pocketos::rgb565(43,148,235));
+    EXPECT_TRUE(os->state_->graphics.damage().valid);
+    EXPECT_TRUE(load_script("validation.pos",script,sizeof(script)));
+    EXPECT_TRUE(pocket_os_console_execute_script(*os,script));
+    EXPECT_TRUE(os->state_->console_draw_count>static_cast<size_t>(20));
+    os->state_->graphics.begin_frame();
+    pocketos::render_console_overlay(*os);
+    EXPECT_TRUE(os->state_->graphics.damage().valid);
+}
+
 int main(){return run_tests();}

@@ -1,0 +1,30 @@
+# Executable GUI/graphics documentation. Run with: script validation.pos
+gfx reset
+gfx clear #08192e
+gui label 12 8 normal #ffffff "ICONS"
+gfx icon LAUNCHER 12 50 32 #ffffff
+gui label 52 57 small #ffffff "LAUNCHER"
+gfx icon VIDEO 12 88 32 #ffffff
+gui label 52 95 small #ffffff "VIDEO"
+gfx icon AUDIO 12 126 32 #ffffff
+gui label 52 133 small #ffffff "AUDIO"
+gfx icon INPUT 12 164 32 #ffffff
+gui label 52 171 small #ffffff "INPUT"
+gfx icon STORAGE 12 202 32 #ffffff
+gui label 52 209 small #ffffff "STORAGE"
+gfx icon POWER 190 50 32 #ffffff
+gui label 230 57 small #ffffff "POWER"
+gfx icon AIR 190 88 32 #ffffff
+gui label 230 95 small #ffffff "NETWORK"
+gfx icon THEME 190 126 32 #ffffff
+gui label 230 133 small #ffffff "THEME"
+gfx icon FLAPPY 190 164 32 #ffffff
+gui label 230 171 small #ffffff "FLAPPY"
+gfx icon HELLO 190 202 32 #ffffff
+gui label 230 209 small #ffffff "HELLO"
+gui label 12 250 normal #ffffff "BUTTON"
+gui button 12 292 104 52 "NORMAL"
+gui button 132 292 104 52 "PUSH" pressed
+gui button 252 292 104 52 "SELECT" selected
+gui label 12 366 normal #ffffff "PROGRESS"
+gui progress 156 378 190 72
