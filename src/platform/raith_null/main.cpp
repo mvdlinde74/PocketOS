@@ -382,9 +382,10 @@ int32_t run(void* opaque){
             if(!capture(*t,"riddim-pattern.ppm"))return -20;
             PocketOSAppContext app(os.get(),"RIDDIM");
             auto& current=s->apps[s->current_app];
+            if(!current.fullscreen || t->native[0]!=pocketos::rgb565(18,23,29))return -20;
             PocketOSEvent preview{};
             preview.type=PocketOSEventType::Tap;
-            preview.x=50;preview.y=100;
+            preview.x=50;preview.y=52;
             if(!current.event || !current.event(app,preview) || !t->pcm || t->pcm_count!=25600 || t->pcm_rate!=16000 || t->pcm_channels!=1){
                 std::fprintf(stderr,"RIDDIM preview PCM submission failed\n");return -13;
             }
@@ -397,67 +398,70 @@ int32_t run(void* opaque){
                 e.x=static_cast<int16_t>(x);e.y=static_cast<int16_t>(y);
                 return current.event(app,e);
             };
-            const int row=(int(app.height())-200)/8;
+            const int row=(int(app.height())-152)/8;
             const int tab=int(app.width())-98, mute=int(app.width())-114;
-            if(!tap(tab,100)||!tick(*os,*t,2)||!capture(*t,"riddim-mixer.ppm"))return -14;
+            if(!tap(tab,52)||!tick(*os,*t,2)||!capture(*t,"riddim-mixer.ppm"))return -14;
             for(int track=0;track<8;++track)
-                if(!tap(mute,157+track*row))return -14;
-            if(!tap(50,100)||!t->pcm)return -14;
+                if(!tap(mute,109+track*row))return -14;
+            if(!tap(50,52)||!t->pcm)return -14;
             for(uint64_t i=0;i<t->pcm_count;++i)if(t->pcm[i]!=0)return -14;
             for(int track=0;track<8;++track)
-                if(!tap(mute,157+track*row))return -14;
-            if(!tap(tab,100))return -14;
+                if(!tap(mute,109+track*row))return -14;
+            if(!tap(tab,52))return -14;
             std::puts("RIDDIM mixer mute UI and silent PCM PASS");
-            if(!tap(320,100)||!t->pcm_loop||!t->pcm_count)return -15;
+            if(!tap(320,52)||!t->pcm_loop||!t->pcm_count)return -15;
             // Put the source one sample before its boundary and let the normal
             // hosted audio pump cross it, without waiting a whole musical bar.
             const uint64_t end=t->pcm_count*Audio::SAMPLE_RATE;
             t->pcm_cursor=end-t->pcm_rate;
             if(!tick(*os,*t,8)||!t->pcm_loop||!t->pcm||t->pcm_cursor>=end/2)return -15;
-            if(!tap(320,100)||t->pcm_loop||t->pcm)return -15;
-            if(!tap(320,100)||!t->pcm_loop)return -15;
+            if(!tap(320,52)||t->pcm_loop||t->pcm)return -15;
+            if(!tap(320,52)||!t->pcm_loop)return -15;
             if(!current.exit)return -15;
             current.exit(app);
             if(t->pcm_loop||t->pcm)return -15;
             std::puts("RIDDIM loop wrap, stop and exit PASS");
             // Slot two is independent from slot one; prove save/load restores
             // the selected pattern and its exact rendered audio.
-            if(!tap(140,135)||!tap(214,135)||!tap(50,100)||!t->pcm)return -16;
+            if(!tap(140,87)||!tap(214,87)||!tap(50,52)||!t->pcm)return -16;
             std::vector<int16_t> saved(t->pcm,t->pcm+t->pcm_count);
-            if(!tap(78,157)||!tap(50,100)||!t->pcm)return -16;
+            if(!tap(78,109)||!tap(50,52)||!t->pcm)return -16;
             if(std::equal(saved.begin(),saved.end(),t->pcm))return -16;
-            if(!tap(298,135)||!tap(50,100)||!t->pcm)return -16;
+            if(!tap(298,87)||!tap(50,52)||!t->pcm)return -16;
             if(t->pcm_count!=saved.size()||!std::equal(saved.begin(),saved.end(),t->pcm))return -16;
-            if(!tap(30,135)||!tap(214,135))return -16;
+            if(!tap(30,87)||!tap(214,87))return -16;
             std::puts("RIDDIM bank UI and storage roundtrip PASS");
-            if(!tap(320,100)||!t->pcm_loop)return -17;
+            if(!tap(320,52)||!t->pcm_loop)return -17;
             const auto* old_pcm=t->pcm;
-            if(!tap(140,135)||!t->pending_frames||t->pcm!=old_pcm)return -17;
+            if(!tap(140,87)||!t->pending_frames||t->pcm!=old_pcm)return -17;
             // Last edit wins, and the playing pointer remains unchanged.
-            if(!tap(78,157)||!t->pending_frames||t->pcm!=old_pcm)return -17;
+            if(!tap(78,109)||!t->pending_frames||t->pcm!=old_pcm)return -17;
             const auto expected=t->loop_clips[1-t->loop_clip_index][1];
             t->pcm_cursor=t->pcm_count*Audio::SAMPLE_RATE-t->pcm_rate;
             if(!tick(*os,*t,8)||t->pending_frames||t->pcm==old_pcm||t->pcm[1]!=expected)return -17;
-            if(!tap(30,135)||!t->pending_frames||!tap(320,100)||t->pending_frames||t->pcm_loop)return -17;
+            if(!tap(30,87)||!t->pending_frames||!tap(320,52)||t->pending_frames||t->pcm_loop)return -17;
             // Restore the saved bank after editing.
-            if(!tap(298,135))return -17;
+            if(!tap(298,87))return -17;
             std::puts("RIDDIM queued pattern/edit boundary and cancel PASS");
-            if(!tap(50,100)||!t->pcm)return -18;
+            if(!tap(50,52)||!t->pcm)return -18;
             std::vector<int16_t> before_synth(t->pcm,t->pcm+t->pcm_count);
-            if(!tap(390,135)||!tap(100,157)||!tap(50,100)||!t->pcm)return -18;
+            if(!tap(390,87)||!tap(100,109)||!tap(50,52)||!t->pcm)return -18;
             if(t->pcm_count!=before_synth.size()||std::equal(before_synth.begin(),before_synth.end(),t->pcm))return -18;
-            if(!tap(298,135)||!tap(390,135))return -18;
+            if(!tap(298,87)||!tap(390,87))return -18;
             std::puts("RIDDIM synth editor PCM change PASS");
-            if(!tap(510,135)||!tap(60,180)||!t->pcm_loop||t->pcm_count!=4*25600u)return -19;
-            if(!tap(60,180)||t->pcm_loop)return -19;
-            if(!tap(60,220)||!tap(350,180)||!tap(60,220)||!tap(450,180))return -19;
-            if(!tap(60,180)||!t->pcm_loop||t->pcm_count!=4*25600u)return -19;
+            if(!tap(510,87)||!tap(60,132)||!t->pcm_loop||t->pcm_count!=4*25600u)return -19;
+            if(!tap(60,132)||t->pcm_loop)return -19;
+            if(!tap(60,172)||!tap(350,132)||!tap(60,172)||!tap(450,132))return -19;
+            if(!tap(60,132)||!t->pcm_loop||t->pcm_count!=4*25600u)return -19;
             // P02 is empty: the first bar must be silent, second must sound.
             for(size_t i=0;i<25600;++i)if(t->pcm[i])return -19;
             bool nonzero=false;
             for(size_t i=25600;i<51200;++i)nonzero|=t->pcm[i]!=0;
-            if(!nonzero||!tap(60,180)||!tap(510,135))return -19;
+            if(!nonzero||!tap(60,132)||!tap(510,87))return -19;
             std::puts("RIDDIM song arrangement, playback and storage PASS");
+            if(!tap(320,52)||!t->pcm_loop)return -20;
+            if(!tap(int(app.width())-48,17)||!tick(*os,*t,18)||!active(*os,"LAUNCHER")||t->pcm_loop)return -20;
+            std::puts("RIDDIM fullscreen HOME and loop cleanup PASS");
         }
 #endif
         if(id=="FOUNTAIN"&&!capture(*t,"fountain.ppm"))return -4;
