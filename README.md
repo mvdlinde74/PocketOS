@@ -73,3 +73,22 @@ sh build.sh raith-windows
 ```
 
 Uses the shared hosted adapter and native Win32 ATUM v4 loader. Output: `src/platform/raith_windows/build/PocketOS.exe`. Candidate only; Windows build and physical acceptance pending. Console uses keyboard input in an attached terminal; redirected stdin is not supported. Network remains offline.
+
+## PlatformIO unified entry point (migration candidate)
+
+Select the environment explicitly with `pio run -e <environment>`. The existing Cardputer environment remains the default. Host environments delegate to the existing pinned shell pipelines; they are not yet native SCons compilation recipes. Install the same compiler, shell and SDL dependencies described above.
+
+| Environment | Operation |
+| --- | --- |
+| linux_sdl | Original SDL2 build |
+| raith_linux | SDL3 Linux build |
+| raith_windows | SDL3 Windows x64 build (MSYS2 MinGW) |
+| raith_null | Headless build and acceptance |
+| atum_spark | SPARK and golden frame |
+| atum_flame | FLAME acceptance |
+| atum_burner | BURNER build and automated acceptance |
+| atum_web | FOUNTAIN WASM pipeline |
+| atum_interactive | Interactive WASM pipeline |
+| cardputer_adv | Native PlatformIO firmware |
+
+For hosted Linux and Windows use `pio run -e raith_windows -t pocketos_run` or `-t pocketos_test` (substitute raith_linux on Linux). The original SDL2 target also offers pocketos_run. CrowPanel and native Android ports are not implemented yet. LLM uses the existing WASM candidate; independent host qualification remains open. These new entry points require CI validation.
