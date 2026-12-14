@@ -35,8 +35,14 @@ struct LauncherLayout {
     }
     int x(int column) const { return column * width / LAUNCHER_COLUMNS; }
     int y(int row) const { return LAUNCHER_TOP + row * (bottom - LAUNCHER_TOP) / rows; }
-    int dot_count() const { return page_count < 5 ? page_count : 5; }
-    int dot_pitch() const { return width >= 160 ? 28 : width / dot_count(); }
+    // Never draw a dot that actually means "next" or "previous".
+    // Prefer direct page selection; a narrow footer gets explicit arrows.
+    bool direct_pages() const { return width / page_count >= 18; }
+    int dot_count() const { return direct_pages() ? page_count : 3; }
+    int dot_pitch() const {
+        const int pitch=width/dot_count();
+        return pitch<28?pitch:28;
+    }
     int dot_left() const { return (width - dot_count() * dot_pitch()) / 2; }
     int dot_x(int i) const { return dot_left() + i * dot_pitch() + dot_pitch()/2; }
     int footer_page(int px, int py, int current) const {
@@ -44,12 +50,10 @@ struct LauncherLayout {
             dot_pitch() < 1 || px < dot_left() ||
             px >= dot_left() + dot_count()*dot_pitch()) return -1;
         const int i=(px-dot_left())/dot_pitch();
-        if (page_count <= 5) return i;
-        // For more than five pages, use the outer dots as previous/next
-        // controls so every page is reachable (no compressed-index skips).
-        if (i<2) return (current+page_count-1)%page_count;
-        if (i>2) return (current+1)%page_count;
-        return current;
+        if (direct_pages()) return i;
+        if (i==0) return (current+page_count-1)%page_count;
+        if (i==2) return (current+1)%page_count;
+        return -1;
     }
     bool valid() const { return width >= LAUNCHER_COLUMNS && bottom > LAUNCHER_TOP; }
     int slot_at(int px, int py) const {
@@ -181,14 +185,28 @@ static void launcher_update(PocketOSAppContext& c) {
                    tile_y + tile_height + gap, size, c.theme_color(STD1), fitted);
     }
     if (layout.dots > 0) {
-        const int dot_count = layout.dot_count();
-        const int shown_page = page_count <= 5 ? LAUNCHER_PAGE
-            : LAUNCHER_PAGE * 4 / (page_count - 1);
-        for (int i = 0; i < dot_count; ++i) {
-            c.fill_circle(layout.dot_x(i),
-                          c.height() - 10, i == shown_page ? 5 : 3,
-                          i == shown_page ? c.theme_color(ACC1)
-                                          : c.theme_color(STD0));
+        if (layout.direct_pages()) {
+            for (int i = 0; i < layout.dot_count(); ++i) {
+                c.fill_circle(layout.dot_x(i),
+                              c.height() - 10, i == LAUNCHER_PAGE ? 5 : 3,
+                              i == LAUNCHER_PAGE ? c.theme_color(ACC1)
+                                                  : c.theme_color(STD0));
+            }
+        } else if (layout.dot_pitch() >= 12) {
+            const int y = layout.bottom+(layout.dots-c.text_height(PocketOSTextSize::Small))/2;
+            const uint16_t ink=c.theme_color(STD1);
+            c.text(layout.dot_x(0)-c.text_width("<",PocketOSTextSize::Small)/2,
+                   y,PocketOSTextSize::Small,ink,"<");
+            c.text(layout.dot_x(2)-c.text_width(">",PocketOSTextSize::Small)/2,
+                   y,PocketOSTextSize::Small,ink,">");
+            char counter[16];
+            snprintf(counter,sizeof(counter),"%d/%d",LAUNCHER_PAGE+1,page_count);
+            const int counter_width=c.text_width(counter,PocketOSTextSize::Small);
+            if (counter_width<=layout.dot_pitch())
+                c.text(layout.dot_x(1)-counter_width/2,y,
+                       PocketOSTextSize::Small,ink,counter);
+            else
+                c.fill_circle(layout.dot_x(1),c.height()-10,3,c.theme_color(ACC1));
         }
     }
 }

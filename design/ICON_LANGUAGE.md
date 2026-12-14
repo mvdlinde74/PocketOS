@@ -75,3 +75,14 @@ the same layout geometry; taps outside the control are ignored. The compact
 Spectacle tile also rejects taps outside its actual horizontal bounds.
 The native display matrix exercises each page using real Silk dispatch and
 checks the distinct page framebuffers without switching apps.
+
+## Narrow landscape pagination
+
+The 240x160 reference profile uses a single row and ten direct page dots.
+Each visible dot selects exactly its page (at least 18px horizontal hit
+region). On narrower screens, such as 160x128, the footer uses explicit
+previous/next arrows with a page indicator. Both directions wrap, and the
+center indicator is not an action. This supersedes the earlier compressed
+five-dot navigation for larger page counts. The native matrix covers both
+layouts and exercises every page through Silk without changing global swipes.
+Physical touch ergonomics remain to be verified.

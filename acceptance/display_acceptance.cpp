@@ -13,6 +13,8 @@ struct Profile { const char* name; int w,h; PocketOSPixelFormat format; int butt
 constexpr Profile profiles[]={
     {"mono_128x64_2btn",128,64,PocketOSPixelFormat::Mono1,2,false},
     {"epaper_250x122_4btn",250,122,PocketOSPixelFormat::Gray2,4,false},
+    {"rgb565_160x128_2btn",160,128,PocketOSPixelFormat::RGB565,2,true},
+    {"rgb565_240x160_2btn",240,160,PocketOSPixelFormat::RGB565,2,true},
     {"rgb565_320x240_2btn",320,240,PocketOSPixelFormat::RGB565,2,true},
     {"rgb565_448x368_2btn",448,368,PocketOSPixelFormat::RGB565,2,true},
     {"rgb565_800x480_8btn",800,480,PocketOSPixelFormat::RGB565,8,true},
@@ -170,9 +172,8 @@ bool launcher_probe(Harness& a,PocketOS& os,const std::string& directory){
     const std::string prefix=std::string("launcher_")+a.profile.name;
     ok&=check(write_image(a,directory,(prefix+"_light").c_str()),"light launcher screenshot");
     ok&=check(render()&&first==a.fb,"identical light launcher redraw");
-    // The compact 320x240 profile deliberately uses two rows and five pages.
-    // Larger profiles retain the original three rows and four pages.
-    const int rows=a.profile.h==240?2:3;
+    // Independently specified reference layouts, including one-row targets.
+    const int rows=a.profile.h<=160?1:(a.profile.h==240?2:3);
     const int slots=rows*3;
     const int launchable=static_cast<int>(s->app_count)-1;
     const int pages=(launchable+slots-1)/slots;
@@ -186,21 +187,34 @@ bool launcher_probe(Harness& a,PocketOS& os,const std::string& directory){
     ok&=check(!app.event(c,event),"reject outside pagination control");
     // Real Silk dispatch with default global swipe actions still enabled.
     // Every visible page dot must be directly accessible via a tap.
-    const int pitch=28;
-    const int left=(a.profile.w-pages*pitch)/2;
+    const bool direct=a.profile.w!=160;
+    const int controls=direct?pages:3;
+    const int pitch=a.profile.w/controls<28?a.profile.w/controls:28;
+    const int left=(a.profile.w-controls*pitch)/2;
     std::vector<std::vector<uint16_t>> page_frames;
-    for(int page=0;page<pages;++page){
-        event.x=static_cast<int16_t>(left+page*pitch+pitch/2);
-        event.y=static_cast<int16_t>(a.profile.h-10);
+    event.y=static_cast<int16_t>(a.profile.h-10);
+    if(!direct)page_frames.push_back(first);
+    for(int page=direct?0:1;page<pages;++page){
+        event.x=static_cast<int16_t>(left+(direct?page:2)*pitch+pitch/2);
         pocketos::Silk::dispatch(os,event);
         ok&=check(s->current_app==0&&render(),"footer tap stays in launcher");
         for(const auto& prior:page_frames)
             ok&=check(prior!=a.fb,"distinct footer page frame");
         page_frames.push_back(a.fb);
     }
-    event.x=static_cast<int16_t>(left+pitch/2);
+    event.x=static_cast<int16_t>(left+(direct?0:2)*pitch+pitch/2);
     pocketos::Silk::dispatch(os,event);
     ok&=check(render()&&first==a.fb,"footer first page restores original");
+    if(!direct){
+        event.x=static_cast<int16_t>(left+pitch/2);
+        pocketos::Silk::dispatch(os,event);
+        ok&=check(render()&&a.fb==page_frames.back(),"previous arrow wraps to final page");
+        event.x=static_cast<int16_t>(left+pitch+pitch/2);
+        ok&=check(!app.event(c,event),"counter is not a page control");
+        event.x=static_cast<int16_t>(left+2*pitch+pitch/2);
+        pocketos::Silk::dispatch(os,event);
+        ok&=check(render()&&first==a.fb,"next arrow wraps to first page");
+    }
     event.type=PocketOSEventType::SwipeLeft;
     ok&=check(app.event(c,event)&&render()&&first!=a.fb,"next launcher page");
     for(int page=2;page<pages;++page)
