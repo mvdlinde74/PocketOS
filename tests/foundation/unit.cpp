@@ -857,23 +857,22 @@ TEST(Animation_LerpsDelayedPropertiesAndHonoursDisableSetting) {
     EXPECT_EQ(static_cast<int>(value * 100.0f), 25);
 }
 
-TEST(Shell_RecognisesTouchSwipesAsButtonsAndQuickActions) {
+TEST(Shell_TouchSwipesKeepActiveAppAndOpenQuickActions) {
     TestPlatformState platform;
     auto os = make_os(platform);
     auto* state = os->state_;
 
-    // HOME owns horizontal paging. Enter an app explicitly before testing
-    // the configured global next/previous application gestures.
+    // HOME owns horizontal paging; a swipe in an app must not switch apps.
     touch_swipe(platform, *os, 30, 220, 330, 220);
     EXPECT_STREQ(state->apps[state->current_app].id, "LAUNCHER");
     touch_swipe(platform, *os, 330, 220, 30, 220);
     EXPECT_STREQ(state->apps[state->current_app].id, "LAUNCHER");
-    EXPECT_TRUE(pocketos::shell_launch_app(*os,"GROVEGUARD"));
+    EXPECT_TRUE(pocketos::shell_launch_app(*os,"CORE"));
     touch_swipe(platform, *os, 30, 220, 330, 220);
     EXPECT_STREQ(state->apps[state->current_app].id, "CORE");
     touch_swipe(platform, *os, 330, 220, 30, 220);
-    EXPECT_STREQ(state->apps[state->current_app].id, "GROVEGUARD");
-    touch_swipe(platform, *os, 330, 220, 30, 220);
+    EXPECT_STREQ(state->apps[state->current_app].id, "CORE");
+    touch_swipe(platform, *os, 180, 340, 180, 80);
     EXPECT_STREQ(state->apps[state->current_app].id, "LAUNCHER");
     touch_swipe(platform, *os, 180, 12, 180, 280);
     EXPECT_TRUE(state->quick_actions_open);
@@ -928,9 +927,22 @@ TEST(Silk_ConfigurableSwipeActionsAndPulse) {
     EXPECT_EQ(state->current_app,0);
     EXPECT_TRUE(pocketos::shell_launch_app(*os,"VIDEO"));
     const int active=state->current_app;
-    os->app_service_set("SILK","swipe_right",PocketOSValue::integer(0));
+    EXPECT_EQ(state->service_registry.get_int("/SILK/swipe_left"),0);
+    EXPECT_EQ(state->service_registry.get_int("/SILK/swipe_right"),0);
     pocketos::dispatch_shell_event(*os,e);
     EXPECT_EQ(state->current_app,active);
+    // Stale legacy bindings must not bring back global app switching.
+    for (int action=3;action<=4;++action) {
+        os->app_service_set("SILK","swipe_right",PocketOSValue::integer(action));
+        os->app_service_set("SILK","swipe_left",PocketOSValue::integer(action));
+        e.type=PocketOSEventType::SwipeRight;
+        pocketos::dispatch_shell_event(*os,e);
+        EXPECT_EQ(state->current_app,active);
+        e.type=PocketOSEventType::SwipeLeft;
+        pocketos::dispatch_shell_event(*os,e);
+        EXPECT_EQ(state->current_app,active);
+    }
+    e.type=PocketOSEventType::SwipeRight;
     os->app_service_set("SILK","swipe_right",PocketOSValue::integer(2));
     pocketos::dispatch_shell_event(*os,e);
     EXPECT_TRUE(state->quick_actions_open);
@@ -1559,29 +1571,23 @@ TEST(DefaultApps_ContainsAndRendersCompleteCatalogue) {
     }
 }
 
-TEST(DefaultApps_ShellNavigationWrapsCompleteCatalogue) {
+TEST(DefaultApps_HardwareNavigationWrapsCompleteCatalogue) {
     TestPlatformState platform;
     auto os = make_os(platform);
     auto* state = os->state_;
-    PocketOSEvent event;
-    event.type = PocketOSEventType::SwipeRight;
-
-    pocketos::dispatch_shell_event(*os, event);
-    EXPECT_EQ(state->current_app, 0);
     EXPECT_TRUE(pocketos::shell_launch_app(*os,state->apps[1].id));
     for (size_t i = 2; i < state->app_count; ++i) {
-        pocketos::dispatch_shell_event(*os, event);
+        ++state->hw.button_right_count;
+        pocketos::update_shell(*os);
         EXPECT_EQ(state->current_app, static_cast<int>(i));
     }
-    pocketos::dispatch_shell_event(*os, event);
-    EXPECT_EQ(state->current_app, 0);
-
-    event.type = PocketOSEventType::SwipeLeft;
-    pocketos::dispatch_shell_event(*os, event);
+    ++state->hw.button_right_count;
+    pocketos::update_shell(*os);
     EXPECT_EQ(state->current_app, 0);
     EXPECT_TRUE(pocketos::shell_launch_app(*os,"EVENTRX"));
     for (int i=static_cast<int>(state->app_count)-2;i>=0;--i) {
-        pocketos::dispatch_shell_event(*os,event);
+        ++state->hw.button_left_count;
+        pocketos::update_shell(*os);
         EXPECT_EQ(state->current_app,i);
     }
 }

@@ -86,3 +86,11 @@ center indicator is not an action. This supersedes the earlier compressed
 five-dot navigation for larger page counts. The native matrix covers both
 layouts and exercises every page through Silk without changing global swipes.
 Physical touch ergonomics remain to be verified.
+
+## Horizontal gestures (current policy)
+
+HOME and PULSE retain their horizontal pagination. Within applications,
+horizontal swipes are forwarded to the app by default; Silk no longer offers
+global previous/next app swipe actions, including legacy values 3 and 4.
+HOME and PULSE vertical gestures and explicit hardware/console navigation
+remain available. This supersedes earlier notes on global app-switch swipes.

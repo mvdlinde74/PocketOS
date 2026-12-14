@@ -682,8 +682,8 @@ void dispatch_shell_event(PocketOS& os, const PocketOSEvent& event) {
     switch (event.type) {
         case PocketOSEventType::SwipeDown: key = "/SILK/swipe_down"; fallback = 2; break;
         case PocketOSEventType::SwipeUp: key = "/SILK/swipe_up"; fallback = 1; break;
-        case PocketOSEventType::SwipeLeft: key = "/SILK/swipe_left"; fallback = 3; break;
-        case PocketOSEventType::SwipeRight: key = "/SILK/swipe_right"; fallback = 4; break;
+        case PocketOSEventType::SwipeLeft: key = "/SILK/swipe_left"; fallback = 0; break;
+        case PocketOSEventType::SwipeRight: key = "/SILK/swipe_right"; fallback = 0; break;
         default: break;
     }
     if (key) {
@@ -691,9 +691,9 @@ void dispatch_shell_event(PocketOS& os, const PocketOSEvent& event) {
         switch (action) {
             case 1: shell_launch_app(os, "LAUNCHER"); return;
             case 2: set_quick_actions_open(os, true); return;
-            case 3: switch_app(os, state->current_app - 1); return;
-            case 4: switch_app(os, state->current_app + 1); return;
-            default: break; // Disabled or invalid: forward to the app.
+            // Former previous/next actions (3/4) are retired even for
+            // existing configurations. Let the active app handle the gesture.
+            default: break; // Disabled, retired or invalid: forward to the app.
         }
     }
 
