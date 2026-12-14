@@ -182,15 +182,32 @@ bool launcher_probe(Harness& a,PocketOS& os,const std::string& directory){
     event.type=PocketOSEventType::Tap;
     event.x=-1;event.y=60;
     ok&=check(!app.event(c,event),"reject outside-left tap");
-    event.x=0;
-    event.y=static_cast<int16_t>(bottom);
-    ok&=check(!app.event(c,event),"reject outside pagination control");
-    // Real Silk dispatch with default global swipe actions still enabled.
-    // Every visible page dot must be directly accessible via a tap.
+    // Independently calculated reference footer geometry. On 240x160
+    // all ten controls fill the width, so x=0 is a valid first-page tap.
     const bool direct=a.profile.w!=160;
     const int controls=direct?pages:3;
     const int pitch=a.profile.w/controls<28?a.profile.w/controls:28;
     const int left=(a.profile.w-controls*pitch)/2;
+    const int right=left+controls*pitch;
+    event.y=static_cast<int16_t>(bottom);
+    event.x=static_cast<int16_t>(left-1);
+    ok&=check(!app.event(c,event),"reject left of pagination control");
+    event.x=static_cast<int16_t>(right);
+    ok&=check(!app.event(c,event),"reject right of pagination control");
+    event.x=static_cast<int16_t>(left);
+    event.y=static_cast<int16_t>(a.profile.h);
+    ok&=check(!app.event(c,event),"reject below display");
+    // Real Silk dispatch with default global swipe actions still enabled.
+    // Every visible page dot must be directly accessible via a tap.
+    if(direct){
+        event.y=static_cast<int16_t>(bottom);
+        event.x=static_cast<int16_t>(right-1);
+        pocketos::Silk::dispatch(os,event);
+        ok&=check(s->current_app==0&&render()&&first!=a.fb,"rightmost footer pixel selects final page");
+        event.x=static_cast<int16_t>(left);
+        pocketos::Silk::dispatch(os,event);
+        ok&=check(s->current_app==0&&render()&&first==a.fb,"leftmost footer pixel selects first page");
+    }
     std::vector<std::vector<uint16_t>> page_frames;
     event.y=static_cast<int16_t>(a.profile.h-10);
     if(!direct)page_frames.push_back(first);
