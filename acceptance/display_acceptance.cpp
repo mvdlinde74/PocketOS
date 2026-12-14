@@ -1,0 +1,159 @@
+// Reconstructed from RC1 acceptance/display_acceptance.cpp.
+// Current source manifest and CONSOLE, with an explicit native-byte oracle.
+#include "pocketos/internal.h"
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <vector>
+
+namespace {
+struct Profile { const char* name; int w,h; PocketOSPixelFormat format; int buttons; bool full; };
+constexpr Profile profiles[]={
+    {"mono_128x64_2btn",128,64,PocketOSPixelFormat::Mono1,2,false},
+    {"epaper_250x122_4btn",250,122,PocketOSPixelFormat::Gray2,4,false},
+    {"rgb565_448x368_2btn",448,368,PocketOSPixelFormat::RGB565,2,true},
+    {"rgb565_800x480_8btn",800,480,PocketOSPixelFormat::RGB565,8,true},
+    {"rgb888_1280x800_32btn",1280,800,PocketOSPixelFormat::RGB888,32,true}
+};
+size_t stride(const Profile& p){
+    switch(p.format){
+        case PocketOSPixelFormat::Mono1:return (p.w+7)/8;
+        case PocketOSPixelFormat::Gray2:return (p.w+3)/4;
+        case PocketOSPixelFormat::RGB565:return p.w*2;
+        case PocketOSPixelFormat::RGB888:return p.w*3;
+        default:return 0;
+    }
+}
+struct Harness {
+    explicit Harness(Profile p):profile(p),fb(size_t(p.w)*p.h),native(stride(p)*p.h){}
+    Profile profile;
+    std::vector<uint16_t> fb;
+    std::vector<uint8_t> native;
+    uint32_t ms=0,tick=0;
+    unsigned blits=0;
+    bool bounds_ok=true;
+};
+Harness& h(void* u){return *static_cast<Harness*>(u);}
+void channels(uint16_t c,uint8_t& r,uint8_t& g,uint8_t& b){
+    r=uint8_t(((c>>11)&31u)*255u/31u);
+    g=uint8_t(((c>>5)&63u)*255u/63u);
+    b=uint8_t((c&31u)*255u/31u);
+}
+void encode(Harness& a,int x,int y,uint16_t c){
+    uint8_t r,g,b;channels(c,r,g,b);
+    unsigned l=(r*77u+g*150u+b*29u)>>8;
+    uint8_t* row=a.native.data()+size_t(y)*stride(a.profile);
+    switch(a.profile.format){
+        case PocketOSPixelFormat::Mono1:{
+            unsigned mask=128u>>(x%8);
+            row[x/8]=uint8_t((row[x/8]&~mask)|(l>=128?mask:0));break;
+        }
+        case PocketOSPixelFormat::Gray2:{
+            unsigned shift=6-2*(x%4);
+            row[x/4]=uint8_t((row[x/4]&~(3u<<shift))|(((l*3u+127u)/255u)<<shift));break;
+        }
+        case PocketOSPixelFormat::RGB565:row[2*x]=uint8_t(c);row[2*x+1]=uint8_t(c>>8);break;
+        case PocketOSPixelFormat::RGB888:row[3*x]=r;row[3*x+1]=g;row[3*x+2]=b;break;
+        default:break;
+    }
+}
+void blit(void* u,int x,int y,int w,int height,const uint16_t* pixels,int pitch){
+    auto& a=h(u);++a.blits;
+    if(!pixels||x<0||y<0||w<=0||height<=0||x+w>a.profile.w||
+        y+height>a.profile.h||pitch!=a.profile.w){a.bounds_ok=false;return;}
+    for(int j=0;j<height;++j)for(int i=0;i<w;++i)
+        encode(a,x+i,y+j,pixels[j*pitch+i]);
+}
+bool init(void* u,PocketOSPlatformState* s){
+    auto& a=h(u);s->video_ready=s->buttons_ready=s->serial_ready=true;
+    s->button_press_count[a.profile.buttons-1]=1;
+    if(a.profile.full){
+        s->touch_ready=s->imu_ready=s->rtc_ready=s->power_ready=true;
+        s->storage_ready=s->audio_ready=s->network_ready=true;
+        s->rtc_hour=12;s->rtc_minute=34;s->battery_percent=76;
+    }
+    return true;
+}
+bool check(bool good,const char* why){if(!good)std::fprintf(stderr,"FAIL: %s\n",why);return good;}
+bool load(const char* name,std::string& data){
+    std::string path=std::string("scripts/")+name;
+    FILE* f=std::fopen(path.c_str(),"rb");if(!f)return false;
+    char b[512];size_t n;while((n=std::fread(b,1,sizeof(b),f))!=0)data.append(b,n);
+    bool ok=std::feof(f)&&!std::ferror(f);std::fclose(f);return ok;
+}
+bool write_image(const Harness& a,const std::string& directory,const char* name){
+    const auto& p=a.profile;
+    bool gray=p.format==PocketOSPixelFormat::Mono1||p.format==PocketOSPixelFormat::Gray2;
+    std::string path=directory+"/"+name+(gray?".pgm":".ppm");
+    FILE* f=std::fopen(path.c_str(),"wb");if(!f)return false;
+    std::fprintf(f,"P%d\n%d %d\n255\n",gray?5:6,p.w,p.h);
+    for(int y=0;y<p.h;++y)for(int x=0;x<p.w;++x){
+        const uint8_t* row=a.native.data()+size_t(y)*stride(p);
+        if(p.format==PocketOSPixelFormat::Mono1)std::fputc((row[x/8]&(128u>>(x%8)))?255:0,f);
+        else if(p.format==PocketOSPixelFormat::Gray2)std::fputc(((row[x/4]>>(6-2*(x%4)))&3u)*85u,f);
+        else if(p.format==PocketOSPixelFormat::RGB888)std::fwrite(row+3*x,1,3,f);
+        else {uint8_t r,g,b;channels(uint16_t(row[2*x]|(row[2*x+1]<<8)),r,g,b);std::fputc(r,f);std::fputc(g,f);std::fputc(b,f);}
+    }
+    bool ok=!std::ferror(f);return std::fclose(f)==0&&ok;
+}
+bool native_probe(Harness& a,PocketOS& os){
+    auto& g=os.state_->graphics;
+    g.begin_frame();g.clear(0);
+    constexpr uint16_t colors[]={0xffff,0,0xf800,0x07e0,0x001f,0xffff,0,0xffff};
+    for(int x=0;x<8;++x)g.pixel(x,0,colors[x]);
+    if(!pocketos::driver_video_present(os))return false;
+    const auto* n=a.native.data();
+    switch(a.profile.format){
+        case PocketOSPixelFormat::Mono1:return n[0]==0x95;
+        case PocketOSPixelFormat::Gray2:return n[0]==0xc6&&n[1]==0x33;
+        case PocketOSPixelFormat::RGB565:
+            for(int x=0;x<8;++x)if(n[2*x]!=uint8_t(colors[x])||n[2*x+1]!=uint8_t(colors[x]>>8))return false;
+            return true;
+        case PocketOSPixelFormat::RGB888:{
+            const uint8_t expected[]={255,255,255,0,0,0,255,0,0,0,255,0,0,0,255,255,255,255,0,0,0,255,255,255};
+            return std::memcmp(n,expected,sizeof(expected))==0;
+        }
+        default:return false;
+    }
+}
+bool run(Profile p,const std::string& directory){
+    Harness a(p);PocketOSPlatform platform{};
+    platform.user=&a;platform.video_width=p.w;platform.video_height=p.h;
+    platform.video_format=p.format;platform.button_count=p.buttons;platform.init=init;
+    platform.millis=[](void* u){return h(u).ms;};
+    platform.micros=[](void* u){auto& a=h(u);return a.ms*1000u+a.tick++;};
+    platform.video_framebuffer=[](void* u,size_t* cap){auto& a=h(u);*cap=a.fb.size();return a.fb.data();};
+    platform.video_blit_rgb565=blit;
+    PocketOS os(platform);
+    if(!check(os.init(),"init"))return false;
+    for(int i=0;i<250&&os.state_->boot_active;++i){a.ms+=20;os.loop();}
+    bool ok=check(!os.state_->boot_active,"boot finishes");
+    for(int i=0;i<12;++i){a.ms+=20;os.loop();}
+    auto* s=os.state_;
+    ok&=check(s->driver_count==7&&s->service_count==10&&s->app_count==31,"full desktop catalogue");
+    ok&=check(s->driver_registry.get_int("/VIDEO/format")==int(p.format),"native format");
+    ok&=check(s->service_registry.get_int("/INPUT/button_count")==p.buttons,"button count");
+    ok&=check(s->hw.buttons_ready&&s->hw.video_ready,"video and buttons");
+    if(p.full)ok&=check(s->hw.touch_ready&&s->hw.imu_ready&&s->hw.rtc_ready&&s->hw.power_ready&&s->hw.storage_ready&&s->hw.audio_ready&&s->hw.network_ready&&s->hw.serial_ready,"full capabilities");
+    ok&=check(native_probe(a,os),"exact native bytes for RGB primaries");
+    std::string script;ok&=check(load("acceptance_video.pos",script),"load script");
+    ok&=check(pocket_os_console_execute_script(os,script.c_str()),"execute script");
+    s->graphics.begin_frame();pocketos::render_console_overlay(os);
+    ok&=check(pocketos::driver_video_present(os),"present script");
+    ok&=check(a.fb[0]==0xffff,"white script pixel");
+    ok&=check(a.bounds_ok&&a.blits>0,"all blit regions in bounds");
+    ok&=check(write_image(a,directory,p.name),"write native screenshot");
+    if(p.w==800){
+        script.clear();ok&=check(load("validation.pos",script),"load validation");
+        ok&=check(pocket_os_console_execute_script(os,script.c_str()),"execute validation");
+        s->graphics.begin_frame();pocketos::render_console_overlay(os);
+        ok&=check(pocketos::driver_video_present(os),"present validation");
+        ok&=check(a.bounds_ok&&write_image(a,directory,"validation"),"validation screenshot");
+    }
+    std::printf("%s %s (%zu native bytes)\n",p.name,ok?"PASS":"FAIL",a.native.size());return ok;
+}
+}
+int main(int argc,char** argv){
+    if(argc!=2)return 2;
+    bool ok=true;for(auto p:profiles)ok&=run(p,argv[1]);return ok?0:1;
+}
