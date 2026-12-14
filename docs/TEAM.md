@@ -10,6 +10,14 @@ Frank is sceptical, sometimes grumpy, and always wants proof that a byte actuall
 
 "De ether verover je niet. Die deel je."
 
+## M Jeroen - Electrical Engineer
+
+Jeroen is old-school: he started soldering at the age of five. Now, at fifty, he is the GOAT when it comes to hardware. PCB design, schematics and kV are his thing.
+
+He dreams of making PocketOS ultra-low-power! He loves efficient power supplies, clever hardware designs, sleep modes and real current measurements. He works closely with Frank on hardware integration and with Robert on embedded targets.
+
+His mission: make every microamp count.
+
 ## F Senta - Customer Services
 
 Senta is a 30-year-old career tiger. We don't know how she does it: we're doing one project (PocketOS), and she handles every form of public communication.
