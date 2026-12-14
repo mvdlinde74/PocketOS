@@ -301,17 +301,6 @@ int quick_action_page_count(PocketOS& os) {
     return pages;
 }
 
-int quick_action_page_for_app(PocketOS& os, int app_index) {
-    auto* state = S(&os);
-    int page = 1;
-    for (size_t i = 0; i < state->app_count; ++i) {
-        const int app_pages = app_quick_action_page_count(state->apps[i]);
-        if (static_cast<int>(i) == app_index) return app_pages ? page : 0;
-        page += app_pages;
-    }
-    return 0;
-}
-
 int build_quick_action_page(PocketOS& os, int requested_page,
                             ShellQuickAction* actions,
                             const char*& page_title) {
@@ -358,8 +347,7 @@ void set_quick_actions_open(PocketOS& os, bool open) {
     auto* state = S(&os);
     if (state->quick_actions_open == open) return;
     if (open) {
-        state->quick_actions_page = quick_action_page_for_app(
-            os, state->current_app);
+        state->quick_actions_page = 0;
     }
     state->quick_actions_open = open;
     animate(os, &state->quick_actions_progress, open ? 1.0f : 0.0f, 190);
@@ -409,6 +397,83 @@ void shell_button(PocketOS& os, bool right) {
     switch_app(os, state->current_app + (right ? 1 : -1));
 }
 
+// PULSE system dashboard: shared theme, original icons, proportional layout.
+struct PulseLayout {
+    int w,h,m,top,row,gap,cell,slider_h;
+    explicit PulseLayout(PocketOSAppContext& c):w(c.width()),h(c.height()) {
+        m=w<320?6:18; gap=w<320?4:12; top=h<200?20:70;
+        row=(h-top-3*gap)/4; cell=(w-2*m-2*gap)/3;
+        slider_h=row;
+    }
+    PocketGUIRect slider(int i) const {return {m,top+i*(row+gap),w-2*m,row};}
+    PocketGUIRect tile(int i) const {return {m+(i%3)*(cell+gap),top+(2+i/3)*(row+gap),cell,row};}
+};
+void pulse_label(PocketOSAppContext& c,const PocketGUIRect& r,const char* label,uint16_t color) {
+    c.text(r.x+(r.w-c.text_width(label,SHELL_TEXT))/2,
+           r.y+(r.h-c.text_height(SHELL_TEXT))/2,SHELL_TEXT,color,label);
+}
+void render_pulse_system(PocketOS& os,PocketOSAppContext& c) {
+    auto* s=S(&os); PulseLayout l(c);
+    const auto bg=c.theme_color(PocketOSThemeColor::Background);
+    const auto fg=c.theme_color(PocketOSThemeColor::Text);
+    const auto surface=c.theme_color(PocketOSThemeColor::Surface);
+    const auto accent=c.theme_color(PocketOSThemeColor::Accent);
+    c.clear(bg);
+    char status[40];
+    snprintf(status,sizeof(status),"%s  |  1/%d",s->service_registry.get_string("/DATETIME/hhmm","--:--"),quick_action_page_count(os));
+    if(l.h>=200) c.gui_page("PULSE",status);
+    else {c.text(l.m,2,SHELL_TEXT,fg,"PULSE");}
+    for(int i=0;i<2;++i) {
+        const auto r=l.slider(i);
+        const int value=i==0?s->service_registry.get_int("/AUDIO/volume",70):s->service_registry.get_int("/VIDEO/brightness",80);
+        c.fill_rect(r.x,r.y,r.w,r.h,l.h<200?4:12,surface);
+        const int bar_y=r.y+r.h- (l.h<200?4:12);
+        const int bar_h=l.h<200?3:7;
+        c.fill_rect(r.x+5,bar_y,r.w-10,bar_h,bar_h/2,bg);
+        const int fill=(r.w-10)*clamp_int(value,0,100)/100;
+        if(fill>0)c.fill_rect(r.x+5,bar_y,fill,bar_h,bar_h/2,accent);
+        char label[32];snprintf(label,sizeof(label),"%s  %d%%",i==0?"VOLUME":"BRIGHTNESS",value);
+        PocketGUIRect text_r={r.x,r.y,r.w,r.h-bar_h-2};
+        pulse_label(c,text_r,label,fg);
+    }
+    const bool muted=s->service_registry.get_bool("/AUDIO/muted",false);
+    const bool dark=s->theme_dark;
+    const bool net=s->service_registry.get_int("/NETWORK/count",0)>0;
+    const char* labels[]={muted?"UNMUTE":"MUTE",dark?"LIGHT":"DARK",net?"NET READY":"NET OFF","HOME","RESTART","CLOSE"};
+    for(int i=0;i<6;++i) {
+        const auto r=l.tile(i);
+        const bool active=(i==0&&muted)||(i==1&&dark)||(i==2&&net);
+        c.fill_rect(r.x,r.y,r.w,r.h,l.h<200?4:12,active?accent:surface);
+        pulse_label(c,r,labels[i],active?c.rgb565(255,255,255):fg);
+    }
+}
+bool event_pulse_system(PocketOS& os,PocketOSAppContext& c,const PocketOSEvent& e) {
+    auto* s=S(&os);PulseLayout l(c);
+    if(e.type==PocketOSEventType::Tap||e.type==PocketOSEventType::DragStart||e.type==PocketOSEventType::Drag) {
+        for(int i=0;i<2;++i) {
+            const auto r=l.slider(i);
+            if(!r.contains(e.x,e.y))continue;
+            const int v=clamp_int((e.x-r.x-5)*100/(r.w-10),i?5:0,100);
+            c.service_set_int(i?"VIDEO":"AUDIO",i?"brightness":"volume",v);
+            c.invalidate();return true;
+        }
+    }
+    if(e.type!=PocketOSEventType::Tap)return false;
+    for(int i=0;i<6;++i) {
+        if(!l.tile(i).contains(e.x,e.y))continue;
+        switch(i) {
+            case 0:c.service_set_bool("AUDIO","muted",!s->service_registry.get_bool("/AUDIO/muted",false));break;
+            case 1:c.service_set_bool("THEME","toggle",true);break;
+            case 2:break; // Read-only connectivity status; no implied radio control.
+            case 3:set_quick_actions_open(os,false);c.launch_app("LAUNCHER");break;
+            case 4:c.restart();break;
+            case 5:set_quick_actions_open(os,false);break;
+        }
+        c.invalidate();return true;
+    }
+    return false;
+}
+
 void render_quick_actions(PocketOS& os) {
     auto* state = S(&os);
     PocketOSApp& app = state->apps[state->current_app];
@@ -416,6 +481,7 @@ void render_quick_actions(PocketOS& os) {
     const int pages = quick_action_page_count(os);
     state->quick_actions_page = clamp_int(state->quick_actions_page, 0,
                                           pages - 1);
+    if (state->quick_actions_page == 0) { render_pulse_system(os, context); return; }
     ShellQuickAction actions[MAX_VISIBLE_QUICK_ACTIONS] = {};
     const char* page_title = "SYSTEM";
     const int count = build_quick_action_page(
@@ -437,6 +503,7 @@ bool dispatch_quick_action_event(PocketOS& os, const PocketOSEvent& event) {
     const int pages = quick_action_page_count(os);
     state->quick_actions_page = clamp_int(state->quick_actions_page, 0,
                                           pages - 1);
+    if (state->quick_actions_page == 0) return event_pulse_system(os, context, event);
     ShellQuickAction actions[MAX_VISIBLE_QUICK_ACTIONS] = {};
     const char* page_title = nullptr;
     const int count = build_quick_action_page(
@@ -565,6 +632,12 @@ void dispatch_shell_event(PocketOS& os, const PocketOSEvent& event) {
             set_quick_actions_open(os, false);
         } else if (event.type == PocketOSEventType::SwipeLeft ||
                    event.type == PocketOSEventType::SwipeRight) {
+            if (state->quick_actions_page == 0) {
+                PocketOSAppContext c(&os,state->apps[state->current_app].id);
+                PulseLayout l(c);
+                if (l.slider(0).contains(event.x-event.dx,event.y-event.dy) ||
+                    l.slider(1).contains(event.x-event.dx,event.y-event.dy)) return;
+            }
             if (!dispatch_quick_action_event(os, event)) {
                 move_quick_action_page(
                     os, event.type == PocketOSEventType::SwipeLeft ? 1 : -1);
