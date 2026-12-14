@@ -26,8 +26,7 @@ struct LauncherLayout {
         tile_width = tile_height = tokens.tile;
         gap = tokens.gap; label_gap = gap/2;
         icon = tokens.icon; radius = tokens.radius;
-        // Reserve the legacy shell header until it migrates to the profile.
-        top = 55;
+        top = tokens.titlebar + gap/2;
         cell_width = tile_width + gap;
         cell_height = tile_height + label_gap +
                       c.text_height(PocketOSTextSize::Small) + gap;
@@ -37,7 +36,7 @@ struct LauncherLayout {
         rows = (available + gap) / cell_height;
         if (rows < 1) rows = 1;
         const int count = total > 1 ? total - 1 : 0;
-        dots = count > columns * rows ? 22 : 0;
+        dots = count > columns * rows ? tokens.small_font + gap : 0;
         bottom = height - dots;
         rows = (bottom - top + gap) / cell_height;
         if (rows < 1) rows = 1;
@@ -120,8 +119,8 @@ struct LauncherSingleTile {
     explicit LauncherSingleTile(PocketOSAppContext& c) {
         const int font = c.text_height(PocketOSTextSize::Small);
         hint_y = c.height() - font - 2;
-        const int top = 51;
         const auto tokens = pocketos::display_tokens(c.width(),c.height());
+        const int top = tokens.titlebar + tokens.gap/2;
         const int available = hint_y - top - font - 6;
         side = available < tokens.tile ? available : tokens.tile;
         if (side > c.width()) side = c.width();
@@ -228,7 +227,7 @@ static void launcher_update(PocketOSAppContext& c) {
         if (layout.direct_pages()) {
             for (int i = 0; i < layout.dot_count(); ++i) {
                 c.fill_circle(layout.dot_x(i),
-                              c.height() - 10, i == LAUNCHER_PAGE ? 5 : 3,
+                              layout.bottom + layout.dots/2, i == LAUNCHER_PAGE ? 5 : 3,
                               i == LAUNCHER_PAGE ? c.theme_color(ACC1)
                                                   : c.theme_color(STD0));
             }
@@ -246,7 +245,7 @@ static void launcher_update(PocketOSAppContext& c) {
                 c.text(layout.dot_x(1)-counter_width/2,y,
                        PocketOSTextSize::Small,ink,counter);
             else
-                c.fill_circle(layout.dot_x(1),c.height()-10,3,c.theme_color(ACC1));
+                c.fill_circle(layout.dot_x(1),layout.bottom + layout.dots/2,3,c.theme_color(ACC1));
         }
     }
 }
