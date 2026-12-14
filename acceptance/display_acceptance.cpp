@@ -1,6 +1,7 @@
 // Reconstructed from RC1 acceptance/display_acceptance.cpp.
 // Current source manifest and CONSOLE, with an explicit native-byte oracle.
 #include "pocketos/internal.h"
+#include "apps/launcher/vector_icons.h"
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -75,6 +76,36 @@ bool init(void* u,PocketOSPlatformState* s){
     return true;
 }
 bool check(bool good,const char* why){if(!good)std::fprintf(stderr,"FAIL: %s\n",why);return good;}
+// Check all vector assets at even, odd and large output sizes.
+bool icon_probe(PocketOS& os) {
+    using namespace pocketos_launcher_icons;
+    Raster raster;
+    bool ok=true;
+    const int sizes[]={40,73,115};
+    for (const int size : sizes) {
+        std::vector<uint32_t> hashes;
+        for (const auto& entry : paths) {
+            ok&=check(raster.render(entry.id,size),"vector icon rasterizes");
+            bool solid=false, partial=false, border_clear=true;
+            uint32_t hash=2166136261u;
+            for (int y=0;y<size;++y) for (int x=0;x<size;++x) {
+                const int i=y*size+x;
+                const unsigned alpha=(raster.pixels[i/2]>>((i&1)?0:4))&15;
+                solid|=alpha==15; partial|=alpha>0&&alpha<15;
+                if ((x==0||y==0||x==size-1||y==size-1)&&alpha) border_clear=false;
+                hash=(hash^alpha)*16777619u;
+            }
+            ok&=check(solid&&partial&&border_clear,entry.id);
+            for (const auto existing : hashes) ok&=check(existing!=hash,"distinct vector icons");
+            hashes.push_back(hash);
+        }
+    }
+    for (size_t i=0;i<os.state_->app_count;++i)
+        ok&=check(find(os.state_->apps[i].id)!=nullptr,"catalogue icon coverage");
+    ok&=check(!raster.render("UNKNOWN",64)&&!raster.render("CORE",39)&&
+              !raster.render("CORE",121),"small/unknown icon fallback");
+    return ok;
+}
 bool load(const char* name,std::string& data){
     std::string path=std::string("scripts/")+name;
     FILE* f=std::fopen(path.c_str(),"rb");if(!f)return false;
@@ -144,6 +175,7 @@ bool run(Profile p,const std::string& directory){
     ok&=check(a.bounds_ok&&a.blits>0,"all blit regions in bounds");
     ok&=check(write_image(a,directory,p.name),"write native screenshot");
     if(p.w==800){
+        ok&=icon_probe(os);
         script.clear();ok&=check(load("validation.pos",script),"load validation");
         ok&=check(pocket_os_console_execute_script(os,script.c_str()),"execute validation");
         s->graphics.begin_frame();pocketos::render_console_overlay(os);

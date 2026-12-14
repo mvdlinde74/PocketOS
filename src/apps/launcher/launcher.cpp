@@ -136,12 +136,26 @@ static void launcher_update(PocketOSAppContext& c) {
         const int radius = tile_height / 6;
         const uint16_t tile_color = c.theme_color(slot == pressed_slot ? ACC0 : ACC1);
         c.fill_rect(tile_x, tile_y, tile_width, tile_height, radius, tile_color);
-        // Icon is centered in the entire rounded tile, never in the label area.
-        const int icon_size = tile_height * 55 / 100 > 0 ? tile_height * 55 / 100 : 1;
-        c.draw_image_scaled(pocket_os_app_icon(id),
-                            tile_x + (tile_width - icon_size) / 2,
-                            tile_y + (tile_height - icon_size) / 2,
-                            icon_size, icon_size, launcher_icon_color(tile_color));
+        // Rasterize paths at the final physical size; no bitmap enlargement.
+        // Small icons and unknown application IDs keep the original mask fallback.
+        const int vector_size = tile_height * 64 / 100;
+        static pocketos_launcher_icons::Raster icon_raster;
+        const bool vector = c.height() > 160 && icon_raster.render(id, vector_size);
+        const int fallback_size = tile_height * 55 / 100;
+        const int icon_size = vector ? vector_size : (fallback_size > 0 ? fallback_size : 1);
+        const int icon_x = tile_x + (tile_width - icon_size) / 2;
+        const int icon_y = tile_y + (tile_height - icon_size) / 2;
+        const uint16_t ink = launcher_icon_color(tile_color);
+        if (vector) {
+            const PocketOSSurface surface{PocketOSSurfaceFormat::Mask4Bpp,
+                static_cast<uint16_t>(icon_size), static_cast<uint16_t>(icon_size),
+                static_cast<size_t>((icon_size * icon_size + 1) / 2), icon_raster.pixels};
+            const PocketOSImage image{PocketOSImageType::Mask, &surface};
+            c.draw_image(image, icon_x, icon_y, 1, ink);
+        } else {
+            c.draw_image_scaled(pocket_os_app_icon(id), icon_x, icon_y,
+                                icon_size, icon_size, ink);
+        }
         if (show_label)
             c.text(center_x - c.text_width(fitted, size) / 2,
                    tile_y + tile_height + gap, size, c.theme_color(STD1), fitted);

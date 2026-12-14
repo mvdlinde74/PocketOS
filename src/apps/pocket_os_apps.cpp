@@ -2,6 +2,10 @@
 #include "pocketos/performance.h"
 #include "pocketos/game.h"
 
+#if POCKET_OS_APP_LAUNCHER
+#include "apps/launcher/vector_icons.h"
+#endif
+
 #if defined(POCKET_OS_FREESTANDING)
 #include "pocketos/freestanding_runtime.h"
 #else
