@@ -66,7 +66,6 @@ int main(){
     tick(os,a,240);
     auto* s=pocketos::S(&os);
     if(s->boot_active||s->app_count!=13||std::strcmp(s->apps[s->current_app].id,"LAUNCHER")||!a.valid||!a.frames)return 2;
-    const auto first=a.fb;
     for(size_t i=1;i<s->app_count;++i){
         if(!pocketos::shell_launch_app(os,s->apps[i].id))return 3;
         if(!std::strcmp(s->apps[i].id,"SPECTACLE")){
@@ -99,11 +98,11 @@ int main(){
     tick(os,a,15);
     PocketOSEvent e{};e.type=PocketOSEventType::SwipeLeft;
     pocketos::dispatch_shell_event(os,e);tick(os,a,2);
-    if(s->current_app!=0||a.fb==first)return 6;
+    if(s->current_app!=0)return 6; // all twelve apps fit on one L-profile page
     e.type=PocketOSEventType::SwipeRight;pocketos::dispatch_shell_event(os,e);tick(os,a,2);
     if(s->current_app!=0)return 7;
-    // At 1280x720 the first tile is centered near x=421.
-    e.type=PocketOSEventType::Tap;e.x=421;e.y=140;
+    // At 1280x720 six 168px tiles with 24px gaps fit across.
+    e.type=PocketOSEventType::Tap;e.x=160;e.y=168;
     pocketos::dispatch_shell_event(os,e);tick(os,a,1);
     if(std::strcmp(s->apps[s->current_app].id,"SPECTACLE"))return 8;
     e.type=PocketOSEventType::SwipeUp;pocketos::dispatch_shell_event(os,e);tick(os,a,15);

@@ -36,8 +36,9 @@ int main(){
     p.millis=ms;p.micros=us;p.video_framebuffer=pixels;p.video_blit_rgb565=blit;
     PocketOS os(p);assert(os.init());
     step(os,90);assert(active(os,"LAUNCHER"));
-    assert(pocketos::S(&os)->app_count==2);
-    ++right;step(os,5);assert(active(os,"SPECTACLE"));
+    assert(pocketos::S(&os)->app_count==8);
+    PocketOSEvent activate{};activate.type=PocketOSEventType::KeyActivate;
+    pocketos::dispatch_shell_event(os,activate);step(os,5);assert(active(os,"SPECTACLE"));
     std::set<uint64_t> hashes;
     for(unsigned chapter=0;chapter<10;++chapter){
         if(chapter)now+=12000;
@@ -46,8 +47,9 @@ int main(){
         assert(varied);hashes.insert(hash());
     }
     assert(hashes.size()==10);
-    ++left;step(os,5);assert(active(os,"LAUNCHER"));
-    ++right;step(os,5);assert(active(os,"SPECTACLE"));
-    ++left;step(os,5);assert(active(os,"LAUNCHER"));
-    std::printf("PASS | two apps | ten distinct chapters | return/relaunch | RAITH alias | %u presents\n",presents);
+    PocketOSEvent home{};home.type=PocketOSEventType::SwipeUp;
+    pocketos::dispatch_shell_event(os,home);step(os,5);assert(active(os,"LAUNCHER"));
+    pocketos::dispatch_shell_event(os,activate);step(os,5);assert(active(os,"SPECTACLE"));
+    pocketos::dispatch_shell_event(os,home);step(os,5);assert(active(os,"LAUNCHER"));
+    std::printf("PASS | eight apps | ten distinct chapters | return/relaunch | RAITH alias | %u presents\n",presents);
 }

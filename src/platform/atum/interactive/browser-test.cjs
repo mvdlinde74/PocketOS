@@ -44,7 +44,7 @@ const server=createServer({html,pkg,onRequest:url=>calls.push(url)});
  await page.waitForFunction(()=>document.querySelector('#mediaStatus').textContent.includes('Guest WAV | playback started'),null,{timeout:10000});
  await page.waitForFunction(()=>document.querySelector('#mediaAudio').currentTime>0,null,{timeout:10000});
  await page.evaluate(()=>document.querySelector('#mediaAudio').pause());
- await click(400,120);await waitApp('CORE');
+ await click(184,92);await waitApp('CORE');
  // Real browser key events must cross the original guest INPUT service.
  await launch('INPUT');
  await page.locator('#keyboard').click();
