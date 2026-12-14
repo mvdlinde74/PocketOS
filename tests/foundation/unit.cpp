@@ -286,7 +286,8 @@ PocketOSPlatform make_platform(TestPlatformState& st){
 std::unique_ptr<PocketOS> make_os(TestPlatformState& st){
     auto os=std::make_unique<PocketOS>(make_platform(st));
     EXPECT_TRUE(os->init());
-    for(int i=0;i<180&&os->state_->boot_active;++i){st.ms+=20;st.us=st.ms*1000;os->loop();}
+    // Boot animation (3450 ms) plus handoff (260 ms), with a bounded 5 s fixture deadline.
+    for(int i=0;i<250&&os->state_->boot_active;++i){st.ms+=20;st.us=st.ms*1000;os->loop();}
     EXPECT_FALSE(os->state_->boot_active);
     for(int i=0;i<12;++i){st.ms+=20;st.us=st.ms*1000;os->loop();}
     return os;
