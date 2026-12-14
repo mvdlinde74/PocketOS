@@ -44,3 +44,22 @@ No qualification claim until these gates pass.
 References: [Demo](https://github.com/vincentteuben/Demo/tree/459c9fabc9bf0221f3f61367e2a2a23c059c7b6b),
 [M5Stack ADV pin map](https://docs.m5stack.com/en/core/Cardputer-Adv),
 [vendor keyboard mapping](https://github.com/m5stack/M5Cardputer/blob/master/src/utility/Keyboard/KeyboardReader/TCA8418.cpp).
+
+## Frozen automated evidence — 2026-12-14
+
+- Tested source revision: `40c29ef3e9ff046b866b07a871b9fabe9feaeb36`.
+- [Cardputer workflow run #3](https://github.com/vincentteuben/PocketOS/actions/runs/49190503454): PASS, including native cross-compile, host integration and artifact upload.
+- Host: 2 apps, 10 distinct chapter frames, exit/relaunch, RAITH in-place RGB565 byte conversion, 120 presents.
+- Link report: static RAM 201,972 / 327,680 bytes (61.6%); application flash 806,905 / 3,342,336 bytes (24.1%). This is not a measurement of runtime heap, stack or largest free block.
+- [Firmware artifact 16707628780](https://github.com/vincentteuben/PocketOS/actions/runs/49190503454/artifacts/16707628780), ZIP SHA-256 `3c712d78a5e3e8dfe3a4d2d82ba45857b00519b7a75644c201ed7ed655b361e3`. Artifact retention and GitHub sign-in requirements apply.
+- Static review of M5Stack's TCA8418 remapping and key map agrees with raw press IDs 65 (Backspace), 67 (Enter), 68 (Space). This is not physical keyboard acceptance.
+
+### Physical handoff (Jan / Robert / Jeroen)
+
+1. Confirm the device is the ADV variant before uploading; preserve any existing firmware/data needed.
+2. Cold boot: verify Silk animation and launcher, with serial log at 115200 baud.
+3. Enter/Space: launch SPECTACLE; verify all ten chapters and wrap at 120 seconds.
+4. Backspace: return; relaunch twice and check for reset, corruption or allocation failure.
+5. Record first-frame result, visible artifacts, FPS if measured, and actual heap/stack headroom. Do not equate static linker RAM with runtime free memory. For low-power work, record supply voltage/current and test conditions only when physically measured.
+
+Audio, power consumption, full application catalogue and physical hardware qualification remain open. No automatic remote flash.
