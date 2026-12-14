@@ -12,21 +12,51 @@ deps = root / ".pio" / "windows-deps"
 deps.mkdir(parents=True, exist_ok=True)
 if os.name != "nt":
     raise RuntimeError("raith_windows requires Windows x64")
-# Native PlatformIO uses an installed compiler. Prefer an existing UCRT64 or MinGW64 SDK.
-candidates = [Path(p) for p in (os.environ.get("POCKETOS_MINGW_BIN", ""), r"C:\msys64\ucrt64\bin", r"C:\msys64\mingw64\bin") if p]
-found = shutil.which("g++")
-if found:
-    candidates.insert(0, Path(found).parent)
-compiler = None
-for candidate in candidates:
-    exe = candidate / "g++.exe"
-    if exe.is_file():
-        triple = subprocess.check_output([str(exe), "-dumpmachine"], text=True).strip()
-        if triple.startswith("x86_64") and "mingw" in triple:
-            compiler = candidate
-            break
-if compiler is None:
-    raise RuntimeError("Install a Windows x64 MinGW GCC toolchain (e.g. MSYS2 UCRT64), or set POCKETOS_MINGW_BIN to its bin directory. No shell is required.")
+# Provision the same pinned standalone x64 toolchain on clean Windows hosts.
+# No system installation, registry changes or global PATH changes.
+import hashlib
+import re
+import tempfile
+tag = "14.2.0posix-12.0.0-ucrt-r3"
+asset = "winlibs-x86_64-posix-seh-gcc-14.2.0-mingw-w64ucrt-12.0.0-r3.zip"
+url = "https://github.com/brechtsanders/winlibs_mingw/releases/download/" + tag + "/" + asset
+toolchain = deps / ("winlibs-" + tag)
+override = os.environ.get("POCKETOS_MINGW_BIN")
+if override:
+    compiler = Path(override).resolve()
+else:
+    compiler = toolchain / "mingw64/bin"
+    if not (toolchain / ".complete").is_file() or not (compiler / "g++.exe").is_file():
+        print("Provisioning pinned WinLibs GCC 14.2.0 x64 (first build)", flush=True)
+        with urllib.request.urlopen(url + ".sha256", timeout=60) as response:
+            checksum = response.read(4096).decode("ascii").strip()
+        match = re.search(r"\b[0-9a-fA-F]{64}\b", checksum)
+        if not match:
+            raise RuntimeError("Invalid upstream WinLibs SHA256")
+        with tempfile.TemporaryDirectory(dir=deps) as tmp:
+            archive = Path(tmp) / asset
+            urllib.request.urlretrieve(url, str(archive))
+            digest = hashlib.sha256()
+            with archive.open("rb") as stream:
+                for block in iter(lambda: stream.read(1024 * 1024), b""):
+                    digest.update(block)
+            if digest.hexdigest() != match.group(0).lower():
+                raise RuntimeError("WinLibs SHA256 mismatch")
+            unpack = Path(tmp) / "unpack"
+            with zipfile.ZipFile(archive) as z:
+                z.extractall(unpack)
+            if not (unpack / "mingw64/bin/g++.exe").is_file():
+                raise RuntimeError("Unexpected WinLibs archive layout")
+            (unpack / ".complete").touch()
+            if toolchain.exists():
+                shutil.rmtree(toolchain)
+            unpack.rename(toolchain)
+exe = compiler / "g++.exe"
+if not exe.is_file():
+    raise RuntimeError("x64 MinGW compiler missing: " + str(exe))
+triple = subprocess.check_output([str(exe), "-dumpmachine"], text=True).strip()
+if not triple.startswith("x86_64") or "mingw" not in triple:
+    raise RuntimeError("Expected x64 MinGW, found " + triple)
 env.PrependENVPath("PATH", str(compiler))
 env.Replace(CC=str(compiler / "gcc.exe"), CXX=str(compiler / "g++.exe"), AR=str(compiler / "ar.exe"), RANLIB=str(compiler / "ranlib.exe"))
 git = shutil.which("git")
