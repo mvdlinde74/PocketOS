@@ -423,7 +423,7 @@ void render_quick_actions(PocketOS& os) {
     char subtitle[32];
     snprintf(subtitle, sizeof(subtitle), "%s %d/%d", page_title,
              state->quick_actions_page + 1, pages);
-    context.gui_page("CONTROLS", subtitle);
+    context.gui_page("PULSE", subtitle);
     PocketGUIContainer root({0, 0, context.width(), context.height()});
     QuickActionIcon icons[MAX_VISIBLE_QUICK_ACTIONS];
     build_quick_action_view(context, os, actions, count, root, icons, *state);
@@ -574,23 +574,25 @@ void dispatch_shell_event(PocketOS& os, const PocketOSEvent& event) {
         }
         return;
     }
-    const int gesture_start_y = event.y - event.dy;
-    if (event.type == PocketOSEventType::SwipeUp &&
-        gesture_start_y >= state->graphics.height() - 64) {
-        shell_launch_app(os, "LAUNCHER");
-        return;
+    // Configuration is independent of gesture recognition and physical buttons.
+    const char* key = nullptr;
+    int fallback = 0;
+    switch (event.type) {
+        case PocketOSEventType::SwipeDown: key = "/SILK/swipe_down"; fallback = 2; break;
+        case PocketOSEventType::SwipeUp: key = "/SILK/swipe_up"; fallback = 1; break;
+        case PocketOSEventType::SwipeLeft: key = "/SILK/swipe_left"; fallback = 3; break;
+        case PocketOSEventType::SwipeRight: key = "/SILK/swipe_right"; fallback = 4; break;
+        default: break;
     }
-    if (event.type == PocketOSEventType::SwipeDown && gesture_start_y <= 56) {
-        set_quick_actions_open(os, true);
-        return;
-    }
-    if (event.type == PocketOSEventType::SwipeLeft) {
-        shell_button(os, true);
-        return;
-    }
-    if (event.type == PocketOSEventType::SwipeRight) {
-        shell_button(os, false);
-        return;
+    if (key) {
+        const int action = state->service_registry.get_int(key, fallback);
+        switch (action) {
+            case 1: shell_launch_app(os, "LAUNCHER"); return;
+            case 2: set_quick_actions_open(os, true); return;
+            case 3: switch_app(os, state->current_app - 1); return;
+            case 4: switch_app(os, state->current_app + 1); return;
+            default: break; // Disabled or invalid: forward to the app.
+        }
     }
 
     PocketOSApp& app = state->apps[state->current_app];
