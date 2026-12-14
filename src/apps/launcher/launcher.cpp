@@ -65,7 +65,10 @@ static void launcher_fit_label(PocketOSAppContext& c, const char* label,
     int n = (int)strlen(out);
     if (n > (int)sizeof(out) - 4) n = sizeof(out) - 4;
     for (; n >= 0; --n) {
-        strcpy(out + n, "...");
+        out[n] = '.';
+        out[n + 1] = '.';
+        out[n + 2] = '.';
+        out[n + 3] = '\0';
         if (c.text_width(out, size) <= width) return;
     }
     out[0] = 0;
