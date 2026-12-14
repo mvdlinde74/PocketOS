@@ -46,6 +46,19 @@ static void video_init(PocketOSAppContext&) {
 }
 
 static void video_update(PocketOSAppContext& c) {
+    if (pocketos::display_profile(c.width(),c.height()) == pocketos::DisplayProfile::XS) {
+        const auto tokens=pocketos::display_tokens(c.width(),c.height());
+        c.clear(c.theme_color(BG0));
+        [[maybe_unused]] char line[64];
+        auto row=[&](const char* value,int i) {
+            c.center_text(value,tokens.titlebar+tokens.gap+i*(tokens.normal_font+tokens.gap),
+                          PocketOSTextSize::Normal,c.theme_color(STD1));
+        };
+        snprintf(line,sizeof(line),"%.1f FPS",c.service_float("VIDEO","fps")); row(line,0);
+        snprintf(line,sizeof(line),"Frame %.1f ms",c.service_float("VIDEO","frame_ms")); row(line,1);
+        snprintf(line,sizeof(line),"%d x %d",c.width(),c.height()); row(line,2);
+        return;
+    }
     c.gui_page("VIDEO", "DRIVER");
 
     const float fps = c.service_float("VIDEO", "fps");

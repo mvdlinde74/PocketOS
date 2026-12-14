@@ -5,6 +5,19 @@
 constexpr uint16_t INPUT_ACCENT = 0xFD20;
 
 static void input_update(PocketOSAppContext& c) {
+    if (pocketos::display_profile(c.width(),c.height()) == pocketos::DisplayProfile::XS) {
+        const auto tokens=pocketos::display_tokens(c.width(),c.height());
+        c.clear(c.theme_color(BG0));
+        [[maybe_unused]] char line[64];
+        auto row=[&](const char* value,int i) {
+            c.center_text(value,tokens.titlebar+tokens.gap+i*(tokens.normal_font+tokens.gap),
+                          PocketOSTextSize::Normal,c.theme_color(STD1));
+        };
+        snprintf(line,sizeof(line),"Buttons %d",c.service_int("INPUT","button_count")); row(line,0);
+        snprintf(line,sizeof(line),"Presses %d",c.service_int("INPUT","total_presses")); row(line,1);
+        row("ESC / BACKSPACE: HOME",2);
+        return;
+    }
     c.gui_page("INPUT", "DRIVER / SERVICE");
     const bool touching = c.service_bool("INPUT", "touching");
     const int touch_x = c.service_int("INPUT", "x");

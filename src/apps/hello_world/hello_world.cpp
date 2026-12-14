@@ -14,6 +14,17 @@ static void hello_init(PocketOSAppContext&) {
 }
 
 static void hello_update(PocketOSAppContext& c) {
+    if (pocketos::display_profile(c.width(),c.height()) == pocketos::DisplayProfile::XS) {
+        const auto tokens=pocketos::display_tokens(c.width(),c.height());
+        c.clear(c.theme_color(BG0));
+        [[maybe_unused]] char line[64];
+        auto row=[&](const char* value,int i) {
+            c.center_text(value,tokens.titlebar+tokens.gap+i*(tokens.normal_font+tokens.gap),
+                          PocketOSTextSize::Normal,c.theme_color(STD1));
+        };
+        row("Hello World!",0); row("PocketOS",1); row("ONE OS. ONE STYLE.",2);
+        return;
+    }
     constexpr int panel_y = 116;
     constexpr int panel_height = 238;
     c.clear(c.theme_color(PocketOSThemeColor::Background));

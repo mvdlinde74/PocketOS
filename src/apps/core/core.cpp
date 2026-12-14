@@ -36,6 +36,19 @@ static PocketOSQuickAction CORE_Q[] = {
 };
 
 static void core_update(PocketOSAppContext& c) {
+    if (pocketos::display_profile(c.width(),c.height()) == pocketos::DisplayProfile::XS) {
+        const auto tokens=pocketos::display_tokens(c.width(),c.height());
+        c.clear(c.theme_color(BG0));
+        [[maybe_unused]] char line[64];
+        auto row=[&](const char* value,int i) {
+            c.center_text(value,tokens.titlebar+tokens.gap+i*(tokens.normal_font+tokens.gap),
+                          PocketOSTextSize::Normal,c.theme_color(STD1));
+        };
+        snprintf(line,sizeof(line),"Drivers %d  Services %d",c.service_int("SYSINFO","driver_count"),c.service_int("SYSINFO","service_count")); row(line,0);
+        snprintf(line,sizeof(line),"Apps %d  Target %d FPS",c.service_int("SYSINFO","app_count"),c.target_fps()); row(line,1);
+        snprintf(line,sizeof(line),"Workload %.1f%%",c.service_float("SYSINFO","workload_pct")); row(line,2);
+        return;
+    }
     c.gui_page("CORE", "KERNEL");
     const int drivers = c.service_int("SYSINFO", "driver_count");
     const int services = c.service_int("SYSINFO", "service_count");

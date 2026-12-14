@@ -1,6 +1,19 @@
 #if POCKET_OS_APP_RAM
 constexpr uint16_t RAM_ACCENT = 0x55BF;
 static void ram_update(PocketOSAppContext& c) {
+    if (pocketos::display_profile(c.width(),c.height()) == pocketos::DisplayProfile::XS) {
+        const auto tokens=pocketos::display_tokens(c.width(),c.height());
+        c.clear(c.theme_color(BG0));
+        [[maybe_unused]] char line[64];
+        auto row=[&](const char* value,int i) {
+            c.center_text(value,tokens.titlebar+tokens.gap+i*(tokens.normal_font+tokens.gap),
+                          PocketOSTextSize::Normal,c.theme_color(STD1));
+        };
+        snprintf(line,sizeof(line),"State %d bytes",c.service_int("SYSINFO","state_bytes")); row(line,0);
+        snprintf(line,sizeof(line),"Capacity %d bytes",c.service_int("SYSINFO","state_capacity")); row(line,1);
+        snprintf(line,sizeof(line),"Framebuffer %d bytes",c.service_int("SYSINFO","framebuffer_bytes")); row(line,2);
+        return;
+    }
     c.gui_page("RAM", "MEMORY");
     const int used = c.service_int("SYSINFO", "state_bytes") +
                      c.service_int("SYSINFO", "framebuffer_bytes");
