@@ -5,31 +5,6 @@ on:
   pull_request:
   workflow_dispatch:
 jobs:
-  native:
-    runs-on: windows-latest
-    defaults:
-      run:
-        shell: msys2 {0}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: msys2/setup-msys2@v2
-        with:
-          msystem: UCRT64
-          update: true
-          install: >-
-            git
-            mingw-w64-ucrt-x86_64-gcc
-            mingw-w64-ucrt-x86_64-pkgconf
-            mingw-w64-ucrt-x86_64-SDL3
-      - name: Build native Windows executable
-        run: sh build.sh raith-windows build
-      - name: Cold boot, catalogue, RGB565, PCM, persistence and rejection
-        run: sh build.sh raith-windows test
-      - uses: actions/upload-artifact@v4
-        with:
-          name: PocketOS-Windows-x64
-          path: src/platform/raith_windows/build/PocketOS.exe
-          if-no-files-found: error
   platformio:
     runs-on: windows-latest
     steps:
@@ -44,6 +19,8 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          # Expected nonzero native exit codes are checked explicitly below.
+          $PSNativeCommandUseErrorActionPreference = $false
           $env:SDL_VIDEO_DRIVER = 'dummy'
           $env:SDL_AUDIO_DRIVER = 'dummy'
           $exe = (Resolve-Path .pio/build/raith_windows/program.exe).Path
@@ -64,7 +41,10 @@ jobs:
             try { $stream.Position = 12; $stream.WriteByte(255) } finally { $stream.Dispose() }
             & $exe --smoke
             if ($LASTEXITCODE -ne 5) { throw 'Corrupt image not rejected' }
+            Write-Host 'ATUM corrupt image: explicit rejection PASS'
           } finally { Pop-Location }
+          # GitHub's PowerShell wrapper otherwise propagates the expected exit 5.
+          exit 0
       - uses: actions/upload-artifact@v4
         with:
           name: PocketOS-PlatformIO-Windows-x64
