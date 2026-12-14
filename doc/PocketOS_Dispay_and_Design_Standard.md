@@ -42,14 +42,16 @@ All dimensions are in pixels. These are approved initial design values pending h
 
 | Element | XXS | XS | S | M | L | XL |
 |---|---:|---:|---:|---:|---:|---:|
-| Titlebar | 10 | 18 | 24 | 32 | 40 | 48 |
-| Small font | 6 | 8 | 10 | 12 | 16 | 20 |
-| Normal font | 8 | 10 | 12 | 16 | 20 | 24 |
-| Large font | 10 | 14 | 18 | 24 | 32 | 40 |
-| Launcher tile (square side) | 16 | 40 | 56 | 96 | 112 | 144 |
-| Launcher icon | 10 | 26 | 36 | 62 | 72 | 92 |
-| Tile gap | 4 | 6 | 8 | 12 | 16 | 20 |
-| Corner radius | 0 | 6 | 8 | 16 | 18 | 24 |
+| Titlebar | 10 | 18 | 24 | 32 | 60 | 48 |
+| Small font | 6 | 8 | 10 | 12 | 24 | 20 |
+| Normal font | 8 | 10 | 12 | 16 | 30 | 24 |
+| Large font | 10 | 14 | 18 | 24 | 48 | 40 |
+| Launcher tile (square side) | 16 | 40 | 56 | 96 | 168 | 144 |
+| Launcher icon | 10 | 26 | 36 | 62 | 108 | 92 |
+| Tile gap | 4 | 6 | 8 | 12 | 24 | 20 |
+| Corner radius | 0 | 6 | 8 | 16 | 27 | 24 |
+
+L profile V2: 150% GUI scale at native resolution, approved for hardware testing. Other profiles are unchanged. Legacy widgets still require layout migration.
 
 ## 4. Visual consistency and launcher layout
 

@@ -18,7 +18,7 @@ constexpr DisplayTokens display_tokens(DisplayProfile p) {
     case DisplayProfile::XS: return {18,8,10,14,40,26,6,6};
     case DisplayProfile::S: return {24,10,12,18,56,36,8,8};
     case DisplayProfile::M: return {32,12,16,24,96,62,12,16};
-    case DisplayProfile::L: return {40,16,20,32,112,72,16,18};
+    case DisplayProfile::L: return {60,24,30,48,168,108,24,27};
     default: return {48,20,24,40,144,92,20,24};
     }
 }
@@ -27,5 +27,5 @@ constexpr DisplayTokens display_tokens(int w, int h) {
 }
 static_assert(display_profile(240,135)==display_profile(135,240), "rotation invariant");
 static_assert(display_tokens(240,135).small_font==8, "Cardputer typography");
-static_assert(display_tokens(1280,720).tile==112, "Tab5 tile");
+static_assert(display_tokens(1280,720).tile==168, "Tab5 tile");
 }

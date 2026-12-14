@@ -47,8 +47,9 @@ struct LauncherLayout {
         page_size = columns * rows;
         page_count = count > 0 ? (count + page_size - 1) / page_size : 1;
         grid_left = (width - (columns * cell_width - gap)) / 2;
+        const int occupied_rows = count > 0 && count < page_size ? (count + columns - 1)/columns : rows;
         grid_top = top + (bottom - top -
-                   (rows * cell_height - gap)) / 2;
+                   (occupied_rows * cell_height - gap)) / 2;
     }
     int x(int column) const { return grid_left + column * cell_width; }
     int y(int row) const { return grid_top + row * cell_height; }
