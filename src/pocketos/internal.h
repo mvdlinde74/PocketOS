@@ -210,6 +210,11 @@ struct PocketOS::State {
     bool video_frame_seen=false;uint32_t video_last_present_us=0;float video_frame_ms=0;
     bool previous_touch=false;int start_x=0,start_y=0,last_x=0,last_y=0;int drag_dispatch_x=0,drag_dispatch_y=0;uint32_t gesture_started_ms=0;uint32_t old_left_count=0,old_right_count=0;
     bool quick_actions_open=false;int quick_actions_page=0;
+#if defined(POCKETOS_RAITH_LINUX) && !defined(_WIN32)
+    bool host_perf_visible=false;
+    float host_cpu_percent=-1.0f;
+    uint64_t host_rss_kib=0;
+#endif
     int target_fps=50;bool animations=true;int audio_volume=70;bool audio_muted=false;int display_brightness=80;int display_orientation=POCKETOS_DEFAULT_ORIENTATION;int ui_beep_hz=760;
     bool theme_dark=false;bool title_bar_on=POCKETOS_TITLE_BAR_ON!=0;bool silk_enabled=POCKETOS_SILK_ENABLED!=0;
     pocketos::Theme light={{pocketos::rgb565(255,255,255),pocketos::rgb565(225,225,225),pocketos::rgb565(100,100,100),pocketos::rgb565(8,8,8),pocketos::rgb565(20,101,172),pocketos::rgb565(43,148,235)}};

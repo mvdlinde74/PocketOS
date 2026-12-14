@@ -645,6 +645,18 @@ bool shell_launch_app(PocketOS& os, const char* app_id) {
     return false;
 }
 
+void shell_host_home(PocketOS& os) {
+    auto* state = S(&os);
+    if (!state->app_count || state->boot_active) return;
+    if (state->quick_actions_open) set_quick_actions_open(os, false);
+    shell_launch_app(os, "LAUNCHER");
+}
+void shell_toggle_pulse(PocketOS& os) {
+    auto* state = S(&os);
+    if (state->app_count && !state->boot_active)
+        set_quick_actions_open(os, !state->quick_actions_open);
+}
+
 bool shell_escape(PocketOS& os) {
     auto* state = S(&os);
     if (!state->app_count || state->boot_active) return true;
@@ -821,6 +833,24 @@ void render_shell_overlay(PocketOS& os) {
                                radius, feedback);
     }
     render_notification(os, controls_visible);
+#if defined(POCKETOS_RAITH_LINUX) && !defined(_WIN32)
+    if (state->host_perf_visible) {
+        auto& g=state->graphics;
+        char line[96];
+        if(state->host_cpu_percent>=0)
+            snprintf(line,sizeof(line),"FPS %.1f  CPU %.1f%%",state->fps,state->host_cpu_percent);
+        else snprintf(line,sizeof(line),"FPS %.1f  CPU --",state->fps);
+        const auto size=PocketOSTextSize::Small;
+        const int h=g.text_height(size)+4;
+        const int w=g.width()<350?g.width()-8:342;
+        g.round_rect(4,56,w,2*h+8,6,rgb565(17,21,24),true);
+        g.text(10,60,size,0xffff,line);
+        if(state->host_rss_kib)
+            snprintf(line,sizeof(line),"RAM %.1f MiB (RSS)",state->host_rss_kib/1024.0);
+        else snprintf(line,sizeof(line),"RAM -- (RSS)");
+        g.text(10,60+h,size,0xffff,line);
+    }
+#endif
 }
 
 void Silk::update(PocketOS& os) { update_shell(os); }

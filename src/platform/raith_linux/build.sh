@@ -16,7 +16,7 @@ get() {
     fi
     [ "$(git -C "$OUT/$1" rev-parse HEAD)" = "$3" ] && [ -z "$(git -C "$OUT/$1" status --porcelain --untracked-files=all)" ]
 }
-get raith-3253675 raith 32536750e4de87a344820447c5cb55f1d68712c4
+get raith-2b898bd raith 2b898bdc8c6e97e20e1117f926c9ad6364b671c7
 get contracts PocketOS-Contracts 063d75f391faf867a241f6aace271fb7f73f171f
 get atum atum 235cc76ee0e51faa3487a875a4f2c26d9e31c93a
 get demo Demo 459c9fabc9bf0221f3f61367e2a2a23c059c7b6b
@@ -47,9 +47,9 @@ cmake --build "$DEMO_BUILD" --target logo --parallel 2
 "${CXX:-clang++}" -std=c++17 $FLAGS $LOADER_FLAGS -Wall -Wextra -Werror -pedantic -DATUM_BURNER_NULL \
     -I"$OUT/atum/include" -c "$OUT/atum/src/target/posix/bootloader.cpp" -o "$OUT/$BIN-bootloader.o"
 "${CXX:-clang++}" -std=c++17 $FLAGS -Wall -Wextra -Werror -pedantic -DATUM_BURNER_NULL -DPOCKETOS_RAITH_LINUX \
-    -Isrc -I"$TARGET" -I"$OUT" -I"$OUT/raith-3253675/include" -I"$OUT/contracts" -I"$OUT/atum/include" $(pkg-config --cflags sdl3) \
+    -Isrc -I"$TARGET" -I"$OUT" -I"$OUT/raith-2b898bd/include" -I"$OUT/contracts" -I"$OUT/atum/include" $(pkg-config --cflags sdl3) \
     $POCKETOS_ALL_SOURCES $POCKETOS_APP_SOURCES "$TARGET/../raith_null/main.cpp" \
-    "$OUT/$BIN-bootloader.o" "$DEMO_BUILD/liblogo.a" "$DEMO_BUILD/_deps/tinyxml2-build/libtinyxml2.a" $LINK_FLAGS $(pkg-config --libs sdl3) -o "$OUT/$BIN"
+    "$OUT/$BIN-bootloader.o" "$DEMO_BUILD/liblogo.a" "$DEMO_BUILD/_deps/tinyxml2-build/libtinyxml2.a" $LINK_FLAGS $(pkg-config --libs sdl3) -lz -o "$OUT/$BIN"
 cd "$OUT"
 if [ "$MODE" = build ]; then exit 0; fi
 if [ "$MODE" = test ] || [ "$MODE" = sanitize ]; then
@@ -62,6 +62,28 @@ if [ "$MODE" = test ] || [ "$MODE" = sanitize ]; then
         RAITH_TRACE_TEARDOWN=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy timeout 180 "$OUT/$BIN" "$mode" </dev/null
         sha256sum -c boot.sha256
         test -s pocketos-files.rfs
+        python3 - <<'PY'
+import pathlib,struct,zlib
+p=pathlib.Path("screenshots/screenshot-000001.png").read_bytes()
+assert p[:8]==b"\x89PNG\r\n\x1a\n"
+offset=8
+data=b""
+while offset<len(p):
+    n,kind=struct.unpack_from(">I4s",p,offset)
+    body=p[offset+8:offset+8+n]
+    assert zlib.crc32(kind+body)==struct.unpack_from(">I",p,offset+8+n)[0]
+    if kind==b"IHDR":
+        assert struct.unpack(">IIBBBBB",body)==(800,480,8,2,0,0,0)
+    if kind==b"IDAT": data+=body
+    offset+=12+n
+raw=zlib.decompress(data)
+assert len(raw)==480*(800*3+1)
+assert all(raw[y*2401]==0 for y in range(480))
+ppm=pathlib.Path("screenshot-reference.ppm").read_bytes()
+assert ppm==b"P6\n800 480\n255\n"+b"".join(raw[y*2401+1:(y+1)*2401] for y in range(480))
+print("F7 PNG independently decoded and matches RGB565 display PASS")
+PY
+        rm -r screenshots
     done
     cp raith-boot.bin trusted.bin
     printf '\377' | dd of=raith-boot.bin bs=1 seek=12 count=1 conv=notrunc status=none

@@ -39,6 +39,8 @@ void render_shell_overlay(PocketOS& os);
 bool shell_launch_app(PocketOS& os, const char* app_id);
 // Host Escape: true requests a normal simulator exit.
 bool shell_escape(PocketOS& os);
+void shell_host_home(PocketOS& os);
+void shell_toggle_pulse(PocketOS& os);
 
 // Advance fixed-capacity property animations without heap allocation.
 void update_animations(PocketOS& os);

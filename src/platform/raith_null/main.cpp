@@ -2,6 +2,11 @@
 #ifdef POCKETOS_RAITH_LINUX
 #include "raith_linux.h"
 #include <filesystem>
+#ifndef _WIN32
+#include <ctime>
+#include <unistd.h>
+#include <zlib.h>
+#endif
 #else
 #include "raith_null.h"
 #endif
@@ -33,6 +38,15 @@ struct Adapter {
     int orientation=90;
 #ifdef POCKETOS_RAITH_LINUX
     bool escape_pending=false;
+#ifndef _WIN32
+    uint16_t function_pending=0;
+    int console_return=0;
+    int requested_volume=70;
+    bool host_muted=false;
+    uint64_t perf_sample_us=0;
+    std::clock_t perf_sample_cpu=0;
+    unsigned screenshot_seq=0;
+#endif
 #endif
     uint64_t audio_frames=0, audio_anchor=0;
     const int16_t* pcm=nullptr;
@@ -127,6 +141,13 @@ void update(void* p,PocketOSPlatformState* s) {
 #ifdef POCKETOS_RAITH_LINUX
         // USB HID / SDL scancode 41: Escape (host-only).
         if(key.key==41){t.escape_pending=true;continue;}
+#ifndef _WIN32
+        // USB HID F1..F9 = 58..66. F10 belongs to the RAITH window.
+        if(key.key>=58&&key.key<=66){
+            t.function_pending|=static_cast<uint16_t>(1u<<(key.key-58));
+            continue;
+        }
+#endif
 #endif
         if(key.key==80)++s->button_left_count;
         if(key.key==79)++s->button_right_count;
@@ -267,7 +288,15 @@ void tone(void* p,int hz,int ms){
     t.tone_left=hz>0&&ms>0?uint64_t(ms)*Audio::SAMPLE_RATE/1000:0;
     t.tone_phase=0;
 }
-void volume(void* p,int v){a(p).vm.audio.set_volume(static_cast<uint8_t>(std::clamp(v,0,100)));}
+void volume(void* p,int v){
+    auto& t=a(p);
+#if defined(POCKETOS_RAITH_LINUX) && !defined(_WIN32)
+    t.requested_volume=std::clamp(v,0,100);
+    t.vm.audio.set_volume(static_cast<uint8_t>(t.host_muted?0:t.requested_volume));
+#else
+    t.vm.audio.set_volume(static_cast<uint8_t>(std::clamp(v,0,100)));
+#endif
+}
 void restart(void* p){a(p).vm.system.reset();}
 bool quit(void* p){return a(p).vm.system.request!=raith::null_target::NullSystem::Request::None;}
 
@@ -283,10 +312,17 @@ PocketOSPlatform platform(Adapter& t){
 }
 
 bool equal_pixels(const Adapter& t){
-    if(t.orientation!=90)return false;
     const auto* bytes=static_cast<const uint8_t*>(t.vm.display.pixels());
-    for(size_t i=0;i<t.native.size();++i)
-        if(bytes[2*i]!=(t.native[i]>>8)||bytes[2*i+1]!=(t.native[i]&255u))return false;
+    const int width=t.orientation%180?W:H,height=t.orientation%180?H:W;
+    for(int y=0;y<height;++y)for(int x=0;x<width;++x){
+        int dx=x,dy=y;
+        if(t.orientation==0){dx=W-1-y;dy=x;}
+        if(t.orientation==180){dx=y;dy=H-1-x;}
+        if(t.orientation==270){dx=W-1-x;dy=H-1-y;}
+        const size_t j=static_cast<size_t>(dy*W+dx)*2;
+        const uint16_t v=t.native[y*width+x];
+        if(bytes[j]!=(v>>8)||bytes[j+1]!=(v&255u))return false;
+    }
     return true;
 }
 bool capture(const Adapter& t,const char* path){
@@ -311,6 +347,122 @@ bool active(PocketOS& os,const char* id){
     return !s->boot_active&&s->app_count&&s->current_app>=0&&
         size_t(s->current_app)<s->app_count&&!std::strcmp(s->apps[s->current_app].id,id)&&s->app_transition>=0.999f;
 }
+#if defined(POCKETOS_RAITH_LINUX) && !defined(_WIN32)
+void write_be32(std::ostream& out,uint32_t v){
+    const unsigned char b[]={static_cast<unsigned char>(v>>24),static_cast<unsigned char>(v>>16),
+        static_cast<unsigned char>(v>>8),static_cast<unsigned char>(v)};
+    out.write(reinterpret_cast<const char*>(b),4);
+}
+void png_chunk(std::ostream& out,const char* type,const std::vector<uint8_t>& data){
+    write_be32(out,static_cast<uint32_t>(data.size()));
+    out.write(type,4);
+    if(!data.empty())out.write(reinterpret_cast<const char*>(data.data()),data.size());
+    uLong crc=crc32(0,reinterpret_cast<const Bytef*>(type),4);
+    if(!data.empty())crc=crc32(crc,data.data(),static_cast<uInt>(data.size()));
+    write_be32(out,static_cast<uint32_t>(crc));
+}
+bool screenshot_png(Adapter& t){
+    // Export the presented RGB565 display, not SDL's window or decorations.
+    std::error_code ec;
+    std::filesystem::create_directories("screenshots",ec);
+    if(ec)return false;
+    char path[64];
+    do{
+        if(t.screenshot_seq>=999999)return false;
+        snprintf(path,sizeof(path),"screenshots/screenshot-%06u.png",++t.screenshot_seq);
+    }while(std::filesystem::exists(path,ec)&&!ec);
+    if(ec)return false;
+    const auto* bytes=static_cast<const uint8_t*>(t.vm.display.pixels());
+    std::vector<uint8_t> rgb(H*(W*3+1),0);
+    for(int y=0;y<H;++y)for(int x=0;x<W;++x){
+        const size_t i=static_cast<size_t>(y*W+x)*2;
+        const uint16_t v=static_cast<uint16_t>((uint16_t(bytes[i])<<8)|bytes[i+1]);
+        const unsigned r=v>>11,g=(v>>5)&63,b=v&31;
+        const size_t j=static_cast<size_t>(y)*(W*3+1)+1+x*3;
+        rgb[j]=static_cast<uint8_t>((r<<3)|(r>>2));
+        rgb[j+1]=static_cast<uint8_t>((g<<2)|(g>>4));
+        rgb[j+2]=static_cast<uint8_t>((b<<3)|(b>>2));
+    }
+    uLongf compressed_size=compressBound(static_cast<uLong>(rgb.size()));
+    std::vector<uint8_t> compressed(compressed_size);
+    if(compress2(compressed.data(),&compressed_size,rgb.data(),static_cast<uLong>(rgb.size()),Z_BEST_SPEED)!=Z_OK)return false;
+    compressed.resize(compressed_size);
+    std::ofstream out(path,std::ios::binary|std::ios::trunc);
+    const unsigned char signature[]={137,80,78,71,13,10,26,10};
+    out.write(reinterpret_cast<const char*>(signature),8);
+    png_chunk(out,"IHDR",{0,0,3,32,0,0,1,224,8,2,0,0,0});
+    png_chunk(out,"IDAT",compressed);
+    png_chunk(out,"IEND",{});
+    out.close();
+    if(!out.good()){std::filesystem::remove(path,ec);return false;}
+    std::printf("F7 | %s\n",path);
+    return true;
+}
+void sample_host_perf(PocketOS& os,Adapter& t){
+    auto* s=pocketos::S(&os);
+    if(!s->host_perf_visible)return;
+    const auto now=t.vm.timer.micros();
+    const auto cpu=std::clock();
+    if(t.perf_sample_us&&now-t.perf_sample_us<500000)return;
+    if(t.perf_sample_us&&cpu!=static_cast<std::clock_t>(-1)&&t.perf_sample_cpu!=static_cast<std::clock_t>(-1))
+        s->host_cpu_percent=static_cast<float>(100.0*(cpu-t.perf_sample_cpu)*1000000.0/
+            (CLOCKS_PER_SEC*static_cast<double>(now-t.perf_sample_us)));
+    t.perf_sample_us=now;t.perf_sample_cpu=cpu;
+    std::ifstream statm("/proc/self/statm");
+    uint64_t total=0,rss=0;
+    const long page=sysconf(_SC_PAGESIZE);
+    if(statm>>total>>rss&&page>0)s->host_rss_kib=rss*static_cast<uint64_t>(page)/1024;
+    os.invalidate();
+}
+void sync_host_mute(PocketOS& os,Adapter& t){
+    const bool muted=pocketos::S(&os)->service_registry.get_bool("/AUDIO/muted",false);
+    if(muted!=t.host_muted){
+        t.host_muted=muted;
+        volume(&t,t.requested_volume);
+    }
+}
+void host_functions(PocketOS& os,Adapter& t){
+    auto* s=pocketos::S(&os);
+    const uint16_t pending=t.function_pending;t.function_pending=0;
+    if(pending&1u){
+        pocketos::shell_host_home(os);
+        os.app_restart();
+        return;
+    }
+    if(!s->boot_active&&s->app_count){
+        if(pending&(1u<<1))pocketos::shell_host_home(os);
+        if(pending&(1u<<2))pocketos::shell_toggle_pulse(os);
+        if(pending&(1u<<3))os.app_service_set("THEME","toggle",PocketOSValue::boolean(true));
+        if(pending&(1u<<4)){
+            if(!std::strcmp(s->apps[s->current_app].id,"CONSOLE")){
+                const int i=t.console_return;
+                if(i>=0&&static_cast<size_t>(i)<s->app_count&&std::strcmp(s->apps[i].id,"CONSOLE"))
+                    pocketos::shell_launch_app(os,s->apps[i].id);
+                else pocketos::shell_host_home(os);
+            }else{
+                t.console_return=s->current_app;
+                pocketos::shell_launch_app(os,"CONSOLE");
+            }
+        }
+        if(pending&(1u<<5)){
+            s->host_perf_visible=!s->host_perf_visible;
+            t.perf_sample_us=0;s->host_cpu_percent=-1;
+            os.invalidate();
+        }
+        if((pending&(1u<<6))&&!screenshot_png(t))
+            std::fputs("F7 | screenshot failed\n",stderr);
+        if(pending&(1u<<7)){
+            os.app_service_set("ORIENT","locked",PocketOSValue::boolean(true));
+            os.app_service_set("VIDEO","orientation",PocketOSValue::integer((s->display_orientation+90)%360));
+            os.invalidate();
+        }
+        if(pending&(1u<<8))
+            os.app_service_set("AUDIO","muted",PocketOSValue::boolean(!s->service_registry.get_bool("/AUDIO/muted",false)));
+    }
+    sync_host_mute(os,t);
+    sample_host_perf(os,t);
+}
+#endif
 #ifdef POCKETOS_RAITH_LINUX
 bool host_escape(PocketOS& os,Adapter& t){
     if(!t.escape_pending)return false;
@@ -326,6 +478,9 @@ bool tick(PocketOS& os,Adapter& t,unsigned count){
 #endif
         os.loop();
 #ifdef POCKETOS_RAITH_LINUX
+#ifndef _WIN32
+        host_functions(os,t);
+#endif
         if(host_escape(os,t))return false;
 #endif
         if(t.presents!=before&&!equal_pixels(t))return false;
@@ -370,6 +525,9 @@ int32_t run(void* opaque){
         while(vm->poll()) {
             const auto before=t->presents;
             os->loop();
+#ifndef _WIN32
+            host_functions(*os,*t);
+#endif
             if(host_escape(*os,*t))break;
             if(t->presents!=before&&!vm->present()) return -12;
             vm->delay(1);
@@ -533,12 +691,46 @@ int32_t run(void* opaque){
     vm->keyboard.inject(41,true);vm->keyboard.inject(41,false);
     if(!tick(*os,*t,18)||s->quick_actions_open||!active(*os,"LAUNCHER"))return -22;
     std::puts("Hosted Escape: app to HOME directly, next Escape exits; explicit PULSE dismisses PASS");
+#ifndef _WIN32
+    auto fn=[&](uint16_t n,unsigned frames=18){
+        vm->keyboard.inject(static_cast<uint16_t>(57+n),true);
+        vm->keyboard.inject(static_cast<uint16_t>(57+n),false);
+        return tick(*os,*t,frames);
+    };
+    if(!command(*vm,"app launch HELLO\n")||!tick(*os,*t,18)||!fn(2)||!active(*os,"LAUNCHER"))return -23;
+    if(!fn(3)||!s->quick_actions_open||!fn(3)||s->quick_actions_open)return -23;
+    const bool dark=s->theme_dark;
+    if(!fn(4)||s->theme_dark==dark||!fn(4)||s->theme_dark!=dark)return -23;
+    if(!fn(5)||!active(*os,"CONSOLE")||!fn(5)||!active(*os,"LAUNCHER"))return -23;
+    if(!fn(6,35)||!s->host_perf_visible||!s->host_rss_kib||!fn(6)||s->host_perf_visible)return -23;
+    vm->keyboard.inject(64,true);vm->keyboard.inject(64,false);
+    os->loop();host_functions(*os,*t);
+    if(t->screenshot_seq!=1||!capture(*t,"screenshot-reference.ppm"))return -23;
+    const int old_orientation=s->display_orientation;
+    for(int i=1;i<=4;++i)
+        if(!fn(8)||s->display_orientation!=(old_orientation+90*i)%360)return -23;
+    const bool muted=t->host_muted;
+    if(!fn(9)||t->host_muted==muted||!fn(9)||t->host_muted!=muted)return -23;
+    // SDL dummy may not implement fullscreen; verify the host consumes F10
+    // without injecting it into the guest keyboard on either window backend.
+    SDL_Event f10{};f10.type=SDL_EVENT_KEY_DOWN;f10.key.scancode=SDL_SCANCODE_F10;
+    if(!SDL_PushEvent(&f10)||!vm->poll()||vm->keyboard.is_down(67))return -23;
+    if(!SDL_PushEvent(&f10)||!vm->poll()||vm->keyboard.is_down(67))return -23;
+    std::puts("Ubuntu F2-F10: HOME/PULSE/theme/console/performance/PNG/rotation/mute/host key PASS");
+#endif
     std::printf("RAITH Linux PocketOS | %zu apps launched | %u presents | RGB565 exact | %llu queued audio frames\n",
 #else
     std::printf("RAITH NULL PocketOS | %zu apps launched | %u presents | RGB565 exact | %llu virtual audio frames\n",
 #endif
         apps.size(),t->presents,static_cast<unsigned long long>(t->audio_frames));
+#if defined(POCKETOS_RAITH_LINUX) && !defined(_WIN32)
+    vm->keyboard.inject(58,true);vm->keyboard.inject(58,false);
+    os->loop();host_functions(*os,*t);
+    if(vm->system.request!=raith::null_target::NullSystem::Request::Reset)return -23;
+    std::puts("Ubuntu F1: reset request PASS");
+#else
     p.restart(p.user);
+#endif
     if(!p.should_quit(p.user))return -11;
 #ifdef POCKETOS_RAITH_LINUX
     // Same reverse construction order as implicit RAII destruction.

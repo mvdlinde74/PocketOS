@@ -84,3 +84,13 @@ Escape in an application invokes its normal exit callback and returns
 directly to HOME without opening PULSE. Escape on HOME exits the simulator
 normally; if PULSE was explicitly opened on HOME, Escape dismisses it first. The wide launcher uses a centered compact grid, with
 horizontal tile spacing matching its top clearance. Physical retest pending.
+
+## Ubuntu function keys
+
+F1 reset; F2 HOME; F3 PULSE toggle; F4 light/dark; F5 CONSOLE toggle
+(reopens the previous app through its normal lifecycle; type commands in the
+terminal); F6 FPS/process CPU/RSS overlay; F7 actual 800x480 display PNG in
+`build/screenshots/`; F8 rotate +90 degrees (locks automatic orientation);
+F9 host audio mute/unmute; F10 fullscreen (replaces F11). Requires zlib headers
+(`sudo apt install zlib1g-dev`). Windows retains its existing bindings.
+The SDL dummy checks key routing, not physical fullscreen behavior.

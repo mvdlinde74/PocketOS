@@ -17,6 +17,8 @@ jobs:
           repository: libsdl-org/SDL
           ref: release-3.2.2
           path: sdl
+      - name: Install PNG development dependency
+        run: sudo apt-get update && sudo apt-get install -y zlib1g-dev
       - name: Build pinned SDL3
         env:
           MODE: ${{ matrix.mode }}
