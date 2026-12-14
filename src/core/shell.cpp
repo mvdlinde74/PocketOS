@@ -565,14 +565,19 @@ void render_title_bar(PocketOS& os) {
     Graphics& graphics = state->graphics;
     const int width = graphics.width();
     const int bar_height = 52;
-    const uint16_t background = os.theme_color(ThemeBackgroundLow);
-    const uint16_t foreground = os.theme_color(ThemeStandardHigh);
-    const uint16_t dim = os.theme_color(ThemeStandardLow);
+    // Silk chrome is a stable dark surface in both app themes.
+    // Keep the 52px footprint and existing gesture/status semantics.
+    const uint16_t background = rgb565(18,23,29);
+    const uint16_t foreground = rgb565(226,232,235);
+    const uint16_t dim = rgb565(135,151,165);
+    const uint16_t gold = rgb565(242,192,52);
     graphics.fill_rect(0, 0, width, bar_height, background);
+    graphics.fill_rect(0, bar_height-1, width, 1, rgb565(55,67,78));
 
     const char* hhmm = state->service_registry.get_string(
         "/DATETIME/hhmm", "--:--");
-    graphics.text(7, 17, PocketOSTextSize::Small, foreground, hhmm);
+    const int text_y = (bar_height - graphics.text_height(SHELL_TEXT))/2;
+    graphics.text(7, text_y, SHELL_TEXT, foreground, hhmm);
 
     PocketOSApp& app = state->apps[state->current_app];
     const bool home = str_eq(app.id, "LAUNCHER");
@@ -580,13 +585,21 @@ void render_title_bar(PocketOS& os) {
         ? state->core_registry.get_string("/root/os_name", "PocketOS")
         : (app.manifest.display_name ? app.manifest.display_name : app.id);
     const PocketOSImage& logo = home ? pocket_os_crown_image() : app.icon;
-    const int logo_size = 32;
-    const int name_width = graphics.text_width(name, PocketOSTextSize::Small);
-    const int group_width = logo_size + 5 + name_width;
-    const int group_x = (width - group_width) / 2;
-    graphics.image_scaled(logo, group_x, 10, logo_size, logo_size, foreground);
-    graphics.text(group_x + logo_size + 5, 17, PocketOSTextSize::Small,
-                  foreground, name);
+    const int logo_size = 28;
+    const int left = graphics.text_width(hhmm, SHELL_TEXT)+15;
+    const int right = width-73;
+    const int available = right-left;
+    // Keep the center group inside the free area on narrow devices.
+    if(available>=logo_size){
+        char fitted[64]={};
+        fit_shell_text(graphics,name,available-logo_size-5,fitted,sizeof fitted);
+        const int name_width=graphics.text_width(fitted,SHELL_TEXT);
+        const int group_width=logo_size+(fitted[0]?5+name_width:0);
+        const int group_x=clamp_int((width-group_width)/2,left,right-group_width);
+        graphics.image_scaled(logo,group_x,(bar_height-logo_size)/2,
+                              logo_size,logo_size,home?gold:foreground);
+        if(fitted[0])graphics.text(group_x+logo_size+5,text_y,SHELL_TEXT,foreground,fitted);
+    }
 
     const bool wifi = state->service_registry.get_int("/NETWORK/count", 0) > 0;
     const bool usb = state->service_registry.get_bool("/POWER/usb", false);
@@ -601,7 +614,7 @@ void render_title_bar(PocketOS& os) {
         graphics.image_scaled(icons[index], x, 16, 18, 18,
             (index == 0 && muted) || (index == 1 && !wifi) ? dim : foreground);
         if ((index == 0 && muted) || (index == 1 && !wifi)) {
-            graphics.line(x, 34, x + 18, 16, os.theme_color(ThemeAccentHigh));
+            graphics.line(x, 34, x + 18, 16, gold);
         }
     }
     if (usb) {

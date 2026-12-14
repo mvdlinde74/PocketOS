@@ -89,9 +89,10 @@ static bool riddim_play_song(PocketOSAppContext& c){
     riddim_song_playing=true;riddim_looping=true;return true;
 }
 static void riddim_update(PocketOSAppContext& c){
-    c.gui_page("RIDDIM","POCKET GROOVEBOX");
-    // Leave the normal Silk title bar intact.
-    if(c.height()>66)c.fill_rect(0,66,c.width(),c.height()-66,0,c.rgb565(18,23,29));
+    // Match Silk's dark chrome, including the former 52–65px light gap.
+    c.clear(c.rgb565(18,23,29));
+    // Local heading is visible if the global title bar is disabled.
+    c.text(12,17,riddim_font,riddim_ink(c),"RIDDIM");
     const int cell=riddim_cell(c), row=riddim_row(c);
     if(cell<10 || row<12) return;
     c.fill_rect(6,76,c.width()-12,44,5,c.rgb565(28,35,43));
