@@ -1,4 +1,5 @@
 #include "pocketos/gui.h"
+#include "pocketos/display_profile.h"
 #include "pocketos/performance.h"
 #include "pocketos/game.h"
 
