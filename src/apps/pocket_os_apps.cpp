@@ -10,6 +10,10 @@
 #include <string.h>
 #endif
 
+#if POCKET_OS_APP_RIDDIM
+#include "apps/riddim/synth.h"
+#endif
+
 #if POCKET_OS_APP_SPECTACLE
 #include <new>
 #include <demo/src/spectacle.h>
@@ -48,7 +52,7 @@ namespace {
 
     uint32_t required = PocketOSCapabilityVideo;
     uint32_t optional = PocketOSCapabilityTouch | PocketOSCapabilityButtons;
-    if (app_id_is(app.id, "AUDIO")) required |= PocketOSCapabilityAudioOut;
+    if (app_id_is(app.id, "AUDIO") || app_id_is(app.id, "RIDDIM")) required |= PocketOSCapabilityAudioOut;
     if (app_id_is(app.id, "STORAGE")) required |= PocketOSCapabilityStorage;
     if (app_id_is(app.id, "TIME")) required |= PocketOSCapabilityRTC;
     if (app_id_is(app.id, "LEVEL") || app_id_is(app.id, "GYROACCEL") ||
@@ -81,6 +85,7 @@ namespace {
 #include "apps/video/video.cpp"
 #include "apps/input/input.cpp"
 #include "apps/audio/audio.cpp"
+#include "apps/riddim/riddim.cpp"
 #include "apps/storage/storage.cpp"
 #include "apps/time/time.cpp"
 #include "apps/level/level.cpp"

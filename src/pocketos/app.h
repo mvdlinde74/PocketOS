@@ -264,6 +264,8 @@ public:
     uint16_t theme_color(PocketOSThemeColor slot) const;
     uint16_t rgb565(uint8_t r,uint8_t g,uint8_t b) const;
     void beep(int hz=-1,int duration_ms=24);
+    // Nonblocking PCM audition. Caller keeps samples immutable and alive during playback.
+    bool play_pcm(const int16_t* samples,size_t frames,uint32_t rate,uint8_t channels);
     void alert(const char* title,const char* message,uint32_t duration_ms=3000,uint16_t accent=0);
     void animate(float& property,float target,uint32_t duration_ms,uint32_t delay_ms=0);
     bool launch_app(const char* app_id);

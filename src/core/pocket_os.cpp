@@ -10,6 +10,10 @@ uint16_t PocketOS::rgb565(uint8_t r,uint8_t g,uint8_t b)const{return pocketos::r
 
 bool PocketOS::app_service_get(const char*s,const char*k,PocketOSValue&out)const{char p[64];pocketos::make_path(p,sizeof(p),s,k);return state_->service_registry.get(p,out);}
 void PocketOS::app_service_set(const char*s,const char*k,const PocketOSValue&v){char p[64];pocketos::make_path(p,sizeof(p),s,k);state_->service_registry.set(p,v,clock_millis());}
+bool PocketOS::app_play_pcm(const int16_t* samples,size_t frames,uint32_t rate,uint8_t channels){
+    if(!state_ || !state_->hw.audio_ready || state_->audio_muted || !platform_.audio_play_pcm_s16 || !samples || !frames || !rate || (channels!=1 && channels!=2)) return false;
+    return platform_.audio_play_pcm_s16(platform_.user,samples,frames,rate,channels);
+}
 void PocketOS::app_beep(int hz,int ms){if(hz<0)hz=state_->ui_beep_hz;app_service_set("AUDIO","hz",PocketOSValue::integer(hz));app_service_set("AUDIO","ms",PocketOSValue::integer(ms));app_service_set("AUDIO","command",PocketOSValue::integer(1));}
 void PocketOS::app_alert(const char*source,const char*title,const char*message,uint32_t duration,uint16_t accent){pocketos::str_copy(state_->alert_source,sizeof(state_->alert_source),source);pocketos::str_copy(state_->alert_title,sizeof(state_->alert_title),title);pocketos::str_copy(state_->alert_message,sizeof(state_->alert_message),message);state_->alert_start=clock_millis();state_->alert_duration=duration?duration:1;state_->alert_accent=accent?accent:theme_color(pocketos::ThemeAccentHigh);state_->alert_active=true;invalidate();}
 

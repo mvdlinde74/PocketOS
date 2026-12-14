@@ -19,3 +19,6 @@ Approved project name: RIDDIM (2026-12-14). SID: audio engine; Eline: interactio
 
 ## Acceptance gates
 Deterministic sample-clock scheduling, simultaneous voices, live edits, bar-boundary pattern switching, identical storage roundtrip, GUI stall isolation, 60-minute underrun-free playback on qualified targets, and target-specific human listening checks. Windows first; no hardware target is declared qualified without evidence. No claim of implementation or green CI from this document.
+
+## First Beat preview implementation
+Windows opt-in: RIDDIM launcher app, editable 8x16 grid, tempo adjustment and one-bar PCM audition. Two static mono buffers preserve the borrowed PCM lifetime on the current hosted adapter (replacement occurs on the Core thread). The existing platform hook is one-shot playback, not live streaming; edits apply on the next preview. Synth is deterministic fixed-point PCM with eight synthesized voices and level/mute/solo model. No claim of live looping, stop, independent audio thread, song persistence, other targets or human listening acceptance. Headless CI covers scheduler and synth. Windows build/listening still requires qualification.
