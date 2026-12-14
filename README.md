@@ -61,3 +61,15 @@ The manual [Safari HTTPS preview workflow](https://github.com/vincentteuben/Pock
 ## Cardputer ADV / SPECTACLE candidate
 
 The new target boots PocketOS through the pinned ATUM/RAITH native path and registers SPECTACLE as an ordinary full-screen PocketOS app. It uses the original ten-chapter Cardputer renderer, 240x135 RGB565 / AA1. See [build, flash and qualification instructions](src/platform/cardputer_adv/README.md). This is a reduced two-app hardware candidate, not an all-app or audio-qualified release.
+
+## RAITH Windows x64 candidate
+
+From an MSYS2 MinGW x64 shell with Git, GCC, pkg-config and SDL3 >= 3.2.2:
+
+```sh
+sh build.sh raith-windows build
+sh build.sh raith-windows test
+sh build.sh raith-windows
+```
+
+Uses the shared hosted adapter and native Win32 ATUM v4 loader. Output: `src/platform/raith_windows/build/PocketOS.exe`. Candidate only; Windows build and physical acceptance pending. Console uses keyboard input in an attached terminal; redirected stdin is not supported. Network remains offline.

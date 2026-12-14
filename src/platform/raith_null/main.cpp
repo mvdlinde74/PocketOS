@@ -5,7 +5,11 @@
 #else
 #include "raith_null.h"
 #endif
+#ifdef _WIN32
+#include "target/windows/adapter.h"
+#else
 #include "target/posix/bootloader.h"
+#endif
 #include <array>
 #include <cstdio>
 #include <cstring>
@@ -386,12 +390,21 @@ int main(int argc,char** argv){
     const bool smoke=expect_persistence||(argc==2&&!std::strcmp(argv[1],"--smoke"));
     if(argc!=1&&!install&&!smoke) return 1;
     constexpr char storage[]="raith-boot.bin";
+#ifdef _WIN32
+    constexpr uint8_t image[]={0x42,0x4f,0x4f,0x54,0x04,0x00,0x03,0x00,0x02,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0xe4,0xf2,0x7d,0x52,0xff,0x21};
+#else
     constexpr uint8_t image[]={0x42,0x4f,0x4f,0x54,4,0,1,0,2,0,0,0,0,0,0,0,0x4e,0xc9,0x25,0x57,0xff,0x27};
+#endif
     if(!install&&!std::filesystem::is_regular_file(storage)) {
         std::fputs("ATUM: no installed image; run --install explicitly\n",stderr);return 2;
     }
     Context c{run};c.smoke=smoke;c.expect_persistence=expect_persistence;
-    PosixBootloader atum(storage,&c);c.boot=&atum;
+#ifdef _WIN32
+    WindowsBootloader atum(storage,&c);
+#else
+    PosixBootloader atum(storage,&c);
+#endif
+    c.boot=&atum;
     if(!atum.capacity()) return 3;
     if(install) {
         for(size_t i=0;i<sizeof image;++i) if(!atum.write(i,image[i])) return 4;
@@ -410,7 +423,11 @@ int main(int argc,char** argv){
             std::fprintf(stderr,"ATUM -> RAITH -> PocketOS failed: %d\n",result);return 6;
         }
     } while(c.reset);
+#ifdef _WIN32
+    std::puts("ATUM -> RAITH Windows -> PocketOS PASS | 0x1337");
+#else
     std::puts("ATUM -> RAITH Linux -> PocketOS PASS | 0x1337");
+#endif
     return 0;
 }
 #else
