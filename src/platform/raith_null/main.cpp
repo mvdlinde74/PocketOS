@@ -441,6 +441,12 @@ int32_t run(void* opaque){
             // Restore the saved bank after editing.
             if(!tap(298,135))return -17;
             std::puts("RIDDIM queued pattern/edit boundary and cancel PASS");
+            if(!tap(50,100)||!t->pcm)return -18;
+            std::vector<int16_t> before_synth(t->pcm,t->pcm+t->pcm_count);
+            if(!tap(390,135)||!tap(100,157)||!tap(50,100)||!t->pcm)return -18;
+            if(t->pcm_count!=before_synth.size()||std::equal(before_synth.begin(),before_synth.end(),t->pcm))return -18;
+            if(!tap(298,135)||!tap(390,135))return -18;
+            std::puts("RIDDIM synth editor PCM change PASS");
         }
 #endif
         if(id=="FOUNTAIN"&&!capture(*t,"fountain.ppm"))return -4;

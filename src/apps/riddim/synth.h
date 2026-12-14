@@ -10,6 +10,10 @@ struct Pattern {
     uint8_t muted = 0;
     uint8_t solo = 0;
     unsigned bpm = 150;
+    uint8_t pitch[8] = {100,100,100,100,100,100,100,100};
+    uint8_t decay[8] = {100,100,100,100,100,100,100,100};
+    // 0=original voice, 1=triangle, 2=square, 3=saw, 4=noise.
+    uint8_t wave[8] = {};
 };
 class Synth {
 public:
@@ -32,7 +36,7 @@ public:
             int32_t mix=0;
             for(unsigned t=0;t<8;++t) {
                 if(mask&(1u<<t)) voice_[t]=Voice{0,0,true};
-                const int32_t sample=next(t);
+                const int32_t sample=next(t,p);
                 if(!(p.muted&(1u<<t)) && (!p.solo || (p.solo&(1u<<t)))) {
                     const unsigned gain=p.level[t]>100?100:p.level[t];
                     mix+=sample*int32_t(gain)/100;
@@ -55,13 +59,15 @@ private:
         noise_^=noise_<<13; noise_^=noise_>>17; noise_^=noise_<<5;
         return int32_t(noise_&65535u)-32768;
     }
-    int32_t next(unsigned t) {
+    int32_t next(unsigned t,const Pattern& p) {
         auto& v=voice_[t];
         constexpr unsigned lengths[8]={2400,1600,480,2000,1700,2200,1400,3000};
         constexpr unsigned pitches[8]={55,180,800,400,110,440,660,220};
-        const unsigned length=lengths[t];
+        const unsigned decay=p.decay[t]<25?25:p.decay[t]>200?200:p.decay[t];
+        const unsigned length=lengths[t]*decay/100;
         if(!v.active || v.age>=length) { v.active=false; return 0; }
-        unsigned hz=pitches[t];
+        const unsigned pitch=p.pitch[t]<50?50:p.pitch[t]>200?200:p.pitch[t];
+        unsigned hz=pitches[t]*pitch/100;
         if(t==0) hz+=90*(length-v.age)/length;
         if(t==7) hz+=300*v.age/length;
         v.phase+=uint32_t((uint64_t(hz)<<32)/rate);
@@ -74,6 +80,13 @@ private:
         if(t==4) wave=(square+triangle)/2;
         if(t==5 || t==7) wave=ramp;
         if(t==6) wave=square;
+        switch(p.wave[t]){
+        case 1:wave=triangle;break;
+        case 2:wave=square;break;
+        case 3:wave=ramp;break;
+        case 4:wave=noise();break;
+        default:break;
+        }
         const int32_t envelope=int32_t(length-v.age);
         ++v.age;
         return (wave/8)*envelope/int32_t(length);

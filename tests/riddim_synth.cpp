@@ -29,6 +29,14 @@ int main() {
     p.level[0]=50;
     assert(s.render(p,b.data(),b.size()));
     for(size_t i=0;i<n;++i)assert(b[i]>=a[i]/2-1 && b[i]<=a[i]/2+1);
+    p.level[0]=100;
+    assert(s.render(p,a.data(),a.size()));
+    p.pitch[0]=150;
+    assert(s.render(p,b.data(),b.size()) && a!=b);
+    p.pitch[0]=100;p.decay[0]=50;
+    assert(s.render(p,b.data(),b.size()) && a!=b);
+    p.decay[0]=100;p.wave[0]=2;
+    assert(s.render(p,b.data(),b.size()) && a!=b);
     p.bpm=201;
     assert(!s.render(p,b.data(),b.size()));
     std::puts("RIDDIM synth PASS");

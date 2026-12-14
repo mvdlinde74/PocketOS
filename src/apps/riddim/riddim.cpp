@@ -6,6 +6,8 @@ static riddim::Synth riddim_synth;
 static int16_t riddim_pcm[2][riddim::Synth::max_frames];
 static unsigned riddim_buffer=0;
 static bool riddim_mixer=false;
+static bool riddim_instruments=false;
+static const char* const riddim_waves[]={"AUTO","TRI","SQR","SAW","NOISE"};
 static bool riddim_looping=false;
 static const char* riddim_status="EDIT PADS / PREVIEW ONE BAR";
 static const char* const riddim_names[]={"KICK","CLAP","HAT","OPEN","BASS","LEAD","CHIP","FX"};
@@ -62,10 +64,21 @@ static void riddim_update(PocketOSAppContext& c){
     c.gui_button(120,120,44,32,">");
     c.gui_button(176,120,76,32,"SAVE");
     c.gui_button(260,120,76,32,"LOAD");
+    if(c.width()>=480)c.gui_button(348,120,100,32,riddim_instruments?"PATTERN":"SYNTH",false,riddim_instruments);
     for(unsigned t=0;t<8;++t){
         const int y=156+int(t)*row;
         const uint16_t color=t<4?c.rgb565(238,75,64):t==4?c.rgb565(242,192,52):t<6?c.rgb565(58,205,110):c.rgb565(54,199,220);
         c.text(12,y+3,PocketOSTextSize::Small,color,riddim_names[t]);
+        if(riddim_instruments){
+            const int w=(int(c.width())-84)/3;
+            char pitch[24],decay[24];
+            snprintf(pitch,sizeof pitch,"PITCH %u%%",unsigned(riddim_pattern().pitch[t]));
+            snprintf(decay,sizeof decay,"DECAY %u%%",unsigned(riddim_pattern().decay[t]));
+            c.gui_button(74,y,w-4,row-3,pitch);
+            c.gui_button(74+w,y,w-4,row-3,decay);
+            c.gui_button(74+2*w,y,w-4,row-3,riddim_waves[riddim_pattern().wave[t]]);
+            continue;
+        }
         if(riddim_mixer){
             const int gain_width=riddim_gain_width(c);
             const int gx=74, gy=y+row/3, gh=row/3;
@@ -95,7 +108,7 @@ static bool riddim_event(PocketOSAppContext& c,const PocketOSEvent& e){
     if(cell<4 || row<8) return false;
     if(tap && e.y>=82 && e.y<118){
         if(e.x>=riddim_tab_x(c) && e.x<riddim_tab_x(c)+96){
-            riddim_mixer=!riddim_mixer;c.invalidate();return true;
+            riddim_mixer=!riddim_mixer;riddim_instruments=false;c.invalidate();return true;
         }
         if(c.width()>=480 && e.x>=300 && e.x<364){
             if(riddim_looping){
@@ -115,6 +128,9 @@ static bool riddim_event(PocketOSAppContext& c,const PocketOSEvent& e){
         c.invalidate();return true;
     }
     if(tap && e.y>=120 && e.y<152){
+        if(c.width()>=480 && e.x>=348 && e.x<448){
+            riddim_instruments=!riddim_instruments;riddim_mixer=false;c.invalidate();return true;
+        }
         if(e.x>=12 && e.x<56){
             riddim_bank.selected=(riddim_bank.selected+15)%16;
             riddim_edited(c,"PATTERN SELECTED / PREVIEW TO HEAR");
@@ -129,6 +145,17 @@ static bool riddim_event(PocketOSAppContext& c,const PocketOSEvent& e){
         }else return false;
         c.invalidate();return true;
     }
+    if(tap && riddim_instruments && e.y>=156 && e.y<156+8*row){
+        const unsigned t=unsigned((e.y-156)/row);
+        const int w=(int(c.width())-84)/3;
+        if(e.x<74 || e.x>=74+3*w)return false;
+        const int column=(e.x-74)/w;
+        auto& p=riddim_pattern();
+        if(column==0)p.pitch[t]=uint8_t(p.pitch[t]>=200?50:p.pitch[t]+25);
+        else if(column==1)p.decay[t]=uint8_t(p.decay[t]>=200?25:p.decay[t]+25);
+        else p.wave[t]=uint8_t((p.wave[t]+1)%5);
+        riddim_edited(c,"SYNTH EDIT / PREVIEW TO HEAR");c.invalidate();return true;
+    }
     if(riddim_mixer && e.y>=156 && e.y<156+8*row){
         const unsigned t=unsigned((e.y-156)/row);
         const int gx=74, gw=riddim_gain_width(c), bx=int(c.width())-124;
@@ -141,7 +168,7 @@ static bool riddim_event(PocketOSAppContext& c,const PocketOSEvent& e){
         }else return false;
         riddim_edited(c,"MIXER EDIT / PREVIEW TO HEAR");c.invalidate();return true;
     }
-    if(tap && !riddim_mixer && e.x>=74 && e.x<74+16*cell && e.y>=156 && e.y<156+8*row){
+    if(tap && !riddim_mixer && !riddim_instruments && e.x>=74 && e.x<74+16*cell && e.y>=156 && e.y<156+8*row){
         const unsigned t=unsigned((e.y-156)/row),s=unsigned((e.x-74)/cell);
         riddim_pattern().pads[t]^=uint16_t(1u<<s);
         riddim_edited(c,"PATTERN EDIT / PREVIEW TO HEAR");c.invalidate();return true;
