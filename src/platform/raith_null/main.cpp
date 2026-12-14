@@ -693,29 +693,42 @@ int32_t run(void* opaque){
     std::puts("Hosted Escape: app to HOME directly, next Escape exits; explicit PULSE dismisses PASS");
 #ifndef _WIN32
     auto fn=[&](uint16_t n,unsigned frames=18){
+        std::fprintf(stderr,"F%u | inject | app=%s | registry=%zu/%u\n",unsigned(n),
+            s->apps[s->current_app].id,s->service_registry.size(),
+            unsigned(POCKETOS_SERVICE_REGISTRY_CAPACITY));
         vm->keyboard.inject(static_cast<uint16_t>(57+n),true);
         vm->keyboard.inject(static_cast<uint16_t>(57+n),false);
-        return tick(*os,*t,frames);
+        const bool ok=tick(*os,*t,frames);
+        std::fprintf(stderr,"F%u | tick=%u app=%s pulse=%u dark=%u orient=%d mute=%u perf=%u\n",
+            unsigned(n),unsigned(ok),s->apps[s->current_app].id,unsigned(s->quick_actions_open),
+            unsigned(s->theme_dark),s->display_orientation,unsigned(t->host_muted),
+            unsigned(s->host_perf_visible));
+        return ok;
     };
-    if(!command(*vm,"app launch HELLO\n")||!tick(*os,*t,18)||!fn(2)||!active(*os,"LAUNCHER"))return -23;
-    if(!fn(3)||!s->quick_actions_open||!fn(3)||s->quick_actions_open)return -23;
+    auto key_fail=[](unsigned n){std::fprintf(stderr,"F%u | acceptance FAIL\n",n);return -23;};
+    if(s->service_registry.size()>=POCKETOS_SERVICE_REGISTRY_CAPACITY){
+        std::fputs("Ubuntu service registry exhausted before key acceptance\n",stderr);
+        return -23;
+    }
+    if(!command(*vm,"app launch HELLO\n")||!tick(*os,*t,18)||!fn(2)||!active(*os,"LAUNCHER"))return key_fail(2);
+    if(!fn(3)||!s->quick_actions_open||!fn(3)||s->quick_actions_open)return key_fail(3);
     const bool dark=s->theme_dark;
-    if(!fn(4)||s->theme_dark==dark||!fn(4)||s->theme_dark!=dark)return -23;
-    if(!fn(5)||!active(*os,"CONSOLE")||!fn(5)||!active(*os,"LAUNCHER"))return -23;
-    if(!fn(6,35)||!s->host_perf_visible||!s->host_rss_kib||!fn(6)||s->host_perf_visible)return -23;
+    if(!fn(4)||s->theme_dark==dark||!fn(4)||s->theme_dark!=dark)return key_fail(4);
+    if(!fn(5)||!active(*os,"CONSOLE")||!fn(5)||!active(*os,"LAUNCHER"))return key_fail(5);
+    if(!fn(6,35)||!s->host_perf_visible||!s->host_rss_kib||!fn(6)||s->host_perf_visible)return key_fail(6);
     vm->keyboard.inject(64,true);vm->keyboard.inject(64,false);
     os->loop();host_functions(*os,*t);
-    if(t->screenshot_seq!=1||!capture(*t,"screenshot-reference.ppm"))return -23;
+    if(t->screenshot_seq!=1||!capture(*t,"screenshot-reference.ppm"))return key_fail(7);
     const int old_orientation=s->display_orientation;
     for(int i=1;i<=4;++i)
-        if(!fn(8)||s->display_orientation!=(old_orientation+90*i)%360)return -23;
+        if(!fn(8)||s->display_orientation!=(old_orientation+90*i)%360)return key_fail(8);
     const bool muted=t->host_muted;
-    if(!fn(9)||t->host_muted==muted||!fn(9)||t->host_muted!=muted)return -23;
+    if(!fn(9)||t->host_muted==muted||!fn(9)||t->host_muted!=muted)return key_fail(9);
     // SDL dummy may not implement fullscreen; verify the host consumes F10
     // without injecting it into the guest keyboard on either window backend.
     SDL_Event f10{};f10.type=SDL_EVENT_KEY_DOWN;f10.key.scancode=SDL_SCANCODE_F10;
-    if(!SDL_PushEvent(&f10)||!vm->poll()||vm->keyboard.is_down(67))return -23;
-    if(!SDL_PushEvent(&f10)||!vm->poll()||vm->keyboard.is_down(67))return -23;
+    if(!SDL_PushEvent(&f10)||!vm->poll()||vm->keyboard.is_down(67))return key_fail(10);
+    if(!SDL_PushEvent(&f10)||!vm->poll()||vm->keyboard.is_down(67))return key_fail(10);
     std::puts("Ubuntu F2-F10: HOME/PULSE/theme/console/performance/PNG/rotation/mute/host key PASS");
 #endif
     std::printf("RAITH Linux PocketOS | %zu apps launched | %u presents | RGB565 exact | %llu queued audio frames\n",
@@ -726,7 +739,7 @@ int32_t run(void* opaque){
 #if defined(POCKETOS_RAITH_LINUX) && !defined(_WIN32)
     vm->keyboard.inject(58,true);vm->keyboard.inject(58,false);
     os->loop();host_functions(*os,*t);
-    if(vm->system.request!=raith::null_target::NullSystem::Request::Reset)return -23;
+    if(vm->system.request!=raith::null_target::NullSystem::Request::Reset)return key_fail(1);
     std::puts("Ubuntu F1: reset request PASS");
 #else
     p.restart(p.user);

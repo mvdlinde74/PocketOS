@@ -30,3 +30,13 @@ if upload fails. No remote flashing or erase-all operation is performed.
 
 Audio, RIDDIM, SPECTACLE, persistent storage, Wi-Fi/radio, IMU and P4 ATUM
 are separate future capability gates. No physical qualification yet.
+
+## Frozen automated evidence — 2026-12-14
+
+- Source: `ef494bf1c687a880f62831061dff6ad097288f7e`.
+- [CI run](https://github.com/vincentteuben/PocketOS/actions/runs/49386663614): PASS.
+- 12 apps, 454 host frames, lifecycle/touch/RGB565 region checks passed.
+- Link report: static RAM 55,020 / 512,000 bytes (10.7%); app flash
+  802,348 / 1,310,720 bytes (61.2%). Not a runtime PSRAM/stack measurement.
+- [Firmware artifact](https://github.com/vincentteuben/PocketOS/actions/runs/49386663614/artifacts/16806248059), unexpired when recorded.
+- Physical DSI scanout, touch alignment, runtime heap and power remain untested.

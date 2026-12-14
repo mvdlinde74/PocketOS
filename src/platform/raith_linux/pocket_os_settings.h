@@ -7,3 +7,9 @@
 
 // Keep all nine visible vector icon masks on hosted desktop targets.
 #define POCKETOS_LAUNCHER_ICON_CACHE_SLOTS 9
+
+// The 33-app desktop catalogue publishes 99 APPMGR metadata entries in
+// addition to the complete driver/service bridge. Leave room for commands
+// created after startup (theme toggles, settings, app-specific state).
+#define POCKETOS_SERVICE_REGISTRY_CAPACITY 384
+#define POCKETOS_STATE_STORAGE_BYTES 114688
