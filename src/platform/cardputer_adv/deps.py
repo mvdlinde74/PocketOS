@@ -14,3 +14,6 @@ if subprocess.call(["git","-C",str(demo),"checkout","--detach",revision]):
 for name in ("deps.py","cardputer_raith.py"):
     script = demo / "scripts" / name
     exec(compile(script.read_text(encoding="utf-8"), str(script), "exec"), globals())
+
+# show.cpp includes spectacle.h from Demo/src.
+env.Append(CPPPATH=[str(demo / "src"), str(demo / "web")])
