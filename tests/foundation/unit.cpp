@@ -781,18 +781,49 @@ TEST(Shell_RecognisesTouchSwipesAsButtonsAndQuickActions) {
 
     // RC1 placed CORE first. The current linux_sdl catalogue inserts
     // GROVEGUARD before CORE. Assert both steps and both reverse steps.
-    touch_swipe(platform, *os, 330, 220, 30, 220);
+    touch_swipe(platform, *os, 30, 220, 330, 220);
     EXPECT_STREQ(state->apps[state->current_app].id, "GROVEGUARD");
-    touch_swipe(platform, *os, 330, 220, 30, 220);
+    touch_swipe(platform, *os, 30, 220, 330, 220);
     EXPECT_STREQ(state->apps[state->current_app].id, "CORE");
-    touch_swipe(platform, *os, 30, 220, 330, 220);
+    touch_swipe(platform, *os, 330, 220, 30, 220);
     EXPECT_STREQ(state->apps[state->current_app].id, "GROVEGUARD");
-    touch_swipe(platform, *os, 30, 220, 330, 220);
+    touch_swipe(platform, *os, 330, 220, 30, 220);
     EXPECT_STREQ(state->apps[state->current_app].id, "LAUNCHER");
     touch_swipe(platform, *os, 180, 12, 180, 280);
     EXPECT_TRUE(state->quick_actions_open);
     touch_swipe(platform, *os, 180, 340, 180, 80);
     EXPECT_FALSE(state->quick_actions_open);
+}
+
+
+TEST(Silk_ConfigurableSwipeActionsAndPulse) {
+    TestPlatformState platform;
+    auto os = make_os(platform);
+    auto* state = os->state_;
+    PocketOSEvent e;
+    e.type = PocketOSEventType::SwipeLeft;
+    pocketos::dispatch_shell_event(*os,e);
+    EXPECT_EQ(state->current_app,static_cast<int>(state->app_count)-1);
+    e.type = PocketOSEventType::SwipeRight;
+    pocketos::dispatch_shell_event(*os,e);
+    EXPECT_EQ(state->current_app,0);
+    os->app_service_set("SILK","swipe_right",PocketOSValue::integer(0));
+    pocketos::dispatch_shell_event(*os,e);
+    EXPECT_EQ(state->current_app,0);
+    os->app_service_set("SILK","swipe_right",PocketOSValue::integer(2));
+    pocketos::dispatch_shell_event(*os,e);
+    EXPECT_TRUE(state->quick_actions_open);
+    e.type=PocketOSEventType::SwipeUp;
+    pocketos::dispatch_shell_event(*os,e);
+    EXPECT_FALSE(state->quick_actions_open);
+    EXPECT_TRUE(pocketos::shell_launch_app(*os,"VIDEO"));
+    e.type=PocketOSEventType::SwipeUp;
+    pocketos::dispatch_shell_event(*os,e);
+    EXPECT_EQ(state->current_app,0);
+    e.type=PocketOSEventType::SwipeDown;
+    pocketos::dispatch_shell_event(*os,e);
+    EXPECT_TRUE(state->quick_actions_open);
+    EXPECT_EQ(state->quick_actions_page,0);
 }
 
 TEST(Launcher_UsesThreeByThreeFlatBlueTilesAndLaunchesSelectedApplication) {
@@ -863,8 +894,8 @@ TEST(CoreQuickAction_RestartsThroughPlatform) {
     event.dy = 268;
     pocketos::dispatch_shell_event(*os, event);
     event.type = PocketOSEventType::Tap;
-    event.x = 271;
-    event.y = 108;
+    event.x = os->state_->graphics.width() / 2;
+    event.y = os->state_->graphics.height() - 20;
     pocketos::dispatch_shell_event(*os, event);
     EXPECT_EQ(platform.restarts, 1);
 }
@@ -1058,15 +1089,18 @@ TEST(VideoQuickActions_OpenRenderAndControlDriver) {
     pocketos::render_shell_overlay(*os);
     EXPECT_TRUE(state->graphics.damage().valid);
     event.type = PocketOSEventType::Tap;
-    event.x = 97;
-    event.y = 230;
+    const int w = state->graphics.width(), h = state->graphics.height();
+    const int m = w < 320 ? 6 : 18, gap = w < 320 ? 4 : 12;
+    const int top = h < 200 ? 20 : 70, row = (h-top-3*gap)/4;
+    event.x = w / 2;
+    event.y = top + 2*(row+gap) + row/2;
     pocketos::dispatch_shell_event(*os, event);
     pocketos::ServiceContext theme(os.get(), "THEME");
     pocketos::service_theme_update(theme);
     EXPECT_TRUE(state->theme_dark);
     platform.brightness = -1;
-    event.x = 333;
-    event.y = 353;
+    event.x = w-m-1;
+    event.y = top + row+gap + row/2;
     pocketos::dispatch_shell_event(*os, event);
     pocketos::ServiceContext video_service(os.get(), "VIDEO");
     pocketos::service_video_update(video_service);
@@ -1409,7 +1443,7 @@ TEST(DefaultApps_ShellNavigationWrapsCompleteCatalogue) {
     auto os = make_os(platform);
     auto* state = os->state_;
     PocketOSEvent event;
-    event.type = PocketOSEventType::SwipeLeft;
+    event.type = PocketOSEventType::SwipeRight;
 
     for (size_t i = 1; i < state->app_count; ++i) {
         pocketos::dispatch_shell_event(*os, event);
@@ -1418,7 +1452,7 @@ TEST(DefaultApps_ShellNavigationWrapsCompleteCatalogue) {
     pocketos::dispatch_shell_event(*os, event);
     EXPECT_EQ(state->current_app, 0);
 
-    event.type = PocketOSEventType::SwipeRight;
+    event.type = PocketOSEventType::SwipeLeft;
     pocketos::dispatch_shell_event(*os, event);
     EXPECT_EQ(state->current_app, static_cast<int>(state->app_count) - 1);
     EXPECT_STREQ(state->apps[state->current_app].id, "EVENTRX");
