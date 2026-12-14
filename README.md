@@ -76,13 +76,13 @@ Uses the shared hosted adapter and native Win32 ATUM v4 loader. Output: `src/pla
 
 ## PlatformIO unified entry point (migration candidate)
 
-Select the environment explicitly with `pio run -e <environment>`. The existing Cardputer environment remains the default. Host environments delegate to the existing pinned shell pipelines; they are not yet native SCons compilation recipes. Install the same compiler, shell and SDL dependencies described above.
+Select the environment explicitly with `pio run -e <environment>`. The existing Cardputer environment remains the default. Except for native Windows and Cardputer, host environments delegate to the existing pinned shell pipelines; they are not yet native SCons compilation recipes. Install the same compiler, shell and SDL dependencies described above.
 
 | Environment | Operation |
 | --- | --- |
 | linux_sdl | Original SDL2 build |
 | raith_linux | SDL3 Linux build |
-| raith_windows | SDL3 Windows x64 build (MSYS2 MinGW) |
+| raith_windows | Native SDL3 Windows x64 build; automatic pinned compiler |
 | raith_null | Headless build and acceptance |
 | atum_spark | SPARK and golden frame |
 | atum_flame | FLAME acceptance |
@@ -91,4 +91,8 @@ Select the environment explicitly with `pio run -e <environment>`. The existing 
 | atum_interactive | Interactive WASM pipeline |
 | cardputer_adv | Native PlatformIO firmware |
 
-For hosted Linux and Windows use `pio run -e raith_windows -t pocketos_run` or `-t pocketos_test` (substitute raith_linux on Linux). The original SDL2 target also offers pocketos_run. CrowPanel and native Android ports are not implemented yet. LLM uses the existing WASM candidate; independent host qualification remains open. These new entry points require CI validation.
+For Windows use `pio run -e raith_windows -t pocketos_run`. Linux offers both pocketos_run and pocketos_test. The original SDL2 target also offers pocketos_run. CrowPanel and native Android ports are not implemented yet. LLM uses the existing WASM candidate; independent host qualification remains open. These new entry points require CI validation.
+
+### Windows first light (2026-12-14)
+
+Owner reported successful native PlatformIO build, visible launcher at approximately 41–45 FPS, and audible output on a physical Windows PC, at PocketOS revision `3c9ed8b`. This is a manual observation, not full catalogue, persistence or audio-quality acceptance. Run from PowerShell with `pio run -e raith_windows -t pocketos_run`; Git and PlatformIO are required, compiler and SDL3 are provisioned locally. Output is `.pio/build/raith_windows/program.exe`. The legacy MSYS2 script remains a separate compatibility path.

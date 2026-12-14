@@ -30,3 +30,46 @@ jobs:
           name: PocketOS-Windows-x64
           path: src/platform/raith_windows/build/PocketOS.exe
           if-no-files-found: error
+  platformio:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install platformio
+      - name: Native PlatformIO build with automatic x64 toolchain
+        run: pio run -e raith_windows
+      - name: Cold boot and restart acceptance
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:SDL_VIDEO_DRIVER = 'dummy'
+          $env:SDL_AUDIO_DRIVER = 'dummy'
+          $exe = (Resolve-Path .pio/build/raith_windows/program.exe).Path
+          $work = Join-Path $env:RUNNER_TEMP 'pocketos-windows-acceptance'
+          New-Item -ItemType Directory -Path $work -Force | Out-Null
+          Push-Location $work
+          try {
+            & $exe --install
+            if ($LASTEXITCODE -ne 0) { throw 'Install failed' }
+            $hash = (Get-FileHash raith-boot.bin).Hash
+            foreach ($mode in @('--smoke', '--smoke-restart')) {
+              & $exe $mode
+              if ($LASTEXITCODE -ne 0) { throw "Acceptance failed: $mode" }
+              if ((Get-FileHash raith-boot.bin).Hash -ne $hash) { throw 'Boot image changed' }
+              if (!(Test-Path pocketos-files.rfs)) { throw 'Missing guest storage' }
+            }
+            $stream = [System.IO.File]::Open((Join-Path $work 'raith-boot.bin'), 'Open', 'ReadWrite')
+            try { $stream.Position = 12; $stream.WriteByte(255) } finally { $stream.Dispose() }
+            & $exe --smoke
+            if ($LASTEXITCODE -ne 5) { throw 'Corrupt image not rejected' }
+          } finally { Pop-Location }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PocketOS-PlatformIO-Windows-x64
+          path: |
+            .pio/build/raith_windows/program.exe
+            .pio/build/raith_windows/*.dll
+          include-hidden-files: true
+          if-no-files-found: error
