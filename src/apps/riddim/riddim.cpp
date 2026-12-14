@@ -22,6 +22,16 @@ static bool riddim_submit(PocketOSAppContext& c,bool loop){
     if(ok){riddim_buffer=next;riddim_looping=loop;}
     return ok;
 }
+// The alternate app buffer is never the active borrowed clip. The backend
+// copies queued edits synchronously, so repeated edits can reuse it safely.
+static void riddim_edited(PocketOSAppContext& c,const char* idle_status){
+    if(!riddim_looping){riddim_status=idle_status;return;}
+    const unsigned scratch=1-riddim_buffer;
+    const auto n=riddim::Synth::frames_for(riddim_pattern().bpm);
+    const bool ok=riddim_synth.render(riddim_pattern(),riddim_pcm[scratch],riddim::Synth::max_frames)
+        && c.queue_pcm_loop(riddim_pcm[scratch],n,riddim::Synth::rate,1);
+    riddim_status=ok?"EDIT QUEUED / NEXT BAR":"QUEUE FAILED / LOOP UNCHANGED";
+}
 static void riddim_exit(PocketOSAppContext& c){
     if(riddim_looping)c.stop_pcm_loop();
     riddim_looping=false;riddim_status="EDIT PADS / PREVIEW ONE BAR";
@@ -91,27 +101,31 @@ static bool riddim_event(PocketOSAppContext& c,const PocketOSEvent& e){
             if(riddim_looping){
                 if(c.stop_pcm_loop()){riddim_looping=false;riddim_status="LOOP STOPPED / QUEUE DRAINS";}
                 else riddim_status="STOP UNAVAILABLE";
-            }else if(riddim_submit(c,true))riddim_status="LOOP PLAYING / EDITS ON NEXT START";
+            }else if(riddim_submit(c,true))riddim_status="LOOP PLAYING / EDITS NEXT BAR";
             else riddim_status="LOOP UNAVAILABLE OR MUTED";
         }else if(e.x>=12 && e.x<108){
             if(riddim_submit(c,false))riddim_status="ONE BAR SUBMITTED";
             else riddim_status="AUDIO UNAVAILABLE OR MUTED";
-        } else if(e.x>=116 && e.x<160 && riddim_pattern().bpm>60) --riddim_pattern().bpm;
-        else if(e.x>=168 && e.x<212 && riddim_pattern().bpm<200) ++riddim_pattern().bpm;
+        } else if(e.x>=116 && e.x<160 && riddim_pattern().bpm>60){
+            --riddim_pattern().bpm;riddim_edited(c,"TEMPO EDIT / PREVIEW TO HEAR");
+        }else if(e.x>=168 && e.x<212 && riddim_pattern().bpm<200){
+            ++riddim_pattern().bpm;riddim_edited(c,"TEMPO EDIT / PREVIEW TO HEAR");
+        }
         else return false;
         c.invalidate();return true;
     }
     if(tap && e.y>=120 && e.y<152){
         if(e.x>=12 && e.x<56){
             riddim_bank.selected=(riddim_bank.selected+15)%16;
-            riddim_status="PATTERN SELECTED / PREVIEW TO HEAR";
+            riddim_edited(c,"PATTERN SELECTED / PREVIEW TO HEAR");
         }else if(e.x>=120 && e.x<164){
             riddim_bank.selected=(riddim_bank.selected+1)%16;
-            riddim_status="PATTERN SELECTED / PREVIEW TO HEAR";
+            riddim_edited(c,"PATTERN SELECTED / PREVIEW TO HEAR");
         }else if(e.x>=176 && e.x<252){
             riddim_status=riddim_save(c)?"BANK SAVED":"BANK SAVE FAILED";
         }else if(e.x>=260 && e.x<336){
-            riddim_status=riddim_load(c)?"BANK LOADED / PREVIEW TO HEAR":"BANK LOAD FAILED / EDITS KEPT";
+            if(riddim_load(c))riddim_edited(c,"BANK LOADED / PREVIEW TO HEAR");
+            else riddim_status="BANK LOAD FAILED / EDITS KEPT";
         }else return false;
         c.invalidate();return true;
     }
@@ -125,12 +139,12 @@ static bool riddim_event(PocketOSAppContext& c,const PocketOSEvent& e){
         }else if(tap && e.x>=bx+56 && e.x<bx+108){
             riddim_pattern().solo^=uint8_t(1u<<t);
         }else return false;
-        riddim_status="MIXER EDIT / PREVIEW TO HEAR";c.invalidate();return true;
+        riddim_edited(c,"MIXER EDIT / PREVIEW TO HEAR");c.invalidate();return true;
     }
     if(tap && !riddim_mixer && e.x>=74 && e.x<74+16*cell && e.y>=156 && e.y<156+8*row){
         const unsigned t=unsigned((e.y-156)/row),s=unsigned((e.x-74)/cell);
         riddim_pattern().pads[t]^=uint16_t(1u<<s);
-        c.invalidate();return true;
+        riddim_edited(c,"PATTERN EDIT / PREVIEW TO HEAR");c.invalidate();return true;
     }
     return false;
 }

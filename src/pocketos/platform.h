@@ -173,6 +173,10 @@ struct PocketOSPlatform {
     // Caller owns immutable samples until replacement or stop returns.
     bool (*audio_loop_pcm_s16)(void* user,const int16_t* samples,size_t frames,
                                uint32_t rate,uint8_t channels) = nullptr;
+    // Copy a replacement clip for the next loop boundary. Latest request wins.
+    // The backend owns the copy; caller may reuse its buffer after return.
+    bool (*audio_queue_loop_pcm_s16)(void* user,const int16_t* samples,size_t frames,
+                                     uint32_t rate,uint8_t channels) = nullptr;
 };
 
 PocketOSPlatform pocket_os_platform_default();

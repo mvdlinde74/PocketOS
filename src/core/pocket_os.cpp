@@ -18,6 +18,10 @@ bool PocketOS::app_loop_pcm(const int16_t* samples,size_t frames,uint32_t rate,u
     if(!state_ || !state_->hw.audio_ready || state_->audio_muted || !platform_.audio_loop_pcm_s16 || !samples || !frames || !rate || (channels!=1 && channels!=2)) return false;
     return platform_.audio_loop_pcm_s16(platform_.user,samples,frames,rate,channels);
 }
+bool PocketOS::app_queue_pcm_loop(const int16_t* samples,size_t frames,uint32_t rate,uint8_t channels){
+    if(!state_ || !state_->hw.audio_ready || state_->audio_muted || !platform_.audio_queue_loop_pcm_s16 || !samples || !frames || !rate || (channels!=1 && channels!=2)) return false;
+    return platform_.audio_queue_loop_pcm_s16(platform_.user,samples,frames,rate,channels);
+}
 bool PocketOS::app_stop_pcm_loop(){
     return platform_.audio_loop_pcm_s16 && platform_.audio_loop_pcm_s16(platform_.user,nullptr,0,0,0);
 }

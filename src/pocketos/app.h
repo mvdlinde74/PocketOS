@@ -268,6 +268,7 @@ public:
     bool play_pcm(const int16_t* samples,size_t frames,uint32_t rate,uint8_t channels);
     bool loop_pcm(const int16_t* samples,size_t frames,uint32_t rate,uint8_t channels);
     bool stop_pcm_loop();
+    bool queue_pcm_loop(const int16_t* samples,size_t frames,uint32_t rate,uint8_t channels);
     void alert(const char* title,const char* message,uint32_t duration_ms=3000,uint16_t accent=0);
     void animate(float& property,float target,uint32_t duration_ms,uint32_t delay_ms=0);
     bool launch_app(const char* app_id);
