@@ -27,3 +27,13 @@ jobs:
             .pio/build/cardputer_adv/partitions.bin
             .pio/build/cardputer_adv/raith.img
           if-no-files-found: error
+  cardputer-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install platformio
+      - name: Windows clean firmware build
+        run: pio run -e cardputer_adv

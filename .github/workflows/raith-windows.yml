@@ -1,0 +1,32 @@
+name: PocketOS RAITH Windows
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+jobs:
+  native:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            git
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-SDL3
+      - name: Build native Windows executable
+        run: sh build.sh raith-windows build
+      - name: Cold boot, catalogue, RGB565, PCM, persistence and rejection
+        run: sh build.sh raith-windows test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PocketOS-Windows-x64
+          path: src/platform/raith_windows/build/PocketOS.exe
+          if-no-files-found: error
