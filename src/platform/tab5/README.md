@@ -68,3 +68,24 @@ platform blit+RAITH scanout time, average transferred bytes per frame, and
 current free/largest PSRAM and internal 8-bit heap. These are measurements
 of the actual running device, not CI estimates. The first interval spanning
 an app transition is not a steady-state benchmark.
+
+## Physical SPECTACLE acceptance — 2026-12-14
+
+Operator Vincent reported all six requested checks PASS for the Tab5 candidate
+at the handoff of source revision `e59a9ebf0e636e1afc12f1a2dca7b785ecae8a9e`.
+The [automated build](https://github.com/vincentteuben/PocketOS/actions/runs/49392033681)
+was green, with 13 apps, 451 host frames and ten distinct show chapters.
+
+| Physical check | Result |
+| --- | --- |
+| PocketOS boot | PASS |
+| Launch SPECTACLE from launcher | PASS |
+| Animation checked | PASS |
+| Swipe up returns to launcher | PASS |
+| Relaunch SPECTACLE | PASS |
+| FPS and PSRAM checked via serial | PASS |
+
+Scope: operator-reported functional acceptance. Exact FPS, heap values,
+full 120-second physical chapter coverage, long-duration stability and power
+measurements were not supplied. Audio, RIDDIM, storage, network and ATUM P4
+remain separate gates. No firmware changes are part of this acceptance record.
