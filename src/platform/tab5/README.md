@@ -52,3 +52,19 @@ staging surfaces and polar table live in PSRAM, are allocated on first frame,
 and are released on app exit. Landscape output renders directly to Core's
 framebuffer; the rotated case uses a separate PSRAM scaling buffer. AA3 is
 selected; real FPS and runtime memory remain physical acceptance gates.
+
+### Physical SPECTACLE acceptance
+
+1. Record a 5-second serial telemetry interval on HOME before launching.
+2. Launch SPECTACLE and observe all 10 chapters (120 seconds total). Capture
+   several complete 5-second intervals, including vector-heavy chapters.
+3. Swipe up to HOME, wait for a fresh interval, then launch the app again.
+   Compare free PSRAM and largest blocks before/after; do not infer a leak
+   from one sample while the app is running.
+4. Check for display corruption, touch response, allocation failures and resets.
+
+The serial monitor reports completed presentations per second, average/peak
+platform blit+RAITH scanout time, average transferred bytes per frame, and
+current free/largest PSRAM and internal 8-bit heap. These are measurements
+of the actual running device, not CI estimates. The first interval spanning
+an app transition is not a steady-state benchmark.

@@ -20,6 +20,9 @@ bool display_ready=false;
 int rotation=90;
 unsigned frames=0;
 uint32_t last_report=0;
+unsigned reported_frames=0;
+uint64_t interval_scanout_us=0,interval_scanout_bytes=0;
+uint32_t interval_peak_scanout_us=0;
 
 void update(void*,PocketOSPlatformState* s){
     M5.update();
@@ -61,6 +64,7 @@ void blit(void*,int x,int y,int w,int h,const uint16_t* src,int stride){
     if(x<0||y<0||x+w>lw||y+h>lh||stride!=lw||src!=fb+y*stride+x){
         display_ready=false;Serial.println("TAB5 | invalid RGB565 region");return;
     }
+    const uint32_t start=::micros();
     if(rotation==90){
         if(w==W)scanout->blit_rgb565(x,y,w,h,src);
         else for(int row=0;row<h;++row)scanout->blit_rgb565(x,y+row,w,1,src+row*stride);
@@ -79,6 +83,10 @@ void blit(void*,int x,int y,int w,int h,const uint16_t* src,int stride){
     if(scanout->present()!=ESP_OK){
         display_ready=false;Serial.println("TAB5 | RAITH present FAIL");return;
     }
+    const uint32_t elapsed=::micros()-start;
+    interval_scanout_us+=elapsed;
+    interval_scanout_bytes+=scanout->presented_bytes();
+    if(elapsed>interval_peak_scanout_us)interval_peak_scanout_us=elapsed;
     if(++frames==1)Serial.println("TAB5 | PocketOS first RAITH RGB565 frame PASS");
 }
 void print(void*,const char* text){if(text)Serial.println(text);}
@@ -122,10 +130,24 @@ void setup(){
 void loop(){
     if(!os||!display_ready){delay(100);return;}
     os->loop();
-    if(millis()-last_report>=5000){
-        Serial.printf("TAB5 | frames %u | last scanout bytes %u | PSRAM free %u\n",
-            frames,unsigned(scanout->presented_bytes()),unsigned(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)));
-        last_report=millis();
+    const uint32_t now=::millis();
+    const uint32_t elapsed=now-last_report;
+    if(elapsed>=5000){
+        const unsigned n=frames-reported_frames;
+        constexpr auto psram=MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT;
+        constexpr auto internal=MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT;
+        Serial.printf("TAB5 | frames %u | FPS %.2f | scanout mean %.2f ms peak %.2f ms | bytes/frame %u | PSRAM free %u largest %u | internal free %u largest %u\n",
+            frames,n*1000.0/elapsed,n?interval_scanout_us/(1000.0*n):0.0,
+            interval_peak_scanout_us/1000.0,
+            n?unsigned(interval_scanout_bytes/n):0u,
+            unsigned(heap_caps_get_free_size(psram)),
+            unsigned(heap_caps_get_largest_free_block(psram)),
+            unsigned(heap_caps_get_free_size(internal)),
+            unsigned(heap_caps_get_largest_free_block(internal)));
+        reported_frames=frames;
+        interval_scanout_us=interval_scanout_bytes=0;
+        interval_peak_scanout_us=0;
+        last_report=now;
     }
     delay(1);
 }
