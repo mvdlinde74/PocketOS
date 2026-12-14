@@ -1,4 +1,5 @@
 #include "pocketos/internal.h"
+#include "pocketos/display_profile.h"
 
 namespace {
 
@@ -651,9 +652,53 @@ void Graphics::text(const PocketOSFont& font, int x, int y, int scale, uint16_t 
     if (max_width > 0) damage(origin_x, origin_y, max_width, line_count * font.cell_height * scale);
 }
 
+namespace {
+int profile_text_height(int w, int h, PocketOSTextSize size) {
+    const auto t = pocketos::display_tokens(w,h);
+    return size == PocketOSTextSize::Small ? t.small_font :
+           size == PocketOSTextSize::Big ? t.large_font : t.normal_font;
+}
+int profile_advance(const PocketOSFont& font, uint8_t ch, int height) {
+    const int a = font.advances ? font.advances[ch-font.char_start] : font.cell_width;
+    const int scaled = (a*height + font.cell_height/2)/font.cell_height;
+    return scaled > 0 ? scaled : 1;
+}
+uint8_t profile_char(const PocketOSFont& font, uint8_t ch) {
+    return ch >= font.char_start && ch <= font.char_end ? ch :
+        ('?' >= font.char_start && '?' <= font.char_end ? '?' : font.char_start);
+}
+}
 void Graphics::text(int x, int y, PocketOSTextSize size, uint16_t c, const char* t) {
     const PocketOSTextStyle style = pocket_os_text_style(size);
-    if (style.font) text(*style.font, x, y, style.scale, c, t);
+    if (!ready() || !t || !style.font || !style.font->atlas) return;
+    const auto& f = *style.font;
+    if (!f.cell_height || !f.cell_width || !f.atlas_columns || !valid_mask(*f.atlas)) return;
+    const int h = profile_text_height(width_,height_,size);
+    const int w = (f.cell_width*h + f.cell_height-1)/f.cell_height;
+    const int origin = x;
+    const int bpp = static_cast<int>(f.atlas->format);
+    const auto* data = static_cast<const uint8_t*>(f.atlas->data);
+    for (; *t; ++t) {
+        if (*t == '\n') { x=origin; y+=h; continue; }
+        const uint8_t ch = profile_char(f, static_cast<uint8_t>(*t));
+        const int i=ch-f.char_start;
+        const int sx=(i%f.atlas_columns)*f.cell_width, sy=(i/f.atlas_columns)*f.cell_height;
+        if (i < f.atlas_columns*f.atlas_rows && sx+f.cell_width<=f.atlas->width &&
+            sy+f.cell_height<=f.atlas->height) {
+            for(int dy=0;dy<h;++dy) for(int dx=0;dx<w;++dx) {
+                const int px=x+dx, py=y+dy;
+                if(px<0 || py<0 || px>=width_ || py>=height_) continue;
+                const int xx=dx*f.cell_width/w, yy=dy*f.cell_height/h;
+                const uint8_t alpha=mask_alpha(data,f.atlas->width,sx+xx,sy+yy,bpp);
+                if(alpha) {
+                    auto& dst=pixels_[static_cast<size_t>(py)*width_+px];
+                    dst=alpha==255 ? c : pocketos::mix565(dst,c,alpha);
+                }
+            }
+            damage(x,y,w,h);
+        }
+        x+=profile_advance(f,ch,h);
+    }
 }
 
 int Graphics::text_width(const PocketOSFont& font, const char* t, int scale) const {
@@ -683,7 +728,15 @@ int Graphics::text_width(const PocketOSFont& font, const char* t, int scale) con
 
 int Graphics::text_width(const char* t, PocketOSTextSize size) const {
     const PocketOSTextStyle style = pocket_os_text_style(size);
-    return style.font ? text_width(*style.font, t, style.scale) : 0;
+    if (!style.font || !style.font->cell_height || !t) return 0;
+    const auto& f=*style.font;
+    const int h=profile_text_height(width_,height_,size);
+    int line=0, maximum=0;
+    for (;*t;++t) {
+        if (*t=='\n') { if(line>maximum) maximum=line; line=0; }
+        else line+=profile_advance(f,profile_char(f,static_cast<uint8_t>(*t)),h);
+    }
+    return line>maximum?line:maximum;
 }
 
 int Graphics::text_height(const PocketOSFont& font, int scale) const {
@@ -692,7 +745,7 @@ int Graphics::text_height(const PocketOSFont& font, int scale) const {
 
 int Graphics::text_height(PocketOSTextSize size) const {
     const PocketOSTextStyle style = pocket_os_text_style(size);
-    return style.font ? text_height(*style.font, style.scale) : 0;
+    return style.font ? profile_text_height(width_,height_,size) : 0;
 }
 
 void Graphics::image(const PocketOSImage& img, int x, int y, int scale, uint16_t mono) {
