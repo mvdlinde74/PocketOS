@@ -664,7 +664,8 @@ TEST(GUI_RenderIconChipSupportsCutoutIcons){
 
 
 // Batch 7: RC1 tests/pocket_os_shell_experience.cpp.
-// Original assertions retained; the shared fixture uses the current platform ABI.
+// Historical lifecycle assertions retained; visual and catalogue oracles migrated
+// to the current Silk boot and linux_sdl app order after CI exposed drift.
 namespace {
 
 int color_count(const pocketos::Graphics& graphics, uint16_t color) {
@@ -709,22 +710,42 @@ TEST(BootScreen_StagesResourcesAndFadesToLauncher) {
     EXPECT_EQ(state->driver_count, 7u);
     EXPECT_EQ(state->service_count, 10u);
 
-    state->graphics.begin_frame();
-    pocketos::render_boot(*os);
-    const uint16_t starting = os->theme_color(pocketos::ThemeAccentHigh);
-    const uint16_t faint = pocketos::mix565(
-        os->theme_color(pocketos::ThemeBackgroundLow),
-        os->theme_color(pocketos::ThemeStandardLow), 45);
-    EXPECT_TRUE(color_count(state->graphics, starting) > 0);
+    // RC1 used a themed grid of status icons: AccentHigh and
+    // mix565(BackgroundLow, StandardLow, 45) at t=0, StandardHigh at
+    // t=100 ms. That historical visual oracle fails on the current
+    // circuit/portal/wordmark animation (a39308b, CI run 49237415776).
+    // Preserve the lifecycle assertions and qualify the current visual phases.
+    const uint16_t black = pocketos::rgb565(0, 0, 0);
+    const uint16_t paper = pocketos::rgb565(253, 253, 253);
+    const uint16_t blue = pocketos::rgb565(38, 151, 255);
+    const size_t count = static_cast<size_t>(state->graphics.width()) *
+                         state->graphics.height();
+    auto render_at = [&](uint32_t time) {
+        platform.ms = time;
+        platform.us = time * 1000;
+        pocketos::update_boot(*os);
+        state->graphics.begin_frame();
+        pocketos::render_boot(*os);
+    };
+    render_at(0);
+    EXPECT_EQ(static_cast<size_t>(color_count(state->graphics, black)), count);
+    render_at(200);
+    EXPECT_TRUE(color_count(state->graphics, blue) > 0);
+    EXPECT_TRUE(color_count(state->graphics, black) > 0);
+    EXPECT_FALSE(state->boot_sound_played);
+    render_at(1000);
+    EXPECT_TRUE(color_count(state->graphics, black) > 0);
+    EXPECT_TRUE(color_count(state->graphics, paper) > 0);
+    EXPECT_TRUE(state->boot_sound_played);
+    render_at(1600);
+    EXPECT_EQ(color_count(state->graphics, black) < static_cast<int>(count), true);
+    EXPECT_TRUE(color_count(state->graphics, paper) > static_cast<int>(count / 2));
+    EXPECT_TRUE(color_count(state->graphics, blue) > 0);
+    const uint16_t complete = pocketos::mix565(paper, pocketos::rgb565(69, 126, 177), 210);
+    const uint16_t faint = pocketos::mix565(paper, pocketos::rgb565(112, 112, 112), 70);
+    EXPECT_TRUE(color_count(state->graphics, complete) > 0);
     EXPECT_TRUE(color_count(state->graphics, faint) > 0);
-
-    platform.ms += 100;
-    platform.us = platform.ms * 1000;
-    pocketos::update_boot(*os);
-    state->graphics.begin_frame();
-    pocketos::render_boot(*os);
-    EXPECT_TRUE(color_count(state->graphics,
-                            os->theme_color(pocketos::ThemeStandardHigh)) > 0);
+    EXPECT_TRUE(state->boot_active);
 
     finish_boot(platform, *os);
     EXPECT_TRUE(state->boot_fade >= 0.999f);
@@ -757,8 +778,14 @@ TEST(Shell_RecognisesTouchSwipesAsButtonsAndQuickActions) {
     auto os = make_os(platform);
     auto* state = os->state_;
 
+    // RC1 placed CORE first. The current linux_sdl catalogue inserts
+    // GROVEGUARD before CORE. Assert both steps and both reverse steps.
+    touch_swipe(platform, *os, 330, 220, 30, 220);
+    EXPECT_STREQ(state->apps[state->current_app].id, "GROVEGUARD");
     touch_swipe(platform, *os, 330, 220, 30, 220);
     EXPECT_STREQ(state->apps[state->current_app].id, "CORE");
+    touch_swipe(platform, *os, 30, 220, 330, 220);
+    EXPECT_STREQ(state->apps[state->current_app].id, "GROVEGUARD");
     touch_swipe(platform, *os, 30, 220, 330, 220);
     EXPECT_STREQ(state->apps[state->current_app].id, "LAUNCHER");
     touch_swipe(platform, *os, 180, 12, 180, 280);
@@ -787,6 +814,10 @@ TEST(Launcher_UsesThreeByThreeFlatBlueTilesAndLaunchesSelectedApplication) {
     tap.type = PocketOSEventType::Tap;
     tap.x = 98;
     tap.y = 110;
+    pocketos::dispatch_shell_event(*os, tap);
+    EXPECT_STREQ(state->apps[state->current_app].id, "GROVEGUARD");
+    EXPECT_TRUE(pocketos::shell_launch_app(*os, "LAUNCHER"));
+    tap.x = 184;
     pocketos::dispatch_shell_event(*os, tap);
     EXPECT_STREQ(state->apps[state->current_app].id, "CORE");
 }
