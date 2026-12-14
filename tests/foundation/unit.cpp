@@ -4,6 +4,8 @@
 #include "abi/application.h"
 #include "runtime/app_instance.h"
 #include "vm/vm.h"
+#include <memory>
+#include <vector>
 
 TEST(CoreRegistry_ValueAndCapacity){using namespace pocketos;FixedRegistry<2> r;EXPECT_TRUE(r.set("/a",PocketOSValue::integer(7),1));EXPECT_TRUE(r.set("/b",PocketOSValue::boolean(true),2));EXPECT_FALSE(r.set("/c",PocketOSValue::real(3),3));EXPECT_EQ(r.get_int("/a"),7);EXPECT_TRUE(r.get_bool("/b"));EXPECT_EQ(r.size(),2u);EXPECT_STREQ(r.nth(0)->path,"/a");EXPECT_TRUE(registry_hash("abc")!=0);EXPECT_TRUE(value_equal(PocketOSValue::integer(1),PocketOSValue::integer(1)));EXPECT_FALSE(value_equal(PocketOSValue::integer(1),PocketOSValue::integer(2)));}
 
@@ -228,6 +230,101 @@ TEST(VM_EnforcesMemoryAndPackageBounds) {
     const uint8_t too_large[POCKETOS_VM_CODE_BYTES+1]={};
     EXPECT_FALSE(pocket_os_vm_load(vm,too_large,sizeof(too_large)));
     EXPECT_EQ(vm.status,PocketOSVmStatus::InvalidPackage);
+}
+
+
+// Batch 4: deterministic fixture adapted from RC1 tests/fixture.h and
+// a-shell_gtest/pocket_os_platform_gtest.cpp. Use per-instance platform.user
+// instead of global hooks; REPL callbacks are now CONSOLE callbacks.
+namespace {
+struct TestPlatformState {
+    uint32_t ms=0,us=0;
+    int blits=0,last_x=0,last_y=0,last_w=0,last_h=0,last_stride=0;
+    int console_blits=0,console_w=0,console_h=0,console_writes=0;
+    int tones=0,last_hz=0,last_ms=0;
+    int volume=-1,brightness=-1,orientation=-1,scans=0,serial=0,restarts=0;
+    std::vector<uint16_t> fb=std::vector<uint16_t>(368u*448u);
+    std::vector<uint16_t> console_fb=std::vector<uint16_t>(720u*560u);
+};
+TestPlatformState& fixture(void* user){return *static_cast<TestPlatformState*>(user);}
+PocketOSPlatform make_platform(TestPlatformState& st){
+    PocketOSPlatform p{};
+    p.user=&st;
+    p.video_width=368;p.video_height=448;
+    p.init=[](void*,PocketOSPlatformState* s){
+        if(!s)return false;
+        s->video_ready=s->touch_ready=s->buttons_ready=s->imu_ready=true;
+        s->rtc_ready=s->power_ready=s->storage_ready=s->audio_ready=true;
+        s->network_ready=s->serial_ready=true;
+        return true;
+    };
+    p.millis=[](void* u){return fixture(u).ms;};
+    p.micros=[](void* u){return fixture(u).us;};
+    p.video_framebuffer=[](void* u,size_t* c){
+        auto& f=fixture(u).fb;if(c)*c=f.size();return f.data();
+    };
+    p.video_blit_rgb565=[](void* u,int x,int y,int w,int h,const uint16_t*,int stride){
+        auto& s=fixture(u);++s.blits;s.last_x=x;s.last_y=y;s.last_w=w;s.last_h=h;s.last_stride=stride;
+    };
+    p.console_width=720;p.console_height=560;
+    p.console_framebuffer=[](void* u,size_t* c){
+        auto& f=fixture(u).console_fb;if(c)*c=f.size();return f.data();
+    };
+    p.console_blit_rgb565=[](void* u,const uint16_t*,int w,int h){
+        auto& s=fixture(u);++s.console_blits;s.console_w=w;s.console_h=h;
+    };
+    p.console_write=[](void* u,const char*){++fixture(u).console_writes;};
+    p.audio_tone=[](void* u,int h,int m){auto& s=fixture(u);++s.tones;s.last_hz=h;s.last_ms=m;};
+    p.audio_volume=[](void* u,int v){fixture(u).volume=v;};
+    p.video_brightness=[](void* u,int v){fixture(u).brightness=v;};
+    p.video_orientation=[](void* u,int v){fixture(u).orientation=v;};
+    p.network_scan=[](void* u){++fixture(u).scans;};
+    p.serial_write=[](void* u,const char*){++fixture(u).serial;};
+    p.restart=[](void* u){++fixture(u).restarts;};
+    return p;
+}
+std::unique_ptr<PocketOS> make_os(TestPlatformState& st){
+    auto os=std::make_unique<PocketOS>(make_platform(st));
+    EXPECT_TRUE(os->init());
+    for(int i=0;i<180&&os->state_->boot_active;++i){st.ms+=20;st.us=st.ms*1000;os->loop();}
+    EXPECT_FALSE(os->state_->boot_active);
+    for(int i=0;i<12;++i){st.ms+=20;st.us=st.ms*1000;os->loop();}
+    return os;
+}
+}
+
+// RC1 tests/pocket_os_loop.cpp: catalogue count updated from 28 to 31
+// for the current full linux_sdl profile. Other assertions unchanged.
+TEST(CoreLoop_SchedulesAndPresents){
+    TestPlatformState st;auto os=make_os(st);st.blits=0;
+    for(int i=0;i<80;++i){st.ms+=20;st.us=st.ms*1000;os->loop();}
+    EXPECT_TRUE(st.blits>0);
+    EXPECT_TRUE(os->state_->fps>0);
+    EXPECT_EQ(os->state_->service_registry.get_int("/APPMGR/count"),31);
+    EXPECT_EQ(os->state_->service_registry.get_int("/SYSINFO/driver_count"),7);
+    EXPECT_EQ(os->state_->service_registry.get_int("/SYSINFO/service_count"),10);
+    EXPECT_TRUE(os->state_->service_registry.get_int("/SYSINFO/state_bytes")>0);
+}
+
+// RC1 tests/pocket_os_core_beep.cpp: original assertions unchanged.
+TEST(CoreBeep_RoutesThroughAudioService){
+    TestPlatformState st;auto os=make_os(st);
+    os->app_beep(777,31);pocketos::ServiceContext c(os.get(),"AUDIO");
+    pocketos::service_audio_update(c);
+    EXPECT_EQ(st.tones,1);EXPECT_EQ(st.last_hz,777);EXPECT_EQ(st.last_ms,31);
+}
+
+// RC1 tests/pocket_os_core_alert.cpp: original assertions unchanged.
+TEST(CoreAlert_IsSemanticShellState){
+    TestPlatformState st;auto os=make_os(st);
+    os->app_alert("AIR","WiFi","3 found",1500,0);
+    EXPECT_TRUE(os->state_->alert_active);
+    EXPECT_STREQ(os->state_->alert_source,"AIR");
+    EXPECT_STREQ(os->state_->alert_title,"WiFi");
+    EXPECT_STREQ(os->state_->alert_message,"3 found");
+    EXPECT_EQ(os->state_->alert_duration,1500u);
+    os->state_->graphics.begin_frame();pocketos::render_shell_overlay(*os);
+    EXPECT_TRUE(os->state_->graphics.damage().valid);
 }
 
 int main(){return run_tests();}
