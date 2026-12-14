@@ -1593,12 +1593,20 @@ TEST(DefaultApps_HardwareButtonsNavigateCatalogue) {
 
     ++state->hw.button_right_count;
     pocketos::update_shell(*os);
-    EXPECT_EQ(state->current_app, 1);
-    EXPECT_STREQ(state->apps[state->current_app].id, "GROVEGUARD");
-
+    EXPECT_STREQ(state->apps[state->current_app].id, "LAUNCHER");
     ++state->hw.button_left_count;
     pocketos::update_shell(*os);
-    EXPECT_EQ(state->current_app, 0);
+    EXPECT_STREQ(state->apps[state->current_app].id, "LAUNCHER");
+
+    EXPECT_TRUE(pocketos::shell_launch_app(*os,"GROVEGUARD"));
+    ++state->hw.button_right_count;
+    pocketos::update_shell(*os);
+    EXPECT_STREQ(state->apps[state->current_app].id, "CORE");
+    ++state->hw.button_left_count;
+    pocketos::update_shell(*os);
+    EXPECT_STREQ(state->apps[state->current_app].id, "GROVEGUARD");
+    ++state->hw.button_left_count;
+    pocketos::update_shell(*os);
     EXPECT_STREQ(state->apps[state->current_app].id, "LAUNCHER");
 }
 

@@ -394,6 +394,15 @@ void shell_button(PocketOS& os, bool right) {
         set_quick_actions_open(os, false);
         return;
     }
+    // Desktop arrow keys are delivered as physical button counters, not
+    // touch swipes. HOME uses the same page handler for both input paths.
+    // Preserve the existing two-app hardware shortcut on the compact target.
+    if (state->app_count > 2 && str_eq(state->apps[state->current_app].id, "LAUNCHER")) {
+        PocketOSEvent event{};
+        event.type = right ? PocketOSEventType::SwipeLeft : PocketOSEventType::SwipeRight;
+        dispatch_shell_event(os, event);
+        return;
+    }
     switch_app(os, state->current_app + (right ? 1 : -1));
 }
 

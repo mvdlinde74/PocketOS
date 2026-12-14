@@ -232,6 +232,23 @@ bool launcher_probe(Harness& a,PocketOS& os,const std::string& directory){
         pocketos::Silk::dispatch(os,event);
         ok&=check(render()&&first==a.fb,"next arrow wraps to first page");
     }
+    // The RAITH desktop arrows use these hardware counters. Compare every
+    // resulting frame to the independently selected footer page.
+    for(int page=1;page<pages;++page){
+        ++s->hw.button_right_count;
+        pocketos::update_shell(os);
+        ok&=check(s->current_app==0&&render()&&a.fb==page_frames[page],
+                  "right button selects next launcher page");
+    }
+    ++s->hw.button_right_count;
+    pocketos::update_shell(os);
+    ok&=check(s->current_app==0&&render()&&a.fb==first,"right button wraps launcher");
+    for(int page=pages-1;page>=0;--page){
+        ++s->hw.button_left_count;
+        pocketos::update_shell(os);
+        ok&=check(s->current_app==0&&render()&&a.fb==page_frames[page],
+                  "left button selects previous launcher page");
+    }
     event.type=PocketOSEventType::SwipeLeft;
     pocketos::Silk::dispatch(os,event);
     ok&=check(s->current_app==0&&render()&&first!=a.fb,"next launcher page through Silk");
