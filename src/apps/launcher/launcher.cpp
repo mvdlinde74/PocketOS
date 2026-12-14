@@ -73,8 +73,8 @@ static void launcher_fit_label(PocketOSAppContext& c, const char* label,
 
 static void launcher_update(PocketOSAppContext& c) {
     const int total = c.service_int("APPMGR", "count");
-    const int app_count = total > 0 ? total - 1 : 0;
 #if POCKET_OS_APP_SPECTACLE
+    const int app_count = total > 0 ? total - 1 : 0;
     // Compact two-app target: preserve the normal launcher on larger displays.
     if (c.height() <= 160 && app_count == 1) {
         c.clear(c.theme_color(BG0));
