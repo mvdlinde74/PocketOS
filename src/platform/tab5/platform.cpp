@@ -1,0 +1,131 @@
+// M5Stack Tab5 native first light. Core owns rendering; RAITH owns DSI scanout.
+// No claim of an ATUM P4 loader: Arduino starts this candidate directly.
+#include <Arduino.h>
+#include <M5Unified.h>
+#include <esp_heap_caps.h>
+#include <new>
+#include <algorithm>
+#include <cstring>
+#include "tab5_framebuffer.h"
+#include "pocketos/pocket_os.h"
+
+namespace {
+constexpr int W=1280,H=720;
+constexpr size_t PIXELS=size_t(W)*H;
+uint16_t* fb=nullptr;
+uint16_t* rotated=nullptr;
+Tab5Framebuffer* scanout=nullptr;
+PocketOS* os=nullptr;
+bool display_ready=false;
+int rotation=90;
+unsigned frames=0;
+uint32_t last_report=0;
+
+void update(void*,PocketOSPlatformState* s){
+    M5.update();
+    s->video_ready=display_ready;
+    s->touch_ready=true;
+    s->serial_ready=true;
+    s->touching=false;
+    for(int i=0;i<M5.Touch.getCount();++i){
+        auto t=M5.Touch.getDetail(i);
+        if(!t.isPressed())continue;
+        int x=t.x,y=t.y;
+        if(rotation==0){x=t.y;y=W-1-t.x;}
+        if(rotation==180){x=H-1-t.y;y=t.x;}
+        if(rotation==270){x=W-1-t.x;y=H-1-t.y;}
+        s->touch_x=static_cast<uint16_t>(std::clamp(x,0,(rotation%180?W:H)-1));
+        s->touch_y=static_cast<uint16_t>(std::clamp(y,0,(rotation%180?H:W)-1));
+        s->touching=true;
+        break;
+    }
+    while(Serial.available() && s->console_text_length<sizeof(s->console_text)-1){
+        const int c=Serial.read();
+        if(c=='\r')continue;
+        if(c=='\n'){++s->console_submit_count;break;}
+        if(c==8||c==127){++s->console_backspace_count;break;}
+        if(c>=32&&c<127)s->console_text[s->console_text_length++]=char(c);
+    }
+    s->console_text[s->console_text_length]=0;
+}
+bool init(void* p,PocketOSPlatformState* s){update(p,s);return display_ready;}
+uint32_t ms(void*){return ::millis();}
+uint32_t us(void*){return ::micros();}
+void wait_ms(void*,uint32_t n){delay(n);}
+uint16_t* framebuffer(void*,size_t* n){if(n)*n=fb?PIXELS:0;return fb;}
+void orientation(void*,int degrees){rotation=degrees;}
+void brightness(void*,int percent){M5.Display.setBrightness(static_cast<uint8_t>(std::clamp(percent,0,100)*255/100));}
+void blit(void*,int x,int y,int w,int h,const uint16_t* src,int stride){
+    if(!display_ready||!scanout||!src||w<=0||h<=0)return;
+    const int lw=rotation%180?W:H,lh=rotation%180?H:W;
+    if(x<0||y<0||x+w>lw||y+h>lh||stride!=lw||src!=fb+y*stride+x){
+        display_ready=false;Serial.println("TAB5 | invalid RGB565 region");return;
+    }
+    if(rotation==90){
+        if(w==W)scanout->blit_rgb565(x,y,w,h,src);
+        else for(int row=0;row<h;++row)scanout->blit_rgb565(x,y+row,w,1,src+row*stride);
+    }else{
+        // Core can change its logical framebuffer geometry. Convert the complete
+        // frame in PSRAM for rotated modes; the physical RAITH panel stays fixed.
+        for(int py=0;py<lh;++py)for(int px=0;px<lw;++px){
+            int dx=px,dy=py;
+            if(rotation==0){dx=W-1-py;dy=px;}
+            if(rotation==180){dx=py;dy=H-1-px;}
+            if(rotation==270){dx=W-1-px;dy=H-1-py;}
+            rotated[dy*W+dx]=fb[py*lw+px];
+        }
+        scanout->blit_rgb565(0,0,W,H,rotated);
+    }
+    if(scanout->present()!=ESP_OK){
+        display_ready=false;Serial.println("TAB5 | RAITH present FAIL");return;
+    }
+    if(++frames==1)Serial.println("TAB5 | PocketOS first RAITH RGB565 frame PASS");
+}
+void print(void*,const char* text){if(text)Serial.println(text);}
+void restart(void*){ESP.restart();}
+PocketOSPlatform platform(){
+    PocketOSPlatform p{};
+    p.video_width=W;p.video_height=H;p.video_format=PocketOSPixelFormat::RGB565;
+    p.button_count=0;p.init=init;p.update=update;p.millis=ms;p.micros=us;p.delay_ms=wait_ms;
+    p.video_framebuffer=framebuffer;p.video_blit_rgb565=blit;
+    p.video_orientation=orientation;p.video_brightness=brightness;
+    p.console_write=print;p.serial_write=print;p.restart=restart;
+    return p;
+}
+void fail(const char* reason){
+    Serial.printf("TAB5 | FAIL | %s\n",reason);
+    M5.Display.fillScreen(0xF800);
+}
+}
+void setup(){
+    Serial.begin(115200);
+    M5.begin(M5.config());
+    M5.Display.setRotation(1);
+    Serial.println("PocketOS TAB5 | native first-light | direct boot (no ATUM P4)");
+    if(M5.Display.width()!=W||M5.Display.height()!=H){fail("display geometry");return;}
+    scanout=new(std::nothrow) Tab5Framebuffer();
+    if(!scanout||!scanout->valid()){fail("RAITH DSI framebuffer");return;}
+    fb=static_cast<uint16_t*>(heap_caps_aligned_alloc(128,PIXELS*2,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
+    rotated=static_cast<uint16_t*>(heap_caps_aligned_alloc(128,PIXELS*2,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
+    void* state=heap_caps_aligned_alloc(16,sizeof(PocketOS),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+    if(!fb||!rotated||!state){fail("PSRAM allocation");return;}
+    std::memset(fb,0,PIXELS*2);
+    display_ready=true;
+    os=new(state) PocketOS(platform());
+    if(!os->init()){os=nullptr;display_ready=false;fail("PocketOS init");return;}
+    os->set_target_fps(30);
+    Serial.printf("TAB5 | core init PASS | PSRAM free %u | internal free %u\n",
+        unsigned(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)),
+        unsigned(heap_caps_get_free_size(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT)));
+    last_report=millis();
+}
+void loop(){
+    if(!os||!display_ready){delay(100);return;}
+    os->loop();
+    if(millis()-last_report>=5000){
+        Serial.printf("TAB5 | frames %u | last scanout bytes %u | PSRAM free %u\n",
+            frames,unsigned(scanout->presented_bytes()),unsigned(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)));
+        last_report=millis();
+    }
+    delay(1);
+}
