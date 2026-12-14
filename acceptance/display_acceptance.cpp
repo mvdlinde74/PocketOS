@@ -233,9 +233,12 @@ bool launcher_probe(Harness& a,PocketOS& os,const std::string& directory){
         ok&=check(render()&&first==a.fb,"next arrow wraps to first page");
     }
     event.type=PocketOSEventType::SwipeLeft;
-    ok&=check(app.event(c,event)&&render()&&first!=a.fb,"next launcher page");
-    for(int page=2;page<pages;++page)
-        ok&=check(app.event(c,event),"advance launcher page");
+    pocketos::Silk::dispatch(os,event);
+    ok&=check(s->current_app==0&&render()&&first!=a.fb,"next launcher page through Silk");
+    for(int page=2;page<pages;++page){
+        pocketos::Silk::dispatch(os,event);
+        ok&=check(s->current_app==0,"advance launcher page without launching an app");
+    }
     ok&=check(render(),"last launcher page");
     const int occupied=launchable-(pages-1)*slots;
     if(occupied<slots){
@@ -246,9 +249,11 @@ bool launcher_probe(Harness& a,PocketOS& os,const std::string& directory){
         ok&=check(!app.event(c,event),"empty last-page slot does not launch");
     }
     event.type=PocketOSEventType::SwipeLeft;
-    ok&=check(app.event(c,event)&&render()&&first==a.fb,"page wrap restores first page");
+    pocketos::Silk::dispatch(os,event);
+    ok&=check(s->current_app==0&&render()&&first==a.fb,"page wrap restores first page");
     event.type=PocketOSEventType::SwipeRight;
-    ok&=check(app.event(c,event)&&render()&&first!=a.fb,"reverse page wrap");
+    pocketos::Silk::dispatch(os,event);
+    ok&=check(s->current_app==0&&render()&&first!=a.fb,"reverse page wrap");
     app.init(c);
     s->theme_dark=true;
     ok&=check(render()&&first!=a.fb,"dark launcher differs from light");

@@ -659,6 +659,14 @@ void dispatch_shell_event(PocketOS& os, const PocketOSEvent& event) {
         }
         return;
     }
+    // Horizontal gestures in HOME are page navigation, not app switching.
+    if (str_eq(state->apps[state->current_app].id, "LAUNCHER") &&
+        (event.type == PocketOSEventType::SwipeLeft || event.type == PocketOSEventType::SwipeRight)) {
+        PocketOSApp& launcher = state->apps[state->current_app];
+        PocketOSAppContext context(&os, launcher.id);
+        if (launcher.event && launcher.event(context, event)) os.invalidate();
+        return;
+    }
     // Configuration is independent of gesture recognition and physical buttons.
     const char* key = nullptr;
     int fallback = 0;
