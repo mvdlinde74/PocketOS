@@ -20,6 +20,10 @@
 
 #if POCKET_OS_APP_SPECTACLE
 #include <new>
+#ifdef SPECTACLE_TAB5
+#include <cstdlib>
+#include <esp_heap_caps.h>
+#endif
 #include <demo/src/spectacle.h>
 #include <demo/web/show.h>
 #endif

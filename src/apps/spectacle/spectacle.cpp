@@ -11,7 +11,12 @@ static void spectacle_exit(PocketOSAppContext&) {
     delete spectacle_show;
     spectacle_show = nullptr;
 #ifndef SPECTACLE_CARDPUTER
+#ifdef SPECTACLE_TAB5
+    std::free(spectacle_pixels);
+    Show::release();
+#else
     delete[] spectacle_pixels;
+#endif
     spectacle_pixels = nullptr;
 #endif
 }
@@ -22,8 +27,10 @@ static void spectacle_init(PocketOSAppContext& c) {
     spectacle_show = new(std::nothrow) Spectacle(Show::texture_w, Show::texture_h);
     spectacle_failed = !spectacle_show || !spectacle_show->valid();
 #ifndef SPECTACLE_CARDPUTER
+#ifndef SPECTACLE_TAB5
     spectacle_pixels = new(std::nothrow) uint16_t[Show::W * Show::H];
     spectacle_failed = spectacle_failed || !spectacle_pixels;
+#endif
 #endif
     if (!spectacle_failed) {
         spectacle_show->enable_position_cache(false);
@@ -37,6 +44,16 @@ static bool spectacle_render(void* user, uint16_t* output) {
 #ifdef SPECTACLE_CARDPUTER
     return Show::frame(*spectacle_show, frame.seconds, output);
 #else
+#ifdef SPECTACLE_TAB5
+    // At native 720p the compositor writes directly into Core's PSRAM
+    // framebuffer; only rotated modes need a separate scaling surface.
+    if (frame.width == Show::W && frame.height == Show::H)
+        return Show::frame(*spectacle_show, frame.seconds, output);
+    if (!spectacle_pixels)
+        spectacle_pixels = static_cast<uint16_t*>(heap_caps_aligned_alloc(
+            16, size_t(Show::W)*Show::H*sizeof(uint16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+    if (!spectacle_pixels) return false;
+#endif
     if (!Show::frame(*spectacle_show, frame.seconds, spectacle_pixels)) return false;
     // Keep the original 16:9 show, letterboxed in the guest framebuffer.
     int w = frame.width, h = w * Show::H / Show::W;

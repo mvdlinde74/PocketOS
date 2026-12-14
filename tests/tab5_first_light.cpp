@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <cstring>
 #include <vector>
+#include <set>
 namespace {
 constexpr int W=1280,H=720;
 struct Harness {
@@ -9,6 +10,8 @@ struct Harness {
     uint32_t ms=0;
     unsigned frames=0;
     bool valid=true;
+    unsigned chapters=0;
+    bool spectacle_init=false;
 };
 Harness& h(void* p){return *static_cast<Harness*>(p);}
 bool init(void*,PocketOSPlatformState* s){s->video_ready=s->touch_ready=s->serial_ready=true;return true;}
@@ -18,6 +21,12 @@ void blit(void* p,int x,int y,int w,int height,const uint16_t* src,int stride){
     a.valid&=x>=0&&y>=0&&w>0&&height>0&&x+w<=W&&y+height<=H&&stride==W&&src==a.fb.data()+y*W+x;
     ++a.frames;
 }
+void print(void* p,const char* line){
+    if(!line)return;
+    auto& a=h(p);
+    if(std::strstr(line,"SPECTACLE | app init"))a.spectacle_init=true;
+    if(std::strstr(line,"SPECTACLE | chapter "))++a.chapters;
+}
 void tick(PocketOS& os,Harness& a,int count){for(int i=0;i<count;++i){a.ms+=20;os.loop();}}
 }
 int main(){
@@ -25,15 +34,32 @@ int main(){
     p.user=&a;p.video_width=W;p.video_height=H;p.button_count=0;p.init=init;
     p.millis=[](void* u){return h(u).ms;};
     p.micros=[](void* u){return h(u).ms*1000u;};
-    p.video_framebuffer=fb;p.video_blit_rgb565=blit;
+    p.video_framebuffer=fb;p.video_blit_rgb565=blit;p.console_write=print;
     PocketOS os(p);if(!os.init())return 1;
     tick(os,a,240);
     auto* s=pocketos::S(&os);
-    if(s->boot_active||s->app_count!=12||std::strcmp(s->apps[s->current_app].id,"LAUNCHER")||!a.valid||!a.frames)return 2;
+    if(s->boot_active||s->app_count!=13||std::strcmp(s->apps[s->current_app].id,"LAUNCHER")||!a.valid||!a.frames)return 2;
     const auto first=a.fb;
     for(size_t i=1;i<s->app_count;++i){
         if(!pocketos::shell_launch_app(os,s->apps[i].id))return 3;
-        tick(os,a,15);
+        if(!std::strcmp(s->apps[i].id,"SPECTACLE")){
+            os.set_animations_enabled(false);
+            std::set<uint64_t> hashes;
+            for(int chapter=0;chapter<10;++chapter){
+                a.ms+=chapter==0?1000:12000;
+                os.invalidate();os.loop();
+                uint64_t hash=1469598103934665603ull;
+                for(uint16_t word:a.fb){hash^=word;hash*=1099511628211ull;}
+                hashes.insert(hash);
+            }
+            if(!a.spectacle_init||a.chapters!=10||hashes.size()!=10)return 10;
+            if(!pocketos::shell_launch_app(os,"LAUNCHER")||
+               !pocketos::shell_launch_app(os,"SPECTACLE"))return 11;
+            a.ms+=1000;os.invalidate();os.loop();
+            if(a.chapters!=11)return 12;
+            os.set_animations_enabled(true);
+            std::puts("TAB5 SPECTACLE | ten distinct chapters and exit/relaunch PASS");
+        }else tick(os,a,15);
         if(s->current_app!=static_cast<int>(i)||!a.valid)return 4;
         std::printf("TAB5 APP PASS | %s\n",s->apps[i].id);
     }
@@ -46,9 +72,9 @@ int main(){
     if(s->current_app!=0)return 7;
     // At 1280x720 the first tile is centered near x=421.
     e.type=PocketOSEventType::Tap;e.x=421;e.y=140;
-    pocketos::dispatch_shell_event(os,e);tick(os,a,15);
-    if(std::strcmp(s->apps[s->current_app].id,"CORE"))return 8;
+    pocketos::dispatch_shell_event(os,e);tick(os,a,1);
+    if(std::strcmp(s->apps[s->current_app].id,"SPECTACLE"))return 8;
     e.type=PocketOSEventType::SwipeUp;pocketos::dispatch_shell_event(os,e);tick(os,a,15);
     if(s->current_app!=0||!a.valid)return 9;
-    std::printf("TAB5 | 12 apps | %u frames | lifecycle / touch / RGB565 regions PASS\n",a.frames);
+    std::printf("TAB5 | 13 apps | %u frames | lifecycle / touch / RGB565 regions PASS\n",a.frames);
 }
