@@ -521,13 +521,18 @@ int32_t run(void* opaque){
     // Exercise the real host keyboard queue, including the app exit lifecycle.
     if(!command(*vm,"app launch HELLO\n")||!tick(*os,*t,18)||!active(*os,"HELLO"))return -22;
     vm->keyboard.inject(41,true);vm->keyboard.inject(41,false);
-    if(!tick(*os,*t,18)||!active(*os,"LAUNCHER")||!s->quick_actions_open)return -22;
-    vm->keyboard.inject(41,true);vm->keyboard.inject(41,false);
-    if(!tick(*os,*t,2)||s->quick_actions_open)return -22;
+    if(!tick(*os,*t,18)||!active(*os,"LAUNCHER")||s->quick_actions_open||s->quick_actions_progress>0.01f)return -22;
     vm->keyboard.inject(41,true);vm->keyboard.inject(41,false);
     os->loop();
     if(!host_escape(*os,*t))return -22;
-    std::puts("Hosted Escape: exit app to PULSE, dismiss PULSE, exit simulator PASS");
+    // An explicitly opened PULSE overlay on HOME is still dismissible.
+    PocketOSEvent pulse{};
+    pulse.type=PocketOSEventType::SwipeDown;
+    pocketos::dispatch_shell_event(*os,pulse);
+    if(!s->quick_actions_open)return -22;
+    vm->keyboard.inject(41,true);vm->keyboard.inject(41,false);
+    if(!tick(*os,*t,18)||s->quick_actions_open||!active(*os,"LAUNCHER"))return -22;
+    std::puts("Hosted Escape: app to HOME directly, next Escape exits; explicit PULSE dismisses PASS");
     std::printf("RAITH Linux PocketOS | %zu apps launched | %u presents | RGB565 exact | %llu queued audio frames\n",
 #else
     std::printf("RAITH NULL PocketOS | %zu apps launched | %u presents | RGB565 exact | %llu virtual audio frames\n",

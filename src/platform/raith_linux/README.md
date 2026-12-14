@@ -80,7 +80,7 @@ of the new features is pending.
 
 ## Hosted keyboard and wide launcher
 
-Escape in an application invokes its normal exit callback and opens PULSE
-on HOME. Escape dismisses PULSE, then Escape on the launcher exits the
-simulator normally. The wide launcher uses a centered compact grid, with
+Escape in an application invokes its normal exit callback and returns
+directly to HOME without opening PULSE. Escape on HOME exits the simulator
+normally; if PULSE was explicitly opened on HOME, Escape dismisses it first. The wide launcher uses a centered compact grid, with
 horizontal tile spacing matching its top clearance. Physical retest pending.

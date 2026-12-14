@@ -149,7 +149,7 @@ static void launcher_update(PocketOSAppContext& c) {
         const int x = layout.x(column), y = layout.y(row);
         const int cell_width = layout.x(column + 1) - x;
         const int cell_height = layout.y(row + 1) - y;
-        const int center_x = x + cell_width / 2;
+        int center_x = x + cell_width / 2;
         const char* label = launcher_label(display_name);
         const int margin = layout.compact_tile_height ? LauncherLayout::compact_gap : (cell_width >= 60 ? 12 : 4);
         const int max_width = cell_width - margin;
@@ -172,7 +172,13 @@ static void launcher_update(PocketOSAppContext& c) {
         if (layout.compact_tile_height) tile_height = layout.compact_tile_height;
         if (tile_height < 1) continue;
         const int tile_width = tile_height * 7 / 6;
-        const int tile_x = center_x - tile_width / 2;
+        // Center the visible tile bounds, not the padded cell bounds.
+        const int tile_x = layout.compact_tile_height
+            ? (layout.width - (LAUNCHER_COLUMNS*tile_width +
+                  (LAUNCHER_COLUMNS-1)*LauncherLayout::compact_gap))/2
+                  + column*(tile_width+LauncherLayout::compact_gap)
+            : center_x - tile_width / 2;
+        if (layout.compact_tile_height) center_x = tile_x + tile_width/2;
         const int tile_y = y + (cell_height - tile_height - gap - label_height) / 2;
         const int radius = tile_height / 6;
         const uint16_t tile_color = c.theme_color(slot == pressed_slot ? ACC0 : ACC1);

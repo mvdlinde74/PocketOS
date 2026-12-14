@@ -656,8 +656,8 @@ bool shell_escape(PocketOS& os) {
         return true;
     }
     // Normal app lifecycle: exit callback, release app state, then HOME.
-    if (!shell_launch_app(os, "LAUNCHER")) return false;
-    set_quick_actions_open(os, true);
+    // Escape must not open PULSE as a side effect of leaving an app.
+    shell_launch_app(os, "LAUNCHER");
     return false;
 }
 

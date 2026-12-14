@@ -28,7 +28,8 @@ function tick(n=1){
 function tap(x,y){app.touch(true,x,y);tick(3);app.touch(false,x,y);tick(20);}
 function launch(id){assert.ok(app.command('app launch '+id));tick(24);assert.equal(app.active(),id);}
 cold();
-tap(133,120);assert.equal(app.active(),'GROVEGUARD','Original launcher did not dispatch tap');
+tap(133,120);assert.equal(app.active(),'LAUNCHER','Blank margin must not launch an app');
+tap(270,120);assert.equal(app.active(),'GROVEGUARD','Centered launcher did not dispatch tap');
 launch('LAUNCHER');tap(400,120);assert.equal(app.active(),'CORE','Second launcher tile did not dispatch tap');
 launch('HELLO');tap(400,270);assert.ok(app.alert(),'Original HELLO did not receive tap');
 launch('TODO');tap(730,445);tap(40,170);tap(400,375);
