@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cstring>
 #include "tab5_framebuffer.h"
+#include "copy_benchmark.h"
 #include "pocketos/pocket_os.h"
 
 namespace {
@@ -24,6 +25,8 @@ unsigned reported_frames=0;
 uint64_t interval_scanout_us=0,interval_scanout_bytes=0;
 uint32_t interval_peak_scanout_us=0;
 unsigned interval_dma_frames=0;
+uint64_t interval_stage_us=0,interval_copy_us=0;
+Tab5CopyBenchmark copy_benchmark;
 
 void update(void*,PocketOSPlatformState* s){
     M5.update();
@@ -66,6 +69,9 @@ void blit(void*,int x,int y,int w,int h,const uint16_t* src,int stride){
         display_ready=false;Serial.println("TAB5 | invalid RGB565 region");return;
     }
     const uint32_t start=::micros();
+    const bool full=(rotation!=90)||(x==0&&y==0&&w==W&&h==H);
+    // Compare the same native portrait transfer, not tiled versus DMA.
+    scanout->enable_native_dma(full&&copy_benchmark.use_dma());
     if(rotation==90){
         if(x==0&&y==0&&w==W&&h==H){
             scanout->blit_rgb565(x,y,w,h,src);
@@ -87,10 +93,22 @@ void blit(void*,int x,int y,int w,int h,const uint16_t* src,int stride){
         scanout->blit_rgb565(0,0,W,H,rotated);
         scanout->end_native_frame();
     }
+    const uint32_t staged=::micros();
     if(scanout->present()!=ESP_OK){
         display_ready=false;Serial.println("TAB5 | RAITH present FAIL");return;
     }
-    const uint32_t elapsed=::micros()-start;
+    const uint32_t finished=::micros();
+    const uint32_t elapsed=finished-start;
+    interval_stage_us+=staged-start;
+    interval_copy_us+=finished-staged;
+    if(full&&!copy_benchmark.done()){
+        if(copy_benchmark.record(finished-staged,scanout->last_present_dma())){
+            Serial.printf("TAB5 | COPY BENCH | CPU %.2f ms (%u) | DMA %.2f ms (%u) | selected %s\n",
+                copy_benchmark.mean(false)/1000.0,copy_benchmark.samples(false),
+                copy_benchmark.mean(true)/1000.0,copy_benchmark.samples(true),
+                copy_benchmark.use_dma()?"DMA":"CPU");
+        }
+    }
     interval_scanout_us+=elapsed;
     interval_scanout_bytes+=scanout->presented_bytes();
     if(scanout->last_present_dma())++interval_dma_frames;
@@ -121,7 +139,7 @@ void setup(){
     if(M5.Display.width()!=W||M5.Display.height()!=H){fail("display geometry");return;}
     scanout=new(std::nothrow) Tab5Framebuffer();
     if(!scanout||!scanout->valid()){fail("RAITH DSI framebuffer");return;}
-    scanout->enable_native_dma(true);
+    scanout->enable_native_dma(false);
     fb=static_cast<uint16_t*>(heap_caps_aligned_alloc(128,PIXELS*2,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
     rotated=static_cast<uint16_t*>(heap_caps_aligned_alloc(128,PIXELS*2,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
     void* state=heap_caps_aligned_alloc(16,sizeof(PocketOS),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
@@ -145,9 +163,11 @@ void loop(){
         const unsigned n=frames-reported_frames;
         constexpr auto psram=MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT;
         constexpr auto internal=MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT;
-        Serial.printf("TAB5 | frames %u | FPS %.2f | scanout mean %.2f ms peak %.2f ms | bytes/frame %u | DMA %u/%u | PPA rotation %u | PSRAM free %u largest %u | internal free %u largest %u\n",
+        Serial.printf("TAB5 | frames %u | FPS %.2f | scanout mean %.2f ms peak %.2f ms | stage %.2f ms copy %.2f ms | bytes/frame %u | DMA %u/%u | PPA rotation %u | PSRAM free %u largest %u | internal free %u largest %u\n",
             frames,n*1000.0/elapsed,n?interval_scanout_us/(1000.0*n):0.0,
             interval_peak_scanout_us/1000.0,
+            n?interval_stage_us/(1000.0*n):0.0,
+            n?interval_copy_us/(1000.0*n):0.0,
             n?unsigned(interval_scanout_bytes/n):0u,
             interval_dma_frames,n,unsigned(scanout->rotation_active()),
             unsigned(heap_caps_get_free_size(psram)),
@@ -156,6 +176,7 @@ void loop(){
             unsigned(heap_caps_get_largest_free_block(internal)));
         reported_frames=frames;
         interval_scanout_us=interval_scanout_bytes=0;
+        interval_stage_us=interval_copy_us=0;
         interval_peak_scanout_us=0;
         interval_dma_frames=0;
         last_report=now;

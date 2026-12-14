@@ -12,7 +12,7 @@ for name, repo, revision in (
     ("raith", "vincentteuben/raith", "2b898bdc8c6e97e20e1117f926c9ad6364b671c7"),
     ("contracts", "vincentteuben/PocketOS-Contracts", "b84042492a00d497d0939b10d534b3abf23e6bcb"),
     ("demo", "vincentteuben/Demo", "53b94e46a6ead9dd92e0c5e413f7dce9ba1b6c9d"),
-    ("rasta", "vincentteuben/rasta", "c614e76c3ce530ec45152298b553bc685d46770a"),
+    ("rasta", "vincentteuben/rasta", "624cc32cc7e5521e9ffc41d77cff378053fa0297"),
     ("kehmra", "vincentteuben/kehmra", "1930c98814d23299bdccf5d8e73a69babee9b294"),
     ("tinyxml2", "leethomason/tinyxml2", "10.0.0"),
 ):

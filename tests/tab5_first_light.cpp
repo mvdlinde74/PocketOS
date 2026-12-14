@@ -3,6 +3,7 @@
 #include <cstring>
 #include <vector>
 #include <set>
+#include "copy_benchmark.h"
 namespace {
 constexpr int W=1280,H=720;
 struct Harness {
@@ -30,6 +31,18 @@ void print(void* p,const char* line){
 void tick(PocketOS& os,Harness& a,int count){for(int i=0;i<count;++i){a.ms+=20;os.loop();}}
 }
 int main(){
+    // Compare equal workloads and reject a failed DMA path. No hardware
+    // throughput claim: these are deterministic selection policy tests.
+    for(int mode=0;mode<3;++mode){
+        Tab5CopyBenchmark b;
+        unsigned n=0;
+        while(!b.done()&&n++<40){
+            bool dma=b.use_dma();
+            b.record(dma?(mode==1?20:70):40,dma&&mode!=2);
+        }
+        if(!b.done()||b.use_dma()!=(mode==1))return 14;
+        if(mode!=2&&(b.samples(false)!=8||b.samples(true)!=8))return 15;
+    }
     Harness a;PocketOSPlatform p{};
     p.user=&a;p.video_width=W;p.video_height=H;p.button_count=0;p.init=init;
     p.millis=[](void* u){return h(u).ms;};

@@ -107,3 +107,19 @@ includes actual DMA count and PPA rotation availability. The host regression
 checks all ten distinct chapters and exact 2x pixels; physical speed and
 visual quality must be measured again. Desktop and Cardputer renderer
 settings are unchanged.
+
+## Second performance pass — 2026-12-14
+Physical result after the first optimization: Genesis 4.76 FPS (was 1.99),
+Rasta Rampage 1.23 FPS (was 0.79), full ten-chapter wrap observed. Full
+scanout was 86 ms despite successful DMA. The prior 79 ms used tiled CPU
+copy, so this is not an isolated CPU-versus-DMA comparison.
+
+This revision pins RASTA's integer AA and triangle-span implementation for
+Tab5 only; no reduction in 8x8 RASTA AA sample count or further resolution
+reduction. Existing PNG regressions and new sample-equivalence tests are
+in RASTA CI. On boot, alternate full native CPU and DMA transfers, discard
+the first two samples per method, compare eight measured samples per
+method and select the faster; DMA fallback selects CPU immediately.
+The serial report separates staging/rotation from the final copy and
+prints the benchmark selection. Partial presents are excluded. No hardware
+speedup is claimed until the next physical measurement.
