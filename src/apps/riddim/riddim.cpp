@@ -20,6 +20,25 @@ static int riddim_cell(PocketOSAppContext& c){return (int(c.width())-84)/16;}
 static int riddim_row(PocketOSAppContext& c){return (int(c.height())-200)/8;}
 static int riddim_tab_x(PocketOSAppContext& c){return int(c.width())-108;}
 static int riddim_gain_width(PocketOSAppContext& c){return int(c.width())-208;}
+// RIDDIM is a compact workstation, not a standard large-text settings page.
+// Keep PocketOS shell/theme untouched; use app-local compact controls.
+static constexpr auto riddim_font=PocketOSTextSize::Small;
+static uint16_t riddim_ink(PocketOSAppContext& c){return c.rgb565(226,232,235);}
+static uint16_t riddim_dim(PocketOSAppContext& c){return c.rgb565(155,169,180);}
+static uint16_t riddim_track_color(PocketOSAppContext& c,unsigned t){
+    return t<4?c.rgb565(238,75,64):t==4?c.rgb565(242,192,52):t<6?c.rgb565(58,205,110):c.rgb565(54,199,220);
+}
+static void riddim_label(PocketOSAppContext& c,int x,int y,int w,int h,const char* label,uint16_t ink){
+    const int tw=c.text_width(label,riddim_font),th=c.text_height(riddim_font);
+    if(tw<=w-2 && th<=h)c.text(x+(w-tw)/2,y+(h-th)/2,riddim_font,ink,label);
+}
+static void riddim_button(PocketOSAppContext& c,int x,int y,int w,int h,const char* label,bool pressed=false,bool selected=false){
+    if(w<4||h<4)return;
+    const auto fill=selected?c.rgb565(242,192,52):pressed?c.rgb565(66,78,88):c.rgb565(40,49,58);
+    c.fill_rect(x,y,w,h,4,fill);
+    c.rect(x+1,y+1,w-2,h-2,selected?c.rgb565(255,215,100):c.rgb565(72,85,96));
+    riddim_label(c,x,y,w,h,label,selected?c.rgb565(20,25,30):riddim_ink(c));
+}
 static bool riddim_submit(PocketOSAppContext& c,bool loop){
     const unsigned next=1-riddim_buffer;
     const auto n=riddim::Synth::frames_for(riddim_pattern().bpm);
@@ -71,81 +90,89 @@ static bool riddim_play_song(PocketOSAppContext& c){
 }
 static void riddim_update(PocketOSAppContext& c){
     c.gui_page("RIDDIM","POCKET GROOVEBOX");
+    // Leave the normal Silk title bar intact.
+    if(c.height()>66)c.fill_rect(0,66,c.width(),c.height()-66,0,c.rgb565(18,23,29));
     const int cell=riddim_cell(c), row=riddim_row(c);
-    if(cell<4 || row<8) return;
+    if(cell<10 || row<12) return;
+    c.fill_rect(6,76,c.width()-12,44,5,c.rgb565(28,35,43));
     char bpm[24];snprintf(bpm,sizeof(bpm),"%u BPM",riddim_pattern().bpm);
-    c.gui_button(12,82,96,36,"PREVIEW");
-    c.gui_button(116,82,44,36,"-");
-    c.gui_button(168,82,44,36,"+");
-    c.text(220,92,PocketOSTextSize::Small,c.theme_color(STD1),bpm);
-    if(c.width()>=480)c.gui_button(300,82,64,36,riddim_looping?"STOP":"LOOP",false,riddim_looping);
-    c.gui_button(riddim_tab_x(c),82,96,36,riddim_mixer?"PATTERN":"MIXER",false,riddim_mixer);
-    c.gui_button(12,120,44,32,"<");
+    riddim_button(c,12,82,96,36,"PREVIEW");
+    riddim_button(c,116,82,44,36,"-");
+    riddim_button(c,168,82,44,36,"+");
+    c.text(220,92,PocketOSTextSize::Small,riddim_ink(c),bpm);
+    if(c.width()>=480)riddim_button(c,300,82,64,36,riddim_looping?"STOP":"LOOP",false,riddim_looping);
+    riddim_button(c,riddim_tab_x(c),82,96,36,riddim_mixer?"PATTERN":"MIXER",false,riddim_mixer);
+    riddim_button(c,12,120,44,32,"<");
     char slot[16];snprintf(slot,sizeof slot,"P%02u",riddim_bank.selected+1);
-    c.text(64,130,PocketOSTextSize::Small,c.theme_color(STD1),slot);
-    c.gui_button(120,120,44,32,">");
-    c.gui_button(176,120,76,32,"SAVE");
-    c.gui_button(260,120,76,32,"LOAD");
-    if(c.width()>=480)c.gui_button(348,120,100,32,riddim_instruments?"PATTERN":"SYNTH",false,riddim_instruments);
-    if(c.width()>=600)c.gui_button(460,120,100,32,riddim_song_view?"PATTERN":"SONG",false,riddim_song_view);
+    c.text(64,130,PocketOSTextSize::Small,riddim_ink(c),slot);
+    riddim_button(c,120,120,44,32,">");
+    riddim_button(c,176,120,76,32,"SAVE");
+    riddim_button(c,260,120,76,32,"LOAD");
+    if(c.width()>=480)riddim_button(c,348,120,100,32,riddim_instruments?"PATTERN":"SYNTH",false,riddim_instruments);
+    if(c.width()>=600)riddim_button(c,460,120,100,32,riddim_song_view?"PATTERN":"SONG",false,riddim_song_view);
     if(riddim_song_view){
-        c.gui_button(12,164,92,36,riddim_song_playing?"STOP":"PLAY SONG",false,riddim_song_playing);
-        c.gui_button(112,164,44,36,"-");
+        riddim_button(c,12,164,92,36,riddim_song_playing?"STOP":"PLAY SONG",false,riddim_song_playing);
+        riddim_button(c,112,164,44,36,"-");
         char bars[20];snprintf(bars,sizeof bars,"%u BARS",unsigned(riddim_song.length));
-        c.text(164,176,PocketOSTextSize::Small,c.theme_color(STD1),bars);
-        c.gui_button(250,164,44,36,"+");
-        c.gui_button(304,164,96,36,"SAVE SONG");
-        c.gui_button(408,164,96,36,"LOAD SONG");
+        c.text(164,176,PocketOSTextSize::Small,riddim_ink(c),bars);
+        riddim_button(c,250,164,44,36,"+");
+        riddim_button(c,304,164,96,36,"SAVE SONG");
+        riddim_button(c,408,164,96,36,"LOAD SONG");
         const int sw=(int(c.width())-24)/4, sh=(int(c.height())-254)/4;
         if(sh<14)return;
         for(unsigned i=0;i<16;++i){
             char label[32];snprintf(label,sizeof label,"%02u / P%02u",i+1,unsigned(riddim_song.slots[i])+1);
-            c.gui_button(12+int(i%4)*sw,208+int(i/4)*sh,sw-4,sh-4,label,false,i<riddim_song.length);
+            riddim_button(c,12+int(i%4)*sw,208+int(i/4)*sh,sw-4,sh-4,label,false,i<riddim_song.length);
         }
-        c.text(12,int(c.height())-40,PocketOSTextSize::Small,c.theme_color(STD0),riddim_status);
+        c.text(12,int(c.height())-40,PocketOSTextSize::Small,riddim_dim(c),riddim_status);
         return;
     }
     for(unsigned t=0;t<8;++t){
         const int y=156+int(t)*row;
-        const uint16_t color=t<4?c.rgb565(238,75,64):t==4?c.rgb565(242,192,52):t<6?c.rgb565(58,205,110):c.rgb565(54,199,220);
-        c.text(12,y+3,PocketOSTextSize::Small,color,riddim_names[t]);
+        const uint16_t color=riddim_track_color(c,t);
+        c.fill_rect(8,y,62,row-3,3,c.rgb565(29,37,44));
+        c.fill_rect(8,y,3,row-3,0,color);
+        riddim_label(c,12,y,56,row-3,riddim_names[t],riddim_ink(c));
         if(riddim_instruments){
             const int w=(int(c.width())-84)/3;
             char pitch[24],decay[24];
             snprintf(pitch,sizeof pitch,"PITCH %u%%",unsigned(riddim_pattern().pitch[t]));
             snprintf(decay,sizeof decay,"DECAY %u%%",unsigned(riddim_pattern().decay[t]));
-            c.gui_button(74,y,w-4,row-3,pitch);
-            c.gui_button(74+w,y,w-4,row-3,decay);
-            c.gui_button(74+2*w,y,w-4,row-3,riddim_waves[riddim_pattern().wave[t]]);
+            riddim_button(c,74,y,w-4,row-3,pitch);
+            riddim_button(c,74+w,y,w-4,row-3,decay);
+            riddim_button(c,74+2*w,y,w-4,row-3,riddim_waves[riddim_pattern().wave[t]]);
             continue;
         }
         if(riddim_mixer){
             const int gain_width=riddim_gain_width(c);
             const int gx=74, gy=y+row/3, gh=row/3;
-            c.fill_rect(gx,gy,gain_width,gh,2,c.theme_color(BG1));
+            c.fill_rect(gx,gy,gain_width,gh,2,c.rgb565(35,44,53));
             const int fill=gain_width*riddim_pattern().level[t]/100;
             if(fill>0)c.fill_rect(gx,gy,fill,gh,2,color);
             char level[8];snprintf(level,sizeof(level),"%u%%",unsigned(riddim_pattern().level[t]));
-            c.text(gx, y+1, PocketOSTextSize::Small,c.theme_color(STD1),level);
+            c.text(gx, y+1, PocketOSTextSize::Small,riddim_ink(c),level);
             const int bx=int(c.width())-124;
-            c.gui_button(bx,y,52,row-3,"M",false,(riddim_pattern().muted&(1u<<t))!=0);
-            c.gui_button(bx+56,y,52,row-3,"S",false,(riddim_pattern().solo&(1u<<t))!=0);
+            riddim_button(c,bx,y,52,row-3,"M",false,(riddim_pattern().muted&(1u<<t))!=0);
+            riddim_button(c,bx+56,y,52,row-3,"S",false,(riddim_pattern().solo&(1u<<t))!=0);
             continue;
         }
         for(unsigned s=0;s<16;++s){
             const int x=74+int(s)*cell;
             const bool on=(riddim_pattern().pads[t]&(1u<<s))!=0;
-            c.fill_rect(x,y,cell-2,row-3,2,on?color:c.theme_color(BG1));
-            if(s%4==0) c.rect(x,y,cell-2,row-3,c.theme_color(STD0));
+            const int gap=s%4==3?5:3;
+            const int pw=cell-gap;
+            c.fill_rect(x,y,pw,row-3,3,on?color:c.rgb565(s%8<4?36:47,s%8<4?45:56,s%8<4?53:64));
+            if(on)c.fill_rect(x+3,y+3,pw-6,2,0,c.rgb565(243,239,222));
+            else if(s%4==0)c.fill_rect(x,y,2,row-3,0,c.rgb565(91,106,119));
         }
     }
-    c.text(12,156+8*row+5,PocketOSTextSize::Small,c.theme_color(STD0),riddim_status);
+    c.text(12,156+8*row+5,PocketOSTextSize::Small,riddim_dim(c),riddim_status);
 }
 static bool riddim_event(PocketOSAppContext& c,const PocketOSEvent& e){
     const bool tap=e.type==PocketOSEventType::Tap;
     if(!tap && !(riddim_mixer && e.type==PocketOSEventType::Drag)) return false;
     const int cell=riddim_cell(c), row=riddim_row(c);
-    if(cell<4 || row<8) return false;
+    if(cell<10 || row<12) return false;
     if(tap && e.y>=82 && e.y<118){
         if(e.x>=riddim_tab_x(c) && e.x<riddim_tab_x(c)+96){
             riddim_mixer=!riddim_mixer;riddim_instruments=false;riddim_song_view=false;c.invalidate();return true;

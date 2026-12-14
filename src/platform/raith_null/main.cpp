@@ -379,6 +379,7 @@ int32_t run(void* opaque){
         }
 #if POCKET_OS_APP_RIDDIM
         if(id=="RIDDIM"){
+            if(!capture(*t,"riddim-pattern.ppm"))return -20;
             PocketOSAppContext app(os.get(),"RIDDIM");
             auto& current=s->apps[s->current_app];
             PocketOSEvent preview{};
@@ -398,7 +399,7 @@ int32_t run(void* opaque){
             };
             const int row=(int(app.height())-200)/8;
             const int tab=int(app.width())-98, mute=int(app.width())-114;
-            if(!tap(tab,100))return -14;
+            if(!tap(tab,100)||!tick(*os,*t,2)||!capture(*t,"riddim-mixer.ppm"))return -14;
             for(int track=0;track<8;++track)
                 if(!tap(mute,157+track*row))return -14;
             if(!tap(50,100)||!t->pcm)return -14;
