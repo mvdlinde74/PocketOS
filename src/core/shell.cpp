@@ -645,6 +645,22 @@ bool shell_launch_app(PocketOS& os, const char* app_id) {
     return false;
 }
 
+bool shell_escape(PocketOS& os) {
+    auto* state = S(&os);
+    if (!state->app_count || state->boot_active) return true;
+    if (str_eq(state->apps[state->current_app].id, "LAUNCHER")) {
+        if (state->quick_actions_open) {
+            set_quick_actions_open(os, false);
+            return false;
+        }
+        return true;
+    }
+    // Normal app lifecycle: exit callback, release app state, then HOME.
+    if (!shell_launch_app(os, "LAUNCHER")) return false;
+    set_quick_actions_open(os, true);
+    return false;
+}
+
 void dispatch_shell_event(PocketOS& os, const PocketOSEvent& event) {
     auto* state = S(&os);
     if (!state->app_count || state->boot_active) return;

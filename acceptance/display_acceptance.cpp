@@ -169,6 +169,31 @@ bool launcher_probe(Harness& a,PocketOS& os,const std::string& directory){
     s->theme_dark=false;
     ok&=check(render(),"light launcher present");
     const auto first=a.fb;
+    if (a.profile.w==800 && a.profile.h==480) {
+        // Project accent pixels from the first row into horizontal runs.
+        // This verifies the actual rendered tiles, independent of layout code.
+        const uint16_t accent=os.theme_color(pocketos::ThemeAccentHigh);
+        std::vector<std::pair<int,int>> runs;
+        int top=480;
+        for(int x=0;x<800;++x){
+            bool hit=false;
+            for(int y=55;y<180;++y)if(first[y*800+x]==accent){hit=true;if(y<top)top=y;}
+            if(hit){
+                if(runs.empty()||runs.back().second!=x)runs.emplace_back(x,x+1);
+                else runs.back().second=x+1;
+            }
+        }
+        ok&=check(runs.size()==3,"three compact launcher tiles");
+        if(runs.size()==3){
+            const int gap1=runs[1].first-runs[0].second;
+            const int gap2=runs[2].first-runs[1].second;
+            ok&=check(gap1>=7&&gap1<=11&&gap2>=7&&gap2<=11,"compact equal horizontal gaps");
+            ok&=check(std::abs(gap1-(top-52))<=2,"horizontal gap matches top clearance");
+            ok&=check(std::abs(runs[0].first-(800-runs[2].second))<=1,"compact grid centered");
+        }
+        PocketOSEvent outside{};outside.type=PocketOSEventType::Tap;outside.x=10;outside.y=100;
+        ok&=check(!app.event(c,outside),"blank outer margin is not an app tile");
+    }
     const std::string prefix=std::string("launcher_")+a.profile.name;
     ok&=check(write_image(a,directory,(prefix+"_light").c_str()),"light launcher screenshot");
     ok&=check(render()&&first==a.fb,"identical light launcher redraw");

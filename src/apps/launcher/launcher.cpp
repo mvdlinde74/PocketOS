@@ -23,6 +23,8 @@ static const char* launcher_label(const char* id) {
 // Keep the 3x3 launcher on normal displays; reduce rows on short targets.
 struct LauncherLayout {
     int width, height, rows, page_size, page_count, dots, bottom;
+    int grid_left=0, grid_width=0, compact_tile_height=0;
+    static constexpr int compact_gap=9;
     LauncherLayout(PocketOSAppContext& c, int total)
         : width(c.width()), height(c.height()) {
         const int available = height - LAUNCHER_TOP;
@@ -32,8 +34,25 @@ struct LauncherLayout {
         page_count = total > 1 ? (total - 1 + page_size - 1) / page_size : 1;
         dots = page_count > 1 && available >= 45 ? 22 : 0;
         bottom = height - dots;
+        grid_width = width;
+        // Wide displays: preserve vertical sizing, rather than distributing
+        // the three columns across the whole screen. Nine pixels matches the
+        // top clearance (3 below the titlebar plus 6 inside the first cell).
+        if (height > 160 && width*2 >= height*3) {
+            const int cell = (bottom-LAUNCHER_TOP)/rows;
+            const auto font = cell >= 175 ? PocketOSTextSize::Normal : PocketOSTextSize::Small;
+            const int gap = cell >= 175 ? 8 : 5;
+            int tile = cell - 12 - gap - c.text_height(font);
+            if (tile > 180) tile = 180;
+            const int desired = LAUNCHER_COLUMNS*(tile*7/6+compact_gap);
+            if (tile > 0 && desired < width) {
+                compact_tile_height = tile;
+                grid_width = desired;
+                grid_left = (width-grid_width)/2;
+            }
+        }
     }
-    int x(int column) const { return column * width / LAUNCHER_COLUMNS; }
+    int x(int column) const { return grid_left + column * grid_width / LAUNCHER_COLUMNS; }
     int y(int row) const { return LAUNCHER_TOP + row * (bottom - LAUNCHER_TOP) / rows; }
     // Never draw a dot that actually means "next" or "previous".
     // Prefer direct page selection; a narrow footer gets explicit arrows.
@@ -132,7 +151,7 @@ static void launcher_update(PocketOSAppContext& c) {
         const int cell_height = layout.y(row + 1) - y;
         const int center_x = x + cell_width / 2;
         const char* label = launcher_label(display_name);
-        const int margin = cell_width >= 60 ? 12 : 4;
+        const int margin = layout.compact_tile_height ? LauncherLayout::compact_gap : (cell_width >= 60 ? 12 : 4);
         const int max_width = cell_width - margin;
         if (max_width < 1 || cell_height < 1) continue;
         PocketOSTextSize size = PocketOSTextSize::Small;
@@ -150,6 +169,7 @@ static void launcher_update(PocketOSAppContext& c) {
         const int width_limit = max_width * 6 / 7;
         if (tile_height > width_limit) tile_height = width_limit;
         if (tile_height > 180) tile_height = 180;
+        if (layout.compact_tile_height) tile_height = layout.compact_tile_height;
         if (tile_height < 1) continue;
         const int tile_width = tile_height * 7 / 6;
         const int tile_x = center_x - tile_width / 2;

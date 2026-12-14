@@ -77,3 +77,10 @@ to the existing tools. Its original 1280x720 RGB565 output is letterboxed into
 the PocketOS framebuffer; the Cardputer direct-render path is unchanged.
 Resize/maximize and F11 fullscreen are host-only controls. Physical acceptance
 of the new features is pending.
+
+## Hosted keyboard and wide launcher
+
+Escape in an application invokes its normal exit callback and opens PULSE
+on HOME. Escape dismisses PULSE, then Escape on the launcher exits the
+simulator normally. The wide launcher uses a centered compact grid, with
+horizontal tile spacing matching its top clearance. Physical retest pending.

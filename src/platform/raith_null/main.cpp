@@ -31,6 +31,9 @@ struct Adapter {
     std::array<uint16_t,W*H> native{};
     unsigned presents=0;
     int orientation=90;
+#ifdef POCKETOS_RAITH_LINUX
+    bool escape_pending=false;
+#endif
     uint64_t audio_frames=0, audio_anchor=0;
     const int16_t* pcm=nullptr;
     uint64_t pcm_count=0, pcm_cursor=0;
@@ -121,6 +124,10 @@ void update(void* p,PocketOSPlatformState* s) {
     Keyboard::Event key{};
     while(vm.keyboard.read(key)){
         if(!key.pressed)continue;
+#ifdef POCKETOS_RAITH_LINUX
+        // USB HID / SDL scancode 41: Escape (host-only).
+        if(key.key==41){t.escape_pending=true;continue;}
+#endif
         if(key.key==80)++s->button_left_count;
         if(key.key==79)++s->button_right_count;
         if(key.key==44)++s->jump_count;
@@ -304,6 +311,13 @@ bool active(PocketOS& os,const char* id){
     return !s->boot_active&&s->app_count&&s->current_app>=0&&
         size_t(s->current_app)<s->app_count&&!std::strcmp(s->apps[s->current_app].id,id)&&s->app_transition>=0.999f;
 }
+#ifdef POCKETOS_RAITH_LINUX
+bool host_escape(PocketOS& os,Adapter& t){
+    if(!t.escape_pending)return false;
+    t.escape_pending=false;
+    return pocketos::shell_escape(os);
+}
+#endif
 bool tick(PocketOS& os,Adapter& t,unsigned count){
     for(unsigned i=0;i<count;++i){
         const auto before=t.presents;
@@ -311,6 +325,9 @@ bool tick(PocketOS& os,Adapter& t,unsigned count){
         if(!t.vm.poll()) return false;
 #endif
         os.loop();
+#ifdef POCKETOS_RAITH_LINUX
+        if(host_escape(os,t))return false;
+#endif
         if(t.presents!=before&&!equal_pixels(t))return false;
 #ifdef POCKETOS_RAITH_LINUX
         if(t.presents!=before&&!t.vm.present()) return false;
@@ -353,6 +370,7 @@ int32_t run(void* opaque){
         while(vm->poll()) {
             const auto before=t->presents;
             os->loop();
+            if(host_escape(*os,*t))break;
             if(t->presents!=before&&!vm->present()) return -12;
             vm->delay(1);
         }
@@ -500,6 +518,16 @@ int32_t run(void* opaque){
     if(!tick(*os,*t,4)||!s->alert_active)return -9;
     if(!command(*vm,"app launch LAUNCHER\n")||!tick(*os,*t,18)||!active(*os,"LAUNCHER"))return -10;
 #ifdef POCKETOS_RAITH_LINUX
+    // Exercise the real host keyboard queue, including the app exit lifecycle.
+    if(!command(*vm,"app launch HELLO\n")||!tick(*os,*t,18)||!active(*os,"HELLO"))return -22;
+    vm->keyboard.inject(41,true);vm->keyboard.inject(41,false);
+    if(!tick(*os,*t,18)||!active(*os,"LAUNCHER")||!s->quick_actions_open)return -22;
+    vm->keyboard.inject(41,true);vm->keyboard.inject(41,false);
+    if(!tick(*os,*t,2)||s->quick_actions_open)return -22;
+    vm->keyboard.inject(41,true);vm->keyboard.inject(41,false);
+    os->loop();
+    if(!host_escape(*os,*t))return -22;
+    std::puts("Hosted Escape: exit app to PULSE, dismiss PULSE, exit simulator PASS");
     std::printf("RAITH Linux PocketOS | %zu apps launched | %u presents | RGB565 exact | %llu queued audio frames\n",
 #else
     std::printf("RAITH NULL PocketOS | %zu apps launched | %u presents | RGB565 exact | %llu virtual audio frames\n",
