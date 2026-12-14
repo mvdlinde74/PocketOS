@@ -98,8 +98,21 @@ bool icon_probe(PocketOS& os) {
             ok&=check(solid&&partial&&border_clear,entry.id);
             for (const auto existing : hashes) ok&=check(existing!=hash,"distinct vector icons");
             hashes.push_back(hash);
+            const int bytes=(size*size+1)/2;
+            std::vector<uint8_t> original(raster.pixels,raster.pixels+bytes);
+            bool reused=false;
+            ok&=check(raster.render(entry.id,size,&reused)&&reused,
+                      "identical vector key hits mask cache");
+            ok&=check(std::memcmp(original.data(),raster.pixels,bytes)==0,
+                      "cached mask is byte identical");
         }
     }
+    bool reused=true;
+    ok&=check(raster.render("CORE",64,&reused)&&!reused,"different icon misses");
+    ok&=check(raster.render("CORE",65,&reused)&&!reused,"resize misses");
+    ok&=check(raster.render("RIDDIM",65,&reused)&&!reused,"page change misses");
+    ok&=check(!raster.render("UNKNOWN",65,&reused)&&!reused,"unknown icon misses");
+    ok&=check(raster.render("RIDDIM",65,&reused)&&reused,"valid cache survives fallback");
     for (size_t i=0;i<os.state_->app_count;++i)
         ok&=check(find(os.state_->apps[i].id)!=nullptr,"catalogue icon coverage");
     ok&=check(!raster.render("UNKNOWN",64)&&!raster.render("CORE",39)&&

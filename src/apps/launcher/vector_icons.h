@@ -84,9 +84,17 @@ inline Point point(const char*& p, float scale) {
 class Raster {
 public:
     uint8_t pixels[capacity] = {};
-    bool render(const char* id, int size) {
+    bool render(const char* id, int size, bool* reused=nullptr) {
+        if (reused) *reused=false;
         const char* p=find(id);
         if (!p || size<min_size || size>max_size) return false;
+        // The source is an immutable catalogue entry; pointer and physical
+        // size are a complete key. Color is applied when drawing the mask.
+        if (p==cached_path_ && size==size_) {
+            if (reused) *reused=true;
+            return true;
+        }
+        cached_path_=nullptr;
         size_=size;
         const int bytes=(size*size+1)/2;
         for (int i=0;i<bytes;++i) pixels[i]=0;
@@ -119,9 +127,11 @@ public:
         constexpr uint8_t coverage[16]={0,4,4,8,4,8,8,11,4,8,8,11,8,11,11,15};
         for (int i=0;i<bytes;++i)
             pixels[i]=static_cast<uint8_t>((coverage[pixels[i]>>4]<<4)|coverage[pixels[i]&15]);
+        cached_path_=pocketos_launcher_icons::find(id);
         return true;
     }
 private:
+    const char* cached_path_=nullptr;
     int size_=0;
     float radius_=0;
     void stroke(Point a, Point b) {

@@ -20,3 +20,14 @@ by KEHMRA. It is not a KEHMRA runtime integration.
 Display acceptance checks catalogue coverage, distinct masks, partial alpha,
 transparent borders and bounds at three output sizes. Visual and performance
 acceptance on hardware remain separate.
+
+## Mask reuse
+
+Hosted SDL, RAITH Windows and RAITH Linux retain up to nine masks (one per
+visible launcher slot). The key is the immutable icon path and physical size;
+page changes and resizes invalidate the affected slots. Theme and press color
+changes reuse coverage. Each mask uses at most 7200 pixel bytes, so the
+hosted cache has at most 64800 pixel bytes. Other targets keep one mask and
+their previous pixel RAM budget. The acceptance harness checks cache hits,
+byte-identical masks, resize/page invalidation and fallback behavior.
+On-device frame-time improvements still require measurement.

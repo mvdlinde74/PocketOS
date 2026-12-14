@@ -70,3 +70,6 @@
 #define POCKETOS_APP_SERVER_URL "http://127.0.0.1:8088"
 
 #define POCKET_OS_TARGET_NAME "linux_sdl"
+
+// Keep all nine visible vector icon masks on hosted desktop targets.
+#define POCKETOS_LAUNCHER_ICON_CACHE_SLOTS 9

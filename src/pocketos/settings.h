@@ -27,6 +27,14 @@
 #define POCKET_OS_TARGET_NAME "unknown"
 #endif
 
+// Launcher icon mask cache: desktop targets may opt into one mask per tile.
+#ifndef POCKETOS_LAUNCHER_ICON_CACHE_SLOTS
+#define POCKETOS_LAUNCHER_ICON_CACHE_SLOTS 1
+#endif
+#if POCKETOS_LAUNCHER_ICON_CACHE_SLOTS < 1 || POCKETOS_LAUNCHER_ICON_CACHE_SLOTS > 9
+#error "POCKETOS_LAUNCHER_ICON_CACHE_SLOTS must be 1..9"
+#endif
+
 // Shell / Silk --------------------------------------------------------------
 #ifndef POCKETOS_TITLE_BAR_ON
 #define POCKETOS_TITLE_BAR_ON 1

@@ -139,7 +139,10 @@ static void launcher_update(PocketOSAppContext& c) {
         // Rasterize paths at the final physical size; no bitmap enlargement.
         // Small icons and unknown application IDs keep the original mask fallback.
         const int vector_size = tile_height * 64 / 100;
-        static pocketos_launcher_icons::Raster icon_raster;
+        // Desktop targets retain one mask per visible slot. Embedded targets
+        // default to a single scratch mask, keeping their existing RAM budget.
+        static pocketos_launcher_icons::Raster masks[POCKETOS_LAUNCHER_ICON_CACHE_SLOTS];
+        auto& icon_raster = masks[slot % POCKETOS_LAUNCHER_ICON_CACHE_SLOTS];
         const bool vector = c.height() > 160 && icon_raster.render(id, vector_size);
         const int fallback_size = tile_height * 55 / 100;
         const int icon_size = vector ? vector_size : (fallback_size > 0 ? fallback_size : 1);
