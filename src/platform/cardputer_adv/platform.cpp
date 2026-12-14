@@ -5,6 +5,8 @@
 #include <Adafruit_ST7789.h>
 #include <esp_heap_caps.h>
 #include "pocketos/pocket_os.h"
+// Explicit base header: Windows resolves Bootloader.h and bootloader.h case-insensitively.
+#include <atum-ports/targets/cardputer-adv/include/Bootloader.h>
 #include "target/esp32s3/bootloader.h"
 #include "raith_kernel.h"
 #include "cardputer_raith_image.h"
