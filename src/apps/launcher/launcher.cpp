@@ -28,12 +28,11 @@ struct LauncherLayout {
     LauncherLayout(PocketOSAppContext& c, int total)
         : width(c.width()), height(c.height()) {
         const auto tokens = pocketos::display_tokens(width,height);
-        const bool large = pocketos::display_profile(width,height) == pocketos::DisplayProfile::L;
-        label_size = large ? PocketOSTextSize::Normal : PocketOSTextSize::Small;
+        label_size = PocketOSTextSize::Normal;
         tile_width = tile_height = tokens.tile;
         gap = tokens.gap; label_gap = gap/2;
         icon = tokens.icon; radius = tokens.radius;
-        top = tokens.titlebar + (large ? gap : gap/2);
+        top = tokens.titlebar + gap;
         cell_width = tile_width + gap;
         cell_height = tile_height + label_gap +
                       c.text_height(label_size) + gap;
@@ -50,9 +49,7 @@ struct LauncherLayout {
         page_size = columns * rows;
         page_count = count > 0 ? (count + page_size - 1) / page_size : 1;
         grid_left = (width - (columns * cell_width - gap)) / 2;
-        const int occupied_rows = count > 0 && count < page_size ? (count + columns - 1)/columns : rows;
-        grid_top = large ? top : top + (bottom - top -
-                   (occupied_rows * cell_height - gap)) / 2;
+        grid_top = top;
     }
     int x(int column) const { return grid_left + column * cell_width; }
     int y(int row) const { return grid_top + row * cell_height; }
@@ -76,7 +73,8 @@ struct LauncherLayout {
         if (i==2) return (current+1)%page_count;
         return -1;
     }
-    bool valid() const { return grid_left >= 0 && grid_top >= top; }
+    bool valid() const { return grid_left >= 0 && grid_top >= top &&
+        grid_top + rows * cell_height - gap <= bottom; }
     int slot_at(int px, int py) const {
         if (!valid() || px < 0 || px >= width || py < top || py >= bottom)
             return -1;
@@ -125,16 +123,16 @@ static pocketos_launcher_icons::Raster* launcher_icon_masks() {
 struct LauncherSingleTile {
     int x, y, side, label_y, hint_y;
     explicit LauncherSingleTile(PocketOSAppContext& c) {
-        const int font = c.text_height(PocketOSTextSize::Small);
-        hint_y = c.height() - font - 2;
+        const int font = c.text_height(PocketOSTextSize::Normal);
+        hint_y = c.height() - c.text_height(PocketOSTextSize::Small) - 2;
         const auto tokens = pocketos::display_tokens(c.width(),c.height());
-        const int top = tokens.titlebar + tokens.gap/2;
+        const int top = tokens.titlebar + tokens.gap;
         const int available = hint_y - top - font - 6;
         side = available < tokens.tile ? available : tokens.tile;
         if (side > c.width()) side = c.width();
         if (side < 0) side = 0;
         x = (c.width() - side) / 2;
-        y = top + (available - side) / 2;
+        y = top;
         label_y = y + side + 3;
     }
     bool hit(int px, int py) const {
@@ -170,7 +168,7 @@ static void launcher_update(PocketOSAppContext& c) {
                 c.draw_image_scaled(pocket_os_app_icon("SPECTACLE"), ix, iy,
                                     icon_size, icon_size, ink);
             }
-            c.center_text("Spectacle", tile.label_y, PocketOSTextSize::Small, c.theme_color(STD1));
+            c.center_text("Spectacle", tile.label_y, PocketOSTextSize::Normal, c.theme_color(STD1));
         }
         c.center_text("ENTER / SPACE", tile.hint_y, PocketOSTextSize::Small, c.theme_color(STD1));
         return;
