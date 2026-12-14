@@ -939,4 +939,226 @@ TEST(AnimationApp_OffersDirectSmoothAndNoneMotion) {
               crown_center);
 }
 
+
+ // Batch 8: RC1 tests/pocket_os_services.cpp and pocket_os_motion.cpp.
+TEST(Services_DateTimeOrientationPower){TestPlatformState st;auto os=make_os(st);auto*s=os->state_;s->driver_registry.set("/SENSORS/hour",PocketOSValue::integer(12),0);s->driver_registry.set("/SENSORS/minute",PocketOSValue::integer(34),0);s->driver_registry.set("/SENSORS/second",PocketOSValue::integer(56),0);s->driver_registry.set("/SENSORS/ax",PocketOSValue::real(0),0);s->driver_registry.set("/SENSORS/ay",PocketOSValue::real(0),0);s->driver_registry.set("/SENSORS/az",PocketOSValue::real(1),0);s->driver_registry.set("/SENSORS/percent",PocketOSValue::integer(88),0);pocketos::ServiceContext dt(os.get(),"DATETIME");pocketos::service_datetime_update(dt);PocketOSValue v;EXPECT_TRUE(os->app_service_get("DATETIME","hhmm",v));EXPECT_STREQ(v.s,"12:34");pocketos::ServiceContext orc(os.get(),"ORIENT");pocketos::service_orientation_update(orc);EXPECT_TRUE(os->app_service_get("ORIENT","roll",v));EXPECT_EQ((int)v.f,0);pocketos::ServiceContext pw(os.get(),"POWER");pocketos::service_power_update(pw);EXPECT_TRUE(os->app_service_get("POWER","percent",v));EXPECT_EQ(v.i,88);}
+
+TEST(InputService_PropagatesTouchAndGenericButtons) {
+    TestPlatformState platform;
+    auto os = make_os(platform);
+    auto* state = os->state_;
+    state->hw.touch_ready = true;
+    state->hw.buttons_ready = true;
+    state->hw.touching = true;
+    state->hw.touch_x = 123;
+    state->hw.touch_y = 234;
+    state->hw.button_press_count[0] = 2;
+    state->hw.button_press_count[3] = 5;
+    os->platform_.button_count = 4;
+    pocketos::DriverContext driver(os.get(), "INPUT");
+    pocketos::driver_input_update(driver);
+    pocketos::ServiceContext service(os.get(), "INPUT");
+    pocketos::service_input_update(service);
+    EXPECT_TRUE(state->service_registry.get_bool("/INPUT/touching"));
+    EXPECT_EQ(state->service_registry.get_int("/INPUT/x"), 123);
+    EXPECT_EQ(state->service_registry.get_int("/INPUT/y"), 234);
+    EXPECT_EQ(state->service_registry.get_int("/INPUT/button_count"), 4);
+    EXPECT_EQ(state->service_registry.get_int("/INPUT/total_presses"), 7);
+}
+
+TEST(Sensors_PublishesRawGyroscopeAndAccelerometer) {
+    TestPlatformState platform;
+    auto os = make_os(platform);
+    auto* state = os->state_;
+    state->hw.accel_x = 0.25f;
+    state->hw.accel_y = -0.5f;
+    state->hw.accel_z = 0.75f;
+    state->hw.gyro_x = 12.5f;
+    state->hw.gyro_y = -25.0f;
+    state->hw.gyro_z = 50.0f;
+    pocketos::DriverContext driver(os.get(), "SENSORS");
+    pocketos::driver_sensors_update(driver);
+    EXPECT_EQ(static_cast<int>(state->driver_registry.get_float("/SENSORS/ax") * 100.0f), 25);
+    EXPECT_EQ(static_cast<int>(state->driver_registry.get_float("/SENSORS/gy") * 10.0f), -250);
+    EXPECT_EQ(static_cast<int>(state->driver_registry.get_float("/SENSORS/gz")), 50);
+}
+
+TEST(Orientation_ExposesRawMotionAndLocksClassifiedMode) {
+    TestPlatformState platform;
+    auto os = make_os(platform);
+    auto* state = os->state_;
+    pocketos::ServiceContext orientation(os.get(), "ORIENT");
+    state->driver_registry.set("/SENSORS/ax", PocketOSValue::real(0.9f), 0);
+    state->driver_registry.set("/SENSORS/ay", PocketOSValue::real(0.1f), 0);
+    state->driver_registry.set("/SENSORS/az", PocketOSValue::real(0.4f), 0);
+    state->driver_registry.set("/SENSORS/gx", PocketOSValue::real(11.0f), 0);
+    state->driver_registry.set("/SENSORS/gy", PocketOSValue::real(22.0f), 0);
+    state->driver_registry.set("/SENSORS/gz", PocketOSValue::real(33.0f), 0);
+    pocketos::service_orientation_update(orientation);
+    EXPECT_TRUE(state->service_registry.get_bool("/ORIENT/landscape"));
+    EXPECT_STREQ(state->service_registry.get_string("/ORIENT/mode"), "LANDSCAPE");
+    EXPECT_STREQ(state->service_registry.get_string("/ORIENT/detail"), "LANDSCAPE RIGHT");
+    EXPECT_EQ(state->service_registry.get_int("/ORIENT/rotation"), 90);
+    EXPECT_EQ(state->service_registry.get_int("/VIDEO/orientation"), 90);
+    EXPECT_EQ(static_cast<int>(state->service_registry.get_float("/ORIENT/gy")), 22);
+    os->app_service_set("ORIENT", "locked", PocketOSValue::boolean(true));
+    state->driver_registry.set("/SENSORS/ax", PocketOSValue::real(0.1f), 0);
+    state->driver_registry.set("/SENSORS/ay", PocketOSValue::real(0.9f), 0);
+    pocketos::service_orientation_update(orientation);
+    EXPECT_TRUE(state->service_registry.get_bool("/ORIENT/locked"));
+    EXPECT_TRUE(state->service_registry.get_bool("/ORIENT/landscape"));
+    EXPECT_EQ(state->service_registry.get_int("/ORIENT/rotation"), 90);
+    os->app_service_set("ORIENT", "locked", PocketOSValue::boolean(false));
+    pocketos::service_orientation_update(orientation);
+    EXPECT_FALSE(state->service_registry.get_bool("/ORIENT/landscape"));
+    EXPECT_STREQ(state->service_registry.get_string("/ORIENT/mode"), "PORTRAIT");
+    EXPECT_STREQ(state->service_registry.get_string("/ORIENT/detail"), "PORTRAIT UP");
+    EXPECT_EQ(state->service_registry.get_int("/ORIENT/rotation"), 0);
+    EXPECT_EQ(state->service_registry.get_int("/VIDEO/orientation"), 0);
+}
+
+TEST(Orientation_ClassifiesUpsideDownAndLeftLandscape) {
+    TestPlatformState platform;
+    auto os = make_os(platform);
+    auto* state = os->state_;
+    pocketos::ServiceContext orientation(os.get(), "ORIENT");
+    state->driver_registry.set("/SENSORS/ax", PocketOSValue::real(-0.95f), 0);
+    state->driver_registry.set("/SENSORS/ay", PocketOSValue::real(0.10f), 0);
+    pocketos::service_orientation_update(orientation);
+    EXPECT_TRUE(state->service_registry.get_bool("/ORIENT/landscape"));
+    EXPECT_STREQ(state->service_registry.get_string("/ORIENT/detail"), "LANDSCAPE LEFT");
+    EXPECT_EQ(state->service_registry.get_int("/ORIENT/rotation"), 270);
+    state->driver_registry.set("/SENSORS/ax", PocketOSValue::real(0.05f), 0);
+    state->driver_registry.set("/SENSORS/ay", PocketOSValue::real(-0.92f), 0);
+    pocketos::service_orientation_update(orientation);
+    EXPECT_TRUE(state->service_registry.get_bool("/ORIENT/portrait"));
+    EXPECT_STREQ(state->service_registry.get_string("/ORIENT/detail"), "PORTRAIT DOWN");
+    EXPECT_EQ(state->service_registry.get_int("/ORIENT/rotation"), 180);
+}
+
+// RC1 tests/pocket_os_quick_actions.cpp; desktop app count updated 28 -> 31.
+TEST(VideoQuickActions_OpenRenderAndControlDriver) {
+    TestPlatformState platform;
+    auto os = make_os(platform);
+    auto* state = os->state_;
+    EXPECT_TRUE(pocketos::shell_launch_app(*os, "VIDEO"));
+    PocketOSApp& app = state->apps[state->current_app];
+    EXPECT_STREQ(app.id, "VIDEO");
+    EXPECT_EQ(app.quick_action_count, 2);
+    EXPECT_TRUE(app.quick_actions[0].kind == PocketOSQuickActionKind::Toggle);
+    EXPECT_TRUE(app.quick_actions[1].kind == PocketOSQuickActionKind::Slider);
+    PocketOSEvent event;
+    event.type = PocketOSEventType::SwipeDown;
+    event.y = 280;
+    event.dy = 268;
+    pocketos::dispatch_shell_event(*os, event);
+    EXPECT_TRUE(state->quick_actions_open);
+    state->graphics.begin_frame();
+    pocketos::render_shell_overlay(*os);
+    EXPECT_TRUE(state->graphics.damage().valid);
+    event.type = PocketOSEventType::Tap;
+    event.x = 97;
+    event.y = 230;
+    pocketos::dispatch_shell_event(*os, event);
+    pocketos::ServiceContext theme(os.get(), "THEME");
+    pocketos::service_theme_update(theme);
+    EXPECT_TRUE(state->theme_dark);
+    platform.brightness = -1;
+    event.x = 333;
+    event.y = 353;
+    pocketos::dispatch_shell_event(*os, event);
+    pocketos::ServiceContext video_service(os.get(), "VIDEO");
+    pocketos::service_video_update(video_service);
+    pocketos::DriverContext video_driver(os.get(), "VIDEO");
+    pocketos::driver_video_update(video_driver);
+    EXPECT_EQ(state->display_brightness, 100);
+    EXPECT_EQ(platform.brightness, 100);
+    event.type = PocketOSEventType::SwipeUp;
+    pocketos::dispatch_shell_event(*os, event);
+    EXPECT_FALSE(state->quick_actions_open);
+}
+TEST(LevelQuickAction_RendersAndInvokesButtonCard) {
+    TestPlatformState platform;
+    auto os = make_os(platform);
+    auto* state = os->state_;
+    EXPECT_TRUE(pocketos::shell_launch_app(*os, "LEVEL"));
+    PocketOSEvent event;
+    EXPECT_STREQ(state->apps[state->current_app].id, "LEVEL");
+    event.type = PocketOSEventType::SwipeDown;
+    event.y = 280;
+    event.dy = 268;
+    pocketos::dispatch_shell_event(*os, event);
+    EXPECT_TRUE(state->quick_actions_open);
+    state->graphics.begin_frame();
+    pocketos::render_shell_overlay(*os);
+    EXPECT_TRUE(state->graphics.damage().valid);
+    event.type = PocketOSEventType::Tap;
+    event.x = 97;
+    event.y = 230;
+    pocketos::dispatch_shell_event(*os, event);
+    EXPECT_EQ(state->service_registry.get_int("/AUDIO/command"), 1);
+    event.type = PocketOSEventType::SwipeUp;
+    pocketos::dispatch_shell_event(*os, event);
+    EXPECT_FALSE(state->quick_actions_open);
+}
+TEST(OrientationQuickAction_TogglesServiceLock) {
+    TestPlatformState platform;
+    auto os = make_os(platform);
+    auto* state = os->state_;
+    EXPECT_TRUE(pocketos::shell_launch_app(*os, "ORIENTATION"));
+    PocketOSApp& app = state->apps[state->current_app];
+    EXPECT_STREQ(app.id, "ORIENTATION");
+    EXPECT_EQ(app.quick_action_count, 1);
+    EXPECT_TRUE(app.quick_actions[0].kind == PocketOSQuickActionKind::Toggle);
+    PocketOSAppContext context(os.get(), app.id);
+    EXPECT_EQ(static_cast<int>(app.quick_actions[0].value(context)), 0);
+    app.quick_actions[0].set_value(context, 1.0f);
+    EXPECT_TRUE(state->service_registry.get_bool("/ORIENT/locked"));
+    EXPECT_EQ(static_cast<int>(app.quick_actions[0].value(context)), 1);
+    app.quick_actions[0].set_value(context, 0.0f);
+    EXPECT_FALSE(state->service_registry.get_bool("/ORIENT/locked"));
+}
+TEST(CoreQuickActions_ControlKernelTelemetrySettings) {
+    TestPlatformState platform;
+    auto os = make_os(platform);
+    EXPECT_TRUE(pocketos::shell_launch_app(*os, "CORE"));
+    PocketOSApp& app = os->state_->apps[os->state_->current_app];
+    EXPECT_EQ(app.quick_action_count, 3);
+    PocketOSAppContext context(os.get(), app.id);
+    app.quick_actions[0].invoke(context);
+    EXPECT_EQ(platform.restarts, 1);
+    app.quick_actions[1].set_value(context, 0.0f);
+    EXPECT_FALSE(os->animations_enabled());
+    app.quick_actions[2].set_value(context, 35.0f);
+    EXPECT_EQ(os->target_fps(), 35);
+    pocketos::publish_core_bridge(*os);
+    os->state_->graphics.begin_frame();
+    app.update(context);
+    EXPECT_TRUE(os->state_->graphics.damage().valid);
+    EXPECT_EQ(os->state_->service_registry.get_int("/SYSINFO/app_count"), 31);
+}
+TEST(AudioQuickActions_RouteMuteVolumeAndTone) {
+    TestPlatformState platform;
+    auto os = make_os(platform);
+    EXPECT_TRUE(pocketos::shell_launch_app(*os, "AUDIO"));
+    PocketOSApp& app = os->state_->apps[os->state_->current_app];
+    EXPECT_EQ(app.quick_action_count, 3);
+    PocketOSAppContext context(os.get(), app.id);
+    app.quick_actions[0].set_value(context, 1.0f);
+    pocketos::ServiceContext service(os.get(), "AUDIO");
+    pocketos::service_audio_update(service);
+    EXPECT_TRUE(os->state_->audio_muted);
+    app.quick_actions[0].set_value(context, 0.0f);
+    app.quick_actions[1].set_value(context, 45.0f);
+    pocketos::service_audio_update(service);
+    EXPECT_FALSE(os->state_->audio_muted);
+    EXPECT_EQ(os->state_->audio_volume, 45);
+    EXPECT_EQ(platform.volume, 45);
+    app.quick_actions[2].invoke(context);
+    pocketos::service_audio_update(service);
+    EXPECT_EQ(platform.tones, 1);
+    EXPECT_EQ(platform.last_hz, 880);
+    EXPECT_EQ(platform.last_ms, 120);
+}
+
 int main(){return run_tests();}
