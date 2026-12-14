@@ -42,15 +42,17 @@ else:
                     digest.update(block)
             if digest.hexdigest() != match.group(0).lower():
                 raise RuntimeError("WinLibs SHA256 mismatch")
-            unpack = Path(tmp) / "unpack"
+            # Extract directly to the final directory. Windows can deny a
+            # directory rename while antivirus scans freshly extracted binaries.
+            # The marker is written only after successful extraction.
+            toolchain.mkdir(parents=True, exist_ok=True)
+            marker = toolchain / ".complete"
+            marker.unlink(missing_ok=True)
             with zipfile.ZipFile(archive) as z:
-                z.extractall(unpack)
-            if not (unpack / "mingw64/bin/g++.exe").is_file():
+                z.extractall(toolchain)
+            if not (compiler / "g++.exe").is_file():
                 raise RuntimeError("Unexpected WinLibs archive layout")
-            (unpack / ".complete").touch()
-            if toolchain.exists():
-                shutil.rmtree(toolchain)
-            unpack.rename(toolchain)
+            marker.touch()
 exe = compiler / "g++.exe"
 if not exe.is_file():
     raise RuntimeError("x64 MinGW compiler missing: " + str(exe))
