@@ -7,6 +7,11 @@ static int16_t riddim_pcm[2][riddim::Synth::max_frames];
 static unsigned riddim_buffer=0;
 static bool riddim_mixer=false;
 static bool riddim_instruments=false;
+static bool riddim_song_view=false;
+static bool riddim_song_playing=false;
+static riddim::Song riddim_song;
+// One immutable arrangement buffer while playing; edits require STOP.
+static int16_t riddim_song_pcm[riddim::Song::max_frames];
 static const char* const riddim_waves[]={"AUTO","TRI","SQR","SAW","NOISE"};
 static bool riddim_looping=false;
 static const char* riddim_status="EDIT PADS / PREVIEW ONE BAR";
@@ -21,12 +26,13 @@ static bool riddim_submit(PocketOSAppContext& c,bool loop){
     if(!riddim_synth.render(riddim_pattern(),riddim_pcm[next],riddim::Synth::max_frames))return false;
     const bool ok=loop?c.loop_pcm(riddim_pcm[next],n,riddim::Synth::rate,1)
                       :c.play_pcm(riddim_pcm[next],n,riddim::Synth::rate,1);
-    if(ok){riddim_buffer=next;riddim_looping=loop;}
+    if(ok){riddim_buffer=next;riddim_looping=loop;riddim_song_playing=false;}
     return ok;
 }
 // The alternate app buffer is never the active borrowed clip. The backend
 // copies queued edits synchronously, so repeated edits can reuse it safely.
 static void riddim_edited(PocketOSAppContext& c,const char* idle_status){
+    if(riddim_song_playing){riddim_status="SONG PLAYING / EDITS ON NEXT START";return;}
     if(!riddim_looping){riddim_status=idle_status;return;}
     const unsigned scratch=1-riddim_buffer;
     const auto n=riddim::Synth::frames_for(riddim_pattern().bpm);
@@ -36,7 +42,7 @@ static void riddim_edited(PocketOSAppContext& c,const char* idle_status){
 }
 static void riddim_exit(PocketOSAppContext& c){
     if(riddim_looping)c.stop_pcm_loop();
-    riddim_looping=false;riddim_status="EDIT PADS / PREVIEW ONE BAR";
+    riddim_looping=false;riddim_song_playing=false;riddim_status="EDIT PADS / PREVIEW ONE BAR";
 }
 static constexpr const char* riddim_file="apps/riddim.bank";
 static bool riddim_save(PocketOSAppContext& c){
@@ -46,6 +52,22 @@ static bool riddim_save(PocketOSAppContext& c){
 static bool riddim_load(PocketOSAppContext& c){
     uint8_t data[riddim::Bank::bytes];size_t n=0;
     return c.read_file(riddim_file,data,sizeof data,n)&&riddim_bank.decode(data,n);
+}
+static constexpr const char* riddim_song_file="apps/riddim.song";
+static bool riddim_song_save(PocketOSAppContext& c){
+    uint8_t data[riddim::Song::bytes];
+    return riddim_song.encode(data,sizeof data)&&c.write_file(riddim_song_file,data,sizeof data);
+}
+static bool riddim_song_load(PocketOSAppContext& c){
+    uint8_t data[riddim::Song::bytes];size_t n=0;
+    return c.read_file(riddim_song_file,data,sizeof data,n)&&riddim_song.decode(data,n);
+}
+static bool riddim_play_song(PocketOSAppContext& c){
+    if(riddim_song_playing)return false;
+    const auto n=riddim_song.frames(riddim_bank);
+    if(!riddim_song.render(riddim_bank,riddim_synth,riddim_song_pcm,riddim::Song::max_frames)
+        || !c.loop_pcm(riddim_song_pcm,n,riddim::Synth::rate,1))return false;
+    riddim_song_playing=true;riddim_looping=true;return true;
 }
 static void riddim_update(PocketOSAppContext& c){
     c.gui_page("RIDDIM","POCKET GROOVEBOX");
@@ -65,6 +87,24 @@ static void riddim_update(PocketOSAppContext& c){
     c.gui_button(176,120,76,32,"SAVE");
     c.gui_button(260,120,76,32,"LOAD");
     if(c.width()>=480)c.gui_button(348,120,100,32,riddim_instruments?"PATTERN":"SYNTH",false,riddim_instruments);
+    if(c.width()>=600)c.gui_button(460,120,100,32,riddim_song_view?"PATTERN":"SONG",false,riddim_song_view);
+    if(riddim_song_view){
+        c.gui_button(12,164,92,36,riddim_song_playing?"STOP":"PLAY SONG",false,riddim_song_playing);
+        c.gui_button(112,164,44,36,"-");
+        char bars[20];snprintf(bars,sizeof bars,"%u BARS",unsigned(riddim_song.length));
+        c.text(164,176,PocketOSTextSize::Small,c.theme_color(STD1),bars);
+        c.gui_button(250,164,44,36,"+");
+        c.gui_button(304,164,96,36,"SAVE SONG");
+        c.gui_button(408,164,96,36,"LOAD SONG");
+        const int sw=(int(c.width())-24)/4, sh=(int(c.height())-254)/4;
+        if(sh<14)return;
+        for(unsigned i=0;i<16;++i){
+            char label[32];snprintf(label,sizeof label,"%02u / P%02u",i+1,unsigned(riddim_song.slots[i])+1);
+            c.gui_button(12+int(i%4)*sw,208+int(i/4)*sh,sw-4,sh-4,label,false,i<riddim_song.length);
+        }
+        c.text(12,int(c.height())-40,PocketOSTextSize::Small,c.theme_color(STD0),riddim_status);
+        return;
+    }
     for(unsigned t=0;t<8;++t){
         const int y=156+int(t)*row;
         const uint16_t color=t<4?c.rgb565(238,75,64):t==4?c.rgb565(242,192,52):t<6?c.rgb565(58,205,110):c.rgb565(54,199,220);
@@ -108,11 +148,11 @@ static bool riddim_event(PocketOSAppContext& c,const PocketOSEvent& e){
     if(cell<4 || row<8) return false;
     if(tap && e.y>=82 && e.y<118){
         if(e.x>=riddim_tab_x(c) && e.x<riddim_tab_x(c)+96){
-            riddim_mixer=!riddim_mixer;riddim_instruments=false;c.invalidate();return true;
+            riddim_mixer=!riddim_mixer;riddim_instruments=false;riddim_song_view=false;c.invalidate();return true;
         }
         if(c.width()>=480 && e.x>=300 && e.x<364){
             if(riddim_looping){
-                if(c.stop_pcm_loop()){riddim_looping=false;riddim_status="LOOP STOPPED / QUEUE DRAINS";}
+                if(c.stop_pcm_loop()){riddim_looping=false;riddim_song_playing=false;riddim_status="LOOP STOPPED / QUEUE DRAINS";}
                 else riddim_status="STOP UNAVAILABLE";
             }else if(riddim_submit(c,true))riddim_status="LOOP PLAYING / EDITS NEXT BAR";
             else riddim_status="LOOP UNAVAILABLE OR MUTED";
@@ -128,8 +168,11 @@ static bool riddim_event(PocketOSAppContext& c,const PocketOSEvent& e){
         c.invalidate();return true;
     }
     if(tap && e.y>=120 && e.y<152){
+        if(c.width()>=600 && e.x>=460 && e.x<560){
+            riddim_song_view=!riddim_song_view;riddim_mixer=false;riddim_instruments=false;c.invalidate();return true;
+        }
         if(c.width()>=480 && e.x>=348 && e.x<448){
-            riddim_instruments=!riddim_instruments;riddim_mixer=false;c.invalidate();return true;
+            riddim_instruments=!riddim_instruments;riddim_mixer=false;riddim_song_view=false;c.invalidate();return true;
         }
         if(e.x>=12 && e.x<56){
             riddim_bank.selected=(riddim_bank.selected+15)%16;
@@ -144,6 +187,29 @@ static bool riddim_event(PocketOSAppContext& c,const PocketOSEvent& e){
             else riddim_status="BANK LOAD FAILED / EDITS KEPT";
         }else return false;
         c.invalidate();return true;
+    }
+    if(riddim_song_view){
+        if(!tap)return false;
+        if(e.y>=164 && e.y<200){
+            if(e.x>=12 && e.x<104){
+                if(riddim_song_playing){
+                    if(c.stop_pcm_loop()){riddim_song_playing=false;riddim_looping=false;riddim_status="SONG STOPPED";}
+                    else riddim_status="STOP UNAVAILABLE";
+                }else riddim_status=riddim_play_song(c)?"SONG LOOP PLAYING":"SONG AUDIO UNAVAILABLE";
+            }else if(e.x>=112 && e.x<156 && riddim_song.length>1)--riddim_song.length;
+            else if(e.x>=250 && e.x<294 && riddim_song.length<16)++riddim_song.length;
+            else if(e.x>=304 && e.x<400)riddim_status=riddim_song_save(c)?"SONG SAVED":"SONG SAVE FAILED";
+            else if(e.x>=408 && e.x<504)riddim_status=riddim_song_load(c)?"SONG LOADED / NEXT START":"SONG LOAD FAILED / EDITS KEPT";
+            else return false;
+            c.invalidate();return true;
+        }
+        const int sw=(int(c.width())-24)/4,sh=(int(c.height())-254)/4;
+        if(sh>=14 && e.x>=12 && e.x<12+4*sw && e.y>=208 && e.y<208+4*sh){
+            const unsigned i=unsigned((e.y-208)/sh)*4+unsigned((e.x-12)/sw);
+            riddim_song.slots[i]=uint8_t((riddim_song.slots[i]+1)%16);
+            riddim_status="SONG EDIT / NEXT START";c.invalidate();return true;
+        }
+        return false;
     }
     if(tap && riddim_instruments && e.y>=156 && e.y<156+8*row){
         const unsigned t=unsigned((e.y-156)/row);

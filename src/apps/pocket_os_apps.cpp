@@ -11,7 +11,7 @@
 #endif
 
 #if POCKET_OS_APP_RIDDIM
-#include "apps/riddim/bank.h"
+#include "apps/riddim/song.h"
 #endif
 
 #if POCKET_OS_APP_SPECTACLE

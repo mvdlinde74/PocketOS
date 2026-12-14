@@ -37,3 +37,6 @@ During LOOP, pattern selection, pads, gain/mute/solo, tempo and successful bank 
 
 ## Instrument editor
 SYNTH view adds per-track pitch (50–200%), decay (25–200%) and waveform (AUTO/triangle/square/saw/noise). Taps cycle values in bounded increments; AUTO preserves the original instrument sound. Edits use the existing next-bar queue. Bank format v2 is 842 bytes, reads v1 (458 bytes) with default instrument settings, and writes v2 only. Headless regression covers changed PCM and legacy migration; Windows smoke checks a synth control changes preview samples. No claim of full ADSR, filter, keyboard note entry or physical listening acceptance.
+
+## Song arranger
+SONG view: arrange 1–16 bars referencing P01–P16, tap a slot to cycle its pattern. PLAY SONG renders a bounded mono snapshot and loops the complete arrangement; STOP releases its source. Pattern and arrangement edits during song playback affect the next start, not the snapshot. Explicit separate SAVE SONG / LOAD SONG use a checked 26-byte record; save the bank separately. Maximum song PCM storage is 2,048,000 bytes on the Windows-only app. Rendering is synchronous, each bar has its own tempo and rounded length. No independent realtime callback, seamless cross-bar envelope, live song replacement or physical audio acceptance claimed.

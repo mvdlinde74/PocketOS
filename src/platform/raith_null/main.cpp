@@ -447,6 +447,16 @@ int32_t run(void* opaque){
             if(t->pcm_count!=before_synth.size()||std::equal(before_synth.begin(),before_synth.end(),t->pcm))return -18;
             if(!tap(298,135)||!tap(390,135))return -18;
             std::puts("RIDDIM synth editor PCM change PASS");
+            if(!tap(510,135)||!tap(60,180)||!t->pcm_loop||t->pcm_count!=4*25600u)return -19;
+            if(!tap(60,180)||t->pcm_loop)return -19;
+            if(!tap(60,220)||!tap(350,180)||!tap(60,220)||!tap(450,180))return -19;
+            if(!tap(60,180)||!t->pcm_loop||t->pcm_count!=4*25600u)return -19;
+            // P02 is empty: the first bar must be silent, second must sound.
+            for(size_t i=0;i<25600;++i)if(t->pcm[i])return -19;
+            bool nonzero=false;
+            for(size_t i=25600;i<51200;++i)nonzero|=t->pcm[i]!=0;
+            if(!nonzero||!tap(60,180)||!tap(510,135))return -19;
+            std::puts("RIDDIM song arrangement, playback and storage PASS");
         }
 #endif
         if(id=="FOUNTAIN"&&!capture(*t,"fountain.ppm"))return -4;
