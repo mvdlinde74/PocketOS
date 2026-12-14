@@ -1,3 +1,4 @@
+#include "pocketos/display_profile.h"
 // Reconstructed from RC1 acceptance/display_acceptance.cpp.
 // Current source manifest and CONSOLE, with an explicit native-byte oracle.
 #include "pocketos/internal.h"
@@ -177,19 +178,19 @@ bool launcher_probe(Harness& a,PocketOS& os,const std::string& directory){
         int top=480;
         for(int x=0;x<800;++x){
             bool hit=false;
-            for(int y=55;y<180;++y)if(first[y*800+x]==accent){hit=true;if(y<top)top=y;}
+            for(int y=44;y<140;++y)if(first[y*800+x]==accent){hit=true;if(y<top)top=y;}
             if(hit){
                 if(runs.empty()||runs.back().second!=x)runs.emplace_back(x,x+1);
                 else runs.back().second=x+1;
             }
         }
-        ok&=check(runs.size()==3,"three compact launcher tiles");
-        if(runs.size()==3){
+        ok&=check(runs.size()==7,"seven M-profile launcher tiles");
+        if(runs.size()==7){
             const int gap1=runs[1].first-runs[0].second;
             const int gap2=runs[2].first-runs[1].second;
-            ok&=check(gap1>=7&&gap1<=11&&gap2>=7&&gap2<=11,"compact equal horizontal gaps");
-            ok&=check(std::abs(gap1-(top-52))<=2,"horizontal gap matches top clearance");
-            ok&=check(std::abs(runs[0].first-(800-runs[2].second))<=1,"compact grid centered");
+            ok&=check(gap1==12&&gap2==12,"compact equal horizontal gaps");
+            ok&=check(std::abs(gap1-(top-32))<=2,"horizontal gap matches top clearance");
+            ok&=check(std::abs(runs[0].first-(800-runs.back().second))<=1,"compact grid centered");
         }
         PocketOSEvent outside{};outside.type=PocketOSEventType::Tap;outside.x=10;outside.y=100;
         ok&=check(!app.event(c,outside),"blank outer margin is not an app tile");
@@ -197,19 +198,27 @@ bool launcher_probe(Harness& a,PocketOS& os,const std::string& directory){
     const std::string prefix=std::string("launcher_")+a.profile.name;
     ok&=check(write_image(a,directory,(prefix+"_light").c_str()),"light launcher screenshot");
     ok&=check(render()&&first==a.fb,"identical light launcher redraw");
-    // Independently specified reference layouts, including one-row targets.
-    const int rows=a.profile.h<=160?1:(a.profile.h==240?2:3);
-    const int slots=rows*3;
+    // Reference geometry from the published display standard.
+    const auto t=pocketos::display_tokens(a.profile.w,a.profile.h);
+    const int top=t.titlebar+t.gap;
+    const int cell=t.tile+t.gap/2+t.normal_font+t.gap;
+    const int columns=(a.profile.w+t.gap)/(t.tile+t.gap);
     const int launchable=static_cast<int>(s->app_count)-1;
+    const int initial_rows=(a.profile.h-top+t.gap)/cell;
+    const int bottom=a.profile.h-(launchable>columns*initial_rows?t.small_font+t.gap:0);
+    const int rows=(bottom-top+t.gap)/cell;
+    const int slots=rows*columns;
+    if(!check(slots>0,"at least one tile fits"))return false;
     const int pages=(launchable+slots-1)/slots;
-    const int bottom=a.profile.h-22;
+    const int grid_left=(a.profile.w-(columns*(t.tile+t.gap)-t.gap))/2;
     PocketOSEvent event{};
     event.type=PocketOSEventType::Tap;
     event.x=-1;event.y=60;
     ok&=check(!app.event(c,event),"reject outside-left tap");
     // Independently calculated reference footer geometry. On 240x160
     // all ten controls fill the width, so x=0 is a valid first-page tap.
-    const bool direct=a.profile.w!=160;
+    if (pages>1) {
+    const bool direct=a.profile.w/pages>=18;
     const int controls=direct?pages:3;
     const int pitch=a.profile.w/controls<28?a.profile.w/controls:28;
     const int left=(a.profile.w-controls*pitch)/2;
@@ -234,7 +243,7 @@ bool launcher_probe(Harness& a,PocketOS& os,const std::string& directory){
         ok&=check(s->current_app==0&&render()&&first==a.fb,"leftmost footer pixel selects first page");
     }
     std::vector<std::vector<uint16_t>> page_frames;
-    event.y=static_cast<int16_t>(a.profile.h-10);
+    event.y=static_cast<int16_t>((bottom+a.profile.h)/2);
     if(!direct)page_frames.push_back(first);
     for(int page=direct?0:1;page<pages;++page){
         event.x=static_cast<int16_t>(left+(direct?page:2)*pitch+pitch/2);
@@ -285,9 +294,9 @@ bool launcher_probe(Harness& a,PocketOS& os,const std::string& directory){
     const int occupied=launchable-(pages-1)*slots;
     if(occupied<slots){
         event.type=PocketOSEventType::Tap;
-        const int column=occupied%3,row=occupied/3;
-        event.x=static_cast<int16_t>((2*column+1)*a.profile.w/6);
-        event.y=static_cast<int16_t>(55+(bottom-55)*(2*row+1)/(2*rows));
+        const int column=occupied%columns,row=occupied/columns;
+        event.x=static_cast<int16_t>(grid_left+column*(t.tile+t.gap)+t.tile/2);
+        event.y=static_cast<int16_t>(top+row*cell+t.tile/2);
         ok&=check(!app.event(c,event),"empty last-page slot does not launch");
     }
     event.type=PocketOSEventType::SwipeLeft;
@@ -296,6 +305,7 @@ bool launcher_probe(Harness& a,PocketOS& os,const std::string& directory){
     event.type=PocketOSEventType::SwipeRight;
     pocketos::Silk::dispatch(os,event);
     ok&=check(s->current_app==0&&render()&&first!=a.fb,"reverse page wrap");
+    }
     app.init(c);
     s->theme_dark=true;
     ok&=check(render()&&first!=a.fb,"dark launcher differs from light");
