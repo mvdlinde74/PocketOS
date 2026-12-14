@@ -1,9 +1,23 @@
-# Foundation unit recovery — batch 1
+# Foundation unit recovery
 
 Source: supplied PocketOS V1.1 RC1 archive, SHA-256 34dd87daac107ba950442b1ad41ddcc9da6b2f3d5df4a19e7791ca31db1911b2 (matches supplied checksum).
 
-Seven recovered tests from historical tests/pocket_os_core_registry.cpp, pocket_os_graphics_primitives.cpp, pocket_os_resources.cpp and pocket_os_application_abi.cpp. Assertions are retained, the unused old fixture include is replaced by the current internal header, and the original compact harness has a registration bounds check added. These tests need no initialized physical platform. They link current production sources using the existing SDL2 profile without opening a window. No production code change.
+The RC1 combined suite contains 58 TEST declarations across 22 source files.
+The recovered suite now contains 60 TEST declarations: those 58 historical
+cases (including migrated current-baseline expectations) and two new VM
+package-boundary cases. This is a count of cases, not API or line coverage.
+The last verified green unit baseline had 58 cases (594084d); the final two
+performance cases require CI. The performance test clocks are synthetic and
+must not be interpreted as measured hardware speed.
 
-Run: sh tests/foundation/build.sh or sh tests/foundation/build.sh sanitize. CI executes both. Do not claim success until the corresponding run completes.
+Run: sh tests/foundation/build.sh or sh tests/foundation/build.sh sanitize.
+CI executes both. The deterministic per-instance platform fixture uses the
+current CONSOLE API. Historical app order/count, Silk boot appearance and
+timing, custom icon resources and target identity have documented baseline
+migrations in unit.cpp and Git history. No physical target acceptance implied.
 
-Remaining: migrate historical deterministic platform/fixture from REPL to CONSOLE, restore the other tests and original display/serial profiles, then measure current coverage and link individual results to the API inventory. No claim of full recovery or hardware acceptance. Local environment cannot clone current main (GitHub DNS unavailable); current-source compilation is delegated to CI.
+The six display/serial profiles are a separate reconstructed suite under
+acceptance/; the NULL, kiosk, freestanding and settings-compile standalone
+tests still need recovery. API-to-test traceability and measured coverage
+remain open. No claim of full recovery until both suites and standalone
+checks pass. No local current-main compilation was performed.
