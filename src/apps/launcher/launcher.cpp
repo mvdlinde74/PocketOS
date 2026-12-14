@@ -3,11 +3,6 @@
 // ----------------------------------------------------------------------------
 #if POCKET_OS_APP_LAUNCHER
 constexpr uint16_t LAUNCHER_ACCENT = 0x259F;
-constexpr int LAUNCHER_TILE_HEIGHT = 96;
-constexpr int LAUNCHER_TILE_WIDTH = LAUNCHER_TILE_HEIGHT;
-constexpr int LAUNCHER_GAP = 12;
-constexpr int LAUNCHER_LABEL_GAP = 5;
-constexpr int LAUNCHER_TOP = 55;
 static int LAUNCHER_PAGE = 0;
 
 static void launcher_init(PocketOSAppContext&) {
@@ -24,31 +19,33 @@ static const char* launcher_label(const char* id) {
 // Fixed pixel geometry shared by painting and input, independent of orientation.
 struct LauncherLayout {
     int width, height, columns, rows, page_size, page_count, dots, bottom;
-    int tile_width, tile_height, cell_width, cell_height, grid_left, grid_top;
+    int tile_width, tile_height, cell_width, cell_height, grid_left, grid_top, top, gap, label_gap, icon, radius;
     LauncherLayout(PocketOSAppContext& c, int total)
         : width(c.width()), height(c.height()) {
-        // Compact devices use a fixed compact profile, based on the short edge.
-        const bool compact = (width < height ? width : height) <= 160;
-        tile_height = compact ? 40 : LAUNCHER_TILE_HEIGHT;
-        tile_width = compact ? 40 : LAUNCHER_TILE_WIDTH;
-        cell_width = tile_width + LAUNCHER_GAP;
-        cell_height = tile_height + LAUNCHER_LABEL_GAP +
-                      c.text_height(PocketOSTextSize::Small) + LAUNCHER_GAP;
-        columns = width > 0 ? (width + LAUNCHER_GAP) / cell_width : 0;
+        const auto tokens = pocketos::display_tokens(width,height);
+        tile_width = tile_height = tokens.tile;
+        gap = tokens.gap; label_gap = gap/2;
+        icon = tokens.icon; radius = tokens.radius;
+        // Reserve the legacy shell header until it migrates to the profile.
+        top = 55;
+        cell_width = tile_width + gap;
+        cell_height = tile_height + label_gap +
+                      c.text_height(PocketOSTextSize::Small) + gap;
+        columns = width > 0 ? (width + gap) / cell_width : 0;
         if (columns < 1) columns = 1;
-        const int available = height - LAUNCHER_TOP;
-        rows = (available + LAUNCHER_GAP) / cell_height;
+        const int available = height - top;
+        rows = (available + gap) / cell_height;
         if (rows < 1) rows = 1;
         const int count = total > 1 ? total - 1 : 0;
         dots = count > columns * rows ? 22 : 0;
         bottom = height - dots;
-        rows = (bottom - LAUNCHER_TOP + LAUNCHER_GAP) / cell_height;
+        rows = (bottom - top + gap) / cell_height;
         if (rows < 1) rows = 1;
         page_size = columns * rows;
         page_count = count > 0 ? (count + page_size - 1) / page_size : 1;
-        grid_left = (width - (columns * cell_width - LAUNCHER_GAP)) / 2;
-        grid_top = LAUNCHER_TOP + (bottom - LAUNCHER_TOP -
-                   (rows * cell_height - LAUNCHER_GAP)) / 2;
+        grid_left = (width - (columns * cell_width - gap)) / 2;
+        grid_top = top + (bottom - top -
+                   (rows * cell_height - gap)) / 2;
     }
     int x(int column) const { return grid_left + column * cell_width; }
     int y(int row) const { return grid_top + row * cell_height; }
@@ -72,14 +69,14 @@ struct LauncherLayout {
         if (i==2) return (current+1)%page_count;
         return -1;
     }
-    bool valid() const { return grid_left >= 0 && grid_top >= LAUNCHER_TOP; }
+    bool valid() const { return grid_left >= 0 && grid_top >= top; }
     int slot_at(int px, int py) const {
-        if (!valid() || px < 0 || px >= width || py < LAUNCHER_TOP || py >= bottom)
+        if (!valid() || px < 0 || px >= width || py < top || py >= bottom)
             return -1;
         for (int row = 0; row < rows; ++row)
             for (int column = 0; column < columns; ++column)
                 if (px >= x(column) && px < x(column) + tile_width &&
-                    py >= y(row) && py < y(row) + cell_height - LAUNCHER_GAP)
+                    py >= y(row) && py < y(row) + cell_height - gap)
                     return row * columns + column;
         return -1;
     }
@@ -124,8 +121,9 @@ struct LauncherSingleTile {
         const int font = c.text_height(PocketOSTextSize::Small);
         hint_y = c.height() - font - 2;
         const int top = 51;
+        const auto tokens = pocketos::display_tokens(c.width(),c.height());
         const int available = hint_y - top - font - 6;
-        side = available < 40 ? available : 40;
+        side = available < tokens.tile ? available : tokens.tile;
         if (side > c.width()) side = c.width();
         if (side < 0) side = 0;
         x = (c.width() - side) / 2;
@@ -143,13 +141,14 @@ static void launcher_update(PocketOSAppContext& c) {
 #if POCKET_OS_APP_SPECTACLE
     const int app_count = total > 0 ? total - 1 : 0;
     // Compact two-app target: preserve the normal launcher on larger displays.
-    if (c.width() > 160 && c.height() <= 160 && app_count == 1) {
+    if (pocketos::display_profile(c.width(),c.height()) == pocketos::DisplayProfile::XS && app_count == 1) {
         c.clear(c.theme_color(BG0));
         const LauncherSingleTile tile(c);
         const uint16_t accent = c.theme_color(ACC1);
         if (tile.side > 0) {
-            c.fill_rect(tile.x, tile.y, tile.side, tile.side, tile.side/6, accent);
-            const int icon_size = tile.side * 64 / 100;
+            c.fill_rect(tile.x, tile.y, tile.side, tile.side, pocketos::display_tokens(c.width(),c.height()).radius, accent);
+            const int desired = pocketos::display_tokens(c.width(),c.height()).icon;
+            const int icon_size = desired < tile.side ? desired : tile.side;
             const int ix = tile.x + (tile.side-icon_size)/2;
             const int iy = tile.y + (tile.side-icon_size)/2;
             auto& mask = launcher_icon_masks()[0];
@@ -195,18 +194,18 @@ static void launcher_update(PocketOSAppContext& c) {
         char fitted[40];
         launcher_fit_label(c, launcher_label(display_name), size, tile_width, fitted);
         const bool show_label = fitted[0] != 0;
-        const int gap = LAUNCHER_LABEL_GAP;
-        const int radius = tile_height / 6;
+        const int gap = layout.label_gap;
+        const int radius = layout.radius;
         const uint16_t tile_color = c.theme_color(slot == pressed_slot ? ACC0 : ACC1);
         c.fill_rect(tile_x, tile_y, tile_width, tile_height, radius, tile_color);
         // Rasterize paths at the final physical size; no bitmap enlargement.
         // Small icons and unknown application IDs keep the original mask fallback.
-        const int vector_size = tile_height * 64 / 100;
+        const int vector_size = layout.icon;
         // Desktop targets retain one mask per visible slot. Embedded targets
         // default to a single scratch mask, keeping their existing RAM budget.
         auto& icon_raster = launcher_icon_masks()[slot % POCKETOS_LAUNCHER_ICON_CACHE_SLOTS];
-        const bool vector = layout.tile_height == LAUNCHER_TILE_HEIGHT && icon_raster.render(id, vector_size);
-        const int fallback_size = tile_height * 55 / 100;
+        const bool vector = icon_raster.render(id, vector_size);
+        const int fallback_size = layout.icon;
         const int icon_size = vector ? vector_size : (fallback_size > 0 ? fallback_size : 1);
         const int icon_x = tile_x + (tile_width - icon_size) / 2;
         const int icon_y = tile_y + (tile_height - icon_size) / 2;
