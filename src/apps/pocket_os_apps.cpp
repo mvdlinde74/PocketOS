@@ -11,7 +11,7 @@
 #endif
 
 #if POCKET_OS_APP_RIDDIM
-#include "apps/riddim/synth.h"
+#include "apps/riddim/bank.h"
 #endif
 
 #if POCKET_OS_APP_SPECTACLE
@@ -62,7 +62,7 @@ namespace {
         required |= PocketOSCapabilityNetwork;
     if (app_id_is(app.id, "APPSTORE"))
         required |= PocketOSCapabilityNetwork | PocketOSCapabilityStorage;
-    if (app_id_is(app.id, "TODO")) required |= PocketOSCapabilityStorage;
+    if (app_id_is(app.id, "TODO") || app_id_is(app.id, "RIDDIM")) required |= PocketOSCapabilityStorage;
     if (app_id_is(app.id, "POCKETCUBE")) optional |= PocketOSCapabilityStorage;
     if (app_id_is(app.id, "CONSOLE")) optional |= PocketOSCapabilitySerial;
     app.manifest = {display_name, POCKETOS_VERSION, POCKETOS_VERSION,

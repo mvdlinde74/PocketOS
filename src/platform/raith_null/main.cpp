@@ -373,15 +373,15 @@ int32_t run(void* opaque){
                 e.x=static_cast<int16_t>(x);e.y=static_cast<int16_t>(y);
                 return current.event(app,e);
             };
-            const int row=(int(app.height())-170)/8;
+            const int row=(int(app.height())-200)/8;
             const int tab=int(app.width())-98, mute=int(app.width())-114;
             if(!tap(tab,100))return -14;
             for(int track=0;track<8;++track)
-                if(!tap(mute,129+track*row))return -14;
+                if(!tap(mute,157+track*row))return -14;
             if(!tap(50,100)||!t->pcm)return -14;
             for(uint64_t i=0;i<t->pcm_count;++i)if(t->pcm[i]!=0)return -14;
             for(int track=0;track<8;++track)
-                if(!tap(mute,129+track*row))return -14;
+                if(!tap(mute,157+track*row))return -14;
             if(!tap(tab,100))return -14;
             std::puts("RIDDIM mixer mute UI and silent PCM PASS");
             if(!tap(320,100)||!t->pcm_loop||!t->pcm_count)return -15;
@@ -396,6 +396,16 @@ int32_t run(void* opaque){
             current.exit(app);
             if(t->pcm_loop||t->pcm)return -15;
             std::puts("RIDDIM loop wrap, stop and exit PASS");
+            // Slot two is independent from slot one; prove save/load restores
+            // the selected pattern and its exact rendered audio.
+            if(!tap(140,135)||!tap(214,135)||!tap(50,100)||!t->pcm)return -16;
+            std::vector<int16_t> saved(t->pcm,t->pcm+t->pcm_count);
+            if(!tap(78,157)||!tap(50,100)||!t->pcm)return -16;
+            if(std::equal(saved.begin(),saved.end(),t->pcm))return -16;
+            if(!tap(298,135)||!tap(50,100)||!t->pcm)return -16;
+            if(t->pcm_count!=saved.size()||!std::equal(saved.begin(),saved.end(),t->pcm))return -16;
+            if(!tap(30,135)||!tap(214,135))return -16;
+            std::puts("RIDDIM bank UI and storage roundtrip PASS");
         }
 #endif
         if(id=="FOUNTAIN"&&!capture(*t,"fountain.ppm"))return -4;

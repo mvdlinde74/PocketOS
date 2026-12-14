@@ -28,3 +28,6 @@ PATTERN/MIXER view toggle; per-track 0–100% gain, mute and solo controls. Edit
 
 ## Repeating clip transport
 Windows LOOP/STOP repeats the current rendered bar at the hosted source cursor, with no GUI-triggered retrigger. PREVIEW switches back to one-shot playback. Leaving RIDDIM stops the loop source; already queued device frames may drain. Edits take effect on the next start or preview. The hosted pump still runs on the Core thread: no independent audio callback, no guarantee against GUI stalls or underruns, no live boundary-synchronized edits. Optional appended platform hook leaves unsupported targets unchanged. Smoke tests cover source wrap, stop and exit.
+
+## Pattern bank and storage
+16 independently editable patterns, P01 initially populated and P02–P16 empty. Use previous/next, SAVE and LOAD. Explicit saves use a versioned 458-byte little-endian format with checksum and bounds validation; failed loads preserve current edits. Loading is explicit (no autosave, no automatic overwrite). Windows smoke checks the actual app storage path and rendered PCM roundtrip; headless tests check the codec. Switching a pattern does not change an already running loop until restarted. Song arrangement and live boundary switching remain open.
