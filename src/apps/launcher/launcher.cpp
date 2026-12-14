@@ -24,16 +24,19 @@ static const char* launcher_label(const char* id) {
 struct LauncherLayout {
     int width, height, columns, rows, page_size, page_count, dots, bottom;
     int tile_width, tile_height, cell_width, cell_height, grid_left, grid_top, top, gap, label_gap, icon, radius;
+    PocketOSTextSize label_size;
     LauncherLayout(PocketOSAppContext& c, int total)
         : width(c.width()), height(c.height()) {
         const auto tokens = pocketos::display_tokens(width,height);
+        const bool large = pocketos::display_profile(width,height) == pocketos::DisplayProfile::L;
+        label_size = large ? PocketOSTextSize::Normal : PocketOSTextSize::Small;
         tile_width = tile_height = tokens.tile;
         gap = tokens.gap; label_gap = gap/2;
         icon = tokens.icon; radius = tokens.radius;
-        top = tokens.titlebar + gap/2;
+        top = tokens.titlebar + (large ? gap : gap/2);
         cell_width = tile_width + gap;
         cell_height = tile_height + label_gap +
-                      c.text_height(PocketOSTextSize::Small) + gap;
+                      c.text_height(label_size) + gap;
         columns = width > 0 ? (width + gap) / cell_width : 0;
         if (columns < 1) columns = 1;
         const int available = height - top;
@@ -48,7 +51,7 @@ struct LauncherLayout {
         page_count = count > 0 ? (count + page_size - 1) / page_size : 1;
         grid_left = (width - (columns * cell_width - gap)) / 2;
         const int occupied_rows = count > 0 && count < page_size ? (count + columns - 1)/columns : rows;
-        grid_top = top + (bottom - top -
+        grid_top = large ? top : top + (bottom - top -
                    (occupied_rows * cell_height - gap)) / 2;
     }
     int x(int column) const { return grid_left + column * cell_width; }
@@ -194,7 +197,7 @@ static void launcher_update(PocketOSAppContext& c) {
         const int tile_x = layout.x(column), tile_y = layout.y(row);
         const int tile_width = layout.tile_width, tile_height = layout.tile_height;
         const int center_x = tile_x + tile_width / 2;
-        const auto size = PocketOSTextSize::Small;
+        const auto size = layout.label_size;
         char fitted[40];
         launcher_fit_label(c, launcher_label(display_name), size, tile_width, fitted);
         const bool show_label = fitted[0] != 0;
