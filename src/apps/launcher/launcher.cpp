@@ -5,7 +5,7 @@
 constexpr uint16_t LAUNCHER_ACCENT = 0x259F;
 constexpr int LAUNCHER_COLUMNS = 3;
 constexpr int LAUNCHER_ROWS = 3;
-constexpr int LAUNCHER_PAGE_SIZE = LAUNCHER_COLUMNS * LAUNCHER_ROWS;
+constexpr int LAUNCHER_TOP = 55;
 static int LAUNCHER_PAGE = 0;
 
 static void launcher_init(PocketOSAppContext&) {
@@ -17,6 +17,58 @@ static const char* launcher_label(const char* id) {
     if (strcmp(id, "REGISTRY") == 0) return "REG";
     if (strcmp(id, "APPMGR") == 0) return "APPS";
     return id;
+}
+
+// One geometry contract for painting, press feedback and tap routing.
+// Keep the 3x3 launcher on normal displays; reduce rows on short targets.
+struct LauncherLayout {
+    int width, height, rows, page_size, page_count, dots, bottom;
+    LauncherLayout(PocketOSAppContext& c, int total)
+        : width(c.width()), height(c.height()) {
+        const int available = height - LAUNCHER_TOP;
+        rows = available >= 185 ? LAUNCHER_ROWS : (available >= 125 ? 2 : 1);
+        page_size = LAUNCHER_COLUMNS * rows;
+        page_count = total > 1 ? (total - 1 + page_size - 1) / page_size : 1;
+        dots = page_count > 1 && available >= 45 ? 22 : 0;
+        bottom = height - dots;
+    }
+    int x(int column) const { return column * width / LAUNCHER_COLUMNS; }
+    int y(int row) const { return LAUNCHER_TOP + row * (bottom - LAUNCHER_TOP) / rows; }
+    bool valid() const { return width >= LAUNCHER_COLUMNS && bottom > LAUNCHER_TOP; }
+    int slot_at(int px, int py) const {
+        if (!valid() || px < 0 || px >= width || py < LAUNCHER_TOP || py >= bottom)
+            return -1;
+        for (int row = 0; row < rows; ++row)
+            for (int column = 0; column < LAUNCHER_COLUMNS; ++column)
+                if (px >= x(column) && px < x(column + 1) &&
+                    py >= y(row) && py < y(row + 1))
+                    return row * LAUNCHER_COLUMNS + column;
+        return -1;
+    }
+};
+
+static uint16_t launcher_icon_color(uint16_t tile) {
+    // White pixel icons on the default blue in both themes. Custom bright
+    // accent palettes get dark icons instead to keep them distinguishable.
+    const int r = ((tile >> 11) & 31) * 255 / 31;
+    const int g = ((tile >> 5) & 63) * 255 / 63;
+    const int b = (tile & 31) * 255 / 31;
+    return (77*r + 150*g + 29*b) / 256 >= 150 ? 0x0000 : 0xFFFF;
+}
+
+static void launcher_fit_label(PocketOSAppContext& c, const char* label,
+                               PocketOSTextSize size, int width,
+                               char (&out)[40]) {
+    snprintf(out, sizeof(out), "%s", label);
+    if (c.text_width(out, size) <= width) return;
+    if (c.text_width("...", size) > width) { out[0] = 0; return; }
+    int n = (int)strlen(out);
+    if (n > (int)sizeof(out) - 4) n = sizeof(out) - 4;
+    for (; n >= 0; --n) {
+        strcpy(out + n, "...");
+        if (c.text_width(out, size) <= width) return;
+    }
+    out[0] = 0;
 }
 
 static void launcher_update(PocketOSAppContext& c) {
@@ -33,19 +85,16 @@ static void launcher_update(PocketOSAppContext& c) {
         return;
     }
 #endif
-    const int page_count = app_count > 0
-        ? (app_count + LAUNCHER_PAGE_SIZE - 1) / LAUNCHER_PAGE_SIZE : 1;
+    const LauncherLayout layout(c, total);
+    const int page_count = layout.page_count;
     if (LAUNCHER_PAGE >= page_count) LAUNCHER_PAGE = page_count - 1;
     c.clear(c.theme_color(BG0));
-    const int top = 55;
-    const int dots_height = page_count > 1 ? 22 : 4;
-    const int cell_width = c.width() / LAUNCHER_COLUMNS;
-    const int cell_height = (c.height() - top - dots_height) / LAUNCHER_ROWS;
+    if (!layout.valid()) return;
     const bool touching = c.service_bool("INPUT", "touching");
-    const int touch_x = c.service_int("INPUT", "x", -1);
-    const int touch_y = c.service_int("INPUT", "y", -1);
-    for (int slot = 0; slot < LAUNCHER_PAGE_SIZE; ++slot) {
-        const int item = 1 + LAUNCHER_PAGE * LAUNCHER_PAGE_SIZE + slot;
+    const int pressed_slot = touching ? layout.slot_at(
+        c.service_int("INPUT", "x", -1), c.service_int("INPUT", "y", -1)) : -1;
+    for (int slot = 0; slot < layout.page_size; ++slot) {
+        const int item = 1 + LAUNCHER_PAGE * layout.page_size + slot;
         if (item >= total) break;
         char key[24];
         snprintf(key, sizeof(key), "item%d_id", item);
@@ -54,32 +103,47 @@ static void launcher_update(PocketOSAppContext& c) {
         const char* display_name = c.service_string("APPMGR", key, id);
         const int column = slot % LAUNCHER_COLUMNS;
         const int row = slot / LAUNCHER_COLUMNS;
-        const int x = column * cell_width;
-        const int y = top + row * cell_height;
-        const bool pressed = touching && touch_x >= x &&
-            touch_x < x + cell_width && touch_y >= y &&
-            touch_y < y + cell_height;
-        int tile_size = cell_width - 20;
-        if (tile_size > cell_height - 12) tile_size = cell_height - 12;
-        if (tile_size > 104) tile_size = 104;
-        if (tile_size < 58) tile_size = 58;
-        const int tile_x = x + (cell_width - tile_size) / 2;
-        const int tile_y = y + (cell_height - tile_size) / 2;
-        c.fill_rect(tile_x, tile_y, tile_size, tile_size, 13,
-                    pressed ? c.theme_color(ACC0)
-                            : c.theme_color(ACC1));
-        const int icon_size = tile_size >= 92 ? 52 : 36;
-        c.draw_image_scaled(pocket_os_app_icon(id),
-                            tile_x + (tile_size - icon_size) / 2,
-                            tile_y + 8, icon_size, icon_size,
-                            c.theme_color(BG0));
+        const int x = layout.x(column), y = layout.y(row);
+        const int cell_width = layout.x(column + 1) - x;
+        const int cell_height = layout.y(row + 1) - y;
+        const int center_x = x + cell_width / 2;
         const char* label = launcher_label(display_name);
-        c.text(tile_x + (tile_size - c.text_width(
-                   label, PocketOSTextSize::Small)) / 2,
-               tile_y + tile_size - 22, PocketOSTextSize::Small,
-               c.theme_color(BG0), label);
+        const int margin = cell_width >= 60 ? 12 : 4;
+        const int max_width = cell_width - margin;
+        if (max_width < 1 || cell_height < 1) continue;
+        PocketOSTextSize size = PocketOSTextSize::Small;
+        if (cell_height >= 175 &&
+            c.text_width(label, PocketOSTextSize::Normal) <= max_width)
+            size = PocketOSTextSize::Normal;
+        char fitted[40];
+        launcher_fit_label(c, label, size, max_width, fitted);
+        const int font_height = c.text_height(size);
+        const bool show_label = fitted[0] && cell_height >= font_height + 12;
+        const int gap = show_label ? (cell_height >= 175 ? 8 : 5) : 0;
+        const int label_height = show_label ? font_height : 0;
+        const int vertical_margin = cell_height >= 55 ? 12 : 2;
+        int tile_height = cell_height - vertical_margin - gap - label_height;
+        const int width_limit = max_width * 6 / 7;
+        if (tile_height > width_limit) tile_height = width_limit;
+        if (tile_height > 180) tile_height = 180;
+        if (tile_height < 1) continue;
+        const int tile_width = tile_height * 7 / 6;
+        const int tile_x = center_x - tile_width / 2;
+        const int tile_y = y + (cell_height - tile_height - gap - label_height) / 2;
+        const int radius = tile_height / 6;
+        const uint16_t tile_color = c.theme_color(slot == pressed_slot ? ACC0 : ACC1);
+        c.fill_rect(tile_x, tile_y, tile_width, tile_height, radius, tile_color);
+        // Icon is centered in the entire rounded tile, never in the label area.
+        const int icon_size = tile_height * 55 / 100 > 0 ? tile_height * 55 / 100 : 1;
+        c.draw_image_scaled(pocket_os_app_icon(id),
+                            tile_x + (tile_width - icon_size) / 2,
+                            tile_y + (tile_height - icon_size) / 2,
+                            icon_size, icon_size, launcher_icon_color(tile_color));
+        if (show_label)
+            c.text(center_x - c.text_width(fitted, size) / 2,
+                   tile_y + tile_height + gap, size, c.theme_color(STD1), fitted);
     }
-    if (page_count > 1) {
+    if (layout.dots > 0) {
         const int dot_count = page_count < 5 ? page_count : 5;
         const int shown_page = page_count <= 5 ? LAUNCHER_PAGE
             : LAUNCHER_PAGE * 4 / (page_count - 1);
@@ -101,9 +165,9 @@ static bool launcher_event(PocketOSAppContext& c,
         return c.launch_app("SPECTACLE");
 #endif
     const int total = c.service_int("APPMGR", "count");
-    const int app_count = total > 0 ? total - 1 : 0;
-    const int page_count = app_count > 0
-        ? (app_count + LAUNCHER_PAGE_SIZE - 1) / LAUNCHER_PAGE_SIZE : 1;
+    const LauncherLayout layout(c, total);
+    const int page_count = layout.page_count;
+    if (LAUNCHER_PAGE >= page_count) LAUNCHER_PAGE = page_count - 1;
     if ((event.type == PocketOSEventType::SwipeUp ||
          event.type == PocketOSEventType::SwipeLeft) && page_count > 1) {
         LAUNCHER_PAGE = (LAUNCHER_PAGE + 1) % page_count;
@@ -114,16 +178,10 @@ static bool launcher_event(PocketOSAppContext& c,
         LAUNCHER_PAGE = (LAUNCHER_PAGE + page_count - 1) % page_count;
         return true;
     }
-    constexpr int top = 55;
-    if (event.type != PocketOSEventType::Tap || event.y < top) return false;
-    const int column = event.x * LAUNCHER_COLUMNS / c.width();
-    const int cell_height = (c.height() - top - (page_count > 1 ? 22 : 4)) /
-                            LAUNCHER_ROWS;
-    const int row = (event.y - top) / cell_height;
-    if (column < 0 || column >= LAUNCHER_COLUMNS ||
-        row < 0 || row >= LAUNCHER_ROWS) return false;
-    const int item = 1 + LAUNCHER_PAGE * LAUNCHER_PAGE_SIZE +
-                     row * LAUNCHER_COLUMNS + column;
+    if (event.type != PocketOSEventType::Tap) return false;
+    const int slot = layout.slot_at(event.x, event.y);
+    if (slot < 0) return false;
+    const int item = 1 + LAUNCHER_PAGE * layout.page_size + slot;
     if (item >= total) return false;
     char key[24];
     snprintf(key, sizeof(key), "item%d_id", item);
