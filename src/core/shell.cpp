@@ -565,14 +565,13 @@ void render_title_bar(PocketOS& os) {
     Graphics& graphics = state->graphics;
     const int width = graphics.width();
     const int bar_height = 52;
-    // Silk chrome is a stable dark surface in both app themes.
+    // Silk follows the exact active theme, including custom palette edits.
     // Keep the 52px footprint and existing gesture/status semantics.
-    const uint16_t background = rgb565(18,23,29);
-    const uint16_t foreground = rgb565(226,232,235);
-    const uint16_t dim = rgb565(135,151,165);
+    const uint16_t background = os.theme_color(ThemeBackgroundLow);
+    const uint16_t foreground = os.theme_color(ThemeStandardHigh);
+    const uint16_t dim = os.theme_color(ThemeStandardLow);
     const uint16_t gold = rgb565(242,192,52);
     graphics.fill_rect(0, 0, width, bar_height, background);
-    graphics.fill_rect(0, bar_height-1, width, 1, rgb565(55,67,78));
 
     const char* hhmm = state->service_registry.get_string(
         "/DATETIME/hhmm", "--:--");
@@ -614,7 +613,7 @@ void render_title_bar(PocketOS& os) {
         graphics.image_scaled(icons[index], x, 16, 18, 18,
             (index == 0 && muted) || (index == 1 && !wifi) ? dim : foreground);
         if ((index == 0 && muted) || (index == 1 && !wifi)) {
-            graphics.line(x, 34, x + 18, 16, gold);
+            graphics.line(x, 34, x + 18, 16, os.theme_color(ThemeAccentHigh));
         }
     }
     if (usb) {

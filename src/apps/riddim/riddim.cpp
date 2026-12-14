@@ -89,7 +89,8 @@ static bool riddim_play_song(PocketOSAppContext& c){
     riddim_song_playing=true;riddim_looping=true;return true;
 }
 static void riddim_update(PocketOSAppContext& c){
-    // Match Silk's dark chrome, including the former 52–65px light gap.
+    // RIDDIM retains its approved dark workstation body; Silk overlays
+    // the active system theme's titlebar independently.
     c.clear(c.rgb565(18,23,29));
     // Local heading is visible if the global title bar is disabled.
     c.text(12,17,riddim_font,riddim_ink(c),"RIDDIM");

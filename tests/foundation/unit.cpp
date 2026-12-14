@@ -796,25 +796,32 @@ TEST(Shell_RecognisesTouchSwipesAsButtonsAndQuickActions) {
 }
 
 
-TEST(Silk_TitlebarDarkChromeBothThemesAndCanBeHidden) {
+TEST(Silk_TitlebarMatchesActiveThemeAndCanBeHidden) {
     TestPlatformState platform;
     auto os=make_os(platform);
     auto* state=os->state_;
     state->app_transition=1.0f;
-    const uint16_t background=pocketos::rgb565(18,23,29);
-    const uint16_t separator=pocketos::rgb565(55,67,78);
     const uint16_t underlying=pocketos::rgb565(220,210,200);
+    const uint16_t original_light=state->light.color[pocketos::ThemeBackgroundLow];
+    const uint16_t original_dark=state->dark.color[pocketos::ThemeBackgroundLow];
     const int stride=state->graphics.stride();
-    for(int dark=0;dark<2;++dark){
-        state->theme_dark=dark!=0;
+    for(int mode=0;mode<4;++mode){
+        state->theme_dark=(mode%2)!=0;
+        if(mode>=2){
+            state->light.color[pocketos::ThemeBackgroundLow]=pocketos::rgb565(244,230,199);
+            state->dark.color[pocketos::ThemeBackgroundLow]=pocketos::rgb565(12,35,51);
+        }
+        const uint16_t background=os->theme_color(pocketos::ThemeBackgroundLow);
         state->graphics.begin_frame();
         state->graphics.clear(underlying);
         pocketos::render_shell_overlay(*os);
         const uint16_t* pixels=state->graphics.pixels();
         EXPECT_EQ(pixels[0],background);
-        EXPECT_EQ(pixels[51*stride],separator);
+        EXPECT_EQ(pixels[51*stride],background);
         EXPECT_EQ(pixels[52*stride],underlying);
     }
+    state->light.color[pocketos::ThemeBackgroundLow]=original_light;
+    state->dark.color[pocketos::ThemeBackgroundLow]=original_dark;
     os->app_service_set("SILK","titlebar",PocketOSValue::boolean(false));
     state->graphics.begin_frame();
     state->graphics.clear(underlying);
