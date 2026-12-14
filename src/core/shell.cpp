@@ -1,5 +1,6 @@
 #include "pocketos/internal.h"
 #include "pocketos/gui.h"
+#include "pocketos/display_profile.h"
 #include "pocketos/game.h"
 
 #if defined(POCKET_OS_FREESTANDING)
@@ -573,9 +574,8 @@ void render_title_bar(PocketOS& os) {
         state->apps[state->current_app].fullscreen) return;
     Graphics& graphics = state->graphics;
     const int width = graphics.width();
-    const int bar_height = 52;
+    const int bar_height = display_tokens(width,graphics.height()).titlebar;
     // Silk follows the exact active theme, including custom palette edits.
-    // Keep the 52px footprint and existing gesture/status semantics.
     const uint16_t background = os.theme_color(ThemeBackgroundLow);
     const uint16_t foreground = os.theme_color(ThemeStandardHigh);
     const uint16_t dim = os.theme_color(ThemeStandardLow);
@@ -585,7 +585,8 @@ void render_title_bar(PocketOS& os) {
     const char* hhmm = state->service_registry.get_string(
         "/DATETIME/hhmm", "--:--");
     const int text_y = (bar_height - graphics.text_height(SHELL_TEXT))/2;
-    graphics.text(7, text_y, SHELL_TEXT, foreground, hhmm);
+    const int pad = bar_height/6 > 1 ? bar_height/6 : 1;
+    graphics.text(pad, text_y, SHELL_TEXT, foreground, hhmm);
 
     PocketOSApp& app = state->apps[state->current_app];
     const bool home = str_eq(app.id, "LAUNCHER");
@@ -593,20 +594,22 @@ void render_title_bar(PocketOS& os) {
         ? state->core_registry.get_string("/root/os_name", "PocketOS")
         : (app.manifest.display_name ? app.manifest.display_name : app.id);
     const PocketOSImage& logo = home ? pocket_os_crown_image() : app.icon;
-    const int logo_size = 28;
-    const int left = graphics.text_width(hhmm, SHELL_TEXT)+15;
-    const int right = width-73;
+    const int logo_size = bar_height* 3/5;
+    const int status_size = bar_height/2;
+    const int pitch = status_size + pad;
+    const int left = graphics.text_width(hhmm, SHELL_TEXT)+2*pad;
+    const int right = width-3*pitch-pad;
     const int available = right-left;
     // Keep the center group inside the free area on narrow devices.
     if(available>=logo_size){
         char fitted[64]={};
-        fit_shell_text(graphics,name,available-logo_size-5,fitted,sizeof fitted);
+        fit_shell_text(graphics,name,available-logo_size-pad,fitted,sizeof fitted);
         const int name_width=graphics.text_width(fitted,SHELL_TEXT);
-        const int group_width=logo_size+(fitted[0]?5+name_width:0);
+        const int group_width=logo_size+(fitted[0]?pad+name_width:0);
         const int group_x=clamp_int((width-group_width)/2,left,right-group_width);
         graphics.image_scaled(logo,group_x,(bar_height-logo_size)/2,
                               logo_size,logo_size,home?gold:foreground);
-        if(fitted[0])graphics.text(group_x+logo_size+5,text_y,SHELL_TEXT,foreground,fitted);
+        if(fitted[0])graphics.text(group_x+logo_size+pad,text_y,SHELL_TEXT,foreground,fitted);
     }
 
     const bool wifi = state->service_registry.get_int("/NETWORK/count", 0) > 0;
@@ -618,17 +621,19 @@ void render_title_bar(PocketOS& os) {
         pocket_os_icon(PocketOSIcon::Power)
     };
     for (int index = 0; index < 3; ++index) {
-        const int x = width - 65 + index * 21;
-        graphics.image_scaled(icons[index], x, 16, 18, 18,
+        const int x = width - 3*pitch + index*pitch;
+        const int y = (bar_height-status_size)/2;
+        graphics.image_scaled(icons[index], x, y, status_size, status_size,
             (index == 0 && muted) || (index == 1 && !wifi) ? dim : foreground);
         if ((index == 0 && muted) || (index == 1 && !wifi)) {
-            graphics.line(x, 34, x + 18, 16, os.theme_color(ThemeAccentHigh));
+            graphics.line(x, y+status_size-1, x+status_size-1, y, os.theme_color(ThemeAccentHigh));
         }
     }
     if (usb) {
-        const int x = width - 22;
-        graphics.line(x + 5, 12, x + 5, 20, foreground);
-        graphics.line(x + 11, 12, x + 11, 20, foreground);
+        const int x = width-pitch;
+        const int y = (bar_height-status_size)/2;
+        graphics.line(x+status_size/3, y-1, x+status_size/3, y+status_size/3, foreground);
+        graphics.line(x+2*status_size/3, y-1, x+2*status_size/3, y+status_size/3, foreground);
     }
 }
 
