@@ -1,6 +1,7 @@
 // Reconstructed from RC1 acceptance/display_acceptance.cpp.
 // Current source manifest and CONSOLE, with an explicit native-byte oracle.
 #include "pocketos/internal.h"
+#include "core/silk.h"
 #include "apps/launcher/vector_icons.h"
 #include <cstdio>
 #include <cstring>
@@ -140,6 +141,66 @@ bool write_image(const Harness& a,const std::string& directory,const char* name)
     }
     bool ok=!std::ferror(f);return std::fclose(f)==0&&ok;
 }
+// Render the real launcher callbacks (not a separate design mockup).
+// Each color profile produces reviewable screenshots in both themes and
+// verifies stable redraws, pagination and noninteractive grid boundaries.
+bool launcher_probe(Harness& a,PocketOS& os,const std::string& directory){
+    auto* s=os.state_;
+    if(!check(s->app_count>10&&std::strcmp(s->apps[0].id,"LAUNCHER")==0,
+              "launcher catalogue"))return false;
+    auto& app=s->apps[0];
+    if(!check(app.init&&app.update&&app.event,"launcher callbacks"))return false;
+    PocketOSAppContext c(&os,app.id);
+    const bool saved_dark=s->theme_dark;
+    const int saved_app=s->current_app;
+    s->current_app=0;
+    app.init(c);
+    bool ok=true;
+    auto render=[&](){
+        s->graphics.begin_frame();
+        app.update(c);
+        // Include the real title bar and normal shell chrome in the artifact.
+        pocketos::Silk::render(os);
+        return pocketos::driver_video_present(os);
+    };
+    s->theme_dark=false;
+    ok&=check(render(),"light launcher present");
+    const auto first=a.fb;
+    const std::string prefix=std::string("launcher_")+a.profile.name;
+    ok&=check(write_image(a,directory,(prefix+"_light").c_str()),"light launcher screenshot");
+    ok&=check(render()&&first==a.fb,"identical light launcher redraw");
+    // All full profiles in this matrix have three rows and four pages.
+    const int bottom=a.profile.h-22;
+    PocketOSEvent event{};
+    event.type=PocketOSEventType::Tap;
+    event.x=-1;event.y=60;
+    ok&=check(!app.event(c,event),"reject outside-left tap");
+    event.x=static_cast<int16_t>(a.profile.w/2);
+    event.y=static_cast<int16_t>(bottom);
+    ok&=check(!app.event(c,event),"reject pagination-area tap");
+    event.type=PocketOSEventType::SwipeLeft;
+    ok&=check(app.event(c,event)&&render()&&first!=a.fb,"next launcher page");
+    ok&=check(app.event(c,event)&&app.event(c,event)&&render(),"last launcher page");
+    // With 30 launchable apps, only slots 0..2 are occupied on the last page.
+    event.type=PocketOSEventType::Tap;
+    event.x=static_cast<int16_t>(a.profile.w/2);
+    event.y=static_cast<int16_t>(55+(bottom-55)*5/6);
+    ok&=check(!app.event(c,event),"empty last-page slot does not launch");
+    event.type=PocketOSEventType::SwipeLeft;
+    ok&=check(app.event(c,event)&&render()&&first==a.fb,"page wrap restores first page");
+    event.type=PocketOSEventType::SwipeRight;
+    ok&=check(app.event(c,event)&&render()&&first!=a.fb,"reverse page wrap");
+    app.init(c);
+    s->theme_dark=true;
+    ok&=check(render()&&first!=a.fb,"dark launcher differs from light");
+    const auto dark=a.fb;
+    ok&=check(write_image(a,directory,(prefix+"_dark").c_str()),"dark launcher screenshot");
+    ok&=check(render()&&dark==a.fb,"identical dark launcher redraw");
+    s->theme_dark=saved_dark;
+    s->current_app=saved_app;
+    app.init(c);
+    return ok;
+}
 bool native_probe(Harness& a,PocketOS& os){
     auto& g=os.state_->graphics;
     g.begin_frame();g.clear(0);
@@ -179,6 +240,7 @@ bool run(Profile p,const std::string& directory){
     ok&=check(s->service_registry.get_int("/INPUT/button_count")==p.buttons,"button count");
     ok&=check(s->hw.buttons_ready&&s->hw.video_ready,"video and buttons");
     if(p.full)ok&=check(s->hw.touch_ready&&s->hw.imu_ready&&s->hw.rtc_ready&&s->hw.power_ready&&s->hw.storage_ready&&s->hw.audio_ready&&s->hw.network_ready&&s->hw.serial_ready,"full capabilities");
+    if(p.full)ok&=launcher_probe(a,os,directory);
     ok&=check(native_probe(a,os),"exact native bytes for RGB primaries");
     std::string script;ok&=check(load("acceptance_video.pos",script),"load script");
     ok&=check(pocket_os_console_execute_script(os,script.c_str()),"execute script");

@@ -31,3 +31,13 @@ hosted cache has at most 64800 pixel bytes. Other targets keep one mask and
 their previous pixel RAM budget. The acceptance harness checks cache hits,
 byte-identical masks, resize/page invalidation and fallback behavior.
 On-device frame-time improvements still require measurement.
+
+## Native launcher review artifacts
+
+The display matrix renders the real launcher and Silk callbacks in light and
+dark mode on 448x368, 800x480 and 1280x800 color profiles. The existing
+display-profiles-normal and display-profiles-sanitize artifacts include
+`launcher_*_light.ppm` and `launcher_*_dark.ppm`. Checks cover pixel-identical
+redraws, forward/reverse page wrapping, invalid coordinates, empty final-page
+slots and theme changes. These are native framebuffer captures, not SVG mockups.
+Visual signoff and physical-device performance still require human review.
