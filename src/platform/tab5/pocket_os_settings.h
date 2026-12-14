@@ -21,5 +21,7 @@
 #define POCKET_OS_APP_LOG 1
 #define POCKET_OS_APP_ANIMATION 1
 #define POCKET_OS_APP_FULLSCREEN 1
-#define POCKETOS_LAUNCHER_ICON_CACHE_SLOTS 3
+// One mask per visible launcher app avoids cyclic raster cache eviction.
+// 12 * 7200 bytes of mask storage, versus 3 * 7200 previously.
+#define POCKETOS_LAUNCHER_ICON_CACHE_SLOTS 12
 #define POCKET_OS_APP_SPECTACLE 1
