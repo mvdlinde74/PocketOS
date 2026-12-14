@@ -3,8 +3,10 @@
 // ----------------------------------------------------------------------------
 #if POCKET_OS_APP_LAUNCHER
 constexpr uint16_t LAUNCHER_ACCENT = 0x259F;
-constexpr int LAUNCHER_COLUMNS = 3;
-constexpr int LAUNCHER_ROWS = 3;
+constexpr int LAUNCHER_TILE_HEIGHT = 96;
+constexpr int LAUNCHER_TILE_WIDTH = 112;
+constexpr int LAUNCHER_GAP = 12;
+constexpr int LAUNCHER_LABEL_GAP = 5;
 constexpr int LAUNCHER_TOP = 55;
 static int LAUNCHER_PAGE = 0;
 
@@ -19,41 +21,37 @@ static const char* launcher_label(const char* id) {
     return id;
 }
 
-// One geometry contract for painting, press feedback and tap routing.
-// Keep the 3x3 launcher on normal displays; reduce rows on short targets.
+// Fixed pixel geometry shared by painting and input, independent of orientation.
 struct LauncherLayout {
-    int width, height, rows, page_size, page_count, dots, bottom;
-    int grid_left=0, grid_width=0, compact_tile_height=0;
-    static constexpr int compact_gap=9;
+    int width, height, columns, rows, page_size, page_count, dots, bottom;
+    int tile_width, tile_height, cell_width, cell_height, grid_left, grid_top;
     LauncherLayout(PocketOSAppContext& c, int total)
         : width(c.width()), height(c.height()) {
+        // Compact devices use a fixed compact profile, based on the short edge.
+        const bool compact = (width < height ? width : height) <= 160;
+        tile_height = compact ? 40 : LAUNCHER_TILE_HEIGHT;
+        tile_width = compact ? 46 : LAUNCHER_TILE_WIDTH;
+        cell_width = tile_width + LAUNCHER_GAP;
+        cell_height = tile_height + LAUNCHER_LABEL_GAP +
+                      c.text_height(PocketOSTextSize::Small) + LAUNCHER_GAP;
+        columns = width > 0 ? (width + LAUNCHER_GAP) / cell_width : 0;
+        if (columns < 1) columns = 1;
         const int available = height - LAUNCHER_TOP;
-        // Reserve room for a readable label and icon before adding a row.
-        rows = available >= 240 ? LAUNCHER_ROWS : (available >= 125 ? 2 : 1);
-        page_size = LAUNCHER_COLUMNS * rows;
-        page_count = total > 1 ? (total - 1 + page_size - 1) / page_size : 1;
-        dots = page_count > 1 && available >= 45 ? 22 : 0;
+        rows = (available + LAUNCHER_GAP) / cell_height;
+        if (rows < 1) rows = 1;
+        const int count = total > 1 ? total - 1 : 0;
+        dots = count > columns * rows ? 22 : 0;
         bottom = height - dots;
-        grid_width = width;
-        // Wide displays: preserve vertical sizing, rather than distributing
-        // the three columns across the whole screen. Nine pixels matches the
-        // top clearance (3 below the titlebar plus 6 inside the first cell).
-        if (height > 160 && width*2 >= height*3) {
-            const int cell = (bottom-LAUNCHER_TOP)/rows;
-            const auto font = cell >= 175 ? PocketOSTextSize::Normal : PocketOSTextSize::Small;
-            const int gap = cell >= 175 ? 8 : 5;
-            int tile = cell - 12 - gap - c.text_height(font);
-            if (tile > 180) tile = 180;
-            const int desired = LAUNCHER_COLUMNS*(tile*7/6+compact_gap);
-            if (tile > 0 && desired < width) {
-                compact_tile_height = tile;
-                grid_width = desired;
-                grid_left = (width-grid_width)/2;
-            }
-        }
+        rows = (bottom - LAUNCHER_TOP + LAUNCHER_GAP) / cell_height;
+        if (rows < 1) rows = 1;
+        page_size = columns * rows;
+        page_count = count > 0 ? (count + page_size - 1) / page_size : 1;
+        grid_left = (width - (columns * cell_width - LAUNCHER_GAP)) / 2;
+        grid_top = LAUNCHER_TOP + (bottom - LAUNCHER_TOP -
+                   (rows * cell_height - LAUNCHER_GAP)) / 2;
     }
-    int x(int column) const { return grid_left + column * grid_width / LAUNCHER_COLUMNS; }
-    int y(int row) const { return LAUNCHER_TOP + row * (bottom - LAUNCHER_TOP) / rows; }
+    int x(int column) const { return grid_left + column * cell_width; }
+    int y(int row) const { return grid_top + row * cell_height; }
     // Never draw a dot that actually means "next" or "previous".
     // Prefer direct page selection; a narrow footer gets explicit arrows.
     bool direct_pages() const { return width / page_count >= 18; }
@@ -74,15 +72,15 @@ struct LauncherLayout {
         if (i==2) return (current+1)%page_count;
         return -1;
     }
-    bool valid() const { return width >= LAUNCHER_COLUMNS && bottom > LAUNCHER_TOP; }
+    bool valid() const { return grid_left >= 0 && grid_top >= LAUNCHER_TOP; }
     int slot_at(int px, int py) const {
         if (!valid() || px < 0 || px >= width || py < LAUNCHER_TOP || py >= bottom)
             return -1;
         for (int row = 0; row < rows; ++row)
-            for (int column = 0; column < LAUNCHER_COLUMNS; ++column)
-                if (px >= x(column) && px < x(column + 1) &&
-                    py >= y(row) && py < y(row + 1))
-                    return row * LAUNCHER_COLUMNS + column;
+            for (int column = 0; column < columns; ++column)
+                if (px >= x(column) && px < x(column) + tile_width &&
+                    py >= y(row) && py < y(row) + cell_height - LAUNCHER_GAP)
+                    return row * columns + column;
         return -1;
     }
 };
@@ -119,7 +117,7 @@ static void launcher_update(PocketOSAppContext& c) {
 #if POCKET_OS_APP_SPECTACLE
     const int app_count = total > 0 ? total - 1 : 0;
     // Compact two-app target: preserve the normal launcher on larger displays.
-    if (c.height() <= 160 && app_count == 1) {
+    if (c.width() > 160 && c.height() <= 160 && app_count == 1) {
         c.clear(c.theme_color(BG0));
         c.fill_rect(16, 51, c.width()-32, 54, 9, c.theme_color(ACC1));
         c.draw_image_scaled(pocket_os_app_icon("SPECTACLE"), 26, 62, 32, 32, c.theme_color(BG0));
@@ -144,42 +142,16 @@ static void launcher_update(PocketOSAppContext& c) {
         const char* id = c.service_string("APPMGR", key, "?");
         snprintf(key, sizeof(key), "item%d_name", item);
         const char* display_name = c.service_string("APPMGR", key, id);
-        const int column = slot % LAUNCHER_COLUMNS;
-        const int row = slot / LAUNCHER_COLUMNS;
-        const int x = layout.x(column), y = layout.y(row);
-        const int cell_width = layout.x(column + 1) - x;
-        const int cell_height = layout.y(row + 1) - y;
-        int center_x = x + cell_width / 2;
-        const char* label = launcher_label(display_name);
-        const int margin = layout.compact_tile_height ? LauncherLayout::compact_gap : (cell_width >= 60 ? 12 : 4);
-        const int max_width = cell_width - margin;
-        if (max_width < 1 || cell_height < 1) continue;
-        PocketOSTextSize size = PocketOSTextSize::Small;
-        if (cell_height >= 175 &&
-            c.text_width(label, PocketOSTextSize::Normal) <= max_width)
-            size = PocketOSTextSize::Normal;
+        const int column = slot % layout.columns;
+        const int row = slot / layout.columns;
+        const int tile_x = layout.x(column), tile_y = layout.y(row);
+        const int tile_width = layout.tile_width, tile_height = layout.tile_height;
+        const int center_x = tile_x + tile_width / 2;
+        const auto size = PocketOSTextSize::Small;
         char fitted[40];
-        launcher_fit_label(c, label, size, max_width, fitted);
-        const int font_height = c.text_height(size);
-        const bool show_label = fitted[0] && cell_height >= font_height + 12;
-        const int gap = show_label ? (cell_height >= 175 ? 8 : 5) : 0;
-        const int label_height = show_label ? font_height : 0;
-        const int vertical_margin = cell_height >= 55 ? 12 : 2;
-        int tile_height = cell_height - vertical_margin - gap - label_height;
-        const int width_limit = max_width * 6 / 7;
-        if (tile_height > width_limit) tile_height = width_limit;
-        if (tile_height > 180) tile_height = 180;
-        if (layout.compact_tile_height) tile_height = layout.compact_tile_height;
-        if (tile_height < 1) continue;
-        const int tile_width = tile_height * 7 / 6;
-        // Center the visible tile bounds, not the padded cell bounds.
-        const int tile_x = layout.compact_tile_height
-            ? (layout.width - (LAUNCHER_COLUMNS*tile_width +
-                  (LAUNCHER_COLUMNS-1)*LauncherLayout::compact_gap))/2
-                  + column*(tile_width+LauncherLayout::compact_gap)
-            : center_x - tile_width / 2;
-        if (layout.compact_tile_height) center_x = tile_x + tile_width/2;
-        const int tile_y = y + (cell_height - tile_height - gap - label_height) / 2;
+        launcher_fit_label(c, launcher_label(display_name), size, tile_width, fitted);
+        const bool show_label = fitted[0] != 0;
+        const int gap = LAUNCHER_LABEL_GAP;
         const int radius = tile_height / 6;
         const uint16_t tile_color = c.theme_color(slot == pressed_slot ? ACC0 : ACC1);
         c.fill_rect(tile_x, tile_y, tile_width, tile_height, radius, tile_color);
@@ -190,7 +162,7 @@ static void launcher_update(PocketOSAppContext& c) {
         // default to a single scratch mask, keeping their existing RAM budget.
         static pocketos_launcher_icons::Raster masks[POCKETOS_LAUNCHER_ICON_CACHE_SLOTS];
         auto& icon_raster = masks[slot % POCKETOS_LAUNCHER_ICON_CACHE_SLOTS];
-        const bool vector = c.height() > 160 && icon_raster.render(id, vector_size);
+        const bool vector = layout.tile_height == LAUNCHER_TILE_HEIGHT && icon_raster.render(id, vector_size);
         const int fallback_size = tile_height * 55 / 100;
         const int icon_size = vector ? vector_size : (fallback_size > 0 ? fallback_size : 1);
         const int icon_x = tile_x + (tile_width - icon_size) / 2;
@@ -240,7 +212,7 @@ static void launcher_update(PocketOSAppContext& c) {
 static bool launcher_event(PocketOSAppContext& c,
                            const PocketOSEvent& event) {
 #if POCKET_OS_APP_SPECTACLE
-    if (c.height() <= 160 && c.service_int("APPMGR", "count") == 2 &&
+    if (c.width() > 160 && c.height() <= 160 && c.service_int("APPMGR", "count") == 2 &&
         event.type == PocketOSEventType::Tap) {
         if (event.x >= 16 && event.x < c.width()-16 &&
             event.y >= 51 && event.y < 105 && event.y < c.height())
