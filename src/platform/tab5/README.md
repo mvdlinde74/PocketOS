@@ -89,3 +89,21 @@ Scope: operator-reported functional acceptance. Exact FPS, heap values,
 full 120-second physical chapter coverage, long-duration stability and power
 measurements were not supplied. Audio, RIDDIM, storage, network and ATUM P4
 remain separate gates. No firmware changes are part of this acceptance record.
+
+## Performance correction — physical baseline 2026-12-14
+
+The operator serial trace showed Genesis ~1.99 FPS, Rasta Rampage ~0.79 FPS,
+Type Gallery ~4.31 FPS, Prism ~1.78 FPS, Pocket GUI ~4.11 FPS, Hyperspace
+~1.43 FPS and Neon Circuit ~2.78 FPS. Scanout was ~79 ms/frame throughout.
+Free PSRAM returned from 18,649,904 to 26,085,740 bytes after app exit.
+
+This Tab5-only candidate renders SPECTACLE at 640x360 with exact 2x scaling
+onto the unchanged 1280x720 framebuffer. AA3 remains enabled; gradient
+position caching and RGB565 fast spans are enabled. Rasta Rampage caches
+its static vector bezel, and chapter changes use hard cuts instead of
+rendering two chapters per frame. Full-screen scanout uses the existing
+RAITH contiguous native present/DMA path with fallback. Serial telemetry
+includes actual DMA count and PPA rotation availability. The host regression
+checks all ten distinct chapters and exact 2x pixels; physical speed and
+visual quality must be measured again. Desktop and Cardputer renderer
+settings are unchanged.

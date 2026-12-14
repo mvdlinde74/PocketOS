@@ -33,8 +33,13 @@ static void spectacle_init(PocketOSAppContext& c) {
 #endif
 #endif
     if (!spectacle_failed) {
+#ifdef SPECTACLE_TAB5
+        spectacle_show->enable_position_cache(true);
+        spectacle_show->enable_fast565(true);
+#else
         spectacle_show->enable_position_cache(false);
         spectacle_show->enable_fast565(false);
+#endif
         c.console_write("SPECTACLE | app init | 10 chapters");
     }
 }
@@ -45,8 +50,7 @@ static bool spectacle_render(void* user, uint16_t* output) {
     return Show::frame(*spectacle_show, frame.seconds, output);
 #else
 #ifdef SPECTACLE_TAB5
-    // At native 720p the compositor writes directly into Core's PSRAM
-    // framebuffer; only rotated modes need a separate scaling surface.
+    // Render the show at 640x360; the display and all other apps stay 720p.
     if (frame.width == Show::W && frame.height == Show::H)
         return Show::frame(*spectacle_show, frame.seconds, output);
     if (!spectacle_pixels)
@@ -55,6 +59,19 @@ static bool spectacle_render(void* user, uint16_t* output) {
     if (!spectacle_pixels) return false;
 #endif
     if (!Show::frame(*spectacle_show, frame.seconds, spectacle_pixels)) return false;
+#ifdef SPECTACLE_TAB5
+    if (frame.width==2*Show::W && frame.height==2*Show::H) {
+        // Integer 2x: one sequential source read and contiguous output writes.
+        // Copy the completed row once rather than resampling the second row.
+        for(int y=0;y<Show::H;++y){
+            const auto* src=spectacle_pixels+y*Show::W;
+            auto* dst=output+2*y*frame.width;
+            for(int x=0;x<Show::W;++x)dst[2*x]=dst[2*x+1]=src[x];
+            memcpy(dst+frame.width,dst,size_t(frame.width)*sizeof(uint16_t));
+        }
+        return true;
+    }
+#endif
     // Keep the original 16:9 show, letterboxed in the guest framebuffer.
     int w = frame.width, h = w * Show::H / Show::W;
     if (h > frame.height) { h = frame.height; w = h * Show::W / Show::H; }

@@ -51,6 +51,11 @@ int main(){
                 uint64_t hash=1469598103934665603ull;
                 for(uint16_t word:a.fb){hash^=word;hash*=1099511628211ull;}
                 hashes.insert(hash);
+                // Landscape SPECTACLE uses exact integer 2x scaling.
+                for(int y=0;y<H;y+=2)for(int x=0;x<W;x+=2){
+                    const auto p=a.fb[y*W+x];
+                    if(a.fb[y*W+x+1]!=p||a.fb[(y+1)*W+x]!=p||a.fb[(y+1)*W+x+1]!=p)return 13;
+                }
             }
             if(!a.spectacle_init||a.chapters!=10||hashes.size()!=10)return 10;
             if(!pocketos::shell_launch_app(os,"LAUNCHER")||

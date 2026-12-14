@@ -23,6 +23,7 @@ uint32_t last_report=0;
 unsigned reported_frames=0;
 uint64_t interval_scanout_us=0,interval_scanout_bytes=0;
 uint32_t interval_peak_scanout_us=0;
+unsigned interval_dma_frames=0;
 
 void update(void*,PocketOSPlatformState* s){
     M5.update();
@@ -66,7 +67,12 @@ void blit(void*,int x,int y,int w,int h,const uint16_t* src,int stride){
     }
     const uint32_t start=::micros();
     if(rotation==90){
-        if(w==W)scanout->blit_rgb565(x,y,w,h,src);
+        if(x==0&&y==0&&w==W&&h==H){
+            scanout->blit_rgb565(x,y,w,h,src);
+            // Complete native portrait staging now exists. Present as one
+            // contiguous transfer; RAITH handles DMA failure with CPU fallback.
+            scanout->end_native_frame();
+        }else if(w==W)scanout->blit_rgb565(x,y,w,h,src);
         else for(int row=0;row<h;++row)scanout->blit_rgb565(x,y+row,w,1,src+row*stride);
     }else{
         // Core can change its logical framebuffer geometry. Convert the complete
@@ -79,6 +85,7 @@ void blit(void*,int x,int y,int w,int h,const uint16_t* src,int stride){
             rotated[dy*W+dx]=fb[py*lw+px];
         }
         scanout->blit_rgb565(0,0,W,H,rotated);
+        scanout->end_native_frame();
     }
     if(scanout->present()!=ESP_OK){
         display_ready=false;Serial.println("TAB5 | RAITH present FAIL");return;
@@ -86,6 +93,7 @@ void blit(void*,int x,int y,int w,int h,const uint16_t* src,int stride){
     const uint32_t elapsed=::micros()-start;
     interval_scanout_us+=elapsed;
     interval_scanout_bytes+=scanout->presented_bytes();
+    if(scanout->last_present_dma())++interval_dma_frames;
     if(elapsed>interval_peak_scanout_us)interval_peak_scanout_us=elapsed;
     if(++frames==1)Serial.println("TAB5 | PocketOS first RAITH RGB565 frame PASS");
 }
@@ -113,6 +121,7 @@ void setup(){
     if(M5.Display.width()!=W||M5.Display.height()!=H){fail("display geometry");return;}
     scanout=new(std::nothrow) Tab5Framebuffer();
     if(!scanout||!scanout->valid()){fail("RAITH DSI framebuffer");return;}
+    scanout->enable_native_dma(true);
     fb=static_cast<uint16_t*>(heap_caps_aligned_alloc(128,PIXELS*2,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
     rotated=static_cast<uint16_t*>(heap_caps_aligned_alloc(128,PIXELS*2,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
     void* state=heap_caps_aligned_alloc(16,sizeof(PocketOS),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
@@ -136,10 +145,11 @@ void loop(){
         const unsigned n=frames-reported_frames;
         constexpr auto psram=MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT;
         constexpr auto internal=MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT;
-        Serial.printf("TAB5 | frames %u | FPS %.2f | scanout mean %.2f ms peak %.2f ms | bytes/frame %u | PSRAM free %u largest %u | internal free %u largest %u\n",
+        Serial.printf("TAB5 | frames %u | FPS %.2f | scanout mean %.2f ms peak %.2f ms | bytes/frame %u | DMA %u/%u | PPA rotation %u | PSRAM free %u largest %u | internal free %u largest %u\n",
             frames,n*1000.0/elapsed,n?interval_scanout_us/(1000.0*n):0.0,
             interval_peak_scanout_us/1000.0,
             n?unsigned(interval_scanout_bytes/n):0u,
+            interval_dma_frames,n,unsigned(scanout->rotation_active()),
             unsigned(heap_caps_get_free_size(psram)),
             unsigned(heap_caps_get_largest_free_block(psram)),
             unsigned(heap_caps_get_free_size(internal)),
@@ -147,6 +157,7 @@ void loop(){
         reported_frames=frames;
         interval_scanout_us=interval_scanout_bytes=0;
         interval_peak_scanout_us=0;
+        interval_dma_frames=0;
         last_report=now;
     }
     delay(1);
