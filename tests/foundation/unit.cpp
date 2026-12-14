@@ -5,6 +5,7 @@
 #include "runtime/app_instance.h"
 #include "vm/vm.h"
 #include "pocketos/gui.h"
+#include "pocketos/display_profile.h"
 #include "pocketos/performance.h"
 #include <memory>
 #include <vector>
@@ -117,7 +118,7 @@ TEST(Resources_SystemFontInkHasConsistentRightSidebearing) {
         uint16_t fb[96*40]={};
         Graphics g;
         g.attach(fb,96*40,96,40);
-        g.text(0,0,size,0xFFFF,"II");
+        g.text(font,0,0,1,0xFFFF,"II");
         const int advance=font.advances['I'-font.char_start];
         bool left=false,right=false;
         for(int y=0;y<40;++y){
@@ -126,8 +127,8 @@ TEST(Resources_SystemFontInkHasConsistentRightSidebearing) {
             for(int x=advance;x<2*advance-gap;++x)right|=fb[y*96+x]!=0;
         }
         EXPECT_TRUE(left&&right);
-        EXPECT_EQ(g.text_width("II",size),2*advance);
-        EXPECT_EQ(g.text_width("I\nII",size),2*advance);
+        EXPECT_EQ(g.text_width(font,"II",1),2*advance);
+        EXPECT_EQ(g.text_width(font,"I\nII",1),2*advance);
     }
 }
 TEST(ApplicationABI_RejectsTruncatedAndUnsupportedVersions) {
@@ -178,16 +179,14 @@ TEST(Resources_SystemTypographyUsesOnly16And32Px2BppFaces) {
     uint16_t framebuffer[200 * 40] = {};
     Graphics graphics;
     graphics.attach(framebuffer, 200 * 40, 200, 40);
-    EXPECT_EQ(graphics.text_width("Hello World!", PocketOSTextSize::Small),
-              95);
-    EXPECT_EQ(graphics.text_width("Hello World!", PocketOSTextSize::Normal),
-              182);
-    EXPECT_EQ(graphics.text_width("Hello World!", PocketOSTextSize::Big),
-              364);
-    EXPECT_EQ(graphics.text_height(PocketOSTextSize::Small), 17);
-    EXPECT_EQ(graphics.text_height(), 33);
-    EXPECT_EQ(graphics.text_height(PocketOSTextSize::Big), 66);
-    graphics.text(0, 0, PocketOSTextSize::Normal, 0xFFFF, "Hello World!");
+    EXPECT_EQ(graphics.text_width(*small.font, "Hello World!", 1),95);
+    EXPECT_EQ(graphics.text_width(*normal.font, "Hello World!", 1),182);
+    EXPECT_EQ(graphics.text_width(*big.font, "Hello World!", 2),364);
+    EXPECT_EQ(graphics.text_height(PocketOSTextSize::Small),6);
+    EXPECT_EQ(graphics.text_height(),8);
+    EXPECT_EQ(graphics.text_height(PocketOSTextSize::Big),10);
+    EXPECT_EQ(graphics.text_width("Hello World!", PocketOSTextSize::Normal),46);
+    graphics.text(*normal.font, 0, 0, 1, 0xFFFF, "Hello World!");
     int colored = 0, antialiased = 0;
     for (uint16_t pixel : framebuffer) {
         if (pixel != 0) ++colored;
@@ -902,8 +901,9 @@ TEST(Silk_TitlebarMatchesActiveThemeAndCanBeHidden) {
         pocketos::render_shell_overlay(*os);
         const uint16_t* pixels=state->graphics.pixels();
         EXPECT_EQ(pixels[0],background);
-        EXPECT_EQ(pixels[51*stride],background);
-        EXPECT_EQ(pixels[52*stride],underlying);
+        const int bar=pocketos::display_tokens(state->graphics.width(),state->graphics.height()).titlebar;
+        EXPECT_EQ(pixels[(bar-1)*stride],background);
+        EXPECT_EQ(pixels[bar*stride],underlying);
     }
     state->light.color[pocketos::ThemeBackgroundLow]=original_light;
     state->dark.color[pocketos::ThemeBackgroundLow]=original_dark;
@@ -959,7 +959,7 @@ TEST(Silk_ConfigurableSwipeActionsAndPulse) {
     EXPECT_EQ(state->quick_actions_page,0);
 }
 
-TEST(Launcher_UsesThreeByThreeFlatBlueTilesAndLaunchesSelectedApplication) {
+TEST(Launcher_UsesProfileSquareTilesAndLaunchesSelectedApplication) {
     TestPlatformState platform;
     auto os = make_os(platform);
     auto* state = os->state_;
@@ -970,7 +970,7 @@ TEST(Launcher_UsesThreeByThreeFlatBlueTilesAndLaunchesSelectedApplication) {
     state->apps[state->current_app].update(context);
     EXPECT_TRUE(state->graphics.damage().valid);
     const uint16_t* pixels = state->graphics.pixels();
-    EXPECT_EQ(pixels[70 * state->graphics.stride() + 20],
+    EXPECT_EQ(pixels[65 * state->graphics.stride() + 45],
               os->theme_color(pocketos::ThemeAccentHigh));
     EXPECT_EQ(pixels[60 * state->graphics.stride() + 2],
               os->theme_color(pocketos::ThemeBackgroundLow));
@@ -1554,8 +1554,8 @@ TEST(DefaultApps_ContainsAndRendersCompleteCatalogue) {
 
     PocketOSAppContext context(os.get(), "HELLO");
     EXPECT_EQ(context.text_width("Hello World!", PocketOSTextSize::Normal),
-              182);
-    EXPECT_EQ(context.text_height(), 33);
+              88);
+    EXPECT_EQ(context.text_height(), 16);
 
     for (size_t i = 0; i < os->state_->driver_count; ++i) {
         const auto& driver = os->state_->drivers[i];
@@ -1753,3 +1753,20 @@ TEST(PerformanceApp_RunsOnTargetAndPrintsCompletedReport) {
 }
 
 int main(){return run_tests();}
+
+TEST(DisplayProfiles_RotationAndTypography) {
+    using namespace pocketos;
+    const int widths[]={128,240,320,800,1280,1920};
+    const int heights[]={64,135,240,480,720,1080};
+    const int normal[]={8,10,12,16,30,24};
+    const int tiles[]={16,40,56,96,168,144};
+    for(int i=0;i<6;++i) {
+        const auto a=display_tokens(widths[i],heights[i]);
+        const auto b=display_tokens(heights[i],widths[i]);
+        EXPECT_EQ(a.normal_font,normal[i]);
+        EXPECT_EQ(a.tile,tiles[i]);
+        EXPECT_EQ(a.tile,b.tile);
+        EXPECT_EQ(a.normal_font,b.normal_font);
+        EXPECT_EQ(a.titlebar,b.titlebar);
+    }
+}
