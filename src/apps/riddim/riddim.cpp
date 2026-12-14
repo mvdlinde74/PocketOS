@@ -217,8 +217,8 @@ static bool riddim_event(PocketOSAppContext& c,const PocketOSEvent& e){
         if(e.x<74 || e.x>=74+3*w)return false;
         const int column=(e.x-74)/w;
         auto& p=riddim_pattern();
-        if(column==0)p.pitch[t]=uint8_t(p.pitch[t]>=200?50:p.pitch[t]+25);
-        else if(column==1)p.decay[t]=uint8_t(p.decay[t]>=200?25:p.decay[t]+25);
+        if(column==0)p.pitch[t]=riddim::cycle_percent(p.pitch[t],50);
+        else if(column==1)p.decay[t]=riddim::cycle_percent(p.decay[t],25);
         else p.wave[t]=uint8_t((p.wave[t]+1)%5);
         riddim_edited(c,"SYNTH EDIT / PREVIEW TO HEAR");c.invalidate();return true;
     }

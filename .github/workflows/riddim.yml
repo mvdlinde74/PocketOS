@@ -4,6 +4,7 @@ on:
     paths:
       - 'src/apps/riddim/**'
       - 'tests/riddim_*.cpp'
+      - 'tests/riddim.sh'
       - '.github/workflows/riddim.yml'
   workflow_dispatch:
 jobs:
@@ -11,9 +12,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: |
-          set -eu
-          for test in tests/riddim_*.cpp; do
-            g++ -std=c++17 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=all "$test" -o /tmp/riddim-test
-            /tmp/riddim-test
-          done
+      - run: sh tests/riddim.sh

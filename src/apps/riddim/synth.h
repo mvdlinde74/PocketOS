@@ -4,6 +4,11 @@
 #include <stdint.h>
 
 namespace riddim {
+// Loaded values need not be multiples of 25; always stay in range.
+constexpr uint8_t cycle_percent(uint8_t value,uint8_t minimum){
+    if(value<minimum || value>=200)return minimum;
+    return uint8_t(value>175?200:value+25);
+}
 struct Pattern {
     uint16_t pads[8] = {0x1111,0x1010,0x4444,0x8080,0xEEEE,0x1041,0x0000,0x8000};
     uint8_t level[8] = {85,65,48,42,60,45,35,35};
