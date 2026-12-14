@@ -41,3 +41,14 @@ display-profiles-normal and display-profiles-sanitize artifacts include
 redraws, forward/reverse page wrapping, invalid coordinates, empty final-page
 slots and theme changes. These are native framebuffer captures, not SVG mockups.
 Visual signoff and physical-device performance still require human review.
+
+## System typography
+
+The existing FreeSans 16px and 32px masks stay unchanged. Advance widths are
+derived from the last nonzero alpha column with a 1px or 2px right sidebearing,
+respectively. The 32px word space is 9px (16px remains 5px). Drawing and text
+measurement share the same advance table, including Big at 2x scale.
+This deliberately improves tracking throughout PocketOS, not just the launcher.
+No font renderer, API, atlas dimensions or pixel data change. This is not
+pair-specific kerning. Foundation tests check all glyph bounds and actual
+rendered inter-letter space. Visual acceptance on hardware remains separate.

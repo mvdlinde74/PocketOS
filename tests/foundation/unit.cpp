@@ -47,6 +47,43 @@ TEST(FontRenderer_BlendsIntermediate2BppCoverage) {
     graphics.text(font, 0, 0, 1, 0xFFFF, "A");
     EXPECT_EQ(framebuffer[0], mix565(0, 0xFFFF, 85));
 }
+TEST(Resources_SystemFontInkHasConsistentRightSidebearing) {
+    using namespace pocketos;
+    const PocketOSTextSize sizes[]={PocketOSTextSize::Small, PocketOSTextSize::Normal};
+    for (const auto size : sizes) {
+        const auto& font=pocket_os_system_font(size);
+        const int gap=size==PocketOSTextSize::Small?1:2;
+        const auto* pixels=static_cast<const uint8_t*>(font.atlas->data);
+        for (int ch=font.char_start;ch<=font.char_end;++ch) {
+            const int index=ch-font.char_start;
+            const int cx=(index%font.atlas_columns)*font.cell_width;
+            const int cy=(index/font.atlas_columns)*font.cell_height;
+            int right=-1;
+            for (int y=0;y<font.cell_height;++y) for (int x=0;x<font.cell_width;++x) {
+                const size_t p=static_cast<size_t>(cy+y)*font.atlas->width+cx+x;
+                const int alpha=(pixels[p/4]>>(6-2*(p%4)))&3;
+                if(alpha&&x>right)right=x;
+            }
+            if(right>=0)EXPECT_EQ(int(font.advances[index]),right+1+gap);
+        }
+        EXPECT_EQ(int(font.advances[' '-font.char_start]),gap==1?5:9);
+        // Verify real raster output, not merely the advance metadata.
+        uint16_t fb[96*40]={};
+        Graphics g;
+        g.attach(fb,96*40,96,40);
+        g.text(0,0,size,0xFFFF,"II");
+        const int advance=font.advances['I'-font.char_start];
+        bool left=false,right=false;
+        for(int y=0;y<40;++y){
+            for(int x=0;x<advance-gap;++x)left|=fb[y*96+x]!=0;
+            for(int x=advance-gap;x<advance;++x)EXPECT_EQ(fb[y*96+x],0);
+            for(int x=advance;x<2*advance-gap;++x)right|=fb[y*96+x]!=0;
+        }
+        EXPECT_TRUE(left&&right);
+        EXPECT_EQ(g.text_width("II",size),2*advance);
+        EXPECT_EQ(g.text_width("I\nII",size),2*advance);
+    }
+}
 TEST(ApplicationABI_RejectsTruncatedAndUnsupportedVersions) {
     PocketOSApplicationAbi abi{};
     EXPECT_EQ(pocketos_application_abi_validate(nullptr), POCKETOS_ABI_INVALID_ARGUMENT);
@@ -96,11 +133,11 @@ TEST(Resources_SystemTypographyUsesOnly16And32Px2BppFaces) {
     Graphics graphics;
     graphics.attach(framebuffer, 200 * 40, 200, 40);
     EXPECT_EQ(graphics.text_width("Hello World!", PocketOSTextSize::Small),
-              86);
+              95);
     EXPECT_EQ(graphics.text_width("Hello World!", PocketOSTextSize::Normal),
-              157);
+              182);
     EXPECT_EQ(graphics.text_width("Hello World!", PocketOSTextSize::Big),
-              314);
+              364);
     EXPECT_EQ(graphics.text_height(PocketOSTextSize::Small), 17);
     EXPECT_EQ(graphics.text_height(), 33);
     EXPECT_EQ(graphics.text_height(PocketOSTextSize::Big), 66);
@@ -1454,7 +1491,7 @@ TEST(DefaultApps_ContainsAndRendersCompleteCatalogue) {
 
     PocketOSAppContext context(os.get(), "HELLO");
     EXPECT_EQ(context.text_width("Hello World!", PocketOSTextSize::Normal),
-              157);
+              182);
     EXPECT_EQ(context.text_height(), 33);
 
     for (size_t i = 0; i < os->state_->driver_count; ++i) {
