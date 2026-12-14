@@ -1330,4 +1330,187 @@ TEST(Scripts_RunRepositoryFilesAndValidateVideoOutput){
     EXPECT_TRUE(os->state_->graphics.damage().valid);
 }
 
+
+// Batch 11: RC1 pocket_os_apps_smoke.cpp, pocket_os_release_features.cpp,
+// pocket_os_driver_video.cpp. Updated catalogue, icon exceptions and target
+// identity are deliberate baseline migrations, not production changes.
+TEST(DefaultApps_ContainsAndRendersCompleteCatalogue) {
+    TestPlatformState platform;
+    auto os = make_os(platform);
+    size_t count = 0;
+    PocketOSApp* apps = pocket_os_default_apps(count);
+    constexpr const char* EXPECTED_IDS[] = {
+        "LAUNCHER", "GROVEGUARD", "CORE", "VIDEO", "INPUT", "AUDIO", "STORAGE", "TIME",
+        "LEVEL", "GYROACCEL", "ORIENTATION", "POWER", "AIR", "PERF",
+        "REGISTRY", "LOG", "APPMGR", "THEME", "ANIMATION", "FOUNTAIN",
+        "CONSOLE", "HELLO", "RAM", "FULLSCREEN", "DOMOTICA", "APPSTORE",
+        "FLAPPY", "POCKETCUBE", "TODO", "EVENTTX", "EVENTRX"
+    };
+    constexpr size_t expected_count = sizeof(EXPECTED_IDS) / sizeof(EXPECTED_IDS[0]);
+    EXPECT_EQ(count, expected_count);
+    EXPECT_EQ(os->state_->app_count, count);
+    EXPECT_EQ(os->state_->current_app, 0);
+    if (count != expected_count) return;
+    EXPECT_STREQ(os->state_->apps[0].id, "LAUNCHER");
+    EXPECT_EQ(apps[2].quick_action_count, 3);
+    EXPECT_EQ(apps[3].quick_action_count, 2);
+
+    for (size_t i = 0; i < count; ++i) {
+        EXPECT_STREQ(apps[i].id, EXPECTED_IDS[i]);
+        EXPECT_TRUE(apps[i].description != nullptr);
+        EXPECT_TRUE(apps[i].icon.surface != nullptr);
+        if (!apps[i].icon.surface) continue;
+        // New games own their icon masks; historical apps retain shared masks.
+        if (strcmp(apps[i].id, "GROVEGUARD") == 0 ||
+            strcmp(apps[i].id, "POCKETCUBE") == 0) {
+            EXPECT_TRUE(apps[i].icon.surface !=
+                        pocket_os_app_icon(apps[i].id).surface);
+            EXPECT_EQ(apps[i].icon.surface->data_size, 128u);
+            EXPECT_TRUE(apps[i].icon.surface->data != nullptr);
+        } else {
+            EXPECT_TRUE(apps[i].icon.surface ==
+                        pocket_os_app_icon(apps[i].id).surface);
+        }
+        EXPECT_TRUE(apps[i].icon.surface->format ==
+                    PocketOSSurfaceFormat::Mask1Bpp);
+        EXPECT_EQ(apps[i].icon.surface->width, 32);
+        EXPECT_EQ(apps[i].icon.surface->height, 32);
+
+        PocketOSAppContext context(os.get(), apps[i].id);
+        os->state_->graphics.begin_frame();
+        if (apps[i].init) apps[i].init(context);
+        if (apps[i].update) apps[i].update(context);
+        EXPECT_TRUE(os->state_->graphics.damage().valid);
+        if (apps[i].exit) apps[i].exit(context);
+    }
+
+    PocketOSAppContext context(os.get(), "HELLO");
+    EXPECT_EQ(context.text_width("Hello World!", PocketOSTextSize::Normal),
+              157);
+    EXPECT_EQ(context.text_height(), 33);
+
+    for (size_t i = 0; i < os->state_->driver_count; ++i) {
+        const auto& driver = os->state_->drivers[i];
+        EXPECT_TRUE(driver.description != nullptr);
+        EXPECT_TRUE(driver.icon.surface ==
+                    pocket_os_driver_icon(driver.id).surface);
+    }
+    for (size_t i = 0; i < os->state_->service_count; ++i) {
+        const auto& service = os->state_->services[i];
+        EXPECT_TRUE(service.description != nullptr);
+        EXPECT_TRUE(service.icon.surface ==
+                    pocket_os_service_icon(service.id).surface);
+    }
+}
+
+TEST(DefaultApps_ShellNavigationWrapsCompleteCatalogue) {
+    TestPlatformState platform;
+    auto os = make_os(platform);
+    auto* state = os->state_;
+    PocketOSEvent event;
+    event.type = PocketOSEventType::SwipeLeft;
+
+    for (size_t i = 1; i < state->app_count; ++i) {
+        pocketos::dispatch_shell_event(*os, event);
+        EXPECT_EQ(state->current_app, static_cast<int>(i));
+    }
+    pocketos::dispatch_shell_event(*os, event);
+    EXPECT_EQ(state->current_app, 0);
+
+    event.type = PocketOSEventType::SwipeRight;
+    pocketos::dispatch_shell_event(*os, event);
+    EXPECT_EQ(state->current_app, static_cast<int>(state->app_count) - 1);
+    EXPECT_STREQ(state->apps[state->current_app].id, "EVENTRX");
+}
+
+TEST(DefaultApps_HardwareButtonsNavigateCatalogue) {
+    TestPlatformState platform;
+    auto os = make_os(platform);
+    auto* state = os->state_;
+
+    ++state->hw.button_right_count;
+    pocketos::update_shell(*os);
+    EXPECT_EQ(state->current_app, 1);
+    EXPECT_STREQ(state->apps[state->current_app].id, "GROVEGUARD");
+
+    ++state->hw.button_left_count;
+    pocketos::update_shell(*os);
+    EXPECT_EQ(state->current_app, 0);
+    EXPECT_STREQ(state->apps[state->current_app].id, "LAUNCHER");
+}
+
+TEST(Release_CoreModesIdentityAndIPC) {
+    TestPlatformState platform;auto os=make_os(platform);
+    os->set_core_mode(PocketOSCoreMode::NoBrakes);
+    EXPECT_TRUE(os->core_mode()==PocketOSCoreMode::NoBrakes);
+    os->set_core_mode(PocketOSCoreMode::OneTick);
+    EXPECT_TRUE(os->core_mode()==PocketOSCoreMode::OneTick);
+    EXPECT_STREQ(os->state_->core_registry.get_string("/IDENTITY/owner"),
+                 "unclaimed");
+    EXPECT_STREQ(os->state_->service_registry.get_string("/IDENTITY/address"),
+                 "linux_sdl-0001");
+
+    PocketOSAppContext tx(os.get(), "EVENTTX");
+    PocketOSAppContext rx(os.get(), "EVENTRX");
+    EXPECT_TRUE(tx.private_memory() != nullptr);
+    EXPECT_TRUE(rx.private_memory() != nullptr);
+    EXPECT_TRUE(tx.private_memory() != rx.private_memory());
+    EXPECT_TRUE(tx.private_memory(257) == nullptr);
+    PocketOSAppContext sender(os.get(),"EVENTTX"),receiver(os.get(),"EVENTRX");
+    EXPECT_TRUE(sender.publish("EVENTRX","hello","HelloEvent"));
+    PocketOSIPCMessage message;
+    EXPECT_TRUE(receiver.read_message(0,message));
+    EXPECT_STREQ(message.sender,"EVENTTX");
+    EXPECT_STREQ(message.payload,"HelloEvent");
+    PocketOSAppContext untrusted(os.get(),"HELLO");
+    EXPECT_FALSE(untrusted.publish("EVENTRX","hello","denied"));
+}
+
+TEST(Release_ColorKeySpriteAndHomeGesture) {
+    TestPlatformState platform;auto os=make_os(platform);auto*s=os->state_;
+    const uint16_t pixels[]={0xF81F,0xFFFF,0x0000,0x07E0};
+    const PocketOSSurface surface={PocketOSSurfaceFormat::RGB565,2,2,
+        sizeof(pixels),pixels};
+    const PocketOSImage image={PocketOSImageType::RGB565,&surface};
+    s->graphics.begin_frame();s->graphics.clear(0x1234);
+    s->graphics.image_colorkey(image,10,10,8,8,0xF81F,false,false,20);
+    EXPECT_EQ(s->graphics.pixels()[10*s->graphics.width()+10],0x1234);
+    EXPECT_TRUE(pocketos::shell_launch_app(*os,"CORE"));
+    PocketOSEvent home;home.type=PocketOSEventType::SwipeUp;
+    home.y=100;home.dy=-340;
+    pocketos::dispatch_shell_event(*os,home);
+    EXPECT_STREQ(s->apps[s->current_app].id,"LAUNCHER");
+}
+
+TEST(DriverVideo_CoreGraphicsBlitsRGB565){TestPlatformState st;auto os=make_os(st);st.blits=0;auto&s=*os->state_;s.graphics.begin_frame();s.graphics.pixel(10,11,0xF800);pocketos::driver_video_present(*os);EXPECT_EQ(st.blits,1);EXPECT_EQ(st.last_x,10);EXPECT_EQ(st.last_y,11);EXPECT_EQ(st.last_w,1);EXPECT_EQ(st.last_h,1);EXPECT_EQ(st.last_stride,368);EXPECT_EQ(s.hw.video_bytes_last,2u);}
+TEST(DriverVideo_PublishesFpsAndLastFrameTime){TestPlatformState st;auto os=make_os(st);for(int i=0;i<60;++i){st.ms+=20;st.us=st.ms*1000;os->loop();}auto*s=os->state_;EXPECT_EQ((int)(s->driver_registry.get_float("/VIDEO/fps")+0.5f),50);EXPECT_EQ((int)(s->driver_registry.get_float("/VIDEO/frame_ms")+0.5f),20);EXPECT_EQ((int)(s->service_registry.get_float("/VIDEO/fps")+0.5f),50);EXPECT_EQ((int)(s->service_registry.get_float("/VIDEO/frame_ms")+0.5f),20);}
+
+TEST(DriverVideo_LandscapeReattachesFramebufferWithLogicalDimensions) {
+    TestPlatformState platform;
+    auto os = make_os(platform);
+    auto* state = os->state_;
+    pocketos::DriverContext video(os.get(), "VIDEO");
+
+    state->driver_registry.set("/VIDEO/orientation",
+                               PocketOSValue::integer(90), platform.ms);
+    pocketos::driver_video_update(video);
+    EXPECT_EQ(state->graphics.width(), 448);
+    EXPECT_EQ(state->graphics.height(), 368);
+    EXPECT_EQ(platform.orientation, 90);
+
+    state->graphics.begin_frame();
+    state->graphics.clear(0x1234);
+    EXPECT_TRUE(pocketos::driver_video_present(*os));
+    EXPECT_EQ(platform.last_w, 448);
+    EXPECT_EQ(platform.last_h, 368);
+    EXPECT_EQ(platform.last_stride, 448);
+
+    state->driver_registry.set("/VIDEO/orientation",
+                               PocketOSValue::integer(0), platform.ms);
+    pocketos::driver_video_update(video);
+    EXPECT_EQ(state->graphics.width(), 368);
+    EXPECT_EQ(state->graphics.height(), 448);
+    EXPECT_EQ(platform.orientation, 0);
+}
+
 int main(){return run_tests();}
