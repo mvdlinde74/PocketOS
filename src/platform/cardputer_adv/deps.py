@@ -17,3 +17,9 @@ for name in ("deps.py","cardputer_raith.py"):
 
 # show.cpp includes spectacle.h from Demo/src.
 env.Append(CPPPATH=[str(demo / "src"), str(demo / "web")])
+
+# KEHMRA uses RASTA's concrete Display API, not the hardware contract.
+# Give the pinned RASTA headers priority over the contract headers.
+# Remove the existing entry first: SCons may deduplicate include paths.
+rasta_include = str(root / "rasta/include")
+env.Replace(CPPPATH=[rasta_include] + [p for p in env.get("CPPPATH", []) if str(p) != rasta_include])
