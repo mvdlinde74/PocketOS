@@ -1,15 +1,15 @@
 # RIDDIM — PocketOS Music Sequencer
 
-Approved project name: RIDDIM (2026-12-14). SID: audio engine; Eline: interaction design; Lotti: visual identity. A playable groovebox, not an audio diagnostic.
+Approved project name: RIDDIM (2026-12-14). SID: audio engine; Eline: interaction design; Lotti: design guardrails and review; Uncle Bob: TDD and architecture. A playable groovebox, not an audio diagnostic.
 
 ## Product scope
 8 tracks, 16 steps per pattern, 16 patterns, 60–200 BPM, swing, synthesized percussion/bass/lead, volume/mute/solo, live pattern switching, persistent songs. Views: PATTERN, SYNTH, MIXER, SONG, LIVE. Touch, mouse and keyboard; compact Cardputer layout. Dark PocketOS palette with red percussion, gold bass, green melodies and cyan chiptune accents; preserve the crown and shell identity. Original demo compositions: BABYLON (90 BPM), SILICON REBELLION (128), UNDERGROUND (138), WORLD DOMINATION (150).
 
 ## Current main audit
-`src/apps/audio/audio.cpp` is an audio diagnostic/control screen; `src/services/audio.cpp` dispatches a single tone command through `platform.audio_tone`; `src/drivers/audio.cpp` exposes readiness and levels. These paths alone do not establish PCM streaming or polyphonic sample-accurate playback. Locate the original party sequencer and inspect the platform audio contract before implementing or extending transport. Preserve existing AUDIO app and behavior.
+`src/apps/audio/audio.cpp` is an audio diagnostic/control screen; `src/services/audio.cpp` dispatches a single tone command through `platform.audio_tone`; `src/drivers/audio.cpp` exposes readiness and levels. These paths alone do not establish PCM streaming or polyphonic sample-accurate playback. Vincent confirmed that the original sequencer no longer exists; build RIDDIM anew. Investigate existing instrument playback. `src/pocketos/platform.h` already exposes nonblocking `audio_play_pcm_s16`; `tests/hosted_pcm.cpp` covers SDL PCM conversion and playback, but continuous streaming is not yet qualified. Preserve existing AUDIO app and behavior.
 
 ## Milestones
-1. First Beat: recover original sequencer, verify PCM capability and build a 16-step audible Windows loop. If necessary propose a portable PCM contract extension; do not pretend tone commands are polyphonic PCM.
+1. First Beat: investigate existing instrument playback, verify continuous PCM capability and build a 16-step audible Windows loop. If necessary propose a portable PCM contract extension; do not pretend tone commands are polyphonic PCM.
 2. Eight-track interactive pattern editor and headless scheduler tests.
 3. Synth and mixer, sample-clock timing independent of GUI; no target APIs in application code.
 4. Responsive PocketGUI integration, RASTA pixels and KEHMRA only where useful; protect existing shell gestures.
