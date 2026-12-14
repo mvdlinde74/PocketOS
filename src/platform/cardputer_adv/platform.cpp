@@ -43,16 +43,35 @@ bool keyboard_init() {
     return key_write(0x02,0xff);
 }
 void poll_keyboard(PocketOSPlatformState& s) {
+    static bool modifier=false;
+    auto emit=[&](PocketOSEventType type) {
+        if(s.navigation_count<sizeof(s.navigation_keys))
+            s.navigation_keys[s.navigation_count++]=static_cast<uint8_t>(type);
+    };
     if(!keyboard_ready) return;
     const int n=key_read(0x03);
     if(n<0) return;
     for(int i=0;i<(n&15)&&i<10;++i) {
         const int raw=key_read(0x04);
         if(raw<0) break;
-        if(!(raw&0x80)) continue;
         const int key=raw&0x7f;
-        if(key==65) ++s.button_left_count;
-        if(key==67 || key==68) ++s.button_right_count;
+        const bool pressed=(raw&0x80)!=0;
+        // Fn or Aa (shift/caps key) held with Tab selects previous page.
+        static bool fn=false, aa=false;
+        if(key==3) fn=pressed;
+        if(key==7) aa=pressed;
+        modifier=fn||aa;
+        if(!pressed) continue;
+        switch(key) {
+            case 1: case 65: emit(PocketOSEventType::KeyEscape); break;
+            case 2: emit(modifier?PocketOSEventType::KeyPreviousPage:PocketOSEventType::KeyNextPage); break;
+            case 54: emit(PocketOSEventType::KeyLeft); break;
+            case 64: emit(PocketOSEventType::KeyRight); break;
+            case 57: emit(PocketOSEventType::KeyUp); break;
+            case 58: emit(PocketOSEventType::KeyDown); break;
+            case 67: case 68: emit(PocketOSEventType::KeyActivate); break;
+            default: break;
+        }
     }
     if(n&15) key_write(0x02,0xff);
 }

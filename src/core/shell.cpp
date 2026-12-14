@@ -795,6 +795,16 @@ void update_shell(PocketOS& os) {
     }
     state->previous_touch = down;
 
+    const unsigned key_count = state->hw.navigation_count < sizeof(state->hw.navigation_keys)
+        ? state->hw.navigation_count : sizeof(state->hw.navigation_keys);
+    state->hw.navigation_count = 0;
+    if (!state->boot_active) for (unsigned i=0;i<key_count;++i) {
+        const auto type=static_cast<PocketOSEventType>(state->hw.navigation_keys[i]);
+        if(type==PocketOSEventType::KeyEscape) { shell_escape(os); continue; }
+        if(type<PocketOSEventType::KeyLeft || type>PocketOSEventType::KeyPreviousPage) continue;
+        PocketOSEvent event{}; event.type=type;
+        dispatch_shell_event(os,event);
+    }
     if (state->boot_active) {
         state->old_left_count = state->hw.button_left_count;
         state->old_right_count = state->hw.button_right_count;

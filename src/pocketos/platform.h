@@ -100,6 +100,9 @@ struct PocketOSPlatformState {
     uint32_t reset_count = 0;
     uint32_t select_count = 0;
     int8_t selected_slot = -1;
+    // Ordered transient navigation events, consumed by the shell each loop.
+    uint8_t navigation_keys[16] = {};
+    uint8_t navigation_count = 0;
 };
 
 struct PocketOSPlatform {

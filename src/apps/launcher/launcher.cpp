@@ -4,9 +4,13 @@
 #if POCKET_OS_APP_LAUNCHER
 constexpr uint16_t LAUNCHER_ACCENT = 0x259F;
 static int LAUNCHER_PAGE = 0;
+static int LAUNCHER_FOCUS = 0;
+static bool LAUNCHER_KEYBOARD = false;
 
 static void launcher_init(PocketOSAppContext&) {
     LAUNCHER_PAGE = 0;
+    LAUNCHER_FOCUS = 0;
+    LAUNCHER_KEYBOARD = false;
 }
 
 static const char* launcher_label(const char* id) {
@@ -197,6 +201,8 @@ static void launcher_update(PocketOSAppContext& c) {
         const int radius = layout.radius;
         const uint16_t tile_color = c.theme_color(slot == pressed_slot ? ACC0 : ACC1);
         c.fill_rect(tile_x, tile_y, tile_width, tile_height, radius, tile_color);
+        if (LAUNCHER_KEYBOARD && slot == LAUNCHER_FOCUS)
+            c.rect(tile_x, tile_y, tile_width, tile_height, c.theme_color(STD1));
         // Rasterize paths at the final physical size; no bitmap enlargement.
         // Small icons and unknown application IDs keep the original mask fallback.
         const int vector_size = layout.icon;
@@ -264,19 +270,50 @@ static bool launcher_event(PocketOSAppContext& c,
     const LauncherLayout layout(c, total);
     const int page_count = layout.page_count;
     if (LAUNCHER_PAGE >= page_count) LAUNCHER_PAGE = page_count - 1;
+    const int count = total > 1 ? total-1 : 0;
+    if (event.type >= PocketOSEventType::KeyLeft &&
+        event.type <= PocketOSEventType::KeyPreviousPage) {
+        if (!count) return false;
+        LAUNCHER_KEYBOARD = true;
+        int index=LAUNCHER_PAGE*layout.page_size+LAUNCHER_FOCUS;
+        if(index>=count) index=count-1;
+        switch(event.type) {
+            case PocketOSEventType::KeyLeft: --index; break;
+            case PocketOSEventType::KeyRight: ++index; break;
+            case PocketOSEventType::KeyUp: index-=layout.columns; break;
+            case PocketOSEventType::KeyDown: index+=layout.columns; break;
+            case PocketOSEventType::KeyNextPage:
+                index=((LAUNCHER_PAGE+1)%page_count)*layout.page_size; break;
+            case PocketOSEventType::KeyPreviousPage:
+                index=((LAUNCHER_PAGE+page_count-1)%page_count)*layout.page_size; break;
+            case PocketOSEventType::KeyActivate: {
+                char key[24];
+                snprintf(key,sizeof(key),"item%d_id",index+1);
+                return c.launch_app(c.service_string("APPMGR",key,""));
+            }
+            default: break;
+        }
+        index=(index%count+count)%count;
+        LAUNCHER_PAGE=index/layout.page_size;
+        LAUNCHER_FOCUS=index%layout.page_size;
+        return true;
+    }
     if ((event.type == PocketOSEventType::SwipeUp ||
          event.type == PocketOSEventType::SwipeLeft) && page_count > 1) {
+        LAUNCHER_KEYBOARD = false; LAUNCHER_FOCUS = 0;
         LAUNCHER_PAGE = (LAUNCHER_PAGE + 1) % page_count;
         return true;
     }
     if ((event.type == PocketOSEventType::SwipeDown ||
          event.type == PocketOSEventType::SwipeRight) && page_count > 1) {
+        LAUNCHER_KEYBOARD = false; LAUNCHER_FOCUS = 0;
         LAUNCHER_PAGE = (LAUNCHER_PAGE + page_count - 1) % page_count;
         return true;
     }
     if (event.type != PocketOSEventType::Tap) return false;
     const int page = layout.footer_page(event.x, event.y, LAUNCHER_PAGE);
     if (page >= 0) {
+        LAUNCHER_KEYBOARD = false; LAUNCHER_FOCUS = 0;
         LAUNCHER_PAGE = page;
         return true;
     }

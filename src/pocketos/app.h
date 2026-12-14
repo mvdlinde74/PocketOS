@@ -101,7 +101,8 @@ struct PocketOSSetting {
 
 enum class PocketOSEventType : uint8_t {
     Tap, SwipeLeft, SwipeRight, SwipeUp, SwipeDown,
-    DragStart, Drag, DragEnd
+    DragStart, Drag, DragEnd,
+    KeyLeft, KeyRight, KeyUp, KeyDown, KeyActivate, KeyNextPage, KeyPreviousPage, KeyEscape
 };
 struct PocketOSEvent {
     PocketOSEventType type = PocketOSEventType::Tap;
