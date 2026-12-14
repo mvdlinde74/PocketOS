@@ -51,7 +51,7 @@ inline const char* find(const char* id) {
     }
     return nullptr;
 }
-inline constexpr int min_size = 40;
+inline constexpr int min_size = 24;
 inline constexpr int max_size = 120;
 inline constexpr int capacity = (max_size * max_size + 1) / 2;
 

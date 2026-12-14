@@ -26,7 +26,8 @@ struct LauncherLayout {
     LauncherLayout(PocketOSAppContext& c, int total)
         : width(c.width()), height(c.height()) {
         const int available = height - LAUNCHER_TOP;
-        rows = available >= 185 ? LAUNCHER_ROWS : (available >= 125 ? 2 : 1);
+        // Reserve room for a readable label and icon before adding a row.
+        rows = available >= 240 ? LAUNCHER_ROWS : (available >= 125 ? 2 : 1);
         page_size = LAUNCHER_COLUMNS * rows;
         page_count = total > 1 ? (total - 1 + page_size - 1) / page_size : 1;
         dots = page_count > 1 && available >= 45 ? 22 : 0;

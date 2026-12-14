@@ -13,6 +13,7 @@ struct Profile { const char* name; int w,h; PocketOSPixelFormat format; int butt
 constexpr Profile profiles[]={
     {"mono_128x64_2btn",128,64,PocketOSPixelFormat::Mono1,2,false},
     {"epaper_250x122_4btn",250,122,PocketOSPixelFormat::Gray2,4,false},
+    {"rgb565_320x240_2btn",320,240,PocketOSPixelFormat::RGB565,2,true},
     {"rgb565_448x368_2btn",448,368,PocketOSPixelFormat::RGB565,2,true},
     {"rgb565_800x480_8btn",800,480,PocketOSPixelFormat::RGB565,8,true},
     {"rgb888_1280x800_32btn",1280,800,PocketOSPixelFormat::RGB888,32,true}
@@ -82,7 +83,7 @@ bool icon_probe(PocketOS& os) {
     using namespace pocketos_launcher_icons;
     Raster raster;
     bool ok=true;
-    const int sizes[]={40,73,115};
+    const int sizes[]={24,31,40,73,115};
     for (const int size : sizes) {
         std::vector<uint32_t> hashes;
         for (const auto& entry : paths) {
@@ -116,7 +117,7 @@ bool icon_probe(PocketOS& os) {
     ok&=check(raster.render("RIDDIM",65,&reused)&&reused,"valid cache survives fallback");
     for (size_t i=0;i<os.state_->app_count;++i)
         ok&=check(find(os.state_->apps[i].id)!=nullptr,"catalogue icon coverage");
-    ok&=check(!raster.render("UNKNOWN",64)&&!raster.render("CORE",39)&&
+    ok&=check(!raster.render("UNKNOWN",64)&&!raster.render("CORE",23)&&
               !raster.render("CORE",121),"small/unknown icon fallback");
     return ok;
 }
@@ -169,7 +170,12 @@ bool launcher_probe(Harness& a,PocketOS& os,const std::string& directory){
     const std::string prefix=std::string("launcher_")+a.profile.name;
     ok&=check(write_image(a,directory,(prefix+"_light").c_str()),"light launcher screenshot");
     ok&=check(render()&&first==a.fb,"identical light launcher redraw");
-    // All full profiles in this matrix have three rows and four pages.
+    // The compact 320x240 profile deliberately uses two rows and five pages.
+    // Larger profiles retain the original three rows and four pages.
+    const int rows=a.profile.h==240?2:3;
+    const int slots=rows*3;
+    const int launchable=static_cast<int>(s->app_count)-1;
+    const int pages=(launchable+slots-1)/slots;
     const int bottom=a.profile.h-22;
     PocketOSEvent event{};
     event.type=PocketOSEventType::Tap;
@@ -180,12 +186,17 @@ bool launcher_probe(Harness& a,PocketOS& os,const std::string& directory){
     ok&=check(!app.event(c,event),"reject pagination-area tap");
     event.type=PocketOSEventType::SwipeLeft;
     ok&=check(app.event(c,event)&&render()&&first!=a.fb,"next launcher page");
-    ok&=check(app.event(c,event)&&app.event(c,event)&&render(),"last launcher page");
-    // With 30 launchable apps, only slots 0..2 are occupied on the last page.
-    event.type=PocketOSEventType::Tap;
-    event.x=static_cast<int16_t>(a.profile.w/2);
-    event.y=static_cast<int16_t>(55+(bottom-55)*5/6);
-    ok&=check(!app.event(c,event),"empty last-page slot does not launch");
+    for(int page=2;page<pages;++page)
+        ok&=check(app.event(c,event),"advance launcher page");
+    ok&=check(render(),"last launcher page");
+    const int occupied=launchable-(pages-1)*slots;
+    if(occupied<slots){
+        event.type=PocketOSEventType::Tap;
+        const int column=occupied%3,row=occupied/3;
+        event.x=static_cast<int16_t>((2*column+1)*a.profile.w/6);
+        event.y=static_cast<int16_t>(55+(bottom-55)*(2*row+1)/(2*rows));
+        ok&=check(!app.event(c,event),"empty last-page slot does not launch");
+    }
     event.type=PocketOSEventType::SwipeLeft;
     ok&=check(app.event(c,event)&&render()&&first==a.fb,"page wrap restores first page");
     event.type=PocketOSEventType::SwipeRight;

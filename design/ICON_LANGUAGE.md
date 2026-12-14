@@ -52,3 +52,14 @@ This deliberately improves tracking throughout PocketOS, not just the launcher.
 No font renderer, API, atlas dimensions or pixel data change. This is not
 pair-specific kerning. Foundation tests check all glyph bounds and actual
 rendered inter-letter space. Visual acceptance on hardware remains separate.
+
+## Compact color displays
+
+320x240 is now a native display acceptance profile. The launcher reserves
+three rows for displays with at least 240 pixels below the top bar, and
+two rows from 125 pixels. The compact profile therefore displays six apps
+per page, leaving room for the name and a vector icon instead of squeezing
+nine cells into the screen. The rasterizer accepts sizes down to 24px;
+the dedicated compact Spectacle layout and sub-24px bitmap fallback remain.
+Acceptance exercises all vector symbols at 24, 31, 40, 73 and 115 pixels
+and captures both themes on the compact profile. Physical review remains open.
