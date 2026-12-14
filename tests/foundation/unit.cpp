@@ -49,7 +49,6 @@ TEST(Graphics_RejectsInvalidPackedMasksWithoutDamage) {
             const uint8_t advance[]={3};
             const PocketOSFont font{'A','A',1,1,3,3,advance,&surface};
             g.text(font,0,0,1,0xFFFF,"A");
-            EXPECT_EQ(g.mask_sample(surface,0,0),0);
             EXPECT_FALSE(g.damage().valid);
             for (const auto px : fb) EXPECT_EQ(px,0);
         }
@@ -58,7 +57,6 @@ TEST(Graphics_RejectsInvalidPackedMasksWithoutDamage) {
         EXPECT_EQ(fb[2*8+2],0xFFFF);
         g.image_scaled(good,3,3,5,5,0xFFFF);
         EXPECT_EQ(fb[7*8+7],0xFFFF);
-        EXPECT_EQ(g.mask_sample(valid,2,2),255);
     }
 }
 

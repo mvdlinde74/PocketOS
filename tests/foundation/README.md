@@ -22,7 +22,7 @@ tests still need recovery. API-to-test traceability and measured coverage
 remain open. No claim of full recovery until both suites and standalone
 checks pass. No local current-main compilation was performed.
 
-Packed mask regression: 1/2/4/8bpp image, scaled image, font and sample
+Packed mask regression: 1/2/4/8bpp image, scaled image and font
 paths reject truncated, invalid-format, null, zero-sized and oversized
 short-buffer descriptors without changing framebuffer pixels or damage.
 Odd-sized valid masks retain their last packed sample. This checks descriptor
