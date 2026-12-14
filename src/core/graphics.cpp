@@ -67,6 +67,19 @@ inline uint8_t alpha_from_sample(unsigned sample, int bpp) {
     }
 }
 
+// Validate the full packed surface before any sampler can read it.
+// Guard bit-index arithmetic too, including on 32-bit embedded targets.
+inline bool valid_mask(const PocketOSSurface& surface) {
+    const int bpp = static_cast<int>(surface.format);
+    if (!surface.data || !surface.width || !surface.height ||
+        (bpp != 1 && bpp != 2 && bpp != 4 && bpp != 8)) return false;
+    const size_t count = static_cast<size_t>(surface.width) * surface.height;
+    if (count > static_cast<size_t>(-1) / static_cast<size_t>(bpp)) return false;
+    const size_t bits = count * static_cast<size_t>(bpp);
+    const size_t required = bits / 8u + (bits % 8u != 0);
+    return surface.data_size >= required;
+}
+
 inline uint8_t mask_alpha(const uint8_t* data, int surface_width, int x, int y,
                           int bpp) {
     const size_t bit = (static_cast<size_t>(y) * surface_width + x) *
@@ -82,8 +95,7 @@ inline void blend_mask_region(uint16_t* pixels, int target_width, int target_hei
                               int dst_x, int dst_y, int scale,
                               uint16_t color) {
     const int bpp = static_cast<int>(surface.format);
-    if (!pixels || !surface.data || scale < 1) return;
-    if (bpp != 1 && bpp != 2 && bpp != 4 && bpp != 8) return;
+    if (!pixels || scale < 1 || !valid_mask(surface)) return;
     const uint8_t* data = static_cast<const uint8_t*>(surface.data);
     const bool fully_visible = dst_x >= 0 && dst_y >= 0 &&
         dst_x + src_w * scale <= target_width &&
@@ -578,13 +590,8 @@ void Graphics::fill_triangle(int x0, int y0, int x1, int y1, int x2, int y2, uin
 
 uint8_t Graphics::mask_sample(const PocketOSSurface& surface, int x, int y) {
     const int bpp = static_cast<int>(surface.format);
-    if (!surface.data || x < 0 || y < 0 || x >= surface.width || y >= surface.height ||
-        (bpp != 1 && bpp != 2 && bpp != 4 && bpp != 8)) {
-        return 0;
-    }
-    const size_t bit = (static_cast<size_t>(y) * surface.width + x) *
-                       static_cast<size_t>(bpp);
-    if (bit + static_cast<size_t>(bpp) > surface.data_size * 8u) return 0;
+    if (!valid_mask(surface) || x < 0 || y < 0 ||
+        x >= surface.width || y >= surface.height) return 0;
     return mask_alpha(static_cast<const uint8_t*>(surface.data), surface.width, x, y, bpp);
 }
 
@@ -608,7 +615,7 @@ void Graphics::glyph(const PocketOSFont& font, int x, int y, int scale, uint16_t
 
 void Graphics::text(const PocketOSFont& font, int x, int y, int scale, uint16_t c,
                     const char* t) {
-    if (!t || !font.atlas) return;
+    if (!t || !font.atlas || !valid_mask(*font.atlas)) return;
     if (scale < 1) scale = 1;
 
     const int origin_x = x;
@@ -739,7 +746,7 @@ void Graphics::image(const PocketOSImage& img, int x, int y, int scale, uint16_t
         return;
     }
 
-    if (img.type != PocketOSImageType::Mask) return;
+    if (img.type != PocketOSImageType::Mask || !valid_mask(*surface)) return;
     blend_mask_region(pixels_, width_, height_, *surface,
                       0, 0, surface->width, surface->height,
                       x, y, scale, mono);
@@ -749,12 +756,13 @@ void Graphics::image(const PocketOSImage& img, int x, int y, int scale, uint16_t
 void Graphics::image_scaled(const PocketOSImage& img, int x, int y, int w, int h,
                             uint16_t mono) {
     const PocketOSSurface* surface = img.surface;
-    if (!ready() || !surface || !surface->data || w <= 0 || h <= 0) return;
+    if (!ready() || !surface || !surface->data || !surface->width ||
+        !surface->height || w <= 0 || h <= 0) return;
     const bool rgb = surface->format == PocketOSSurfaceFormat::RGB565 &&
                      img.type == PocketOSImageType::RGB565;
     const bool mask = surface->format != PocketOSSurfaceFormat::RGB565 &&
                       img.type == PocketOSImageType::Mask;
-    if (!rgb && !mask) return;
+    if ((!rgb && !mask) || (mask && !valid_mask(*surface))) return;
     if (x >= width_ || y >= height_ || x + w <= 0 || y + h <= 0) return;
 
     const uint16_t* source = rgb ? static_cast<const uint16_t*>(surface->data) : nullptr;

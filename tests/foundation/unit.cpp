@@ -14,6 +14,54 @@ TEST(CoreRegistry_ValueAndCapacity){using namespace pocketos;FixedRegistry<2> r;
 TEST(Graphics_PixelsLinesShapes){using namespace pocketos;uint16_t fb[32*32]={};Graphics g;g.attach(fb,32*32,32,32);EXPECT_TRUE(g.ready());g.begin_frame();g.pixel(1,1,0x1234);EXPECT_EQ(fb[33],0x1234);g.line(0,0,3,0,0xFFFF);for(int x=0;x<4;++x)EXPECT_EQ(fb[x],0xFFFF);g.rect(5,5,4,4,0x001F);EXPECT_EQ(fb[5*32+5],0x001F);EXPECT_EQ(fb[8*32+8],0x001F);g.fill_rect(10,10,3,2,0xF800);EXPECT_EQ(fb[10*32+10],0xF800);EXPECT_EQ(fb[11*32+12],0xF800);g.circle(16,16,4,0x07E0);EXPECT_EQ(fb[16*32+20],0x07E0);g.fill_circle(24,24,2,0xFFE0);EXPECT_EQ(fb[24*32+24],0xFFE0);g.triangle(1,20,5,20,3,16,0xAAAA);EXPECT_EQ(fb[20*32+1],0xAAAA);g.fill_triangle(8,20,12,20,10,16,0xBBBB);EXPECT_EQ(fb[19*32+10],0xBBBB);EXPECT_TRUE(g.damage().valid);}
 TEST(Graphics_RGB565Image){using namespace pocketos;uint16_t fb[16]={};Graphics g;g.attach(fb,16,4,4);const uint16_t pixels[]={0xF800,0x07E0,0x001F,0xFFFF};const PocketOSSurface surface{PocketOSSurfaceFormat::RGB565,2,2,sizeof(pixels),pixels};const PocketOSImage image{PocketOSImageType::RGB565,&surface};g.image(image,1,1,1,0);EXPECT_EQ(fb[5],0xF800);EXPECT_EQ(fb[6],0x07E0);EXPECT_EQ(fb[9],0x001F);EXPECT_EQ(fb[10],0xFFFF);}
 
+TEST(Graphics_RejectsInvalidPackedMasksWithoutDamage) {
+    using namespace pocketos;
+    const PocketOSSurfaceFormat formats[] = {
+        PocketOSSurfaceFormat::Mask1Bpp, PocketOSSurfaceFormat::Mask2Bpp,
+        PocketOSSurfaceFormat::Mask4Bpp, PocketOSSurfaceFormat::Mask8Bpp
+    };
+    for (const auto format : formats) {
+        const size_t bytes=(9u*static_cast<unsigned>(format)+7u)/8u;
+        // A 3x3 mask crosses byte and row boundaries. Last byte is required
+        // even when only a single packed sample occupies it.
+        const std::vector<uint8_t> data(bytes,0xFF);
+        const PocketOSSurface valid{format,3,3,bytes,data.data()};
+        const std::vector<uint8_t> truncated(bytes-1,0xFF);
+        const uint8_t dummy=0xFF;
+        const PocketOSSurface invalid[] = {
+            {format,3,3,bytes-1,truncated.empty()?&dummy:truncated.data()},
+            {format,0,3,bytes,data.data()},
+            {format,3,0,bytes,data.data()},
+            {static_cast<PocketOSSurfaceFormat>(3),3,3,bytes,data.data()},
+            {format,3,3,bytes,nullptr},
+            {format,65535,65535,1,&dummy}
+        };
+        uint16_t fb[8*8]={};
+        Graphics g;
+        g.attach(fb,8*8,8,8);
+        for (const auto& surface : invalid) {
+            g.begin_frame();
+            const PocketOSImage image{PocketOSImageType::Mask,&surface};
+            g.image(image,0,0,1,0xFFFF);
+            g.image(image,-1,-1,2,0xFFFF);
+            g.image_scaled(image,0,0,7,7,0xFFFF);
+            g.image_scaled(image,-2,-2,7,7,0xFFFF);
+            const uint8_t advance[]={3};
+            const PocketOSFont font{'A','A',1,1,3,3,advance,&surface};
+            g.text(font,0,0,1,0xFFFF,"A");
+            EXPECT_EQ(g.mask_sample(surface,0,0),0);
+            EXPECT_FALSE(g.damage().valid);
+            for (const auto px : fb) EXPECT_EQ(px,0);
+        }
+        const PocketOSImage good{PocketOSImageType::Mask,&valid};
+        g.image(good,0,0,1,0xFFFF);
+        EXPECT_EQ(fb[2*8+2],0xFFFF);
+        g.image_scaled(good,3,3,5,5,0xFFFF);
+        EXPECT_EQ(fb[7*8+7],0xFFFF);
+        EXPECT_EQ(g.mask_sample(valid,2,2),255);
+    }
+}
+
 TEST(FontRenderer_Supports1Bpp2Bpp4BppAnd8Bpp) {
     using namespace pocketos;
     const PocketOSSurfaceFormat formats[] = {
