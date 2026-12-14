@@ -36,6 +36,7 @@ struct Adapter {
     uint64_t pcm_count=0, pcm_cursor=0;
     uint32_t pcm_rate=0;
     uint8_t pcm_channels=0;
+    bool pcm_loop=false;
     unsigned tone_hz=0;
     uint64_t tone_left=0,tone_phase=0;
     explicit Adapter(Computer& machine):vm(machine){}
@@ -48,7 +49,7 @@ void audio_update(Adapter& t) {
     const uint64_t due=(now-t.audio_anchor)*Audio::SAMPLE_RATE/1000000;
     if(!due)return;
 #ifdef POCKETOS_RAITH_LINUX
-    const uint32_t count=static_cast<uint32_t>(std::min<uint64_t>(due,vm.audio.available()));
+    const uint32_t count=static_cast<uint32_t>(std::min<uint64_t>(std::min<uint64_t>(due,vm.audio.available()),4096));
     if(!count) return;
     // Never clear pending real PCM to make room for a new frame.
     t.audio_anchor=now;
@@ -66,6 +67,7 @@ void audio_update(Adapter& t) {
             block[2*i]=t.pcm[idx];
             block[2*i+1]=t.pcm[idx+(t.pcm_channels==2)];
             t.pcm_cursor+=t.pcm_rate;
+            if(t.pcm_loop) t.pcm_cursor%=t.pcm_count*Audio::SAMPLE_RATE;
             generated=i+1;
         }else if(t.tone_left){
             const int16_t sample=(t.tone_phase%Audio::SAMPLE_RATE<Audio::SAMPLE_RATE/2)?2000:-2000;
@@ -213,7 +215,17 @@ bool play(void* p,const int16_t* data,size_t count,uint32_t rate,uint8_t channel
 #ifdef POCKETOS_RAITH_LINUX
     if(!t.vm.audio.ready()) return false;
 #endif
-    t.pcm=data;t.pcm_count=count;t.pcm_cursor=0;t.pcm_rate=rate;t.pcm_channels=channels;
+    t.pcm=data;t.pcm_count=count;t.pcm_cursor=0;t.pcm_rate=rate;t.pcm_channels=channels;t.pcm_loop=false;
+    return true;
+}
+bool loop_pcm(void* p,const int16_t* data,size_t count,uint32_t rate,uint8_t channels){
+    auto& t=a(p);
+    if(!data && !count){
+        if(t.pcm_loop){t.pcm=nullptr;t.pcm_count=0;t.pcm_cursor=0;t.pcm_loop=false;}
+        return true;
+    }
+    if(count>UINT32_MAX || rate<8000 || rate>192000 || !play(p,data,count,rate,channels))return false;
+    t.pcm_loop=true;
     return true;
 }
 void tone(void* p,int hz,int ms){
@@ -236,7 +248,7 @@ PocketOSPlatform platform(Adapter& t){
     p.video_framebuffer=framebuffer;p.video_blit_rgb565=blit;p.video_orientation=orientation;
     p.console_write=console_write;p.serial_write=console_write;p.storage_read=storage_read;p.storage_write=storage_write;
     p.audio_play_pcm_s16=play;p.audio_tone=tone;p.audio_volume=volume;p.network_scan=scan;p.network_http=http;
-    p.restart=restart;p.should_quit=quit;
+    p.restart=restart;p.should_quit=quit;p.audio_loop_pcm_s16=loop_pcm;
     return p;
 }
 
@@ -372,6 +384,18 @@ int32_t run(void* opaque){
                 if(!tap(mute,129+track*row))return -14;
             if(!tap(tab,100))return -14;
             std::puts("RIDDIM mixer mute UI and silent PCM PASS");
+            if(!tap(320,100)||!t->pcm_loop||!t->pcm_count)return -15;
+            // Put the source one sample before its boundary and let the normal
+            // hosted audio pump cross it, without waiting a whole musical bar.
+            const uint64_t end=t->pcm_count*Audio::SAMPLE_RATE;
+            t->pcm_cursor=end-t->pcm_rate;
+            if(!tick(*os,*t,8)||!t->pcm_loop||!t->pcm||t->pcm_cursor>=end/2)return -15;
+            if(!tap(320,100)||t->pcm_loop||t->pcm)return -15;
+            if(!tap(320,100)||!t->pcm_loop)return -15;
+            if(!current.exit)return -15;
+            current.exit(app);
+            if(t->pcm_loop||t->pcm)return -15;
+            std::puts("RIDDIM loop wrap, stop and exit PASS");
         }
 #endif
         if(id=="FOUNTAIN"&&!capture(*t,"fountain.ppm"))return -4;

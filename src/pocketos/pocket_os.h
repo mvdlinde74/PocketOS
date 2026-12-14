@@ -50,6 +50,8 @@ private:
     uint16_t rgb565(uint8_t r,uint8_t g,uint8_t b) const;
     void app_beep(int hz,int duration_ms);
     bool app_play_pcm(const int16_t* samples,size_t frames,uint32_t rate,uint8_t channels);
+    bool app_loop_pcm(const int16_t* samples,size_t frames,uint32_t rate,uint8_t channels);
+    bool app_stop_pcm_loop();
     void app_alert(const char* source,const char* title,const char* message,uint32_t duration_ms,uint16_t accent);
     void app_animate(float* property,float target,uint32_t duration_ms,uint32_t delay_ms=0);
     bool app_launch(const char* app_id);

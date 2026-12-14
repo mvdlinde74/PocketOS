@@ -1,16 +1,30 @@
 #if POCKET_OS_APP_RIDDIM
-// Windows-only first beat preview; no continuous transport claim.
+// Hosted repeating clip transport; not an independent realtime audio callback.
 static riddim::Pattern riddim_pattern;
 static riddim::Synth riddim_synth;
 static int16_t riddim_pcm[2][riddim::Synth::max_frames];
 static unsigned riddim_buffer=0;
 static bool riddim_mixer=false;
+static bool riddim_looping=false;
 static const char* riddim_status="EDIT PADS / PREVIEW ONE BAR";
 static const char* const riddim_names[]={"KICK","CLAP","HAT","OPEN","BASS","LEAD","CHIP","FX"};
 static int riddim_cell(PocketOSAppContext& c){return (int(c.width())-84)/16;}
 static int riddim_row(PocketOSAppContext& c){return (int(c.height())-170)/8;}
 static int riddim_tab_x(PocketOSAppContext& c){return int(c.width())-108;}
 static int riddim_gain_width(PocketOSAppContext& c){return int(c.width())-208;}
+static bool riddim_submit(PocketOSAppContext& c,bool loop){
+    const unsigned next=1-riddim_buffer;
+    const auto n=riddim::Synth::frames_for(riddim_pattern.bpm);
+    if(!riddim_synth.render(riddim_pattern,riddim_pcm[next],riddim::Synth::max_frames))return false;
+    const bool ok=loop?c.loop_pcm(riddim_pcm[next],n,riddim::Synth::rate,1)
+                      :c.play_pcm(riddim_pcm[next],n,riddim::Synth::rate,1);
+    if(ok){riddim_buffer=next;riddim_looping=loop;}
+    return ok;
+}
+static void riddim_exit(PocketOSAppContext& c){
+    if(riddim_looping)c.stop_pcm_loop();
+    riddim_looping=false;riddim_status="EDIT PADS / PREVIEW ONE BAR";
+}
 static void riddim_update(PocketOSAppContext& c){
     c.gui_page("RIDDIM","POCKET GROOVEBOX");
     const int cell=riddim_cell(c), row=riddim_row(c);
@@ -20,6 +34,7 @@ static void riddim_update(PocketOSAppContext& c){
     c.gui_button(116,82,44,36,"-");
     c.gui_button(168,82,44,36,"+");
     c.text(220,92,PocketOSTextSize::Small,c.theme_color(STD1),bpm);
+    if(c.width()>=480)c.gui_button(300,82,64,36,riddim_looping?"STOP":"LOOP",false,riddim_looping);
     c.gui_button(riddim_tab_x(c),82,96,36,riddim_mixer?"PATTERN":"MIXER",false,riddim_mixer);
     for(unsigned t=0;t<8;++t){
         const int y=128+int(t)*row;
@@ -56,13 +71,15 @@ static bool riddim_event(PocketOSAppContext& c,const PocketOSEvent& e){
         if(e.x>=riddim_tab_x(c) && e.x<riddim_tab_x(c)+96){
             riddim_mixer=!riddim_mixer;c.invalidate();return true;
         }
-        if(e.x>=12 && e.x<108){
-            const unsigned next=1-riddim_buffer;
-            const auto n=riddim::Synth::frames_for(riddim_pattern.bpm);
-            if(riddim_synth.render(riddim_pattern,riddim_pcm[next],riddim::Synth::max_frames)
-                && c.play_pcm(riddim_pcm[next],n,riddim::Synth::rate,1)){
-                riddim_buffer=next;riddim_status="ONE BAR SUBMITTED";
-            } else riddim_status="AUDIO UNAVAILABLE OR MUTED";
+        if(c.width()>=480 && e.x>=300 && e.x<364){
+            if(riddim_looping){
+                if(c.stop_pcm_loop()){riddim_looping=false;riddim_status="LOOP STOPPED / QUEUE DRAINS";}
+                else riddim_status="STOP UNAVAILABLE";
+            }else if(riddim_submit(c,true))riddim_status="LOOP PLAYING / EDITS ON NEXT START";
+            else riddim_status="LOOP UNAVAILABLE OR MUTED";
+        }else if(e.x>=12 && e.x<108){
+            if(riddim_submit(c,false))riddim_status="ONE BAR SUBMITTED";
+            else riddim_status="AUDIO UNAVAILABLE OR MUTED";
         } else if(e.x>=116 && e.x<160 && riddim_pattern.bpm>60) --riddim_pattern.bpm;
         else if(e.x>=168 && e.x<212 && riddim_pattern.bpm<200) ++riddim_pattern.bpm;
         else return false;

@@ -38,7 +38,7 @@ static PocketOSApp APPS[] = {
 #endif
 #if POCKET_OS_APP_RIDDIM
     {"RIDDIM", "Eight-track groovebox preview", pocket_os_app_icon("AUDIO"), nullptr,
-     riddim_update, nullptr, riddim_event, nullptr, 0, nullptr, 0, 0xFFE0, true},
+     riddim_update, riddim_exit, riddim_event, nullptr, 0, nullptr, 0, 0xFFE0, true},
 #endif
 #if POCKET_OS_APP_STORAGE
     {"STORAGE", "Storage state", pocket_os_app_icon("STORAGE"), nullptr,

@@ -167,6 +167,12 @@ struct PocketOSPlatform {
     // Process-lifecycle hint for hosted targets. Embedded targets leave this
     // null and keep running forever.
     bool (*should_quit)(void* user) = nullptr;
+
+    // Optional repeating PCM clip. Starts/replaces immediately; nullptr and
+    // zero frames stop the loop source. Pending device frames may drain.
+    // Caller owns immutable samples until replacement or stop returns.
+    bool (*audio_loop_pcm_s16)(void* user,const int16_t* samples,size_t frames,
+                               uint32_t rate,uint8_t channels) = nullptr;
 };
 
 PocketOSPlatform pocket_os_platform_default();

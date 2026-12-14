@@ -25,3 +25,6 @@ Windows opt-in: RIDDIM launcher app, editable 8x16 grid, tempo adjustment and on
 
 ## Mixer preview
 PATTERN/MIXER view toggle; per-track 0–100% gain, mute and solo controls. Edits take effect on the next one-bar audition (not during the already queued clip). Hosted smoke exercises the actual mixer event callbacks and verifies all-muted PCM is silent. The existing clip transport remains unchanged.
+
+## Repeating clip transport
+Windows LOOP/STOP repeats the current rendered bar at the hosted source cursor, with no GUI-triggered retrigger. PREVIEW switches back to one-shot playback. Leaving RIDDIM stops the loop source; already queued device frames may drain. Edits take effect on the next start or preview. The hosted pump still runs on the Core thread: no independent audio callback, no guarantee against GUI stalls or underruns, no live boundary-synchronized edits. Optional appended platform hook leaves unsupported targets unchanged. Smoke tests cover source wrap, stop and exit.
