@@ -1,0 +1,16 @@
+# Reuse the exact dependency and Xtensa RAITH image builders from Demo.
+Import("env")
+from pathlib import Path
+import subprocess
+root = Path(env.subst("$PROJECT_DIR")) / ".pio" / "demo-deps"
+root.mkdir(parents=True, exist_ok=True)
+demo = root / "demo"
+revision = "459c9fabc9bf0221f3f61367e2a2a23c059c7b6b"
+if not (demo / ".git").is_dir():
+    subprocess.check_call(["git","clone","--no-checkout","https://github.com/vincentteuben/Demo.git",str(demo)])
+if subprocess.call(["git","-C",str(demo),"checkout","--detach",revision]):
+    subprocess.check_call(["git","-C",str(demo),"fetch","origin",revision])
+    subprocess.check_call(["git","-C",str(demo),"checkout","--detach",revision])
+for name in ("deps.py","cardputer_raith.py"):
+    script = demo / "scripts" / name
+    exec(compile(script.read_text(encoding="utf-8"), str(script), "exec"), globals())

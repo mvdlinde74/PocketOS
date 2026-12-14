@@ -1,0 +1,53 @@
+// Host integration: real PocketOS lifecycle, same target settings and Show.
+#include "pocketos/internal.h"
+#include "raith_pixels.h"
+#include <array>
+#include <cstdio>
+#include <cstring>
+#include <set>
+#include <cassert>
+namespace {
+constexpr unsigned W=240,H=135,N=W*H;
+std::array<uint16_t,N> fb{};
+uint32_t now=0,left=0,right=0,presents=0;
+bool init(void*,PocketOSPlatformState* s){s->video_ready=s->buttons_ready=s->serial_ready=true;return true;}
+void update(void*,PocketOSPlatformState* s){init(nullptr,s);s->button_left_count=left;s->button_right_count=right;}
+uint32_t ms(void*){return now;}
+uint32_t us(void*){return now*1000;}
+uint16_t* pixels(void*,size_t* n){*n=N;return fb.data();}
+void blit(void*,int x,int y,int w,int h,const uint16_t* p,int stride){
+    assert(x>=0&&y>=0&&x+w<=int(W)&&y+h<=int(H)&&stride==W&&p==fb.data()+y*W+x);++presents;
+}
+bool active(PocketOS& os,const char* id){auto* s=pocketos::S(&os);return !s->boot_active&&!std::strcmp(s->apps[s->current_app].id,id);}
+void step(PocketOS& os,unsigned n){while(n--){now+=100;os.loop();}}
+uint64_t hash(){uint64_t h=1469598103934665603ull;for(auto p:fb)h=(h^p)*1099511628211ull;return h;}
+}
+int main(){
+    // Compare the pinned RAITH conversion with and without aliasing, then restore.
+    std::array<uint16_t,5> words{0x1234,0xabcd,0,0xffff,0x07e0},alias=words;
+    std::array<uint8_t,10> wire{};
+    RaithPixels::write_span(wire.data(),words.data(),words.size());
+    RaithPixels::write_span(reinterpret_cast<uint8_t*>(alias.data()),alias.data(),alias.size());
+    auto* bytes=reinterpret_cast<uint8_t*>(alias.data());
+    assert(!std::memcmp(bytes,wire.data(),wire.size()));
+    for(unsigned i=0;i<alias.size();++i){uint16_t v=uint16_t(bytes[2*i])<<8|bytes[2*i+1];alias[i]=v;}
+    assert(alias==words);
+    PocketOSPlatform p{};p.video_width=W;p.video_height=H;p.init=init;p.update=update;
+    p.millis=ms;p.micros=us;p.video_framebuffer=pixels;p.video_blit_rgb565=blit;
+    PocketOS os(p);assert(os.init());
+    step(os,90);assert(active(os,"LAUNCHER"));
+    assert(pocketos::S(&os)->app_count==2);
+    ++right;step(os,5);assert(active(os,"SPECTACLE"));
+    std::set<uint64_t> hashes;
+    for(unsigned chapter=0;chapter<10;++chapter){
+        if(chapter)now+=12000;
+        const auto before=presents;step(os,1);assert(presents>before);
+        bool varied=false;for(auto v:fb)if(v!=fb[0]){varied=true;break;}
+        assert(varied);hashes.insert(hash());
+    }
+    assert(hashes.size()==10);
+    ++left;step(os,5);assert(active(os,"LAUNCHER"));
+    ++right;step(os,5);assert(active(os,"SPECTACLE"));
+    ++left;step(os,5);assert(active(os,"LAUNCHER"));
+    std::printf("PASS | two apps | ten distinct chapters | return/relaunch | RAITH alias | %u presents\n",presents);
+}

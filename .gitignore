@@ -3,3 +3,6 @@
 /src/platform/atum/build/
 
 /src/platform/raith_null/build/
+
+# PlatformIO target and pinned dependency checkout
+.pio/

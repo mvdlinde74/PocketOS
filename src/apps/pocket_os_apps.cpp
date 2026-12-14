@@ -10,6 +10,12 @@
 #include <string.h>
 #endif
 
+#if POCKET_OS_APP_SPECTACLE
+#include <new>
+#include <demo/src/spectacle.h>
+#include <demo/web/show.h>
+#endif
+
 // ============================================================================
 // PocketOS default applications
 // ============================================================================
@@ -38,6 +44,7 @@ namespace {
     else if (app_id_is(app.id, "POCKETCUBE")) display_name = "PocketCube";
     else if (app_id_is(app.id, "GROVEGUARD")) display_name = "Groveguard";
     else if (app_id_is(app.id, "CONSOLE")) display_name = "Console";
+    else if (app_id_is(app.id, "SPECTACLE")) display_name = "Spectacle";
 
     uint32_t required = PocketOSCapabilityVideo;
     uint32_t optional = PocketOSCapabilityTouch | PocketOSCapabilityButtons;
@@ -100,6 +107,7 @@ namespace {
 #include "apps/event_tx/event_tx.cpp"
 #include "apps/event_rx/event_rx.cpp"
 #include "apps/todo/todo.cpp"
+#include "apps/spectacle/spectacle.cpp"
 #include "apps/catalogue.cpp"
 
 } // namespace

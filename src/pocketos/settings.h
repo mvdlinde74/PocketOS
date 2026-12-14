@@ -256,6 +256,10 @@
 #define POCKET_OS_APP_POCKETCUBE 0
 #endif
 
+#ifndef POCKET_OS_APP_SPECTACLE
+#define POCKET_OS_APP_SPECTACLE 0
+#endif
+
 // PocketCube renders into a bounded application-owned surface and lets the
 // Core graphics API scale it to the current display.
 #ifndef POCKETCUBE_RENDER_WIDTH
@@ -280,7 +284,7 @@
       POCKET_OS_APP_DOMOTICA || \
       POCKET_OS_APP_APPSTORE || POCKET_OS_APP_FULLSCREEN || \
       POCKET_OS_APP_EVENTTX || POCKET_OS_APP_EVENTRX || \
-      POCKET_OS_APP_TODO || POCKET_OS_APP_POCKETCUBE)
+      POCKET_OS_APP_TODO || POCKET_OS_APP_POCKETCUBE || POCKET_OS_APP_SPECTACLE)
 
 #if (POCKET_OS_APP_DOMOTICA || POCKET_OS_APP_APPSTORE) && \
     !POCKET_OS_SERVICE_NETWORK

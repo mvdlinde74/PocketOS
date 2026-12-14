@@ -8,6 +8,11 @@ static PocketOSApp APPS[] = {
      launcher_update, nullptr, launcher_event, nullptr, 0, nullptr, 0,
      LAUNCHER_ACCENT, true},
 #endif
+#if POCKET_OS_APP_SPECTACLE
+    {"SPECTACLE", "Ten-chapter RAITH demoscene", pocket_os_app_icon("SPECTACLE"),
+     spectacle_init, spectacle_update, spectacle_exit, spectacle_event,
+     nullptr, 0, nullptr, 0, 0xFFE0, true, true},
+#endif
 #if POCKET_OS_APP_GROVEGUARD
     {"GROVEGUARD", "Touch-first botanical tower defense", GG_ICON,
      gg_init, gg_update, gg_exit, gg_event, nullptr, 0, nullptr, 0,

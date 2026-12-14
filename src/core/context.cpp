@@ -33,3 +33,14 @@ bool PocketOSAppContext::console_execute(const char*line){return pocket_os_conso
 int PocketOSAppContext::http_request(const char*method,const char*url,const char*body,char*out,size_t cap){return os_->app_http_request(app_id_,method,url,body,out,cap);}int PocketOSAppContext::http_get(const char*url,char*out,size_t cap){return http_request("GET",url,nullptr,out,cap);}bool PocketOSAppContext::read_file(const char*p,void*out,size_t cap,size_t&size){return os_->app_storage_read(app_id_,p,out,cap,&size);}bool PocketOSAppContext::write_file(const char*p,const void*data,size_t size){return os_->app_storage_write(app_id_,p,data,size);}
 bool PocketOSAppContext::publish(const char*target,const char*topic,const char*payload){return os_->app_ipc_publish(app_id_,target,topic,payload);}bool PocketOSAppContext::read_message(uint32_t after,PocketOSIPCMessage&message){return os_->app_ipc_read(app_id_,after,message);}
 void*PocketOSAppContext::private_memory(size_t requested){return os_->app_private_memory(app_id_,requested);}
+
+// Native full-screen app compositor: no extra framebuffer, no platform access.
+bool PocketOSAppContext::draw_rgb565_frame(uint16_t w,uint16_t h,
+        bool (*render)(void*,uint16_t*),void* user) {
+    auto& g=os_->state_->graphics;
+    if (!render || !g.ready() || g.width()!=w || g.height()!=h) return false;
+    // Clear marks the full screen dirty before allowing the bounded renderer.
+    g.clear(0);
+    if (!render(user,g.pixels())) { g.clear(0); return false; }
+    return true;
+}

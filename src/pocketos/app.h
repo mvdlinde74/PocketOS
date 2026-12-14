@@ -253,6 +253,10 @@ public:
                         int icon_size=32);
     void draw_image(const PocketOSImage& image,int x,int y,int scale=1,uint16_t mono_color=0xFFFF);
     void draw_image_scaled(const PocketOSImage& image,int x,int y,int width,int height,uint16_t mono_color=0xFFFF);
+    // Synchronous full-frame renderer; exact dimensions only. The callback must
+    // write all native RGB565 words and must never retain the borrowed pointer.
+    bool draw_rgb565_frame(uint16_t w, uint16_t h,
+                           bool (*render)(void*, uint16_t*), void* user);
     void draw_sprite(const PocketOSImage& image,int x,int y,int width,int height,
                      uint16_t alpha_key=0xF81F,bool flip_x=false,bool flip_y=false,
                      int rotation_degrees=0);

@@ -22,6 +22,17 @@ static const char* launcher_label(const char* id) {
 static void launcher_update(PocketOSAppContext& c) {
     const int total = c.service_int("APPMGR", "count");
     const int app_count = total > 0 ? total - 1 : 0;
+#if POCKET_OS_APP_SPECTACLE
+    // Compact two-app target: preserve the normal launcher on larger displays.
+    if (c.height() <= 160 && app_count == 1) {
+        c.clear(c.theme_color(BG0));
+        c.fill_rect(16, 51, c.width()-32, 54, 9, c.theme_color(ACC1));
+        c.draw_image_scaled(pocket_os_app_icon("SPECTACLE"), 26, 62, 32, 32, c.theme_color(BG0));
+        c.text(68, 68, PocketOSTextSize::Small, c.theme_color(BG0), "SPECTACLE");
+        c.center_text("ENTER / SPACE", 112, PocketOSTextSize::Small, c.theme_color(STD1));
+        return;
+    }
+#endif
     const int page_count = app_count > 0
         ? (app_count + LAUNCHER_PAGE_SIZE - 1) / LAUNCHER_PAGE_SIZE : 1;
     if (LAUNCHER_PAGE >= page_count) LAUNCHER_PAGE = page_count - 1;
@@ -84,6 +95,11 @@ static void launcher_update(PocketOSAppContext& c) {
 
 static bool launcher_event(PocketOSAppContext& c,
                            const PocketOSEvent& event) {
+#if POCKET_OS_APP_SPECTACLE
+    if (c.height() <= 160 && c.service_int("APPMGR", "count") == 2 &&
+        event.type == PocketOSEventType::Tap && event.y >= 51 && event.y < 105)
+        return c.launch_app("SPECTACLE");
+#endif
     const int total = c.service_int("APPMGR", "count");
     const int app_count = total > 0 ? total - 1 : 0;
     const int page_count = app_count > 0
