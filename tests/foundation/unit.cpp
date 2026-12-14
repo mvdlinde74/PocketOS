@@ -862,10 +862,13 @@ TEST(Shell_RecognisesTouchSwipesAsButtonsAndQuickActions) {
     auto os = make_os(platform);
     auto* state = os->state_;
 
-    // RC1 placed CORE first. The current linux_sdl catalogue inserts
-    // GROVEGUARD before CORE. Assert both steps and both reverse steps.
+    // HOME owns horizontal paging. Enter an app explicitly before testing
+    // the configured global next/previous application gestures.
     touch_swipe(platform, *os, 30, 220, 330, 220);
-    EXPECT_STREQ(state->apps[state->current_app].id, "GROVEGUARD");
+    EXPECT_STREQ(state->apps[state->current_app].id, "LAUNCHER");
+    touch_swipe(platform, *os, 330, 220, 30, 220);
+    EXPECT_STREQ(state->apps[state->current_app].id, "LAUNCHER");
+    EXPECT_TRUE(pocketos::shell_launch_app(*os,"GROVEGUARD"));
     touch_swipe(platform, *os, 30, 220, 330, 220);
     EXPECT_STREQ(state->apps[state->current_app].id, "CORE");
     touch_swipe(platform, *os, 330, 220, 30, 220);
@@ -919,13 +922,15 @@ TEST(Silk_ConfigurableSwipeActionsAndPulse) {
     PocketOSEvent e;
     e.type = PocketOSEventType::SwipeLeft;
     pocketos::dispatch_shell_event(*os,e);
-    EXPECT_EQ(state->current_app,static_cast<int>(state->app_count)-1);
+    EXPECT_EQ(state->current_app,0);
     e.type = PocketOSEventType::SwipeRight;
     pocketos::dispatch_shell_event(*os,e);
     EXPECT_EQ(state->current_app,0);
+    EXPECT_TRUE(pocketos::shell_launch_app(*os,"VIDEO"));
+    const int active=state->current_app;
     os->app_service_set("SILK","swipe_right",PocketOSValue::integer(0));
     pocketos::dispatch_shell_event(*os,e);
-    EXPECT_EQ(state->current_app,0);
+    EXPECT_EQ(state->current_app,active);
     os->app_service_set("SILK","swipe_right",PocketOSValue::integer(2));
     pocketos::dispatch_shell_event(*os,e);
     EXPECT_TRUE(state->quick_actions_open);
@@ -1561,7 +1566,10 @@ TEST(DefaultApps_ShellNavigationWrapsCompleteCatalogue) {
     PocketOSEvent event;
     event.type = PocketOSEventType::SwipeRight;
 
-    for (size_t i = 1; i < state->app_count; ++i) {
+    pocketos::dispatch_shell_event(*os, event);
+    EXPECT_EQ(state->current_app, 0);
+    EXPECT_TRUE(pocketos::shell_launch_app(*os,state->apps[1].id));
+    for (size_t i = 2; i < state->app_count; ++i) {
         pocketos::dispatch_shell_event(*os, event);
         EXPECT_EQ(state->current_app, static_cast<int>(i));
     }
@@ -1570,8 +1578,12 @@ TEST(DefaultApps_ShellNavigationWrapsCompleteCatalogue) {
 
     event.type = PocketOSEventType::SwipeLeft;
     pocketos::dispatch_shell_event(*os, event);
-    EXPECT_EQ(state->current_app, static_cast<int>(state->app_count) - 1);
-    EXPECT_STREQ(state->apps[state->current_app].id, "EVENTRX");
+    EXPECT_EQ(state->current_app, 0);
+    EXPECT_TRUE(pocketos::shell_launch_app(*os,"EVENTRX"));
+    for (int i=static_cast<int>(state->app_count)-2;i>=0;--i) {
+        pocketos::dispatch_shell_event(*os,event);
+        EXPECT_EQ(state->current_app,i);
+    }
 }
 
 TEST(DefaultApps_HardwareButtonsNavigateCatalogue) {
