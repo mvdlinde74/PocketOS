@@ -181,9 +181,26 @@ bool launcher_probe(Harness& a,PocketOS& os,const std::string& directory){
     event.type=PocketOSEventType::Tap;
     event.x=-1;event.y=60;
     ok&=check(!app.event(c,event),"reject outside-left tap");
-    event.x=static_cast<int16_t>(a.profile.w/2);
+    event.x=0;
     event.y=static_cast<int16_t>(bottom);
-    ok&=check(!app.event(c,event),"reject pagination-area tap");
+    ok&=check(!app.event(c,event),"reject outside pagination control");
+    // Real Silk dispatch with default global swipe actions still enabled.
+    // Every visible page dot must be directly accessible via a tap.
+    const int pitch=28;
+    const int left=(a.profile.w-pages*pitch)/2;
+    std::vector<std::vector<uint16_t>> page_frames;
+    for(int page=0;page<pages;++page){
+        event.x=static_cast<int16_t>(left+page*pitch+pitch/2);
+        event.y=static_cast<int16_t>(a.profile.h-10);
+        pocketos::Silk::dispatch(os,event);
+        ok&=check(s->current_app==0&&render(),"footer tap stays in launcher");
+        for(const auto& prior:page_frames)
+            ok&=check(prior!=a.fb,"distinct footer page frame");
+        page_frames.push_back(a.fb);
+    }
+    event.x=static_cast<int16_t>(left+pitch/2);
+    pocketos::Silk::dispatch(os,event);
+    ok&=check(render()&&first==a.fb,"footer first page restores original");
     event.type=PocketOSEventType::SwipeLeft;
     ok&=check(app.event(c,event)&&render()&&first!=a.fb,"next launcher page");
     for(int page=2;page<pages;++page)

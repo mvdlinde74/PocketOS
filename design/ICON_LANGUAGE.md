@@ -63,3 +63,15 @@ nine cells into the screen. The rasterizer accepts sizes down to 24px;
 the dedicated compact Spectacle layout and sub-24px bitmap fallback remain.
 Acceptance exercises all vector symbols at 24, 31, 40, 73 and 115 pixels
 and captures both themes on the compact profile. Physical review remains open.
+
+## Page navigation through Silk
+
+Global swipe bindings are intentionally left unchanged. Silk handles those
+before forwarding an event to the active app, so default gestures cannot
+be relied upon for launcher pagination. The existing footer dots are now
+touch controls: direct selection for up to five pages, previous/next on the
+outer two dots for larger catalogues. Dot centers and hit regions share
+the same layout geometry; taps outside the control are ignored. The compact
+Spectacle tile also rejects taps outside its actual horizontal bounds.
+The native display matrix exercises each page using real Silk dispatch and
+checks the distinct page framebuffers without switching apps.
