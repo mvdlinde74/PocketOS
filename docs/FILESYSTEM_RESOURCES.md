@@ -50,3 +50,12 @@ whole-file API still allows its previous paths and native apps are trusted.
 The C application ABI remains unchanged. File.h is also an exact upstream
 snapshot, used for offline builds without adding a global SDK File declaration
 to every PocketOS platform header.
+
+## Active stream protection
+
+Hosted targets pin RAITH ecade94f47cfa7d60a996b05a2577bf8e372f041.
+RAITH rejects a second open or a whole-file mutation of an active stream's
+path with AccessDenied. Close or destruction releases the path lease.
+This preserves the existing serialization requirement; it does not add
+thread synchronization. The Cardputer host acceptance also checks the exact
+nine-app catalogue and FOUNTAIN's shared icon resources.

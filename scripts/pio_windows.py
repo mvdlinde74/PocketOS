@@ -65,7 +65,7 @@ git = shutil.which("git")
 if not git:
     raise RuntimeError("Git for Windows is required on PATH")
 for name, repo, revision in [
-    ("raith", "raith", "d081ef8aa7f8786fa89471b97a6d0c1f45ce5ade"),
+    ("raith", "raith", "ecade94f47cfa7d60a996b05a2577bf8e372f041"),
     ("contracts", "PocketOS-Contracts", "dfc745064b8c35850cfd7b109e4a51248aeea5d0"),
     ("atum", "atum", "235cc76ee0e51faa3487a875a4f2c26d9e31c93a"),
 ]:

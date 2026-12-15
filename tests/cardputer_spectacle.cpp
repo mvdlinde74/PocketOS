@@ -36,7 +36,20 @@ int main(){
     p.millis=ms;p.micros=us;p.video_framebuffer=pixels;p.video_blit_rgb565=blit;
     PocketOS os(p);assert(os.init());
     step(os,90);assert(active(os,"LAUNCHER"));
-    assert(pocketos::S(&os)->app_count==8);
+    const char* expected[]={"LAUNCHER","SPECTACLE","CORE","VIDEO","INPUT",
+        "FOUNTAIN","HELLO","RAM","FULLSCREEN"};
+    auto* state=pocketos::S(&os);
+    assert(state->app_count==sizeof(expected)/sizeof(expected[0]));
+    for(size_t i=0;i<state->app_count;++i)
+        assert(!std::strcmp(state->apps[i].id,expected[i]));
+    PocketOSAppContext resource_context(&os,"FOUNTAIN");
+    for(uint32_t i=0;i<static_cast<uint32_t>(PocketOSIcon::Count);++i) {
+        const auto id=pocket_os_icon_resource_id(i);
+        const auto* asset=resource_context.retrieve_resource(id);
+        assert(asset && asset->type==Resource::Type::Image);
+        assert(asset->data==&pocket_os_icon(static_cast<PocketOSIcon>(i)));
+        assert(resource_context.retrieve_resource(id)==asset);
+    }
     PocketOSEvent activate{};activate.type=PocketOSEventType::KeyActivate;
     pocketos::dispatch_shell_event(os,activate);step(os,5);assert(active(os,"SPECTACLE"));
     std::set<uint64_t> hashes;
@@ -51,5 +64,9 @@ int main(){
     pocketos::dispatch_shell_event(os,home);step(os,5);assert(active(os,"LAUNCHER"));
     pocketos::dispatch_shell_event(os,activate);step(os,5);assert(active(os,"SPECTACLE"));
     pocketos::dispatch_shell_event(os,home);step(os,5);assert(active(os,"LAUNCHER"));
-    std::printf("PASS | eight apps | ten distinct chapters | return/relaunch | RAITH alias | %u presents\n",presents);
+    assert(pocketos::shell_launch_app(os,"FOUNTAIN"));step(os,5);
+    assert(active(os,"FOUNTAIN"));
+    const auto before=presents;step(os,5);assert(presents>before);
+    pocketos::dispatch_shell_event(os,home);step(os,5);assert(active(os,"LAUNCHER"));
+    std::printf("PASS | nine apps | ten distinct chapters | return/relaunch | FOUNTAIN resources | RAITH alias | %u presents\n",presents);
 }
