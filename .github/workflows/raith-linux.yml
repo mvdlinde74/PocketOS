@@ -51,6 +51,17 @@ jobs:
           else
               sh build.sh raith-linux "$MODE"
           fi
+      - name: Full HD XL build and acceptance
+        if: matrix.mode == 'test'
+        run: sh build.sh raith-linux-xl test
+      - uses: actions/upload-artifact@v4
+        if: matrix.mode == 'test'
+        with:
+          name: PocketOS-RAITH-Linux-XL-frames
+          path: |
+            src/platform/raith_linux/build/xl/*.ppm
+            src/platform/raith_linux/build/xl/screenshot.png
+          if-no-files-found: error
       - name: Optimized failure backtrace
         if: failure() && matrix.mode == 'test'
         run: |
