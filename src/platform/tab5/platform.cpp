@@ -38,8 +38,13 @@ uint64_t interval_stage_us=0,interval_copy_us=0;
 Tab5CopyBenchmark copy_benchmark, rotation_benchmark;
 // USB CDC must never hold the render loop hostage when the host disconnects.
 void serial_log(const char* message){
-    if(!message || !Serial || Serial.availableForWrite()<1)return;
-    Serial.println(message);
+    if(!message || !Serial)return;
+    // Never block the video loop on USB CDC: drop the entire line when the
+    // host is absent or its transmit queue cannot accept it immediately.
+    const size_t length=std::strlen(message);
+    if(length>256 || Serial.availableForWrite()<static_cast<int>(length+2))return;
+    Serial.write(reinterpret_cast<const uint8_t*>(message),length);
+    Serial.write(reinterpret_cast<const uint8_t*>("\r\n"),2);
 }
 bool direct_failed=false;
 unsigned interval_direct_frames=0;
