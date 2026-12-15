@@ -696,6 +696,17 @@ void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c
     if (!f.cell_height || !f.cell_width || !f.atlas_columns || !valid_mask(*f.atlas)) return;
     const int w = (f.cell_width*h + f.cell_height-1)/f.cell_height;
     const int origin = x;
+#if defined(POCKETOS_RAITH_LINUX)
+    // Keep the approved FreeSans metrics, but cache the filtered coverage.
+    // UI text normally uses only a few physical heights; no per-frame resampling.
+    struct FilteredGlyph {
+        const PocketOSFont* font=nullptr;
+        int height=0;
+        uint8_t character=0;
+        uint8_t alpha[64*64]={};
+    };
+    static FilteredGlyph glyph_cache[128];
+#endif
     const int bpp = static_cast<int>(f.atlas->format);
     const auto* data = static_cast<const uint8_t*>(f.atlas->data);
     for (; *t; ++t) {
@@ -705,11 +716,27 @@ void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c
         const int sx=(i%f.atlas_columns)*f.cell_width, sy=(i/f.atlas_columns)*f.cell_height;
         if (i < f.atlas_columns*f.atlas_rows && sx+f.cell_width<=f.atlas->width &&
             sy+f.cell_height<=f.atlas->height) {
+#if defined(POCKETOS_RAITH_LINUX)
+            FilteredGlyph* cached=nullptr;
+            bool hit=false;
+            if(w<=64 && h<=64){
+                const unsigned key=(unsigned(ch)*37u+unsigned(h)*17u+unsigned(f.cell_height))%128u;
+                cached=&glyph_cache[key];
+                hit=cached->font==&f && cached->height==h && cached->character==ch;
+                if(!hit){
+                    cached->font=&f;cached->height=h;cached->character=ch;
+                }
+            }
+#endif
             for(int dy=0;dy<h;++dy) for(int dx=0;dx<w;++dx) {
                 const int px=x+dx, py=y+dy;
-                if(px<0 || py<0 || px>=width_ || py>=height_) continue;
+                uint8_t alpha=0;
+#if defined(POCKETOS_RAITH_LINUX)
+                if(hit)alpha=cached->alpha[dy*w+dx];
+                else {
+#endif
                 const int xx=dx*f.cell_width/w, yy=dy*f.cell_height/h;
-                uint8_t alpha=mask_alpha(data,f.atlas->width,sx+xx,sy+yy,bpp);
+                alpha=mask_alpha(data,f.atlas->width,sx+xx,sy+yy,bpp);
                 // Area-filter coverage when shrinking a glyph atlas. Nearest
                 // sampling drops thin strokes and makes diagonal edges jagged.
                 if (w < f.cell_width || h < f.cell_height) {
@@ -737,6 +764,11 @@ void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c
                     const unsigned bottom=mask_alpha(data,f.atlas->width,sx+ax,sy+by,bpp)*(256-wx)+mask_alpha(data,f.atlas->width,sx+bx,sy+by,bpp)*wx;
                     alpha=static_cast<uint8_t>((top*(256-wy)+bottom*wy+32768)/65536);
                 }
+#if defined(POCKETOS_RAITH_LINUX)
+                    if(cached)cached->alpha[dy*w+dx]=alpha;
+                }
+#endif
+                if(px<0 || py<0 || px>=width_ || py>=height_) continue;
                 if(alpha) {
                     auto& dst=pixels_[static_cast<size_t>(py)*width_+px];
                     dst=alpha==255 ? c : pocketos::mix565(dst,c,alpha);
