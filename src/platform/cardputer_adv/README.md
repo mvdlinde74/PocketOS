@@ -63,3 +63,12 @@ References: [Demo](https://github.com/vincentteuben/Demo/tree/459c9fabc9bf0221f3
 5. Record first-frame result, visible artifacts, FPS if measured, and actual heap/stack headroom. Do not equate static linker RAM with runtime free memory. For low-power work, record supply voltage/current and test conditions only when physically measured.
 
 Audio, power consumption, full application catalogue and physical hardware qualification remain open. No automatic remote flash.
+
+## RAITH-Ports dependency migration
+
+The existing Demo Cardputer image builder is now imported from RAITH-Ports
+`e33ec947f1d42eeda9ac65652f3b618b8b1b9451` (exact original Git blob 8ccc9de3ab34808e1dd3074d61b549c0a7d5b38f).
+The original Demo graphics dependencies, ATUM-Ports revision, RAITH kernel
+revision and BOOT v2 format are preserved. No new firmware acceptance is
+inferred from this source migration. Downstream CI and physical tests remain
+separate gates.

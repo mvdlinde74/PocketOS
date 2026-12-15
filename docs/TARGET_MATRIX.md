@@ -49,7 +49,7 @@ RAITH reference dispatcher: `e74eb1bb0f2991e993a92414dff0fb367ec238c5`.
 
 1. Initial port qualification completed: [run 49434642984](https://github.com/vincentteuben/raith-ports/actions/runs/49434642984), provenance plus five compile jobs PASS.
 2. Port-owned changes must update provenance and pass port-specific tests.
-3. TAB5 DSI/rotation headers now resolve from pinned RAITH-Ports; common runtime remains pinned. Current downstream CI pending. Cardputer and other consumers retain existing pins.
+3. TAB5 DSI/rotation headers now resolve from pinned RAITH-Ports; common runtime remains pinned. Current downstream CI pending. Cardputer image builder now resolves from RAITH-Ports; its internal ATUM and RAITH kernel pins and BOOT v2 ABI are unchanged. Other consumers retain existing pins.
 4. Only remove legacy embedded build entry points from reference main after the
    corresponding port and downstream acceptance are green.
 5. Physical qualification requires device observations, not CI alone.
