@@ -689,7 +689,23 @@ void Graphics::text(int x, int y, PocketOSTextSize size, uint16_t c, const char*
                 const int px=x+dx, py=y+dy;
                 if(px<0 || py<0 || px>=width_ || py>=height_) continue;
                 const int xx=dx*f.cell_width/w, yy=dy*f.cell_height/h;
-                const uint8_t alpha=mask_alpha(data,f.atlas->width,sx+xx,sy+yy,bpp);
+                uint8_t alpha=mask_alpha(data,f.atlas->width,sx+xx,sy+yy,bpp);
+                // Area-filter coverage when shrinking a glyph atlas. Nearest
+                // sampling drops thin strokes and makes diagonal edges jagged.
+                if (w < f.cell_width || h < f.cell_height) {
+                    const int x0=dx*f.cell_width, x1=(dx+1)*f.cell_width;
+                    const int y0=dy*f.cell_height, y1=(dy+1)*f.cell_height;
+                    uint32_t sum=0;
+                    for(int ay=y0/h;ay<=(y1-1)/h;++ay) {
+                        const int wy=std::min(y1,(ay+1)*h)-std::max(y0,ay*h);
+                        for(int ax=x0/w;ax<=(x1-1)/w;++ax) {
+                            const int wx=std::min(x1,(ax+1)*w)-std::max(x0,ax*w);
+                            sum+=uint32_t(wx*wy)*mask_alpha(data,f.atlas->width,sx+ax,sy+ay,bpp);
+                        }
+                    }
+                    const uint32_t area=uint32_t(f.cell_width)*f.cell_height;
+                    alpha=static_cast<uint8_t>((sum+area/2)/area);
+                }
                 if(alpha) {
                     auto& dst=pixels_[static_cast<size_t>(py)*width_+px];
                     dst=alpha==255 ? c : pocketos::mix565(dst,c,alpha);
