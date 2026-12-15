@@ -324,7 +324,10 @@ void blit(void* p,int x,int y,int w,int h,const uint16_t* src,int stride){
     if(!src||w<=0||h<=0||stride<w)return;
     auto& d=t.vm.display;
     if(t.orientation==90){
-        for(int j=0;j<h;++j)d.blit_rgb565(x,y+j,w,1,src+j*stride);
+        // RAITH accepts a tightly packed rectangle in one call. Retain the
+        // row path for damage rectangles referencing a wider framebuffer.
+        if(stride==w)d.blit_rgb565(x,y,w,h,src);
+        else for(int j=0;j<h;++j)d.blit_rgb565(x,y+j,w,1,src+j*stride);
     }else{
         for(int j=0;j<h;++j)for(int i=0;i<w;++i){
             int px=x+i,py=y+j,dx=px,dy=py;
