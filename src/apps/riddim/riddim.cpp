@@ -20,7 +20,19 @@ static int16_t riddim_key_pcm[2][6400];
 static bool riddim_song_playing=false;
 static riddim::Song riddim_song;
 // One immutable arrangement buffer while playing; edits require STOP.
+#ifdef SPECTACLE_TAB5
+// A sixteen-bar song needs up to 2 MiB. Keep it out of internal RAM on P4.
+static int16_t* riddim_song_pcm=nullptr;
+static bool riddim_ensure_song_buffer(){
+    if(riddim_song_pcm)return true;
+    riddim_song_pcm=static_cast<int16_t*>(heap_caps_malloc(
+        riddim::Song::max_frames*sizeof(int16_t),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
+    return riddim_song_pcm!=nullptr;
+}
+#else
 static int16_t riddim_song_pcm[riddim::Song::max_frames];
+static bool riddim_ensure_song_buffer(){return true;}
+#endif
 static const char* const riddim_waves[]={"AUTO","TRI","SQR","SAW","NOISE"};
 static bool riddim_looping=false;
 static uint32_t riddim_play_epoch=0;
@@ -165,7 +177,7 @@ static bool riddim_song_load(PocketOSAppContext& c){
 static bool riddim_play_song(PocketOSAppContext& c){
     if(riddim_song_playing)return false;
     const auto n=riddim_song.frames(riddim_bank);
-    if(!riddim_song.render(riddim_bank,riddim_synth,riddim_song_pcm,riddim::Song::max_frames)
+    if(!riddim_ensure_song_buffer() || !riddim_song.render(riddim_bank,riddim_synth,riddim_song_pcm,riddim::Song::max_frames)
         || !c.loop_pcm(riddim_song_pcm,n,riddim::Synth::rate,1))return false;
     riddim_song_playing=true;riddim_looping=true;return true;
 }
