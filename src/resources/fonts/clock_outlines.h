@@ -1718,6 +1718,7 @@ struct Cache {
     bool valid[12]={};
     int height=0;
     const uint8_t* get(int i,int h){
+        if(i<0||i>=12||h<1||h>max_h)return nullptr;
         if(h!=height){height=h;for(auto& v:valid)v=false;}
         if(valid[i])return masks[i];
         const int w=advance(i,h);auto* out=masks[i];
@@ -1739,10 +1740,19 @@ struct Cache {
                 }
                 int winding=0;
                 for(int k=0;k+1<n;++k){winding+=signs[k];if(!winding)continue;
-                    for(int x=0;x<w;++x){float lo=hits[k]>x?hits[k]:float(x),hi=hits[k+1]<x+1?hits[k+1]:float(x+1);if(hi>lo)accum[x]+=static_cast<unsigned>((hi-lo)*255+0.5f);}
+                    // Only visit pixels intersecting this filled span.
+                    const float left=hits[k]>0?hits[k]:0;
+                    const float right=hits[k+1]<w?hits[k+1]:float(w);
+                    if(right<=left)continue;
+                    const int first=static_cast<int>(left);
+                    const int last=static_cast<int>(right);
+                    for(int x=first;x<=last&&x<w;++x){
+                        const float lo=left>x?left:float(x),hi=right<x+1?right:float(x+1);
+                        if(hi>lo)accum[x]+=static_cast<unsigned>((hi-lo)*255+0.5f);
+                    }
                 }
             }
-            for(int x=0;x<w;++x)out[y*w+x]=static_cast<uint8_t>((accum[x]+2)/4);
+            for(int x=0;x<w;++x)out[y*w+x]=static_cast<uint8_t>(accum[x]>=1020?255:(accum[x]+2)/4);
         }
         valid[i]=true;return out;
     }
