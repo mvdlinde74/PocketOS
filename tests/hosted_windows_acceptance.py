@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from verify_host_screenshot import verify
+from verify_host_screenshot import FRAME_NAMES, verify
 
 def main():
     exe=Path(sys.argv[1]).resolve(strict=True)
@@ -16,6 +16,7 @@ def main():
         if result.returncode!=expected:
             raise RuntimeError(f"{args}: expected {expected}, got {result.returncode}")
     subprocess.check_call([sys.executable,str(Path(__file__).with_name("test_ppm_to_p565.py"))])
+    subprocess.check_call([sys.executable,str(Path(__file__).with_name("test_host_screenshot.py"))])
     subprocess.check_call([sys.executable,str(Path(__file__).with_name("hosted_resource_import.py")),str(exe)])
     with tempfile.TemporaryDirectory(prefix="pocketos-windows-") as work:
         root=Path(work)
@@ -28,8 +29,7 @@ def main():
                 raise RuntimeError("boot/persistence invariant")
             verify(root)
             if mode=="--smoke-restart":
-                for name in ("launcher.ppm","fountain.ppm","hello.ppm","spectacle.ppm",
-                             "riddim-pattern.ppm","riddim-mixer.ppm","resource-preview.ppm","screenshot-reference.ppm"):
+                for name in FRAME_NAMES:
                     shutil.copy2(root/name,exe.parent/name)
                 shutil.copy2(root/"screenshots/screenshot-000001.png",exe.parent/"screenshot.png")
             shutil.rmtree(root/"screenshots")

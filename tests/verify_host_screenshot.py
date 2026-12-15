@@ -3,6 +3,37 @@ import pathlib
 import struct
 import zlib
 
+FRAME_NAMES = (
+    "launcher.ppm", "fountain.ppm", "hello.ppm", "spectacle.ppm",
+    "riddim-pattern.ppm", "riddim-mixer.ppm", "resource-preview.ppm",
+    "screenshot-reference.ppm",
+)
+WIDTH, HEIGHT = 1280, 720
+RGB5 = bytes((value << 3) | (value >> 2) for value in range(32))
+RGB6 = bytes((value << 2) | (value >> 4) for value in range(64))
+
+
+def verify_ppm(path, width=WIDTH, height=HEIGHT):
+    """Require the exact P6 layout and RGB565-expanded channel values."""
+    path = pathlib.Path(path)
+    header = f"P6\n{width} {height}\n255\n".encode("ascii")
+    data = path.read_bytes()
+    if not data.startswith(header) or len(data) != len(header) + width * height * 3:
+        raise ValueError(f"{path.name}: invalid PPM geometry or length")
+    pixels = data[len(header):]
+    if (pixels[0::3].translate(None, RGB5)
+            or pixels[1::3].translate(None, RGB6)
+            or pixels[2::3].translate(None, RGB5)):
+        raise ValueError(f"{path.name}: non-RGB565 channel value")
+
+
+def verify_frame_set(directory):
+    directory = pathlib.Path(directory)
+    for name in FRAME_NAMES:
+        verify_ppm(directory / name)
+    print(f"Hosted frame set: {len(FRAME_NAMES)} native {WIDTH}x{HEIGHT} RGB565 PPMs PASS")
+
+
 def verify(directory):
     directory=pathlib.Path(directory)
     png=(directory/"screenshots/screenshot-000001.png").read_bytes()
@@ -41,6 +72,7 @@ def verify(directory):
     if ppm!=b"P6\n1280 720\n255\n"+b"".join(raw[y*3841+1:(y+1)*3841] for y in range(720)):
         raise ValueError("PNG differs from presented RGB565")
     print("F7 PNG independently decoded and matches RGB565 display PASS")
+    verify_frame_set(directory)
 
 if __name__=="__main__":
     import sys
