@@ -23,6 +23,14 @@ Graphics& graphics(PocketOS& os) {
 }
 
 uint16_t color(PocketOS& os, int slot) {
+    if(slot==ThemeAccentLow||slot==ThemeAccentHigh){
+        const auto* state=S(&os);
+        if(state&&state->app_count){
+            const auto& app=state->apps[state->current_app];
+            if(app.accent&&!str_eq(app.id,"LAUNCHER")&&!str_eq(app.id,"THEME"))
+                return slot==ThemeAccentHigh?app.accent:mix565(app.accent,0,65);
+        }
+    }
     return os.theme_color(slot);
 }
 

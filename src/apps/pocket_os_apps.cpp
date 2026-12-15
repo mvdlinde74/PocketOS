@@ -137,7 +137,48 @@ namespace {
 #if POCKET_OS_HAS_APPS
 PocketOSApp* pocket_os_default_apps(size_t& count) {
     count = sizeof(APPS) / sizeof(APPS[0]);
-    for (size_t i = 0; i < count; ++i) apply_manifest(APPS[i]);
+    // Stable app identity, independent of catalogue order and theme.
+    static constexpr struct {const char* id;uint16_t color;} palette[]={
+        {"SPECTACLE",0x7a98},
+        {"GROVEGUARD",0x342a},
+        {"CORE",0x532f},
+        {"VIDEO",0x23d9},
+        {"INPUT",0x0473},
+        {"AUDIO",0xdbc6},
+        {"RIDDIM",0xba32},
+        {"STORAGE",0x5336},
+        {"ALARM",0xda8a},
+        {"TIME",0x3bf7},
+        {"LEVEL",0x53e8},
+        {"GYROACCEL",0x7395},
+        {"ORIENTATION",0x3bf2},
+        {"POWER",0xa3c4},
+        {"AIR",0x33f5},
+        {"PERF",0x2470},
+        {"REGISTRY",0x7329},
+        {"LOG",0x82ee},
+        {"APPMGR",0x4b75},
+        {"THEME",0x9ab3},
+        {"ANIMATION",0xbaee},
+        {"FOUNTAIN",0x3455},
+        {"CONSOLE",0x31c8},
+        {"HELLO",0x53f3},
+        {"RAM",0x6352},
+        {"FULLSCREEN",0x42ee},
+        {"DOMOTICA",0xa366},
+        {"APPSTORE",0x33ee},
+        {"FLAPPY",0x6c47},
+        {"POCKETCUBE",0xc327},
+        {"TODO",0x53ec},
+        {"EVENTTX",0x8ab0},
+        {"EVENTRX",0x5b74},
+    };
+    for (size_t i = 0; i < count; ++i) {
+        apply_manifest(APPS[i]);
+        for(const auto& entry:palette) if(strcmp(APPS[i].id,entry.id)==0){
+            APPS[i].accent=entry.color;break;
+        }
+    }
     return APPS;
 }
 #else

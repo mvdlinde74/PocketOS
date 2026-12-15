@@ -155,7 +155,7 @@ static void launcher_update(PocketOSAppContext& c) {
     if (pocketos::display_profile(c.width(),c.height()) == pocketos::DisplayProfile::XS && app_count == 1) {
         c.clear(c.theme_color(BG0));
         const LauncherSingleTile tile(c);
-        const uint16_t accent = c.theme_color(ACC1);
+        const uint16_t accent = static_cast<uint16_t>(c.service_int("APPMGR", "item1_accent", c.theme_color(ACC1)));
         if (tile.side > 0) {
             c.fill_rect(tile.x, tile.y, tile.side, tile.side, pocketos::display_tokens(c.width(),c.height()).radius, accent);
             const int desired = pocketos::display_tokens(c.width(),c.height()).icon;
@@ -207,7 +207,11 @@ static void launcher_update(PocketOSAppContext& c) {
         const bool show_label = fitted[0] != 0;
         const int gap = layout.label_gap;
         const int radius = layout.radius;
-        const uint16_t tile_color = c.theme_color(slot == pressed_slot ? ACC0 : ACC1);
+        snprintf(key,sizeof(key),"item%d_accent",item);
+        const uint16_t base=static_cast<uint16_t>(c.service_int("APPMGR",key,c.theme_color(ACC1)));
+        const uint16_t accent=base?base:c.theme_color(ACC1);
+        const uint16_t tile_color=slot==pressed_slot?
+            static_cast<uint16_t>(((accent&0xF7DEu)>>1)+((accent&0xE79Cu)>>2)):accent;
         c.fill_rect(tile_x, tile_y, tile_width, tile_height, radius, tile_color);
         if (LAUNCHER_KEYBOARD && slot == LAUNCHER_FOCUS)
             c.rect(tile_x, tile_y, tile_width, tile_height, c.theme_color(STD1));
