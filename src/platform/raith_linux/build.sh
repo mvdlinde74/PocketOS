@@ -15,6 +15,13 @@ case "$WIDTH:$HEIGHT" in
     *) echo "Unsupported desktop profile" >&2; exit 1 ;;
 esac
 mkdir -p "$OUT"
+BOOT_LOGO_FLAGS=
+if python3 "$ROOT/tools/generate_native_boot.py" "$ROOT/design/PocketOS_banner.svg" "$OUT/pocketos_boot_native.h" "$((WIDTH*4/5))"; then
+    BOOT_LOGO_FLAGS=-DPOCKETOS_NATIVE_BOOT_SVG
+else
+    echo "WARNING: native SVG boot logo unavailable; using built-in fallback" >&2
+    if [ "${POCKETOS_REQUIRE_NATIVE_BOOT:-0}" = 1 ]; then exit 1; fi
+fi
 get() {
     if [ ! -d "$OUT/$1" ]; then
         git clone --no-checkout "https://github.com/vincentteuben/$2.git" "$OUT/$1"
@@ -52,7 +59,7 @@ cmake -S "$OUT/demo" -B "$DEMO_BUILD" -DDEMO_HEADLESS=ON \
 cmake --build "$DEMO_BUILD" --target logo --parallel 2
 "${CXX:-clang++}" -std=c++17 $FLAGS $LOADER_FLAGS -Wall -Wextra -Werror -pedantic -DATUM_BURNER_NULL \
     -I"$OUT/atum/include" -c "$OUT/atum/src/target/posix/bootloader.cpp" -o "$OUT/$BIN-bootloader.o"
-"${CXX:-clang++}" -std=c++17 $FLAGS -Wall -Wextra -Werror -pedantic -DATUM_BURNER_NULL -DPOCKETOS_RAITH_LINUX -DRAITH_HOST_WIDTH="$WIDTH" -DRAITH_HOST_HEIGHT="$HEIGHT" \
+"${CXX:-clang++}" -std=c++17 $FLAGS -Wall -Wextra -Werror -pedantic -DATUM_BURNER_NULL -DPOCKETOS_RAITH_LINUX $BOOT_LOGO_FLAGS -DRAITH_HOST_WIDTH="$WIDTH" -DRAITH_HOST_HEIGHT="$HEIGHT" \
     -Isrc -I"$TARGET" -I"$OUT" -I"$OUT/raith-b5c408d/include" -I"$OUT/contracts-dfc7450" -I"$OUT/atum/include" $(pkg-config --cflags sdl3) \
     $POCKETOS_ALL_SOURCES $POCKETOS_APP_SOURCES "$TARGET/../raith_null/main.cpp" \
     "$OUT/$BIN-bootloader.o" "$DEMO_BUILD/liblogo.a" "$DEMO_BUILD/_deps/tinyxml2-build/libtinyxml2.a" $LINK_FLAGS $(pkg-config --libs sdl3) -lz -o "$OUT/$BIN"

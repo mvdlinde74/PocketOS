@@ -1,6 +1,9 @@
 #include "pocketos/internal.h"
 
 #include "resources/images/pocketos_boot_logo_rle.h"
+#if defined(POCKETOS_NATIVE_BOOT_SVG)
+#include "pocketos_boot_native.h"
+#endif
 
 namespace pocketos {
 namespace {
@@ -427,6 +430,27 @@ void render_startup(PocketOS& os, float time) {
 
     const float fly = smooth_step(
         (time - Timeline::FLY_START) / Timeline::FLY_DURATION);
+#if defined(POCKETOS_NATIVE_BOOT_SVG)
+    // The settled banner is a native-size SVG export, not an enlarged bitmap.
+    // Keep the existing per-letter arrival and warp phases unchanged.
+    if(time>=Timeline::CLEAN_LOGO_START && fly<=0.0f &&
+       pocketos_native_boot::width<=graphics.width() &&
+       pocketos_native_boot::height<=graphics.height()){
+        const int x0=rounded(center_x-pocketos_native_boot::width*0.5f);
+        const int y0=rounded(center_y-pocketos_native_boot::height*0.5f);
+        int x=0,y=0;
+        for(const auto run:pocketos_native_boot::runs){
+            const int n=static_cast<int>(run>>16);
+            const uint16_t color=static_cast<uint16_t>(run);
+            if(color!=paper)graphics.fill_rect(x0+x,y0+y,n,1,color);
+            x+=n;
+            if(x==pocketos_native_boot::width){x=0;++y;}
+        }
+        draw_status_rail(os,static_cast<uint32_t>(time*1000.0f),center_y,
+                         static_cast<float>(pocketos_native_boot::height));
+        return;
+    }
+#endif
     if (fly <= 0.0f) {
         const auto& mark = boot_logo::SLICES[0];
         const float pop = spring_out((time - 0.08f) / 0.58f);

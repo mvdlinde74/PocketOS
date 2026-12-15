@@ -11,7 +11,9 @@ permissions:
 jobs:
   hosted:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
+    env:
+      POCKETOS_REQUIRE_NATIVE_BOOT: '1'
     strategy:
       fail-fast: false
       matrix:
@@ -24,7 +26,7 @@ jobs:
           ref: release-3.2.2
           path: sdl
       - name: Install PNG development dependency
-        run: sudo apt-get update && sudo apt-get install -y zlib1g-dev
+        run: sudo apt-get update && sudo apt-get install -y zlib1g-dev librsvg2-bin fonts-freefont-ttf
       - name: Build pinned SDL3
         env:
           MODE: ${{ matrix.mode }}

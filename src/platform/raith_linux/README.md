@@ -104,3 +104,6 @@ SPECTACLE, RIDDIM pattern and mixer, resource preview, screenshot reference
 the captured RGB565 pixels before being preserved. Each Linux CI mode uploads
 its own artifact bundle; Windows uploads its frames alongside the executable.
 These are automated guest-frame captures, not physical monitor readback.
+
+## Native SVG splash (L / XL)
+Install `inkscape` or `librsvg2-bin`, plus `fonts-freefont-ttf`, for the native-size official banner. The build exports the SVG at 80% of the framebuffer width and embeds RGB565 row runs; the settled splash does not scale a bitmap. The arrival and warp phases retain the original renderer. Missing tools produce an explicit fallback warning; set `POCKETOS_REQUIRE_NATIVE_BOOT=1` to fail instead. CI requires the native export.
