@@ -96,3 +96,9 @@ For Windows use `pio run -e raith_windows -t pocketos_run`. Linux offers both po
 ### Windows first light (2026-12-14)
 
 Owner reported successful native PlatformIO build, visible launcher at approximately 41–45 FPS, and audible output on a physical Windows PC, at PocketOS revision `3c9ed8b`. This is a manual observation, not full catalogue, persistence or audio-quality acceptance. Run from PowerShell with `pio run -e raith_windows -t pocketos_run`; Git and PlatformIO are required, compiler and SDL3 are provisioned locally. Output is `.pio/build/raith_windows/program.exe`. The legacy MSYS2 script remains a separate compatibility path.
+
+## Target architecture
+
+See [the shared target matrix](docs/TARGET_MATRIX.md) for reference targets,
+ATUM-Ports and RAITH-Ports, downstream migration gates, and separate physical
+acceptance requirements.

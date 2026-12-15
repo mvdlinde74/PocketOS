@@ -137,4 +137,6 @@ trusted mounted volume, without writes or directory listing. The experimental
 Tab5 SD build wires it to the same ResourceManager and optional app stream
 callback. The standard Tab5 build remains unchanged. This is read-only
 resource access, not a writable native filesystem. The SD candidate needs
-manual CI cross-compilation and physical acceptance.
+CI cross-compilation and physical acceptance. The dedicated TAB5 SD qualification
+workflow builds the experimental environment on relevant source changes, independently
+of the standard TAB5 first-light workflow.

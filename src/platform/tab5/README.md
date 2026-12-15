@@ -146,7 +146,8 @@ physical display artifacts and actual speed remain acceptance gates.
 
 Default `tab5` firmware is unchanged. The separate `tab5_sd` environment
 adds read-only FAT32 media access and the STORAGE preview. Build it with
-`pio run -e tab5_sd`; the manual Tab5 workflow also builds this candidate.
+`pio run -e tab5_sd`; the separate [TAB5 SD qualification workflow](../../../.github/workflows/tab5-sd.yml)
+builds this candidate when relevant sources change or on manual request.
 No physical acceptance yet. The pin mapping and SPI setup follow the
 [M5Stack Tab5 microSD example](https://docs.m5stack.com/en/arduino/m5tab5/microsd).
 No formatting, auto-repair, write support or hot removal support is enabled.
