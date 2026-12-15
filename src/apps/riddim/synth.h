@@ -29,12 +29,23 @@ public:
     static size_t frames_for(unsigned bpm) {
         return bpm>=60 && bpm<=200 ? (size_t(rate)*240+bpm-1)/bpm : 0;
     }
+    // Linear headroom for ordinary signals; smooth bounded knee for hot mixes.
+    static int32_t master(int32_t sample){
+        const int32_t sign=sample<0?-1:1;
+        int32_t magnitude=(sample<0?-sample:sample)*3/4;
+        constexpr int32_t knee=18000, room=10000;
+        if(magnitude>knee){
+            const int32_t excess=magnitude-knee;
+            magnitude=knee+int32_t(int64_t(room)*excess/(room+excess));
+        }
+        return sign*magnitude;
+    }
     // Render one bar into caller-owned mono S16. No heap, platform or GUI clock.
     bool render(const Pattern& p, int16_t* out, size_t capacity) {
         const size_t n=frames_for(p.bpm);
         if (!out || !n || capacity<n || !seq_.configure(rate,p.bpm)) return false;
         for(unsigned t=0;t<8;++t) {
-            voice_[t]=Voice{};
+            voice_[t]=Voice{};tails_[t]=Voice{};tail_age_[t]=64;
             for(unsigned s=0;s<16;++s) seq_.set(t,s,(p.pads[t]&(1u<<s))!=0);
         }
         noise_=0x12345678u;
@@ -48,8 +59,17 @@ public:
             const uint8_t mask=seq_.tick();
             int32_t mix=0;
             for(unsigned t=0;t<8;++t) {
-                if(mask&(1u<<t)) voice_[t]=Voice{0,0,true};
-                const int32_t sample=next(t,p);
+                if(mask&(1u<<t)){
+                    // Crossfade the previous voice tail when a new hit retriggers.
+                    tails_[t]=voice_[t];
+                    tail_age_[t]=0;
+                    voice_[t]=Voice{0,0,true};
+                }
+                int32_t sample=next(voice_[t],t,p);
+                if(tail_age_[t]<64){
+                    sample+=next(tails_[t],t,p)*int32_t(64-tail_age_[t])/64;
+                    ++tail_age_[t];
+                }
                 if(!(p.muted&(1u<<t)) && (!p.solo || (p.solo&(1u<<t)))) {
                     const unsigned gain=p.level[t]>100?100:p.level[t];
                     mix+=sample*int32_t(gain)/100;
@@ -78,25 +98,25 @@ public:
                 mix+=(wave/6)*static_cast<int32_t>(env)/96;
             }
             ++note_age;
-            // Short fade at the end of the preview avoids abrupt truncation.
-            if(n-i<64) mix=mix*int32_t(n-i)/64;
-            if(mix>32767) mix=32767;
-            if(mix<-32768) mix=-32768;
-            out[i]=static_cast<int16_t>(mix);
+            // Exact zero endpoints prevent a step discontinuity across bars.
+            constexpr size_t fade=96;
+            const size_t edge=i<n-1-i?i:n-1-i;
+            if(edge<fade)mix=mix*int32_t(edge)/int32_t(fade);
+            out[i]=static_cast<int16_t>(master(mix));
         }
         return true;
     }
 private:
     struct Voice { uint32_t phase=0, age=0; bool active=false; };
-    Voice voice_[8]={};
+    Voice voice_[8]={},tails_[8]={};
+    unsigned tail_age_[8]={};
     Sequencer seq_;
     uint32_t noise_=1;
     int32_t noise() {
         noise_^=noise_<<13; noise_^=noise_>>17; noise_^=noise_<<5;
         return int32_t(noise_&65535u)-32768;
     }
-    int32_t next(unsigned t,const Pattern& p) {
-        auto& v=voice_[t];
+    int32_t next(Voice& v,unsigned t,const Pattern& p) {
         constexpr unsigned lengths[8]={2400,1600,480,2000,1700,2200,1400,3000};
         constexpr unsigned pitches[8]={55,180,800,400,110,440,660,220};
         const unsigned decay=p.decay[t]<25?25:p.decay[t]>200?200:p.decay[t];
@@ -124,8 +144,9 @@ private:
         default:break;
         }
         const int32_t envelope=int32_t(length-v.age);
+        const int32_t attack=v.age<64?int32_t(v.age):64;
         ++v.age;
-        return (wave/8)*envelope/int32_t(length);
+        return (wave/8)*envelope/int32_t(length)*attack/64;
     }
 };
 }

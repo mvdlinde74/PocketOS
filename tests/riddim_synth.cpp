@@ -49,6 +49,16 @@ int main() {
     for(size_t i=1600;i<6400;++i)assert(a[i]==0);
     melody.melody_wave=3;
     assert(s.render(melody,b.data(),b.size())&&a!=b);
+    Pattern hot;
+    for(unsigned t=0;t<8;++t){hot.pads[t]=0xffff;hot.level[t]=100;hot.decay[t]=200;hot.wave[t]=2;}
+    for(auto& note:hot.melody)note=60;
+    hot.melody_wave=2;
+    assert(s.render(hot,a.data(),a.size()));
+    assert(a[0]==0&&a[n-1]==0);
+    for(size_t i=0;i<n;++i)assert(a[i]>=-28000&&a[i]<=28000);
+    assert(Synth::master(0)==0);
+    assert(Synth::master(50000)==-Synth::master(-50000));
+    assert(Synth::master(50000)>Synth::master(30000));
     p.bpm=201;
     assert(!s.render(p,b.data(),b.size()));
     std::puts("RIDDIM synth PASS");
