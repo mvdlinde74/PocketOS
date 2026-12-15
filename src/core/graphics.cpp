@@ -669,11 +669,14 @@ uint8_t profile_char(const PocketOSFont& font, uint8_t ch) {
 }
 }
 void Graphics::text(int x, int y, PocketOSTextSize size, uint16_t c, const char* t) {
+    text_at_height(x,y,size,profile_text_height(width_,height_,size),c,t);
+}
+
+void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c,const char* t) {
     const PocketOSTextStyle style = pocket_os_text_style(size);
-    if (!ready() || !t || !style.font || !style.font->atlas) return;
+    if (h<1 || !ready() || !t || !style.font || !style.font->atlas) return;
     const auto& f = *style.font;
     if (!f.cell_height || !f.cell_width || !f.atlas_columns || !valid_mask(*f.atlas)) return;
-    const int h = profile_text_height(width_,height_,size);
     const int w = (f.cell_width*h + f.cell_height-1)/f.cell_height;
     const int origin = x;
     const int bpp = static_cast<int>(f.atlas->format);
@@ -707,6 +710,15 @@ void Graphics::text(int x, int y, PocketOSTextSize size, uint16_t c, const char*
                     }
                     const uint32_t area=uint32_t(f.cell_width)*f.cell_height;
                     alpha=static_cast<uint8_t>((sum+area/2)/area);
+                }
+                if (w >= f.cell_width && h >= f.cell_height && (w > f.cell_width || h > f.cell_height)) {
+                    const int fx=dx*f.cell_width*256/w, fy=dy*f.cell_height*256/h;
+                    const int ax=fx/256, ay=fy/256;
+                    const int bx=ax+1<f.cell_width?ax+1:ax, by=ay+1<f.cell_height?ay+1:ay;
+                    const unsigned wx=fx%256, wy=fy%256;
+                    const unsigned top=mask_alpha(data,f.atlas->width,sx+ax,sy+ay,bpp)*(256-wx)+mask_alpha(data,f.atlas->width,sx+bx,sy+ay,bpp)*wx;
+                    const unsigned bottom=mask_alpha(data,f.atlas->width,sx+ax,sy+by,bpp)*(256-wx)+mask_alpha(data,f.atlas->width,sx+bx,sy+by,bpp)*wx;
+                    alpha=static_cast<uint8_t>((top*(256-wy)+bottom*wy+32768)/65536);
                 }
                 if(alpha) {
                     auto& dst=pixels_[static_cast<size_t>(py)*width_+px];
@@ -745,10 +757,13 @@ int Graphics::text_width(const PocketOSFont& font, const char* t, int scale) con
 }
 
 int Graphics::text_width(const char* t, PocketOSTextSize size) const {
+    return text_width_at_height(t,size,profile_text_height(width_,height_,size));
+}
+
+int Graphics::text_width_at_height(const char* t,PocketOSTextSize size,int h) const {
     const PocketOSTextStyle style = pocket_os_text_style(size);
-    if (!style.font || !style.font->cell_height || !t) return 0;
+    if (h<1 || !style.font || !style.font->cell_height || !t) return 0;
     const auto& f=*style.font;
-    const int h=profile_text_height(width_,height_,size);
     int line=0, maximum=0;
     for (;*t;++t) {
         if (*t=='\n') { if(line>maximum) maximum=line; line=0; }

@@ -26,15 +26,15 @@ struct ShellQuickAction {
 };
 
 void fit_shell_text(Graphics& graphics, const char* value, int max_width,
-                    char* output, size_t output_size) {
+                    char* output, size_t output_size, PocketOSTextSize size=SHELL_TEXT) {
     str_copy(output, output_size, value);
-    if (graphics.text_width(output, SHELL_TEXT) <= max_width) return;
+    if (graphics.text_width(output, size) <= max_width) return;
     constexpr const char* ELLIPSIS = "...";
-    const int ellipsis_width = graphics.text_width(ELLIPSIS, SHELL_TEXT);
+    const int ellipsis_width = graphics.text_width(ELLIPSIS, size);
     size_t length = strlen(output);
     while (length > 0) {
         output[--length] = 0;
-        if (graphics.text_width(output, SHELL_TEXT) + ellipsis_width <= max_width) {
+        if (graphics.text_width(output, size) + ellipsis_width <= max_width) {
             strncat(output, ELLIPSIS, output_size - strlen(output) - 1);
             return;
         }
@@ -584,9 +584,10 @@ void render_title_bar(PocketOS& os) {
 
     const char* hhmm = state->service_registry.get_string(
         "/DATETIME/hhmm", "--:--");
-    const int text_y = (bar_height - graphics.text_height(SHELL_TEXT))/2;
-    const int pad = bar_height/6 > 1 ? bar_height/6 : 1;
-    graphics.text(pad, text_y, SHELL_TEXT, foreground, hhmm);
+    const auto title_size=bar_height>=24?PocketOSTextSize::Normal:SHELL_TEXT;
+    const int text_y = (bar_height - graphics.text_height(title_size))/2;
+    const int pad = bar_height/5 > 1 ? bar_height/5 : 1;
+    graphics.text(pad, text_y, title_size, foreground, hhmm);
 
     PocketOSApp& app = state->apps[state->current_app];
     const bool home = str_eq(app.id, "LAUNCHER");
@@ -595,21 +596,21 @@ void render_title_bar(PocketOS& os) {
         : (app.manifest.display_name ? app.manifest.display_name : app.id);
     const PocketOSImage& logo = home ? pocket_os_crown_image() : app.icon;
     const int logo_size = bar_height* 3/5;
-    const int status_size = bar_height/2;
+    const int status_size = bar_height*2/5;
     const int pitch = status_size + pad;
-    const int left = graphics.text_width(hhmm, SHELL_TEXT)+2*pad;
+    const int left = graphics.text_width(hhmm, title_size)+2*pad;
     const int right = width-3*pitch-pad;
     const int available = right-left;
     // Keep the center group inside the free area on narrow devices.
     if(available>=logo_size){
         char fitted[64]={};
-        fit_shell_text(graphics,name,available-logo_size-pad,fitted,sizeof fitted);
-        const int name_width=graphics.text_width(fitted,SHELL_TEXT);
+        fit_shell_text(graphics,name,available-logo_size-pad,fitted,sizeof fitted,title_size);
+        const int name_width=graphics.text_width(fitted,title_size);
         const int group_width=logo_size+(fitted[0]?pad+name_width:0);
         const int group_x=clamp_int((width-group_width)/2,left,right-group_width);
         graphics.image_scaled(logo,group_x,(bar_height-logo_size)/2,
                               logo_size,logo_size,home?gold:foreground);
-        if(fitted[0])graphics.text(group_x+logo_size+pad,text_y,SHELL_TEXT,foreground,fitted);
+        if(fitted[0])graphics.text(group_x+logo_size+pad,text_y,title_size,foreground,fitted);
     }
 
     const bool wifi = state->service_registry.get_int("/NETWORK/count", 0) > 0;

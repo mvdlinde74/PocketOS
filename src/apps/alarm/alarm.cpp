@@ -100,22 +100,14 @@ static void alarm_format(int minute,char (&text)[8]) {
     if (minute<0 || minute>=1440) {snprintf(text,sizeof text,"--:--");return;}
     snprintf(text,sizeof text,"%02d:%02d",minute/60,minute%60);
 }
-// Scale crisp seven-segment digits to the available space instead of magnifying
-// the shared bitmap font. Each digit is drawn with seven flat rectangles.
+// Use the shared FreeSans atlas at a fitted display height.
 static void alarm_large_time(PocketOSAppContext& c,AlarmRect r,const char* text,uint16_t ink) {
-    static constexpr uint8_t masks[]={0x3f,0x06,0x5b,0x4f,0x66,0x6d,0x7d,0x07,0x7f,0x6f};
-    const int n=static_cast<int>(strlen(text));
-    if (!n) return;
-    const int h=alarm_min(r.h*4/5,r.w*7/(n*5));
-    const int w=h/2,t=alarm_max(2,h/10),pitch=w+t;
-    if (h<14 || n*pitch>r.w) {alarm_label(c,r,text,ink,PocketOSTextSize::Big);return;}
-    int x=r.x+(r.w-n*pitch+t)/2;const int y=r.y+(r.h-h)/2;
-    for (int i=0;i<n;++i,x+=pitch) {
-        if (text[i]==':') {c.fill_rect(x+w/2-t/2,y+h/3,t,t,0,ink);c.fill_rect(x+w/2-t/2,y+2*h/3,t,t,0,ink);continue;}
-        const uint8_t mask=text[i]>='0'&&text[i]<='9'?masks[text[i]-'0']:0x40;
-        const AlarmRect seg[]={{x+t,y,w-2*t,t},{x+w-t,y+t,t,h/2-t},{x+w-t,y+h/2,t,h/2-t},{x+t,y+h-t,w-2*t,t},{x,y+h/2,t,h/2-t},{x,y+t,t,h/2-t},{x+t,y+h/2-t/2,w-2*t,t}};
-        for (int j=0;j<7;++j) if(mask&(1u<<j))c.fill_rect(seg[j].x,seg[j].y,seg[j].w,seg[j].h,0,ink);
-    }
+    constexpr auto style=PocketOSTextSize::Big;
+    int h=r.h*4/5;
+    while(h>0 && c.text_width_at_height(text,style,h)>r.w-4)--h;
+    if(h<1)return;
+    const int w=c.text_width_at_height(text,style,h);
+    c.text_at_height(r.x+(r.w-w)/2,r.y+(r.h-h)/2,style,h,ink,text);
 }
 static const char* const alarm_weekdays[]={"Mon","Tue","Wed","Thu","Fri","Sat","Sun"};
 static const char* const alarm_day_letters[]={"M","T","W","T","F","S","S"};

@@ -120,6 +120,8 @@ public:
     void triangle(int x0,int y0,int x1,int y1,int x2,int y2,uint16_t c);
     void fill_triangle(int x0,int y0,int x1,int y1,int x2,int y2,uint16_t c);
     void text(int x,int y,PocketOSTextSize size,uint16_t c,const char*text);
+    void text_at_height(int x,int y,PocketOSTextSize size,int height,uint16_t c,const char*text);
+    int text_width_at_height(const char*text,PocketOSTextSize size,int height)const;
     void text(const PocketOSFont&font,int x,int y,int scale,uint16_t c,const char*text);
     int text_width(const char*text,PocketOSTextSize size)const;
     int text_width(const PocketOSFont&font,const char*text,int scale)const;
