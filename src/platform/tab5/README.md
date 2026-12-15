@@ -166,3 +166,18 @@ remains pinned at 0fb6083. The dependency script verifies exact imported Git
 blob hashes and puts the port header directory before the upstream include
 directory. Both standard and experimental SD firmware share this migration.
 The current PocketOS cross-compilation and physical acceptance remain separate gates.
+
+## SD physical qualification handoff
+
+[Compile qualification run 49435319312](https://github.com/vincentteuben/PocketOS/actions/runs/49435319312)
+passed for source a3cca923e4370198149a202b377db88606de7745, including the TAB5 port header migration. Physical qualification remains pending. Subsequent capacity telemetry changes require a fresh compile.
+
+Create deterministic offline fixtures using:
+
+    python3 tools/make_tab5_sd_fixture.py tab5-sd-fixtures
+
+Use a spare, backed-up FAT32 card. Copy the resources folder from one case
+at a time to the card root while the device is powered off. The tool only
+creates a new local directory and refuses to overwrite an existing one.
+Do not format or erase a card for this test. Never remove the card while powered.
+See [SD acceptance checklist](../../../docs/TAB5_SD_ACCEPTANCE.md).

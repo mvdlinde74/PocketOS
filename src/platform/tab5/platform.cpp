@@ -25,7 +25,7 @@ PocketOS* os=nullptr;
 bool display_ready=false;
 #ifdef POCKETOS_TAB5_SD_RESOURCES
 bool sd_ready=false;
-uint32_t sd_free_mb=0;
+uint32_t sd_capacity_mb=0;
 #endif
 int rotation=90;
 unsigned frames=0;
@@ -47,7 +47,7 @@ void update(void*,PocketOSPlatformState* s){
     s->serial_ready=true;
 #ifdef POCKETOS_TAB5_SD_RESOURCES
     s->storage_ready=sd_ready;
-    s->storage_mb=sd_free_mb;
+    s->storage_mb=sd_capacity_mb;
 #endif
     s->touching=false;
     for(int i=0;i<M5.Touch.getCount();++i){
@@ -188,14 +188,16 @@ void setup(){
     std::memset(fb,0,PIXELS*2);
     display_ready=true;
 #ifdef POCKETOS_TAB5_SD_RESOURCES
-    // Vendor-documented SPI pins; no formatting on mount failure.
-    SPI.begin(43,39,44,42);
-    sd_ready=SD.begin(42,SPI,25000000,"/sd",5,false);
+    // https://docs.m5stack.com/en/arduino/m5tab5/microsd
+    // SPI mode; never format on mount failure. Report capacity, not free space.
+    constexpr int sd_sck=43, sd_miso=39, sd_mosi=44, sd_cs=42;
+    SPI.begin(sd_sck,sd_miso,sd_mosi,sd_cs);
+    sd_ready=SD.begin(sd_cs,SPI,25000000,"/sd",5,false);
     if(sd_ready) {
-        const auto total=SD.totalBytes(), used=SD.usedBytes();
-        const auto free_mb=(total>=used?total-used:0)/(1024ull*1024ull);
-        sd_free_mb=static_cast<uint32_t>(std::min<uint64_t>(free_mb,UINT32_MAX));
-        Serial.println("TAB5 | SD mounted | read-only PocketOS resource provider");
+        const auto capacity_mb=SD.totalBytes()/(1024ull*1024ull);
+        sd_capacity_mb=static_cast<uint32_t>(std::min<uint64_t>(capacity_mb,INT32_MAX));
+        Serial.printf("TAB5 | SD mounted | capacity %u MiB | read-only PocketOS resource provider\n",
+            unsigned(sd_capacity_mb));
     } else {
         Serial.println("TAB5 | SD unavailable | embedded resources remain available");
     }

@@ -9,6 +9,8 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from ppm_to_p565 import convert
+from make_tab5_sd_fixture import create
+import hashlib
 
 class P565(unittest.TestCase):
     def test_primary_colors(self):
@@ -42,6 +44,29 @@ class P565(unittest.TestCase):
             original = dst.read_bytes()
             self.assertNotEqual(subprocess.run(command,capture_output=True).returncode,0)
             self.assertEqual(dst.read_bytes(),original)
+
+class SDFixtures(unittest.TestCase):
+    def test_exact_fixtures_and_no_overwrite(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = pathlib.Path(work)/"fixtures"
+            create(root)
+            good = root/"valid/resources/texture.p565"
+            original = good.read_bytes()
+            self.assertEqual(original[:8], struct.pack("<4sHH",b"P565",64,64))
+            self.assertEqual(len(original), 8+64*64*2)
+            for y in range(64):
+                for x in range(64):
+                    expected = ((0xf800,0x07e0),(0x001f,0xffff))[y>=32][x>=32]
+                    self.assertEqual(struct.unpack_from("<H",original,8+2*(y*64+x))[0], expected)
+            self.assertEqual((root/"valid/resources/data.bin").read_bytes(),bytes(range(256)))
+            self.assertEqual((root/"malformed/resources/texture.p565").read_bytes(),b"BAD!"+original[4:])
+            self.assertFalse((root/"missing/resources/texture.p565").exists())
+            for line in (root/"SHA256SUMS").read_text().splitlines():
+                digest, name = line.split("  ",1)
+                self.assertEqual(hashlib.sha256((root/name).read_bytes()).hexdigest(),digest)
+            with self.assertRaises(FileExistsError):
+                create(root)
+            self.assertEqual(good.read_bytes(),original)
 
 if __name__ == "__main__":
     unittest.main()

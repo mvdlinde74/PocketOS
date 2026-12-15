@@ -140,3 +140,11 @@ resource access, not a writable native filesystem. The SD candidate needs
 CI cross-compilation and physical acceptance. The dedicated TAB5 SD qualification
 workflow builds the experimental environment on relevant source changes, independently
 of the standard TAB5 first-light workflow.
+
+
+The STORAGE telemetry capacity is the mounted filesystem's total size in MiB,
+not its available space. The SD SPI pin mapping is verified against the vendor
+[Tab5 microSD example](https://docs.m5stack.com/en/arduino/m5tab5/microsd).
+Generate independent valid, corrupt and missing-texture fixtures using
+`python3 tools/make_tab5_sd_fixture.py tab5-sd-fixtures`.
+The script creates a new local directory only. See [physical acceptance](TAB5_SD_ACCEPTANCE.md).
