@@ -15,47 +15,15 @@ jobs:
       - run: pip install platformio
       - name: Native PlatformIO build with automatic x64 toolchain
         run: pio run -e raith_windows
-      - name: P565 converter and offline resource import acceptance
-        run: |
-          python tests/test_ppm_to_p565.py
-          python tests/hosted_resource_import.py .pio/build/raith_windows/program.exe
-      - name: Cold boot and restart acceptance
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          # Expected nonzero native exit codes are checked explicitly below.
-          $PSNativeCommandUseErrorActionPreference = $false
-          $env:SDL_VIDEO_DRIVER = 'dummy'
-          $env:SDL_AUDIO_DRIVER = 'dummy'
-          $exe = (Resolve-Path .pio/build/raith_windows/program.exe).Path
-          $work = Join-Path $env:RUNNER_TEMP 'pocketos-windows-acceptance'
-          New-Item -ItemType Directory -Path $work -Force | Out-Null
-          Push-Location $work
-          try {
-            & $exe --install
-            if ($LASTEXITCODE -ne 0) { throw 'Install failed' }
-            $hash = (Get-FileHash raith-boot.bin).Hash
-            foreach ($mode in @('--smoke', '--smoke-restart')) {
-              & $exe $mode
-              if ($LASTEXITCODE -ne 0) { throw "Acceptance failed: $mode" }
-              if ((Get-FileHash raith-boot.bin).Hash -ne $hash) { throw 'Boot image changed' }
-              if (!(Test-Path pocketos-files.rfs)) { throw 'Missing guest storage' }
-            }
-            Copy-Item riddim-pattern.ppm,riddim-mixer.ppm (Split-Path $exe) -Force
-            $stream = [System.IO.File]::Open((Join-Path $work 'raith-boot.bin'), 'Open', 'ReadWrite')
-            try { $stream.Position = 12; $stream.WriteByte(255) } finally { $stream.Dispose() }
-            & $exe --smoke
-            if ($LASTEXITCODE -ne 5) { throw 'Corrupt image not rejected' }
-            Write-Host 'ATUM corrupt image: explicit rejection PASS'
-          } finally { Pop-Location }
-          # GitHub's PowerShell wrapper otherwise propagates the expected exit 5.
-          exit 0
+      - name: Full hosted cold boot, restart, 33 apps and desktop key acceptance
+        run: python tests/hosted_windows_acceptance.py .pio/build/raith_windows/program.exe
       - uses: actions/upload-artifact@v4
         with:
           name: PocketOS-PlatformIO-Windows-x64
           path: |
             .pio/build/raith_windows/program.exe
             .pio/build/raith_windows/*.dll
-            .pio/build/raith_windows/riddim-*.ppm
+            .pio/build/raith_windows/*.ppm
+            .pio/build/raith_windows/screenshot.png
           include-hidden-files: true
           if-no-files-found: error

@@ -92,5 +92,5 @@ F1 reset; F2 HOME; F3 PULSE toggle; F4 light/dark; F5 CONSOLE toggle
 terminal); F6 FPS/process CPU/RSS overlay; F7 actual 800x480 display PNG in
 `build/screenshots/`; F8 rotate +90 degrees (locks automatic orientation);
 F9 host audio mute/unmute; F10 fullscreen (replaces F11). Requires zlib headers
-(`sudo apt install zlib1g-dev`). Windows retains its existing bindings.
+(`sudo apt install zlib1g-dev`). Windows now shares these bindings; the Windows host reads CPU time and working set through Win32 and writes a lossless PNG without an additional zlib DLL.
 The SDL dummy checks key routing, not physical fullscreen behavior.

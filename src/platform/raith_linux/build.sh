@@ -63,27 +63,7 @@ if [ "$MODE" = test ] || [ "$MODE" = sanitize ]; then
         RAITH_TRACE_TEARDOWN=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy timeout 180 "$OUT/$BIN" "$mode" </dev/null
         sha256sum -c boot.sha256
         test -s pocketos-files.rfs
-        python3 - <<'PY'
-import pathlib,struct,zlib
-p=pathlib.Path("screenshots/screenshot-000001.png").read_bytes()
-assert p[:8]==b"\x89PNG\r\n\x1a\n"
-offset=8
-data=b""
-while offset<len(p):
-    n,kind=struct.unpack_from(">I4s",p,offset)
-    body=p[offset+8:offset+8+n]
-    assert zlib.crc32(kind+body)==struct.unpack_from(">I",p,offset+8+n)[0]
-    if kind==b"IHDR":
-        assert struct.unpack(">IIBBBBB",body)==(800,480,8,2,0,0,0)
-    if kind==b"IDAT": data+=body
-    offset+=12+n
-raw=zlib.decompress(data)
-assert len(raw)==480*(800*3+1)
-assert all(raw[y*2401]==0 for y in range(480))
-ppm=pathlib.Path("screenshot-reference.ppm").read_bytes()
-assert ppm==b"P6\n800 480\n255\n"+b"".join(raw[y*2401+1:(y+1)*2401] for y in range(480))
-print("F7 PNG independently decoded and matches RGB565 display PASS")
-PY
+        python3 "$TARGET/../../../tests/verify_host_screenshot.py" .
         rm -r screenshots
     done
     cp raith-boot.bin trusted.bin

@@ -68,6 +68,7 @@ for name, repo, revision in [
     ("raith", "raith", "ecade94f47cfa7d60a996b05a2577bf8e372f041"),
     ("contracts", "PocketOS-Contracts", "dfc745064b8c35850cfd7b109e4a51248aeea5d0"),
     ("atum", "atum", "235cc76ee0e51faa3487a875a4f2c26d9e31c93a"),
+    ("demo", "Demo", "459c9fabc9bf0221f3f61367e2a2a23c059c7b6b"),
 ]:
     path = deps / name
     if not (path / ".git").is_dir():
@@ -75,6 +76,8 @@ for name, repo, revision in [
     if subprocess.call([git, "-C", str(path), "checkout", "--detach", revision]):
         subprocess.check_call([git, "-C", str(path), "fetch", "origin", revision])
         subprocess.check_call([git, "-C", str(path), "checkout", "--detach", revision])
+    if subprocess.check_output([git, "-C", str(path), "rev-parse", "HEAD"], text=True).strip() != revision:
+        raise RuntimeError("Unexpected dependency revision: " + name)
     if subprocess.check_output([git, "-C", str(path), "status", "--porcelain"], text=True).strip():
         raise RuntimeError("Modified pinned dependency: " + name)
 for header in ("Resource.h", "ResourceManager.h", "File.h"):
@@ -94,8 +97,28 @@ if not (sdk_root / ".complete").exists():
 sdk = next((p for p in sdk_root.rglob("x86_64-w64-mingw32") if (p / "include/SDL3/SDL.h").is_file() and (p / "lib/libSDL3.dll.a").is_file()), None)
 if sdk is None:
     raise RuntimeError("SDL3 x64 SDK missing")
+# Build the exact same isolated Demo logo library as Linux. CMake keeps the
+# concrete RASTA Display ABI distinct from the PocketOS Display contract.
+cmake = shutil.which("cmake")
+if not cmake:
+    raise RuntimeError("CMake is required for SPECTACLE; install it and reopen the terminal")
+demo_build = deps / "demo-build-459c9fa"
+build_env = dict(os.environ)
+build_env["PATH"] = str(compiler) + os.pathsep + build_env.get("PATH", "")
+make = compiler / "mingw32-make.exe"
+generator = ["-G", "MinGW Makefiles", "-DCMAKE_MAKE_PROGRAM=" + str(make)] if make.is_file() else ["-G", "Ninja"]
+if not make.is_file() and not shutil.which("ninja", path=build_env["PATH"]):
+    raise RuntimeError("Install Ninja or use WinLibs with mingw32-make")
+subprocess.check_call([cmake, "-S", str(deps / "demo"), "-B", str(demo_build), *generator,
+    "-DDEMO_HEADLESS=ON", "-DBUILD_SHARED_LIBS=OFF", "-DCMAKE_BUILD_TYPE=Release",
+    "-DCMAKE_CXX_COMPILER=" + str(exe), "-DCMAKE_CXX_FLAGS=-O2"], env=build_env)
+subprocess.check_call([cmake, "--build", str(demo_build), "--target", "logo", "--parallel", "2"], env=build_env)
+logo = demo_build / "liblogo.a"
+xml = demo_build / "_deps/tinyxml2-build/libtinyxml2.a"
+if not logo.is_file() or not xml.is_file():
+    raise RuntimeError("SPECTACLE static libraries missing")
 env.Append(CPPPATH=[str(deps), str(deps / "raith/include"), str(deps / "contracts"), str(deps / "atum/include"), str(sdk / "include")])
-env.Append(LIBS=[env.File(str(sdk / "lib/libSDL3.dll.a"))])
+env.Append(LIBS=[env.File(str(logo)), env.File(str(xml)), env.File(str(sdk / "lib/libSDL3.dll.a")), "psapi"])
 env.Append(LINKFLAGS=["-static-libgcc", "-static-libstdc++"])
 def copy_runtime(source, target, env):
     out = Path(str(target[0])).parent

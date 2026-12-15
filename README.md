@@ -64,15 +64,15 @@ The new target boots PocketOS through the pinned ATUM/RAITH native path and regi
 
 ## RAITH Windows x64 candidate
 
-From an MSYS2 MinGW x64 shell with Git, GCC, pkg-config and SDL3 >= 3.2.2:
+From Windows PowerShell or VS Code terminal with Git, Python/PlatformIO and CMake on PATH:
 
 ```sh
-sh build.sh raith-windows build
-sh build.sh raith-windows test
-sh build.sh raith-windows
+pio run -e raith_windows
+python tests/hosted_windows_acceptance.py .pio/build/raith_windows/program.exe
+pio run -e raith_windows -t pocketos_run
 ```
 
-Uses the shared hosted adapter and native Win32 ATUM v4 loader. Output: `src/platform/raith_windows/build/PocketOS.exe`. Candidate only; Windows build and physical acceptance pending. Console uses keyboard input in an attached terminal; redirected stdin is not supported. Network remains offline.
+Uses the shared hosted adapter and native Win32 ATUM v4 loader. Output: `.pio/build/raith_windows/program.exe`. Windows now shares the Linux desktop application profile, including SPECTACLE, registry capacity and F1–F10 host controls. The F7 PNG uses lossless stored blocks on Windows, so no additional zlib DLL is required. Network remains offline. Automated candidate; physical acceptance pending.
 
 ## PlatformIO unified entry point (migration candidate)
 
@@ -95,7 +95,7 @@ For Windows use `pio run -e raith_windows -t pocketos_run`. Linux offers both po
 
 ### Windows first light (2026-12-14)
 
-Owner reported successful native PlatformIO build, visible launcher at approximately 41–45 FPS, and audible output on a physical Windows PC, at PocketOS revision `3c9ed8b`. This is a manual observation, not full catalogue, persistence or audio-quality acceptance. Run from PowerShell with `pio run -e raith_windows -t pocketos_run`; Git and PlatformIO are required, compiler and SDL3 are provisioned locally. Output is `.pio/build/raith_windows/program.exe`. The legacy MSYS2 script remains a separate compatibility path.
+Owner reported successful native PlatformIO build, visible launcher at approximately 41–45 FPS, and audible output on a physical Windows PC, at PocketOS revision `3c9ed8b`. This is a manual observation, not full catalogue, persistence or audio-quality acceptance. Run from PowerShell with `pio run -e raith_windows -t pocketos_run`; Git and PlatformIO are required, compiler and SDL3 are provisioned locally. Output is `.pio/build/raith_windows/program.exe`. The MSYS2 shell wrapper delegates to the same native PlatformIO pipeline; CMake is required for the pinned SPECTACLE library.
 
 ## Target architecture
 
