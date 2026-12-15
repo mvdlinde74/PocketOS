@@ -42,8 +42,8 @@ static PocketOSApp APPS[] = {
      PocketOSPermissionStorageRead | PocketOSPermissionStorageWrite},
 #endif
 #if POCKET_OS_APP_STORAGE
-    {"STORAGE", "Storage state", pocket_os_app_icon("STORAGE"), nullptr,
-     storage_update, nullptr, nullptr, nullptr, 0, nullptr, 0,
+    {"STORAGE", "Storage state", pocket_os_app_icon("STORAGE"), storage_init,
+     storage_update, storage_exit, nullptr, nullptr, 0, nullptr, 0,
      STORAGE_ACCENT, true},
 #endif
 #if POCKET_OS_APP_TIME

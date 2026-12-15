@@ -762,8 +762,11 @@ int32_t run(void* opaque){
     const auto binary_id=static_cast<uint32_t>(PocketOSResourceId::ExternalBinary);
     const uint8_t malformed[]={'P','5','6','5',2,0,2,0,0};
     const uint8_t valid_texture[]={'P','5','6','5',2,0,2,0,0,0xf8,0xe0,0x07,0x1f,0,0xff,0xff};
+    // A previous app visit may already cache the valid texture on a smoke
+    // restart. Use a fresh loader to verify rejection without evicting it.
+    pocketos::ManagedResources malformed_loader(vm->filesystem,external_resources,2,64u*1024u);
     if(!p.storage_write(p.user,"resources/texture.p565",malformed,sizeof malformed) ||
-       resource_context.retrieve_resource(texture_id) ||
+       malformed_loader.retrieve(texture_id) ||
        !p.storage_write(p.user,"resources/texture.p565",valid_texture,sizeof valid_texture) ||
        !p.storage_write(p.user,"resources/data.bin",data,sizeof data))return -36;
     const auto* texture=resource_context.retrieve_resource(texture_id);
@@ -783,6 +786,20 @@ int32_t run(void* opaque){
        resource_context.retrieve_resource(texture_id)!=texture || pixels[0]!=0xf800)return -39;
     if(!p.storage_write(p.user,"resources/texture.p565",valid_texture,sizeof valid_texture))return -39;
     std::puts("RESOURCE | external P565 validation, endian decode, binary and cache lifetime PASS");
+    // Real STORAGE app lifecycle: verify the four decoded colors survive
+    // GUI scaling and the platform framebuffer presentation.
+    if(!command(*vm,"app launch STORAGE\n")||!tick(*os,*t,18)||!active(*os,"STORAGE"))return -40;
+    const auto& g=s->graphics;
+    if(g.width()!=W||g.height()!=H)return -40;
+    const auto* frame=g.pixels();
+    const int px=W-200,py=145;
+    if(frame[(py+16)*W+px+16]!=0xf800 ||
+       frame[(py+16)*W+px+112]!=0x07e0 ||
+       frame[(py+112)*W+px+16]!=0x001f ||
+       frame[(py+112)*W+px+112]!=0xffff ||
+       !equal_pixels(*t)||!capture(*t,"resource-preview.ppm"))return -41;
+    std::puts("RESOURCE | STORAGE preview renders exact RGB565 quadrants PASS");
+    if(!command(*vm,"app launch HELLO\n")||!tick(*os,*t,18)||!active(*os,"HELLO"))return -40;
     // Use a real application context, not a bypass around kernel policy.
     PocketOSAppContext store(os.get(),"APPSTORE");
     File* raw_file=nullptr;

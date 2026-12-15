@@ -119,3 +119,13 @@ supported directly; export a suitably sized P6 image from your graphics tool.
 CI exercises converter output against independently specified RGB565 words
 and imports the generated file through the actual hosted executable on Linux
 and native Windows PlatformIO.
+
+## Application preview
+
+STORAGE displays the optional installed texture on wide screens (at least
+720x440). It preserves the compact layout and the original embedded crown.
+The preview retrieves once on entry, keeps the immutable descriptor during the
+visit and clears its pointer on exit. Missing assets are retried on re-entry.
+Hosted smoke acceptance checks the four exact RGB565 quadrants in the actual
+framebuffer and captures resource-preview.ppm. No new application or contract
+changes are needed.
