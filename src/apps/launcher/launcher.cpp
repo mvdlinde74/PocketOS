@@ -100,6 +100,12 @@ static void launcher_fit_label(PocketOSAppContext& c, const char* label,
                                PocketOSTextSize size, int width,
                                char (&out)[40]) {
     snprintf(out, sizeof(out), "%s", label);
+    // Presentation only: preserve the registered application name and ID.
+    for (size_t i = 0; out[i]; ++i) {
+        char& ch = out[i];
+        if (ch >= 'A' && ch <= 'Z' && i != 0) ch += 'a' - 'A';
+        else if (ch >= 'a' && ch <= 'z' && i == 0) ch -= 'a' - 'A';
+    }
     if (c.text_width(out, size) <= width) return;
     if (c.text_width("...", size) > width) { out[0] = 0; return; }
     int n = (int)strlen(out);
