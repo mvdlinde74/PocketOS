@@ -7,7 +7,13 @@ MODE=${1:-run}
 case "$MODE" in run|build|test|sanitize) ;; *) echo "Use run, build, test or sanitize" >&2; exit 1;; esac
 [ "$(uname -s):$(uname -m)" = Linux:x86_64 ] || { echo "RAITH Linux requires Linux x86_64"; exit 1; }
 pkg-config --atleast-version=3.2.2 sdl3 || { echo "SDL3 >= 3.2.2 development libraries required (audio gain fix)"; exit 1; }
-OUT="$TARGET/build"
+WIDTH=${RAITH_HOST_WIDTH:-1280}
+HEIGHT=${RAITH_HOST_HEIGHT:-720}
+case "$WIDTH:$HEIGHT" in
+    1280:720) OUT="$TARGET/build" ;;
+    1920:1080) OUT="$TARGET/build/xl" ;;
+    *) echo "Unsupported desktop profile" >&2; exit 1 ;;
+esac
 mkdir -p "$OUT"
 get() {
     if [ ! -d "$OUT/$1" ]; then
@@ -46,7 +52,7 @@ cmake -S "$OUT/demo" -B "$DEMO_BUILD" -DDEMO_HEADLESS=ON \
 cmake --build "$DEMO_BUILD" --target logo --parallel 2
 "${CXX:-clang++}" -std=c++17 $FLAGS $LOADER_FLAGS -Wall -Wextra -Werror -pedantic -DATUM_BURNER_NULL \
     -I"$OUT/atum/include" -c "$OUT/atum/src/target/posix/bootloader.cpp" -o "$OUT/$BIN-bootloader.o"
-"${CXX:-clang++}" -std=c++17 $FLAGS -Wall -Wextra -Werror -pedantic -DATUM_BURNER_NULL -DPOCKETOS_RAITH_LINUX -DRAITH_HOST_WIDTH=1280 -DRAITH_HOST_HEIGHT=720 \
+"${CXX:-clang++}" -std=c++17 $FLAGS -Wall -Wextra -Werror -pedantic -DATUM_BURNER_NULL -DPOCKETOS_RAITH_LINUX -DRAITH_HOST_WIDTH="$WIDTH" -DRAITH_HOST_HEIGHT="$HEIGHT" \
     -Isrc -I"$TARGET" -I"$OUT" -I"$OUT/raith-bd600ba/include" -I"$OUT/contracts-dfc7450" -I"$OUT/atum/include" $(pkg-config --cflags sdl3) \
     $POCKETOS_ALL_SOURCES $POCKETOS_APP_SOURCES "$TARGET/../raith_null/main.cpp" \
     "$OUT/$BIN-bootloader.o" "$DEMO_BUILD/liblogo.a" "$DEMO_BUILD/_deps/tinyxml2-build/libtinyxml2.a" $LINK_FLAGS $(pkg-config --libs sdl3) -lz -o "$OUT/$BIN"

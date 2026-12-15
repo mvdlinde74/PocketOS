@@ -104,3 +104,12 @@ Owner reported successful native PlatformIO build, visible launcher at approxima
 See [the shared target matrix](docs/TARGET_MATRIX.md) for reference targets,
 ATUM-Ports and RAITH-Ports, downstream migration gates, and separate physical
 acceptance requirements.
+
+## Experimental desktop XL (1920×1080)
+
+L (1280×720) remains the default. XL compiles the same hosted RAITH adapter at native Full HD, with separate build and guest storage directories. No runtime resize is implied.
+
+- Ubuntu: `pio run -e raith_linux_xl -t pocketos_run` or `sh build.sh raith-linux-xl`.
+- Windows: `pio run -e raith_windows_xl -t pocketos_run`.
+
+XL is experimental pending build, rendering and physical acceptance on both hosts.

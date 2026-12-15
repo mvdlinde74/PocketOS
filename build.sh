@@ -5,6 +5,10 @@ cd "$ROOT"
 if [ "${1:-}" = raith-windows ]; then
     exec sh src/platform/raith_windows/build.sh "${2:-run}"
 fi
+if [ "${1:-}" = raith-linux-xl ]; then
+    export RAITH_HOST_WIDTH=1920 RAITH_HOST_HEIGHT=1080
+    exec sh src/platform/raith_linux/build.sh "${2:-run}"
+fi
 if [ "${1:-}" = raith-linux ]; then
     exec sh src/platform/raith_linux/build.sh "${2:-run}"
 fi
