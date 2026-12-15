@@ -48,3 +48,8 @@ bool PocketOSAppContext::draw_rgb565_frame(uint16_t w,uint16_t h,
     if (!render(user,g.pixels())) { g.clear(0); return false; }
     return true;
 }
+
+const Resource* PocketOSAppContext::retrieve_resource(uint32_t id) const {
+    auto& p=os_->platform_;
+    return p.resource_retrieve ? p.resource_retrieve(p.user,id) : nullptr;
+}

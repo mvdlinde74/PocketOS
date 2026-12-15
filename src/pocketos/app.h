@@ -4,10 +4,12 @@
 #include <stdint.h>
 
 #include "pocketos/resource.h"
+#include "pocketos/resource_ids.h"
 #include "pocketos/settings.h"
 #include "pocketos/version.h"
 
 class PocketOS;
+struct Resource;
 
 constexpr size_t POCKETOS_POS_MAX_BYTES = 768;
 constexpr size_t POCKETOS_MAX_APPS = 32;
@@ -284,6 +286,8 @@ public:
     int http_request(const char* method,const char* url,const char* body,
                      char* output,size_t capacity);
     int http_get(const char* url,char* output,size_t capacity);
+    // Shared system resources; descriptor/payload remain valid for provider lifetime.
+    const Resource* retrieve_resource(uint32_t id) const;
     bool read_file(const char* path,void* output,size_t capacity,size_t& size);
     bool write_file(const char* path,const void* data,size_t size);
     bool publish(const char* target,const char* topic,const char* payload);

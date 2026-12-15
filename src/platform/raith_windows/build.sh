@@ -16,8 +16,8 @@ get() {
     fi
     [ "$(git -C "$OUT/$1" rev-parse HEAD)" = "$3" ] && [ -z "$(git -C "$OUT/$1" status --porcelain --untracked-files=all)" ]
 }
-get raith-e2a1ada raith e2a1ada08d2716e9d850b9c52bff6a20c2a62cb3
-get contracts PocketOS-Contracts 063d75f391faf867a241f6aace271fb7f73f171f
+get raith-d081ef8 raith d081ef8aa7f8786fa89471b97a6d0c1f45ce5ade
+get contracts-dfc7450 PocketOS-Contracts dfc745064b8c35850cfd7b109e4a51248aeea5d0
 get atum atum 235cc76ee0e51faa3487a875a4f2c26d9e31c93a
 ROOT=.
 . ./src/sources.sh
@@ -39,7 +39,7 @@ fi
 "${CXX:-g++}" -std=c++17 $FLAGS $LOADER_FLAGS -Wall -Wextra -Werror -pedantic -DATUM_BURNER_WINDOWS \
     -I"$OUT/atum/include" -c "$OUT/atum/src/target/windows/bootloader.cpp" -o "$OUT/$BIN-bootloader.o"
 "${CXX:-g++}" -std=c++17 $FLAGS -Wall -Wextra -Werror -pedantic -DATUM_BURNER_WINDOWS -DPOCKETOS_RAITH_LINUX \
-    -Isrc -I"$TARGET" -I"$OUT/raith-e2a1ada/include" -I"$OUT/contracts" -I"$OUT/atum/include" $(pkg-config --cflags sdl3) \
+    -Isrc -I"$TARGET" -I"$OUT/raith-d081ef8/include" -I"$OUT/contracts-dfc7450" -I"$OUT/atum/include" $(pkg-config --cflags sdl3) \
     $POCKETOS_ALL_SOURCES $POCKETOS_APP_SOURCES "$TARGET/../raith_null/main.cpp" \
     "$OUT/$BIN-bootloader.o" $LINK_FLAGS $(pkg-config --libs sdl3) -o "$OUT/$BIN"
 cd "$OUT"
