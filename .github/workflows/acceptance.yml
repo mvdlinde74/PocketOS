@@ -1,6 +1,9 @@
 name: PocketOS acceptance
 on:
   push:
+    paths-ignore:
+      - 'journal/**'
+      - 'docs/TEAM.md'
   pull_request:
   workflow_dispatch:
 permissions:

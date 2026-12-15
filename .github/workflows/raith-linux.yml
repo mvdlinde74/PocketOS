@@ -1,5 +1,11 @@
 name: PocketOS RAITH Linux candidate
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    paths-ignore:
+      - 'journal/**'
+      - 'docs/TEAM.md'
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:

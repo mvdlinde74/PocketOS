@@ -2,6 +2,9 @@ name: PocketOS RAITH Windows
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'journal/**'
+      - 'docs/TEAM.md'
   pull_request:
   workflow_dispatch:
 jobs:

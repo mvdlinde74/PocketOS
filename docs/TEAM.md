@@ -134,3 +134,9 @@ copy or chat image is not a completed repository archive. Do not silently
 replace an earlier crown if another milestone falls on the same date; report
 the collision to Vincent. If image upload is blocked, report it explicitly.
 The artwork is a celebration, not a substitute for acceptance evidence.
+
+Journal-only and TEAM.md-only pushes do not need a firmware rebuild. CI push
+filters exclude only `journal/**` and `docs/TEAM.md`; pull requests and manual
+workflow dispatch retain the existing checks. Mixed source/documentation pushes
+still run the normal acceptance workflows. A skipped workflow is not a PASS
+for that revision; cite the latest actual validated code revision instead.

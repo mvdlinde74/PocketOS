@@ -1,6 +1,9 @@
 name: PocketOS display and serial matrix
 on:
   push:
+    paths-ignore:
+      - 'journal/**'
+      - 'docs/TEAM.md'
   pull_request:
   workflow_dispatch:
 permissions:
