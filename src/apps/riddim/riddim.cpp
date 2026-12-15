@@ -23,6 +23,12 @@ static riddim::Song riddim_song;
 static int16_t riddim_song_pcm[riddim::Song::max_frames];
 static const char* const riddim_waves[]={"AUTO","TRI","SQR","SAW","NOISE"};
 static bool riddim_looping=false;
+static uint32_t riddim_play_epoch=0;
+static unsigned riddim_play_bpm=150;
+static int riddim_playhead(PocketOSAppContext& c){
+    if(!riddim_looping||riddim_song_playing)return -1;
+    return int((uint64_t(c.millis()-riddim_play_epoch)*riddim_play_bpm*4/60000)%16);
+}
 static int riddim_knob_track=-1,riddim_knob_column=-1,riddim_knob_start_y=0,riddim_knob_start_value=0;
 static int riddim_clamp(int value,int lo,int hi){return value<lo?lo:value>hi?hi:value;}
 static const char* riddim_status="EDIT PADS / PREVIEW ONE BAR";
@@ -119,7 +125,7 @@ static bool riddim_submit(PocketOSAppContext& c,bool loop){
     if(!riddim_synth.render(riddim_pattern(),riddim_pcm[next],riddim::Synth::max_frames))return false;
     const bool ok=loop?c.loop_pcm(riddim_pcm[next],n,riddim::Synth::rate,1)
                       :c.play_pcm(riddim_pcm[next],n,riddim::Synth::rate,1);
-    if(ok){riddim_buffer=next;riddim_looping=loop;riddim_song_playing=false;}
+    if(ok){riddim_buffer=next;riddim_looping=loop;riddim_song_playing=false;riddim_play_epoch=c.millis();riddim_play_bpm=riddim_pattern().bpm;}
     return ok;
 }
 // The alternate app buffer is never the active borrowed clip. The backend
@@ -258,6 +264,7 @@ static void riddim_piano_roll(PocketOSAppContext& c){
     riddim_button(c,412,116,100,40,"REST STEP");
     const auto accent=c.theme_color(ACC1);
     const auto& p=riddim_pattern();
+    const int playhead=riddim_playhead(c);
     const char* names[]={"C","C#","D","D#","E","F","F#","G","G#","A","A#","B"};
     for(int col=0;col<16;++col){
         char step[8];snprintf(step,sizeof step,"%d",col+1);
@@ -277,12 +284,15 @@ static void riddim_piano_roll(PocketOSAppContext& c){
             const bool on=p.melody[col]==midi;
             const auto base=black?c.rgb565(27,34,41):c.rgb565(42,51,60);
             c.fill_rect(x,y,l.w-1,l.h-1,on?3:0,on?accent:base);
+            if(col==playhead)c.line(x+1,y,x+1,y+l.h-1,0xFFFF);
             if(col%4==0)c.line(x,y,x,y+l.h-1,c.rgb565(78,89,101));
         }
     }
     c.text(12,int(c.height())-38,riddim_font,riddim_dim(c),riddim_status);
 }
 static void riddim_update(PocketOSAppContext& c){
+    const int playhead=riddim_playhead(c);
+    if(playhead>=0)c.invalidate();
     // Fullscreen workstation: Silk chrome is suppressed by the catalogue.
     c.clear(c.rgb565(18,23,29));
     c.text(12,8,riddim_font,riddim_ink(c),"RIDDIM");
@@ -365,6 +375,7 @@ static void riddim_update(PocketOSAppContext& c){
             const int gap=s%4==3?5:3;
             const int pw=cell-gap;
             c.fill_rect(x,y,pw,row-3,6,on?color:c.rgb565(s%8<4?36:47,s%8<4?45:56,s%8<4?53:64));
+            if(int(s)==playhead)c.fill_rect(x,y,pw,2,0,0xFFFF);
             if(on)c.fill_circle(x+pw/2,y+(row-3)/2,pw>20?4:2,c.rgb565(243,239,222));
             else if(s%4==0)c.fill_rect(x,y,2,row-3,0,c.rgb565(91,106,119));
         }
