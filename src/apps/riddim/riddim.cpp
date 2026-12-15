@@ -205,8 +205,21 @@ static bool riddim_song_load(PocketOSAppContext& c){
 static bool riddim_play_song(PocketOSAppContext& c){
     if(riddim_song_playing)return false;
     const auto n=riddim_song.frames(riddim_bank);
-    if(!riddim_ensure_song_buffer() || !riddim_song.render(riddim_bank,riddim_synth,riddim_song_pcm,riddim::Song::max_frames)
-        || !c.loop_pcm(riddim_song_pcm,n,riddim::Synth::rate,1))return false;
+    if(!riddim_ensure_song_buffer()){
+        riddim_status="SONG AUDIO MEMORY UNAVAILABLE";
+        c.invalidate();
+        return false;
+    }
+    if(!riddim_song.render(riddim_bank,riddim_synth,riddim_song_pcm,riddim::Song::max_frames)){
+        riddim_status="SONG RENDER FAILED";
+        c.invalidate();
+        return false;
+    }
+    if(!c.loop_pcm(riddim_song_pcm,n,riddim::Synth::rate,1)){
+        riddim_status="SONG AUDIO OUTPUT UNAVAILABLE";
+        c.invalidate();
+        return false;
+    }
     riddim_song_playing=true;riddim_looping=true;return true;
 }
 // Two-octave keyboard, white keys first and black keys on top.
