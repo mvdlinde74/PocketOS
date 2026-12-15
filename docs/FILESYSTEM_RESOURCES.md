@@ -33,3 +33,7 @@ Resource.h and ResourceManager.h are exact snapshots from Contracts commit
 dfc745064b8c35850cfd7b109e4a51248aeea5d0, vendored under
 src/pocketos/contracts for offline/freestanding builds. Hosted NULL acceptance
 compares them byte for byte to the pinned upstream headers.
+
+Windows PlatformIO uses the same pinned RAITH and contract revisions as the
+hosted shell builds and checks the resource header snapshots (normalizing
+Windows line endings).

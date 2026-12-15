@@ -65,8 +65,8 @@ git = shutil.which("git")
 if not git:
     raise RuntimeError("Git for Windows is required on PATH")
 for name, repo, revision in [
-    ("raith", "raith", "e2a1ada08d2716e9d850b9c52bff6a20c2a62cb3"),
-    ("contracts", "PocketOS-Contracts", "063d75f391faf867a241f6aace271fb7f73f171f"),
+    ("raith", "raith", "d081ef8aa7f8786fa89471b97a6d0c1f45ce5ade"),
+    ("contracts", "PocketOS-Contracts", "dfc745064b8c35850cfd7b109e4a51248aeea5d0"),
     ("atum", "atum", "235cc76ee0e51faa3487a875a4f2c26d9e31c93a"),
 ]:
     path = deps / name
@@ -77,6 +77,11 @@ for name, repo, revision in [
         subprocess.check_call([git, "-C", str(path), "checkout", "--detach", revision])
     if subprocess.check_output([git, "-C", str(path), "status", "--porcelain"], text=True).strip():
         raise RuntimeError("Modified pinned dependency: " + name)
+for header in ("Resource.h", "ResourceManager.h"):
+    if (root / "src/pocketos/contracts" / header).read_bytes() != (deps / "contracts" / header).read_bytes():
+        # Git for Windows can check out text with CRLF; compare normalized text.
+        if (root / "src/pocketos/contracts" / header).read_text() != (deps / "contracts" / header).read_text():
+            raise RuntimeError("Resource contract snapshot differs: " + header)
 version = "3.2.28"
 sdk_root = deps / ("SDL3-" + version)
 if not (sdk_root / ".complete").exists():
