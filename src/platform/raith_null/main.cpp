@@ -482,11 +482,7 @@ bool screenshot_png(Adapter& t){
     std::ofstream out(path,std::ios::binary|std::ios::trunc);
     const unsigned char signature[]={137,80,78,71,13,10,26,10};
     out.write(reinterpret_cast<const char*>(signature),8);
-    png_chunk(out,"IHDR",{
-        static_cast<uint8_t>(uint32_t(W)>>24),static_cast<uint8_t>(uint32_t(W)>>16),
-        static_cast<uint8_t>(uint32_t(W)>>8),static_cast<uint8_t>(W),
-        static_cast<uint8_t>(uint32_t(H)>>24),static_cast<uint8_t>(uint32_t(H)>>16),
-        static_cast<uint8_t>(uint32_t(H)>>8),static_cast<uint8_t>(H),8,2,0,0,0});
+    png_chunk(out,"IHDR",host_png::rgb8_ihdr(W,H));
     png_chunk(out,"IDAT",compressed);
     png_chunk(out,"IEND",{});
     out.close();

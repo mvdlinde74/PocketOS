@@ -5,6 +5,13 @@
 
 // Portable PNG checksum and zlib stored-block encoder. No compression DLL.
 namespace host_png {
+// PNG IHDR always stores dimensions in network byte order, independently
+// of host byte order and the selected framebuffer profile.
+inline std::vector<uint8_t> rgb8_ihdr(uint32_t width,uint32_t height){
+    return {uint8_t(width>>24),uint8_t(width>>16),uint8_t(width>>8),uint8_t(width),
+            uint8_t(height>>24),uint8_t(height>>16),uint8_t(height>>8),uint8_t(height),
+            8,2,0,0,0};
+}
 inline uint32_t crc_update(uint32_t crc,const uint8_t* data,size_t n){
     for(size_t i=0;i<n;++i){
         crc^=data[i];

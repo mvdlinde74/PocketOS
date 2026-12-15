@@ -8,6 +8,7 @@
 #include "pocketos/gui.h"
 #include "pocketos/display_profile.h"
 #include "pocketos/performance.h"
+#include "platform/raith_null/host_png.h"
 #include <memory>
 #include <vector>
 
@@ -94,6 +95,50 @@ TEST(FontRenderer_BlendsIntermediate2BppCoverage) {
     graphics.attach(framebuffer, 1, 1, 1);
     graphics.text(font, 0, 0, 1, 0xFFFF, "A");
     EXPECT_EQ(framebuffer[0], mix565(0, 0xFFFF, 85));
+}
+TEST(HostedPNG_HeaderEncodesNativeGeometry) {
+    const std::vector<uint8_t> m={0,0,3,32,0,0,1,224,8,2,0,0,0};
+    const std::vector<uint8_t> l={0,0,5,0,0,0,2,208,8,2,0,0,0};
+    const std::vector<uint8_t> portrait={0,0,2,208,0,0,5,0,8,2,0,0,0};
+    const std::vector<uint8_t> wide={1,2,3,4,0,1,2,3,8,2,0,0,0};
+    EXPECT_TRUE(host_png::rgb8_ihdr(800,480)==m);
+    EXPECT_TRUE(host_png::rgb8_ihdr(1280,720)==l);
+    EXPECT_TRUE(host_png::rgb8_ihdr(720,1280)==portrait);
+    EXPECT_TRUE(host_png::rgb8_ihdr(0x01020304,0x00010203)==wide);
+}
+TEST(HostedPNG_StoredBlocksPreservePayloadAndChecksums) {
+    const uint8_t crc_input[]={'1','2','3','4','5','6','7','8','9'};
+    EXPECT_EQ(host_png::crc_update(0xffffffffu,crc_input,sizeof(crc_input))^0xffffffffu,
+              0xcbf43926u);
+    for(const size_t count : {size_t(0),size_t(1),size_t(65535),size_t(65536),size_t(131070),size_t(131071)}) {
+        std::vector<uint8_t> raw(count);
+        for(size_t i=0;i<count;++i)raw[i]=static_cast<uint8_t>(i*31u+7u);
+        const auto encoded=host_png::zlib_store(raw);
+        const size_t blocks=count?(count+65534)/65535:1;
+        EXPECT_EQ(encoded.size(),2+5*blocks+count+4);
+        if(encoded.size()!=2+5*blocks+count+4)continue;
+        EXPECT_EQ(encoded[0],0x78);
+        EXPECT_EQ(encoded[1],0x01);
+        size_t pos=2,offset=0;
+        for(size_t block=0;block<blocks;++block) {
+            const size_t n=count-offset>65535?65535:count-offset;
+            EXPECT_EQ(encoded[pos],block+1==blocks?1:0);
+            const unsigned length=unsigned(encoded[pos+1])|(unsigned(encoded[pos+2])<<8);
+            const unsigned inverse=unsigned(encoded[pos+3])|(unsigned(encoded[pos+4])<<8);
+            EXPECT_EQ(length,n);
+            EXPECT_EQ(length^inverse,65535u);
+            pos+=5;
+            EXPECT_TRUE(memcmp(encoded.data()+pos,raw.empty()?encoded.data():raw.data()+offset,n)==0);
+            pos+=n;offset+=n;
+        }
+        // Independent Adler formula: B is a weighted sum, not a running sum of A.
+        uint64_t a=1,b=raw.size();
+        for(size_t i=0;i<raw.size();++i){a+=raw[i];b+=uint64_t(raw.size()-i)*raw[i];}
+        const uint32_t expected=(uint32_t(b%65521u)<<16)|uint32_t(a%65521u);
+        const uint32_t actual=(uint32_t(encoded[pos])<<24)|(uint32_t(encoded[pos+1])<<16)|
+                              (uint32_t(encoded[pos+2])<<8)|uint32_t(encoded[pos+3]);
+        EXPECT_EQ(actual,expected);
+    }
 }
 TEST(FontRenderer_ProfileDownsamplingMatchesIndependentCoverage) {
     using namespace pocketos;
