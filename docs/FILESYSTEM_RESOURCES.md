@@ -10,8 +10,8 @@ The kernel's ManagedResources catalogue exposes the crown, fonts and boot sound
 by stable system IDs, and can lazily load allowlisted binary assets through File.
 The fixed cache has 16 slots and a configurable byte budget; returned pointers
 cannot be evicted during provider lifetime. Existing graphics and audio callers
-are not migrated yet. No arbitrary path is exposed by the resource API. Typed
-external assets require a serialization format and validator before enablement.
+are not migrated yet. No arbitrary path is exposed by the resource API. External RGB565 textures use a validated P565 format; other typed external assets
+remain unsupported.
 
 The guest disk is still a bounded in-memory image with whole-image persistence
 on each successful write; this is not physical SD streaming or an unbounded
@@ -59,3 +59,25 @@ path with AccessDenied. Close or destruction releases the path lease.
 This preserves the existing serialization requirement; it does not add
 thread synchronization. The Cardputer host acceptance also checks the exact
 nine-app catalogue and FOUNTAIN's shared icon resources.
+
+## Hosted external resource provider
+
+Two reserved IDs are resolved on demand through RAITH guest storage:
+- ExternalTexture (0x10000): resources/texture.p565
+- ExternalBinary (0x10001): resources/data.bin
+
+These are fixed, shared system paths, not application-supplied filenames.
+The hosted provider has a 64 KiB payload budget and a 16-slot implementation
+limit. Successful results are immutable until the provider is destroyed;
+missing or malformed assets are not cached and can be retried. The embedded
+catalogue always takes precedence. There is no hot reload of successful entries.
+
+P565 is a PocketOS-owned little-endian format: 4 bytes ASCII "P565", 2 bytes
+width, 2 bytes height, followed by exactly width*height 16-bit RGB565 words
+in row-major order. Dimensions must be 1..1024 each, and decoded bytes must
+fit the cache budget. The loader converts to aligned native-endian pixels
+and returns a PocketOSImage descriptor, identical in shape to a built-in
+texture. File input is read in at most 512-byte chunks. No format detection,
+compressed assets or file installation UI is included. This validates
+structure and bounds, not authenticity. The hosted acceptance injects
+malformed and valid fixtures and verifies native pixels and cache stability.

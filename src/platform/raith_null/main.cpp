@@ -33,8 +33,14 @@ constexpr int W=800,H=480;
 constexpr int32_t MAGIC=0x1337;
 using FileResult=Filesystem::Result;
 
+constexpr pocketos::ManagedResources::Entry external_resources[]={
+    {static_cast<uint32_t>(PocketOSResourceId::ExternalTexture),Resource::Type::Texture,nullptr,"resources/texture.p565"},
+    {static_cast<uint32_t>(PocketOSResourceId::ExternalBinary),Resource::Type::Binary,nullptr,"resources/data.bin"}
+};
+
 struct Adapter {
     Computer& vm;
+    pocketos::ManagedResources resources;
     std::array<uint16_t,W*H> native{};
     unsigned presents=0;
     int orientation=90;
@@ -63,7 +69,7 @@ struct Adapter {
     size_t pending_frames=0;
     unsigned tone_hz=0;
     uint64_t tone_left=0,tone_phase=0;
-    explicit Adapter(Computer& machine):vm(machine){}
+    explicit Adapter(Computer& machine):vm(machine),resources(vm.filesystem,external_resources,2,64u*1024u){}
 };
 Adapter& a(void* p){return *static_cast<Adapter*>(p);}
 
@@ -309,6 +315,7 @@ PocketOSPlatform platform(Adapter& t){
     p.video_framebuffer=framebuffer;p.video_blit_rgb565=blit;p.video_orientation=orientation;
     p.console_write=console_write;p.serial_write=console_write;p.storage_read=storage_read;p.storage_write=storage_write;
     p.audio_play_pcm_s16=play;p.audio_tone=tone;p.audio_volume=volume;p.network_scan=scan;p.network_http=http;
+    p.resource_retrieve=[](void* user,uint32_t id)->const Resource* {return a(user).resources.retrieve(id);};
     p.storage_open=[](void* user,const char* path,uint8_t mode,void*& handle)->uint8_t {
         File* file=nullptr;
         const auto result=a(user).vm.filesystem.open(path,static_cast<File::Mode>(mode),file);
@@ -688,6 +695,32 @@ int32_t run(void* opaque){
     if(!loaded || loaded->size!=sizeof data || std::memcmp(loaded->data,data,sizeof data) ||
        loader.retrieve(100)!=loaded || loader.retrieve(101) || loader.retrieve(102))return -32;
     std::puts("RESOURCE | embedded, lazy binary, stable pointer and budget PASS");
+    // Install controlled fixtures into the acceptance guest disk only.
+    const auto texture_id=static_cast<uint32_t>(PocketOSResourceId::ExternalTexture);
+    const auto binary_id=static_cast<uint32_t>(PocketOSResourceId::ExternalBinary);
+    const uint8_t malformed[]={'P','5','6','5',2,0,2,0,0};
+    const uint8_t valid_texture[]={'P','5','6','5',2,0,2,0,0,0xf8,0xe0,0x07,0x1f,0,0xff,0xff};
+    if(!p.storage_write(p.user,"resources/texture.p565",malformed,sizeof malformed) ||
+       resource_context.retrieve_resource(texture_id) ||
+       !p.storage_write(p.user,"resources/texture.p565",valid_texture,sizeof valid_texture) ||
+       !p.storage_write(p.user,"resources/data.bin",data,sizeof data))return -36;
+    const auto* texture=resource_context.retrieve_resource(texture_id);
+    const auto* binary=resource_context.retrieve_resource(binary_id);
+    if(!texture || texture->type!=Resource::Type::Texture ||
+       texture->size!=sizeof(PocketOSImage)||!texture->data ||
+       !binary || binary->type!=Resource::Type::Binary ||
+       binary->size!=sizeof data || std::memcmp(binary->data,data,sizeof data))return -37;
+    const auto* image=static_cast<const PocketOSImage*>(texture->data);
+    if(image->type!=PocketOSImageType::RGB565 || !image->surface ||
+       image->surface->width!=2 || image->surface->height!=2 ||
+       image->surface->data_size!=8 || image->surface->format!=PocketOSSurfaceFormat::RGB565 ||
+       !image->surface->data)return -38;
+    const auto* pixels=static_cast<const uint16_t*>(image->surface->data);
+    if(pixels[0]!=0xf800||pixels[1]!=0x07e0||pixels[2]!=0x001f||pixels[3]!=0xffff ||
+       !p.storage_write(p.user,"resources/texture.p565",malformed,sizeof malformed) ||
+       resource_context.retrieve_resource(texture_id)!=texture || pixels[0]!=0xf800)return -39;
+    if(!p.storage_write(p.user,"resources/texture.p565",valid_texture,sizeof valid_texture))return -39;
+    std::puts("RESOURCE | external P565 validation, endian decode, binary and cache lifetime PASS");
     // Use a real application context, not a bypass around kernel policy.
     PocketOSAppContext store(os.get(),"APPSTORE");
     File* raw_file=nullptr;

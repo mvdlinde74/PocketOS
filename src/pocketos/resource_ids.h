@@ -10,7 +10,10 @@ enum class PocketOSResourceId : uint32_t
     FontSmall = 2,
     FontNormal = 3,
     BootSound = 4,
-    IconBase = 0x1000
+    IconBase = 0x1000,
+    // Optional hosted assets, never override the embedded system IDs.
+    ExternalTexture = 0x10000,
+    ExternalBinary = 0x10001
 };
 
 // Offsets are the stable PocketOSIcon enum values; never reorder that enum.
