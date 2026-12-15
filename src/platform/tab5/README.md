@@ -157,3 +157,12 @@ and optionally /resources/data.bin, then boot the candidate. Verify the
 SD mount log, open STORAGE in landscape and inspect the texture preview.
 Reboot without a card to confirm normal fallback. Leave the card inserted
 while powered. Existing embedded assets remain available on mount failure.
+
+## RAITH-Ports dependency migration
+
+TAB5 DSI and rotation headers are sourced from RAITH-Ports `d73862f0a63bd5ac64a924190bd5676aa2806eff`
+(qualification run 49434642984, all six jobs PASS). The common RAITH runtime
+remains pinned at 0fb6083. The dependency script verifies exact imported Git
+blob hashes and puts the port header directory before the upstream include
+directory. Both standard and experimental SD firmware share this migration.
+The current PocketOS cross-compilation and physical acceptance remain separate gates.

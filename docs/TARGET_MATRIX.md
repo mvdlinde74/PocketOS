@@ -29,11 +29,11 @@ acceptance. The historical RAITH no-argument build remains the iPad route.
 
 | Target | ATUM / ATUM-Ports | RAITH-Ports | PocketOS |
 | --- | --- | --- | --- |
-| Cardputer ADV | Existing port; see acceptance record | Source imported, CI pending | Existing native candidate |
-| TAB5 / ESP32-P4 | P4 bootloader not implemented | Source imported, CI pending | Direct Arduino boot; standard CI passed at prior baseline |
-| CrowPanel / ESP32-S3 | Existing ATUM S3 reference compatibility | Source imported, CI pending | No claim of OS qualification |
-| ATmega328P | Existing port | Source imported, CI pending | Not qualified |
-| Arduino Due | No port verified here | Source imported, CI pending | Not qualified |
+| Cardputer ADV | Existing port; see acceptance record | Initial port compile PASS | Existing native candidate |
+| TAB5 / ESP32-P4 | P4 bootloader not implemented | Initial port compile PASS | Direct Arduino boot; standard CI passed at prior baseline |
+| CrowPanel / ESP32-S3 | Existing ATUM S3 reference compatibility | Initial port compile PASS | No claim of OS qualification |
+| ATmega328P | Existing port | Initial port compile PASS | Not qualified |
+| Arduino Due | No port verified here | Initial port compile PASS | Not qualified |
 | Android native | Existing ATUM port | Planned | Not qualified |
 | iPadOS native | Existing ATUM candidate | Planned | Not qualified |
 | Switch 2 | Existing ATUM candidate | Planned | Not qualified |
@@ -47,9 +47,9 @@ RAITH reference dispatcher: `e74eb1bb0f2991e993a92414dff0fb367ec238c5`.
 
 ## Migration gates
 
-1. Independently build each port from pinned upstream and record exact revisions.
+1. Initial port qualification completed: [run 49434642984](https://github.com/vincentteuben/raith-ports/actions/runs/49434642984), provenance plus five compile jobs PASS.
 2. Port-owned changes must update provenance and pass port-specific tests.
-3. Switch one downstream dependency at a time; keep the existing known-good pins.
+3. TAB5 DSI/rotation headers now resolve from pinned RAITH-Ports; common runtime remains pinned. Current downstream CI pending. Cardputer and other consumers retain existing pins.
 4. Only remove legacy embedded build entry points from reference main after the
    corresponding port and downstream acceptance are green.
 5. Physical qualification requires device observations, not CI alone.
