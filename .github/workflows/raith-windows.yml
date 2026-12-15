@@ -15,6 +15,10 @@ jobs:
       - run: pip install platformio
       - name: Native PlatformIO build with automatic x64 toolchain
         run: pio run -e raith_windows
+      - name: P565 converter and offline resource import acceptance
+        run: |
+          python tests/test_ppm_to_p565.py
+          python tests/hosted_resource_import.py .pio/build/raith_windows/program.exe
       - name: Cold boot and restart acceptance
         shell: pwsh
         run: |

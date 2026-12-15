@@ -103,3 +103,19 @@ asset, 4 filesystem or maintenance failure. Concurrent guest writers are
 not supported; this is an offline operation, not a live resource installer.
 The shell-based hosted acceptance runs a separate temporary-disk import
 regression before ordinary boot tests.
+
+## Asset authoring
+
+Convert an 8-bit RGB binary PPM (P6, maxval 255) to P565 using only Python 3:
+
+    python3 tools/ppm_to_p565.py image.ppm texture.p565
+
+Then import the result with the hosted executable as above. The converter
+preserves row order, quantizes RGB888 to RGB565, writes little-endian words,
+and rejects invalid dimensions, malformed raster lengths and decoded payloads
+larger than 64 KiB. It refuses to overwrite an existing output. No Pillow or
+other external Python package is required. PNG/JPEG and resizing are not
+supported directly; export a suitably sized P6 image from your graphics tool.
+CI exercises converter output against independently specified RGB565 words
+and imports the generated file through the actual hosted executable on Linux
+and native Windows PlatformIO.

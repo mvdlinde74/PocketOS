@@ -7,6 +7,7 @@ import sys
 import tempfile
 
 exe = pathlib.Path(sys.argv[1]).resolve()
+converter = pathlib.Path(__file__).resolve().parents[1] / "tools/ppm_to_p565.py"
 
 with tempfile.TemporaryDirectory() as work:
     root = pathlib.Path(work)
@@ -31,7 +32,10 @@ with tempfile.TemporaryDirectory() as work:
     run("--import-resource", "texture", bad, expected=3)
     assert not disk.exists()
     good = fixture("good.p565", b"P565" + struct.pack("<6H", 2, 2, 0xf800, 0x07e0, 0x001f, 0xffff))
-    run("--import-resource", "texture", good)
+    ppm = fixture("colors.ppm", b"P6\n2 2\n255\n" + bytes([255,0,0,0,255,0,0,0,255,255,255,255]))
+    subprocess.run([sys.executable, str(converter), ppm, "converted.p565"], cwd=root, check=True, timeout=30)
+    assert (root / "converted.p565").read_bytes() == (root / good).read_bytes()
+    run("--import-resource", "texture", "converted.p565")
     run("--check-resource", "texture", contains="2 x 2 | 8 bytes")
     baseline = digest()
     for name, data in [

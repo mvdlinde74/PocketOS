@@ -52,6 +52,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y clang
+      - run: python3 tests/test_ppm_to_p565.py
       - run: sh build.sh raith-null
       - run: git diff --exit-code
       - uses: actions/upload-artifact@v4
