@@ -22,7 +22,7 @@ def verify(directory):
         if zlib.crc32(kind+body)!=struct.unpack_from(">I",png,offset+8+n)[0]:
             raise ValueError("PNG CRC mismatch")
         if kind==b"IHDR":
-            if header or struct.unpack(">IIBBBBB",body)!=(800,480,8,2,0,0,0):
+            if header or struct.unpack(">IIBBBBB",body)!=(1280,720,8,2,0,0,0):
                 raise ValueError("PNG geometry")
             header=True
         elif kind==b"IDAT":
@@ -35,10 +35,10 @@ def verify(directory):
     if not header or not ended:
         raise ValueError("missing PNG chunks")
     raw=zlib.decompress(data)
-    if len(raw)!=480*(800*3+1) or any(raw[y*2401] for y in range(480)):
+    if len(raw)!=720*(1280*3+1) or any(raw[y*3841] for y in range(720)):
         raise ValueError("unexpected PNG scanlines")
     ppm=(directory/"screenshot-reference.ppm").read_bytes()
-    if ppm!=b"P6\n800 480\n255\n"+b"".join(raw[y*2401+1:(y+1)*2401] for y in range(480)):
+    if ppm!=b"P6\n1280 720\n255\n"+b"".join(raw[y*3841+1:(y+1)*3841] for y in range(720)):
         raise ValueError("PNG differs from presented RGB565")
     print("F7 PNG independently decoded and matches RGB565 display PASS")
 

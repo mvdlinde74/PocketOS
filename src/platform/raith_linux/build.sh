@@ -16,7 +16,7 @@ get() {
     fi
     [ "$(git -C "$OUT/$1" rev-parse HEAD)" = "$3" ] && [ -z "$(git -C "$OUT/$1" status --porcelain --untracked-files=all)" ]
 }
-get raith-ecade94 raith ecade94f47cfa7d60a996b05a2577bf8e372f041
+get raith-bd600ba raith bd600ba610f2ec8f05d25912bbdf9dca6ff0e8cb
 get contracts-dfc7450 PocketOS-Contracts dfc745064b8c35850cfd7b109e4a51248aeea5d0
 get atum atum 235cc76ee0e51faa3487a875a4f2c26d9e31c93a
 get demo Demo 459c9fabc9bf0221f3f61367e2a2a23c059c7b6b
@@ -46,8 +46,8 @@ cmake -S "$OUT/demo" -B "$DEMO_BUILD" -DDEMO_HEADLESS=ON \
 cmake --build "$DEMO_BUILD" --target logo --parallel 2
 "${CXX:-clang++}" -std=c++17 $FLAGS $LOADER_FLAGS -Wall -Wextra -Werror -pedantic -DATUM_BURNER_NULL \
     -I"$OUT/atum/include" -c "$OUT/atum/src/target/posix/bootloader.cpp" -o "$OUT/$BIN-bootloader.o"
-"${CXX:-clang++}" -std=c++17 $FLAGS -Wall -Wextra -Werror -pedantic -DATUM_BURNER_NULL -DPOCKETOS_RAITH_LINUX \
-    -Isrc -I"$TARGET" -I"$OUT" -I"$OUT/raith-ecade94/include" -I"$OUT/contracts-dfc7450" -I"$OUT/atum/include" $(pkg-config --cflags sdl3) \
+"${CXX:-clang++}" -std=c++17 $FLAGS -Wall -Wextra -Werror -pedantic -DATUM_BURNER_NULL -DPOCKETOS_RAITH_LINUX -DRAITH_HOST_WIDTH=1280 -DRAITH_HOST_HEIGHT=720 \
+    -Isrc -I"$TARGET" -I"$OUT" -I"$OUT/raith-bd600ba/include" -I"$OUT/contracts-dfc7450" -I"$OUT/atum/include" $(pkg-config --cflags sdl3) \
     $POCKETOS_ALL_SOURCES $POCKETOS_APP_SOURCES "$TARGET/../raith_null/main.cpp" \
     "$OUT/$BIN-bootloader.o" "$DEMO_BUILD/liblogo.a" "$DEMO_BUILD/_deps/tinyxml2-build/libtinyxml2.a" $LINK_FLAGS $(pkg-config --libs sdl3) -lz -o "$OUT/$BIN"
 cd "$OUT"

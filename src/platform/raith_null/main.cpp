@@ -40,7 +40,11 @@ using raith::linux_target::Computer;
 using raith::null_target::Computer;
 #endif
 namespace {
+#ifdef POCKETOS_RAITH_LINUX
+constexpr int W=RAITH_HOST_WIDTH,H=RAITH_HOST_HEIGHT;
+#else
 constexpr int W=800,H=480;
+#endif
 constexpr int32_t MAGIC=0x1337;
 using FileResult=Filesystem::Result;
 
@@ -410,7 +414,7 @@ bool equal_pixels(const Adapter& t){
 }
 bool capture(const Adapter& t,const char* path){
     std::ofstream out(path,std::ios::binary);
-    out<<"P6\n800 480\n255\n";
+    out<<"P6\n"<<W<<" "<<H<<"\n255\n";
     const auto* bytes=static_cast<const uint8_t*>(t.vm.display.pixels());
     for(size_t i=0;i<t.native.size();++i){
         uint16_t v=static_cast<uint16_t>((uint16_t(bytes[2*i])<<8)|bytes[2*i+1]);
@@ -745,7 +749,7 @@ int32_t run(void* opaque){
         if(id=="SPECTACLE"){
             // A 16:9 native show on the 800x480 landscape guest is letterboxed.
             if(!capture(*t,"spectacle.ppm"))return -21;
-            for(int x=0;x<W;++x)if(t->native[x]!=0)return -21;
+            if(H*16>W*9) for(int x=0;x<W;++x)if(t->native[x]!=0)return -21;
             bool colored=false;
             for(int y=15;y<H-15;++y)for(int x=0;x<W;++x)
                 colored|=t->native[y*W+x]!=0;
@@ -851,7 +855,7 @@ int32_t run(void* opaque){
        std::strcmp(response,"RAITH NULL"))return -7;
 #endif
     // Exercise injected touch through the actual HELLO event path.
-    vm->touch.update(1,400,270,true);
+    vm->touch.update(1,W/2,270,true);
     if(!tick(*os,*t,3))return -8;
     vm->touch.update(1,400,270,false);
     if(!tick(*os,*t,4)||!s->alert_active)return -9;
