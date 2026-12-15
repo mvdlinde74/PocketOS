@@ -3,7 +3,21 @@
 static riddim::Bank riddim_bank;
 static riddim::Pattern& riddim_pattern(){return riddim_bank.active();}
 static riddim::Synth riddim_synth;
+#ifdef SPECTACLE_TAB5
+// Two bar buffers total 256 KiB: allocate from PSRAM, not internal SRAM.
+static int16_t* riddim_pcm[2]={nullptr,nullptr};
+static bool riddim_ensure_bar_buffers(){
+    if(riddim_pcm[0]&&riddim_pcm[1])return true;
+    for(unsigned i=0;i<2;++i){
+        if(!riddim_pcm[i])riddim_pcm[i]=static_cast<int16_t*>(heap_caps_malloc(
+            riddim::Synth::max_frames*sizeof(int16_t),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
+    }
+    return riddim_pcm[0]&&riddim_pcm[1];
+}
+#else
 static int16_t riddim_pcm[2][riddim::Synth::max_frames];
+static bool riddim_ensure_bar_buffers(){return true;}
+#endif
 static unsigned riddim_buffer=0;
 static bool riddim_mixer=false;
 static bool riddim_instruments=false;
@@ -134,7 +148,7 @@ static void riddim_knob(PocketOSAppContext& c,int x,int y,int w,int h,const char
 static bool riddim_submit(PocketOSAppContext& c,bool loop){
     const unsigned next=1-riddim_buffer;
     const auto n=riddim::Synth::frames_for(riddim_pattern().bpm);
-    if(!riddim_synth.render(riddim_pattern(),riddim_pcm[next],riddim::Synth::max_frames))return false;
+    if(!riddim_ensure_bar_buffers() || !riddim_synth.render(riddim_pattern(),riddim_pcm[next],riddim::Synth::max_frames))return false;
     const bool ok=loop?c.loop_pcm(riddim_pcm[next],n,riddim::Synth::rate,1)
                       :c.play_pcm(riddim_pcm[next],n,riddim::Synth::rate,1);
     if(ok){riddim_buffer=next;riddim_looping=loop;riddim_song_playing=false;riddim_play_epoch=c.millis();riddim_play_bpm=riddim_pattern().bpm;}
@@ -147,7 +161,7 @@ static void riddim_edited(PocketOSAppContext& c,const char* idle_status){
     if(!riddim_looping){riddim_status=idle_status;return;}
     const unsigned scratch=1-riddim_buffer;
     const auto n=riddim::Synth::frames_for(riddim_pattern().bpm);
-    const bool ok=riddim_synth.render(riddim_pattern(),riddim_pcm[scratch],riddim::Synth::max_frames)
+    const bool ok=riddim_ensure_bar_buffers() && riddim_synth.render(riddim_pattern(),riddim_pcm[scratch],riddim::Synth::max_frames)
         && c.queue_pcm_loop(riddim_pcm[scratch],n,riddim::Synth::rate,1);
     riddim_status=ok?"EDIT QUEUED / NEXT BAR":"QUEUE FAILED / LOOP UNCHANGED";
 }
