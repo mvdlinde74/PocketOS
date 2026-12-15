@@ -36,6 +36,11 @@ uint32_t interval_peak_scanout_us=0;
 unsigned interval_dma_frames=0;
 uint64_t interval_stage_us=0,interval_copy_us=0;
 Tab5CopyBenchmark copy_benchmark, rotation_benchmark;
+// USB CDC must never hold the render loop hostage when the host disconnects.
+void serial_log(const char* message){
+    if(!message || !Serial || Serial.availableForWrite()<1)return;
+    Serial.println(message);
+}
 bool direct_failed=false;
 unsigned interval_direct_frames=0;
 uint64_t interval_direct_us=0;
@@ -44,7 +49,7 @@ void update(void*,PocketOSPlatformState* s){
     M5.update();
     s->video_ready=display_ready;
     s->touch_ready=true;
-    s->serial_ready=true;
+    s->serial_ready=bool(Serial);
 #ifdef POCKETOS_TAB5_SD_RESOURCES
     s->storage_ready=sd_ready;
     s->storage_mb=sd_capacity_mb;
@@ -82,7 +87,7 @@ void blit(void*,int x,int y,int w,int h,const uint16_t* src,int stride){
     if(!display_ready||!scanout||!src||w<=0||h<=0)return;
     const int lw=rotation%180?W:H,lh=rotation%180?H:W;
     if(x<0||y<0||x+w>lw||y+h>lh||stride!=lw||src!=fb+y*stride+x){
-        display_ready=false;Serial.println("TAB5 | invalid RGB565 region");return;
+        display_ready=false;serial_log("TAB5 | invalid RGB565 region");return;
     }
     const uint32_t start=::micros();
     const bool full=(rotation!=90)||(x==0&&y==0&&w==W&&h==H);
@@ -94,7 +99,7 @@ void blit(void*,int x,int y,int w,int h,const uint16_t* src,int stride){
         direct=scanout->present_full_direct(src)==ESP_OK;
         if(!direct){
             direct_failed=true;
-            Serial.println("TAB5 | direct rotation rejected; staged fallback");
+            serial_log("TAB5 | direct rotation rejected; staged fallback");
         }
     }
     // Compare the same native portrait transfer, not tiled versus DMA.
@@ -124,7 +129,7 @@ void blit(void*,int x,int y,int w,int h,const uint16_t* src,int stride){
     }
     staged=::micros();
     if(scanout->present()!=ESP_OK){
-        display_ready=false;Serial.println("TAB5 | RAITH present FAIL");return;
+        display_ready=false;serial_log("TAB5 | RAITH present FAIL");return;
     }
     }
     const uint32_t finished=::micros();
@@ -151,9 +156,9 @@ void blit(void*,int x,int y,int w,int h,const uint16_t* src,int stride){
     interval_scanout_bytes+=scanout->presented_bytes();
     if(scanout->last_present_dma())++interval_dma_frames;
     if(elapsed>interval_peak_scanout_us)interval_peak_scanout_us=elapsed;
-    if(++frames==1)Serial.println("TAB5 | PocketOS first RAITH RGB565 frame PASS");
+    if(++frames==1)serial_log("TAB5 | PocketOS first RAITH RGB565 frame PASS");
 }
-void print(void*,const char* text){if(text)Serial.println(text);}
+void print(void*,const char* text){serial_log(text);}
 void restart(void*){ESP.restart();}
 PocketOSPlatform platform(){
     PocketOSPlatform p{};
@@ -219,7 +224,7 @@ void loop(){
         const unsigned n=frames-reported_frames, staged_n=n-interval_direct_frames;
         constexpr auto psram=MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT;
         constexpr auto internal=MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT;
-        Serial.printf("TAB5 | frames %u | FPS %.2f | scanout mean %.2f ms peak %.2f ms | stage %.2f ms copy %.2f ms | direct %.2f ms (%u/%u) | bytes/frame %u | DMA %u/%u | PPA rotation %u | PSRAM free %u largest %u | internal free %u largest %u\n",
+        if(Serial && Serial.availableForWrite()>0)Serial.printf("TAB5 | frames %u | FPS %.2f | scanout mean %.2f ms peak %.2f ms | stage %.2f ms copy %.2f ms | direct %.2f ms (%u/%u) | bytes/frame %u | DMA %u/%u | PPA rotation %u | PSRAM free %u largest %u | internal free %u largest %u\n",
             frames,n*1000.0/elapsed,n?interval_scanout_us/(1000.0*n):0.0,
             interval_peak_scanout_us/1000.0,
             staged_n?interval_stage_us/(1000.0*staged_n):0.0,
