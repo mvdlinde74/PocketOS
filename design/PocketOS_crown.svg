@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>PocketOS legacy tilted crown</title>
+  <g transform="rotate(32 32 32)">
+    <path d="M10 19 L23 30 L32 12 L41 30 L54 19 L49 47 Q32 51 15 47 Z" fill="#F2C034" stroke="#382A13" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M16 40 Q32 44 48 40" fill="none" stroke="#382A13" stroke-width="2" stroke-linecap="round"/>
+    <g fill="#F2C034" stroke="#382A13" stroke-width="2">
+      <circle cx="10" cy="18" r="3.5"/><circle cx="32" cy="11" r="3.5"/><circle cx="54" cy="18" r="3.5"/>
+    </g>
+  </g>
+</svg>

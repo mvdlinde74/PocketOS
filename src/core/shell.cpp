@@ -3,6 +3,9 @@
 #include "pocketos/display_profile.h"
 #include "pocketos/game.h"
 #if !defined(POCKET_OS_FREESTANDING)
+#include "resources/images/crown_vector.h"
+#endif
+#if !defined(POCKET_OS_FREESTANDING)
 #include "apps/launcher/vector_icons.h"
 #endif
 
@@ -587,6 +590,23 @@ bool title_vector_icon(Graphics& g,int slot,const char* id,int x,int y,int size,
     return false;
 #endif
 }
+bool title_crown(Graphics& g,int x,int y,int size,uint16_t gold) {
+#if !defined(POCKET_OS_FREESTANDING)
+    static pocketos_crown::Cache cache;
+    if(!cache.render(size))return false;
+    PocketOSSurface surface{PocketOSSurfaceFormat::Mask8Bpp,
+        static_cast<uint16_t>(size),static_cast<uint16_t>(size),
+        static_cast<size_t>(size*size),cache.gold};
+    const PocketOSImage image{PocketOSImageType::Mask,&surface};
+    g.image(image,x,y,1,gold);
+    surface.data=cache.edge;
+    g.image(image,x,y,1,rgb565(56,42,19));
+    return true;
+#else
+    (void)g;(void)x;(void)y;(void)size;(void)gold;
+    return false;
+#endif
+}
 void render_title_bar(PocketOS& os) {
     auto* state = S(&os);
     if (!state->service_registry.get_bool("/SILK/titlebar",
@@ -629,7 +649,10 @@ void render_title_bar(PocketOS& os) {
         const int name_width=graphics.text_width(fitted,title_size);
         const int group_width=logo_size+(fitted[0]?pad+name_width:0);
         const int group_x=clamp_int((width-group_width)/2,left,right-group_width);
-        if(home || !title_vector_icon(graphics,0,app.id,group_x,(bar_height-logo_size)/2,logo_size,foreground))
+        const int logo_y=(bar_height-logo_size)/2;
+        const bool vector=home?title_crown(graphics,group_x,logo_y,logo_size,gold):
+            title_vector_icon(graphics,0,app.id,group_x,logo_y,logo_size,foreground);
+        if(!vector)
             graphics.image_scaled(logo,group_x,(bar_height-logo_size)/2,
                                   logo_size,logo_size,home?gold:foreground);
         if(fitted[0])graphics.text(group_x+logo_size+pad,text_y,title_size,foreground,fitted);
