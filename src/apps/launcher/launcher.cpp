@@ -37,6 +37,11 @@ struct LauncherLayout {
         cell_height = tile_height + label_gap +
                       c.text_height(label_size) + gap;
         columns = width > 0 ? (width + gap) / cell_width : 0;
+#ifdef SPECTACLE_TAB5
+        // Tab5 has no physical page buttons. Limit the grid to five columns
+        // so the standard app set spans multiple swipe-accessible pages.
+        if (columns > 5) columns = 5;
+#endif
         if (columns < 1) columns = 1;
         const int available = height - top;
         rows = (available + gap) / cell_height;
