@@ -8,6 +8,11 @@ static unsigned riddim_buffer=0;
 static bool riddim_mixer=false;
 static bool riddim_instruments=false;
 static bool riddim_song_view=false;
+static bool riddim_keys=false;
+static int riddim_octave=4,riddim_key=-1,riddim_key_wave=1;
+static uint32_t riddim_key_time=0;
+static unsigned riddim_key_buffer=0;
+static int16_t riddim_key_pcm[2][6400];
 static bool riddim_song_playing=false;
 static riddim::Song riddim_song;
 // One immutable arrangement buffer while playing; edits require STOP.
@@ -154,6 +159,62 @@ static bool riddim_play_song(PocketOSAppContext& c){
         || !c.loop_pcm(riddim_song_pcm,n,riddim::Synth::rate,1))return false;
     riddim_song_playing=true;riddim_looping=true;return true;
 }
+// Two-octave keyboard, white keys first and black keys on top.
+static constexpr int riddim_white_notes[]={0,2,4,5,7,9,11,12,14,16,17,19,21,23,24};
+static constexpr int riddim_black_after[]={0,1,3,4,5,7,8,10,11,12};
+struct RiddimKeysLayout{
+    int x=12,y=170,w,h,bw,bh;
+    explicit RiddimKeysLayout(PocketOSAppContext& c):w((int(c.width())-24)/15),h(int(c.height())-222),bw(w*3/5),bh(h*3/5){}
+    int black_x(int i)const{return x+(i+1)*w-bw/2;}
+    int note_at(int px,int py)const{
+        if(w<1||h<1||px<x||px>=x+15*w||py<y||py>=y+h)return -1;
+        if(py<y+bh)for(int i:riddim_black_after)if(px>=black_x(i)&&px<black_x(i)+bw)return riddim_white_notes[i]+1;
+        return riddim_white_notes[(px-x)/w];
+    }
+};
+static void riddim_key_play(PocketOSAppContext& c,int note){
+    if(riddim_looping){riddim_status="STOP LOOP TO AUDITION KEYS";c.invalidate();return;}
+    const unsigned next=1-riddim_key_buffer;
+    auto* out=riddim_key_pcm[next];
+    const float hz=440.0f*powf(2.0f,(12*(riddim_octave+1)+note-69)/12.0f);
+    const uint32_t inc=static_cast<uint32_t>(hz*4294967296.0f/16000.0f);
+    uint32_t phase=0;
+    for(unsigned i=0;i<6400;++i){
+        phase+=inc;
+        const int32_t ramp=static_cast<int32_t>(phase>>16)-32768;
+        const int32_t tri=(ramp<0?-ramp:ramp)*2-32768;
+        const int32_t wave=riddim_key_wave==1?tri:riddim_key_wave==2?(ramp<0?-32768:32767):ramp;
+        const int32_t attack=i<96?static_cast<int32_t>(i):96;
+        out[i]=static_cast<int16_t>((wave/4)*attack/96*static_cast<int32_t>(6400-i)/6400);
+    }
+    if(c.play_pcm(out,6400,16000,1)){
+        riddim_key_buffer=next;riddim_key=note;riddim_key_time=c.millis();
+        riddim_status="KEY AUDITION / MONO SYNTH";
+    }else riddim_status="AUDIO UNAVAILABLE OR MUTED";
+    c.invalidate();
+}
+static void riddim_keyboard(PocketOSAppContext& c){
+    const RiddimKeysLayout k(c);
+    if(k.w<1||k.h<1)return;
+    const bool lit=c.millis()-riddim_key_time<400;
+    const auto accent=c.theme_color(ACC1);
+    riddim_button(c,12,116,76,40,"OCT -");
+    char oct[20];snprintf(oct,sizeof oct,"C%d - C%d",riddim_octave,riddim_octave+2);
+    riddim_label(c,92,116,116,40,oct,riddim_ink(c));
+    riddim_button(c,212,116,76,40,"OCT +");
+    for(int i=1;i<=3;++i)riddim_button(c,300+(i-1)*76,116,72,40,riddim_waves[i],false,riddim_key_wave==i);
+    for(int i=0;i<15;++i){
+        const int x=k.x+i*k.w;
+        c.fill_rect(x,k.y,k.w-2,k.h,4,lit&&riddim_key==riddim_white_notes[i]?accent:c.rgb565(236,239,242));
+        const char* names[]={"C","D","E","F","G","A","B"};
+        char name[8];snprintf(name,sizeof name,"%s%d",names[i%7],riddim_octave+i/7);
+        riddim_label(c,x,k.y+k.h-40,k.w-2,36,name,c.rgb565(32,40,48));
+    }
+    for(int i:riddim_black_after)c.fill_rect(k.black_x(i),k.y,k.bw,k.bh,3,
+        lit&&riddim_key==riddim_white_notes[i]+1?accent:c.rgb565(32,38,46));
+    c.text(12,int(c.height())-38,riddim_font,riddim_dim(c),riddim_status);
+    if(lit&&riddim_key>=0)c.invalidate();
+}
 static void riddim_update(PocketOSAppContext& c){
     // Fullscreen workstation: Silk chrome is suppressed by the catalogue.
     c.clear(c.rgb565(18,23,29));
@@ -181,6 +242,8 @@ static void riddim_update(PocketOSAppContext& c){
     riddim_button(c,260,72,76,32,"LOAD");
     if(c.width()>=480)riddim_button(c,348,72,100,32,riddim_instruments?"PATTERN":"SYNTH",false,riddim_instruments);
     if(c.width()>=600)riddim_button(c,460,72,100,32,riddim_song_view?"PATTERN":"SONG",false,riddim_song_view);
+    if(c.width()>=680)riddim_button(c,572,72,100,32,riddim_keys?"PATTERN":"KEYS",false,riddim_keys);
+    if(riddim_keys){riddim_keyboard(c);return;}
     if(riddim_song_view){
         riddim_transport(c,32,134,36,riddim_song_playing,c.theme_color(ACC1));
         riddim_label(c,54,116,50,36,riddim_song_playing?"STOP":"SONG",riddim_ink(c));
@@ -264,7 +327,7 @@ static bool riddim_event(PocketOSAppContext& c,const PocketOSEvent& e){
     }
     if(tap && e.y>=34 && e.y<70){
         if(e.x>=riddim_tab_x(c) && e.x<riddim_tab_x(c)+96){
-            riddim_mixer=!riddim_mixer;riddim_instruments=false;riddim_song_view=false;c.invalidate();return true;
+            riddim_mixer=!riddim_mixer;riddim_instruments=false;riddim_song_view=false;riddim_keys=false;c.invalidate();return true;
         }
         if(e.x>=12 && e.x<108){
             if(riddim_submit(c,false))riddim_status="ONE BAR SUBMITTED";
@@ -278,11 +341,14 @@ static bool riddim_event(PocketOSAppContext& c,const PocketOSEvent& e){
         c.invalidate();return true;
     }
     if(tap && e.y>=72 && e.y<104){
+        if(c.width()>=680&&e.x>=572&&e.x<672){
+            riddim_keys=!riddim_keys;riddim_mixer=false;riddim_instruments=false;riddim_song_view=false;c.invalidate();return true;
+        }
         if(c.width()>=600 && e.x>=460 && e.x<560){
-            riddim_song_view=!riddim_song_view;riddim_mixer=false;riddim_instruments=false;c.invalidate();return true;
+            riddim_song_view=!riddim_song_view;riddim_mixer=false;riddim_instruments=false;riddim_keys=false;c.invalidate();return true;
         }
         if(c.width()>=480 && e.x>=348 && e.x<448){
-            riddim_instruments=!riddim_instruments;riddim_mixer=false;riddim_song_view=false;c.invalidate();return true;
+            riddim_instruments=!riddim_instruments;riddim_mixer=false;riddim_song_view=false;riddim_keys=false;c.invalidate();return true;
         }
         if(e.x>=12 && e.x<56){
             riddim_bank.selected=(riddim_bank.selected+15)%16;
@@ -297,6 +363,19 @@ static bool riddim_event(PocketOSAppContext& c,const PocketOSEvent& e){
             else riddim_status="BANK LOAD FAILED / EDITS KEPT";
         }else return false;
         c.invalidate();return true;
+    }
+    if(riddim_keys){
+        if(!tap)return false;
+        if(e.y>=116&&e.y<156){
+            if(e.x>=12&&e.x<88)riddim_octave=riddim_clamp(riddim_octave-1,2,5);
+            else if(e.x>=212&&e.x<288)riddim_octave=riddim_clamp(riddim_octave+1,2,5);
+            else if(e.x>=300&&e.x<528)riddim_key_wave=1+(e.x-300)/76;
+            else return false;
+            c.invalidate();return true;
+        }
+        const int note=RiddimKeysLayout(c).note_at(e.x,e.y);
+        if(note>=0){riddim_key_play(c,note);return true;}
+        return false;
     }
     if(riddim_song_view){
         if(!tap)return false;
