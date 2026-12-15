@@ -95,6 +95,64 @@ TEST(FontRenderer_BlendsIntermediate2BppCoverage) {
     graphics.text(font, 0, 0, 1, 0xFFFF, "A");
     EXPECT_EQ(framebuffer[0], mix565(0, 0xFFFF, 85));
 }
+TEST(FontRenderer_ProfileDownsamplingMatchesIndependentCoverage) {
+    using namespace pocketos;
+    // Independently integrate coverage on an integer subpixel grid instead
+    // of repeating the renderer's overlap-weight calculation.
+    const int profiles[][2]={{64,64},{240,135},{800,480},{1280,720}};
+    const char glyphs[]={'I','W','/','A'};
+    constexpr uint16_t background=0x1234, ink=0xFFFF;
+    for (const auto& profile : profiles) {
+        const int sw=profile[0], sh=profile[1];
+        const auto size=PocketOSTextSize::Normal;
+        const auto& font=pocket_os_system_font(size);
+        const int h=display_tokens(sw,sh).normal_font;
+        const int w=(font.cell_width*h+font.cell_height-1)/font.cell_height;
+        EXPECT_TRUE(h<font.cell_height);
+        EXPECT_EQ(font.atlas->format==PocketOSSurfaceFormat::Mask2Bpp,true);
+        const auto* atlas=static_cast<const uint8_t*>(font.atlas->data);
+        std::vector<uint16_t> fb(static_cast<size_t>(sw)*sh,background);
+        Graphics g;
+        g.attach(fb.data(),fb.size(),sw,sh);
+        bool differs_from_nearest=false;
+        for (const char ch : glyphs) {
+            const int index=ch-font.char_start;
+            const int sx=(index%font.atlas_columns)*font.cell_width;
+            const int sy=(index/font.atlas_columns)*font.cell_height;
+            auto sample=[&](int x,int y) {
+                const size_t p=static_cast<size_t>(sy+y)*font.atlas->width+sx+x;
+                return unsigned((atlas[p/4]>>(6-2*(p%4)))&3u)*85u;
+            };
+            const char text[]={ch,0};
+            for (const int ox : {2,-2}) {
+                g.begin_frame();
+                g.clear(background);
+                g.text(ox,2,size,ink,text);
+                for (int dy=0;dy<h;++dy) for (int dx=0;dx<w;++dx) {
+                    const int px=ox+dx, py=2+dy;
+                    if(px<0 || px>=sw || py>=sh)continue;
+                    unsigned sum=0;
+                    for(int v=0;v<font.cell_height;++v)
+                        for(int u=0;u<font.cell_width;++u)
+                            sum+=sample((dx*font.cell_width+u)/w,
+                                        (dy*font.cell_height+v)/h);
+                    const unsigned area=unsigned(font.cell_width)*font.cell_height;
+                    const auto alpha=static_cast<uint8_t>((sum+area/2)/area);
+                    const auto nearest=static_cast<uint8_t>(sample(dx*font.cell_width/w,
+                                                                    dy*font.cell_height/h));
+                    const uint16_t expected=alpha==255?ink:mix565(background,ink,alpha);
+                    const uint16_t old=nearest==255?ink:mix565(background,ink,nearest);
+                    differs_from_nearest|=expected!=old;
+                    EXPECT_EQ(fb[static_cast<size_t>(py)*sw+px],expected);
+                }
+                EXPECT_EQ(fb[0],background);
+                EXPECT_EQ(fb[static_cast<size_t>(sh-1)*sw+sw-1],background);
+                EXPECT_EQ(fb[static_cast<size_t>(2)*sw+ox+w],background);
+            }
+        }
+        EXPECT_TRUE(differs_from_nearest);
+    }
+}
 TEST(Resources_SystemFontInkHasConsistentRightSidebearing) {
     using namespace pocketos;
     const PocketOSTextSize sizes[]={PocketOSTextSize::Small, PocketOSTextSize::Normal};
