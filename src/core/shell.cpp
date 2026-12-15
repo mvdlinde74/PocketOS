@@ -2,6 +2,9 @@
 #include "pocketos/gui.h"
 #include "pocketos/display_profile.h"
 #include "pocketos/game.h"
+#if !defined(POCKET_OS_FREESTANDING)
+#include "apps/launcher/vector_icons.h"
+#endif
 
 #if defined(POCKET_OS_FREESTANDING)
 #include "pocketos/freestanding_runtime.h"
@@ -566,6 +569,24 @@ void render_notification(PocketOS& os, bool below_actions) {
     os.invalidate();
 }
 
+// Reuse the launcher design language; four independent slots avoid
+// rerasterizing the status icons whenever the app icon changes.
+bool title_vector_icon(Graphics& g,int slot,const char* id,int x,int y,int size,uint16_t ink) {
+#if !defined(POCKET_OS_FREESTANDING)
+    static pocketos_launcher_icons::Raster cache[4];
+    auto& mask=cache[slot];
+    if(!mask.render(id,size))return false;
+    const PocketOSSurface surface{PocketOSSurfaceFormat::Mask4Bpp,
+        static_cast<uint16_t>(size),static_cast<uint16_t>(size),
+        static_cast<size_t>((size*size+1)/2),mask.pixels};
+    const PocketOSImage image{PocketOSImageType::Mask,&surface};
+    g.image(image,x,y,1,ink);
+    return true;
+#else
+    (void)g;(void)slot;(void)id;(void)x;(void)y;(void)size;(void)ink;
+    return false;
+#endif
+}
 void render_title_bar(PocketOS& os) {
     auto* state = S(&os);
     if (!state->service_registry.get_bool("/SILK/titlebar",
@@ -608,8 +629,9 @@ void render_title_bar(PocketOS& os) {
         const int name_width=graphics.text_width(fitted,title_size);
         const int group_width=logo_size+(fitted[0]?pad+name_width:0);
         const int group_x=clamp_int((width-group_width)/2,left,right-group_width);
-        graphics.image_scaled(logo,group_x,(bar_height-logo_size)/2,
-                              logo_size,logo_size,home?gold:foreground);
+        if(home || !title_vector_icon(graphics,0,app.id,group_x,(bar_height-logo_size)/2,logo_size,foreground))
+            graphics.image_scaled(logo,group_x,(bar_height-logo_size)/2,
+                                  logo_size,logo_size,home?gold:foreground);
         if(fitted[0])graphics.text(group_x+logo_size+pad,text_y,title_size,foreground,fitted);
     }
 
@@ -624,8 +646,10 @@ void render_title_bar(PocketOS& os) {
     for (int index = 0; index < 3; ++index) {
         const int x = width - 3*pitch + index*pitch;
         const int y = (bar_height-status_size)/2;
-        graphics.image_scaled(icons[index], x, y, status_size, status_size,
-            (index == 0 && muted) || (index == 1 && !wifi) ? dim : foreground);
+        const uint16_t ink=(index == 0 && muted) || (index == 1 && !wifi) ? dim : foreground;
+        const char* ids[]={"TIME","AIR","POWER"};
+        if(!title_vector_icon(graphics,index+1,ids[index],x,y,status_size,ink))
+            graphics.image_scaled(icons[index],x,y,status_size,status_size,ink);
         if ((index == 0 && muted) || (index == 1 && !wifi)) {
             graphics.line(x, y+status_size-1, x+status_size-1, y, os.theme_color(ThemeAccentHigh));
         }
