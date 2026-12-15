@@ -94,9 +94,7 @@ static void alarm_label(PocketOSAppContext& c,AlarmRect r,const char* text,uint1
     if (tw<=r.w-4&&th<=r.h) c.text(r.x+(r.w-tw)/2,r.y+(r.h-th)/2,s,ink,text);
 }
 static void alarm_button(PocketOSAppContext& c,AlarmRect r,const char* text,bool accent=false) {
-    c.fill_rect(r.x,r.y,r.w,r.h,0,c.theme_color(accent?ACC0:BG1));
-    const auto ink=accent?c.rgb565(255,255,255):c.theme_color(STD1);
-    alarm_label(c,r,text,ink);
+    c.gui_button(r.x,r.y,r.w,r.h,text,accent,false);
 }
 static void alarm_format(int minute,char (&text)[8]) {
     if (minute<0 || minute>=1440) {snprintf(text,sizeof text,"--:--");return;}
