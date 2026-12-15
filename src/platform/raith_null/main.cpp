@@ -292,7 +292,13 @@ void update(void* p,PocketOSPlatformState* s) {
 }
 bool init(void* p,PocketOSPlatformState* s){if(!s)return false;update(p,s);return true;}
 uint32_t millis(void* p){return static_cast<uint32_t>(a(p).vm.timer.millis());}
-uint32_t micros(void* p){return static_cast<uint32_t>(a(p).vm.timer.micros());}
+uint32_t micros(void* p){
+#if defined(POCKETOS_RAITH_LINUX) && !defined(_WIN32)
+    // Account for actual CPU/render time before SleepyCore computes its budget.
+    a(p).vm.sync_time();
+#endif
+    return static_cast<uint32_t>(a(p).vm.timer.micros());
+}
 void delay(void* p,uint32_t ms){
 #ifdef POCKETOS_RAITH_LINUX
     a(p).vm.delay(ms);
@@ -653,7 +659,14 @@ int32_t run(void* opaque){
             os->loop();
             host_functions(*os,*t);
             if(host_escape(*os,*t))break;
-            if(t->presents!=before&&!vm->present()) return -12;
+            if(t->presents!=before){
+                if(!vm->present()) return -12;
+#ifndef _WIN32
+                // SDL present already paces a rendered frame via VSync.
+                // Keep the idle delay below for loops without damage.
+                continue;
+#endif
+            }
             vm->delay(1);
         }
         c.reset=vm->system.request==raith::null_target::NullSystem::Request::Reset;
