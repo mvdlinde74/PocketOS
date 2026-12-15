@@ -77,7 +77,7 @@ for name, repo, revision in [
         subprocess.check_call([git, "-C", str(path), "checkout", "--detach", revision])
     if subprocess.check_output([git, "-C", str(path), "status", "--porcelain"], text=True).strip():
         raise RuntimeError("Modified pinned dependency: " + name)
-for header in ("Resource.h", "ResourceManager.h"):
+for header in ("Resource.h", "ResourceManager.h", "File.h"):
     if (root / "src/pocketos/contracts" / header).read_bytes() != (deps / "contracts" / header).read_bytes():
         # Git for Windows can check out text with CRLF; compare normalized text.
         if (root / "src/pocketos/contracts" / header).read_text() != (deps / "contracts" / header).read_text():

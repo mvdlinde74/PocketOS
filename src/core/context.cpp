@@ -54,3 +54,7 @@ const Resource* PocketOSAppContext::retrieve_resource(uint32_t id) const {
     auto& p=os_->platform_;
     return p.resource_retrieve ? p.resource_retrieve(p.user,id) : nullptr;
 }
+
+uint8_t PocketOSAppContext::open_file_handle(const char* path,uint8_t mode,void*& handle) {
+    return os_->app_storage_open(app_id_,path,mode,handle);
+}

@@ -186,6 +186,11 @@ struct PocketOSPlatform {
     // Optional extension provider for non-system resource IDs. The kernel
     // resolves built-in resources itself before invoking this callback.
     const Resource* (*resource_retrieve)(void* user,uint32_t id) = nullptr;
+
+    // File::Mode/Result wire values; successful handle is a File* converted
+    // to void*. On failure the backend returns a null handle. Kept opaque
+    // here to avoid collisions with native SDKs that also declare File.
+    uint8_t (*storage_open)(void* user,const char* path,uint8_t mode,void*& handle) = nullptr;
 };
 
 PocketOSPlatform pocket_os_platform_default();

@@ -18,8 +18,7 @@ on each successful write; this is not physical SD streaming or an unbounded
 filesystem. Native ESP32 and Web targets retain existing storage callbacks.
 Built-in resources are resolved in the kernel for every target without heap
 allocation; the optional platform callback is only for additional IDs. The application
-C ABI is unchanged. No general file-open or directory policy is exposed to apps
-in this slice; existing app path permissions are unchanged.
+C ABI is unchanged. The legacy whole-file API retains its existing paths and permissions.
 
 ## Shared built-in catalogue
 
@@ -37,3 +36,17 @@ compares them byte for byte to the pinned upstream headers.
 Windows PlatformIO uses the same pinned RAITH and contract revisions as the
 hosted shell builds and checks the resource header snapshots (normalizing
 Windows line endings).
+
+## Scoped application streams
+
+C++ applications can include pocketos/app_file.h and call
+pocket_os_open_file(context, relative_path, mode, file). The kernel validates
+the mode, checks app read/write permissions and prefixes canonical relative
+ASCII paths with appdata/<APP-ID>/. The hosted RAITH adapter forwards to
+Filesystem::open; other targets return NotSupported until a backend is added.
+Close/check/delete each handle before leaving an app or resetting the OS.
+This scopes the new API only, not a complete security boundary: the legacy
+whole-file API still allows its previous paths and native apps are trusted.
+The C application ABI remains unchanged. File.h is also an exact upstream
+snapshot, used for offline builds without adding a global SDK File declaration
+to every PocketOS platform header.

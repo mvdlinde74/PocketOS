@@ -1,6 +1,7 @@
 // First recovery batch from PocketOS V1.1 RC1; assertions retained.
 #include "test.h"
 #include "pocketos/internal.h"
+#include "pocketos/app_file.h"
 #include "abi/application.h"
 #include "runtime/app_instance.h"
 #include "vm/vm.h"
@@ -1769,4 +1770,25 @@ TEST(DisplayProfiles_RotationAndTypography) {
         EXPECT_EQ(a.normal_font,b.normal_font);
         EXPECT_EQ(a.titlebar,b.titlebar);
     }
+}
+
+TEST(StorageStreams_PolicyAndUnsupportedBackend) {
+    TestPlatformState hooks;
+    PocketOSPlatform platform=make_platform(hooks);
+    PocketOS os(platform);
+    EXPECT_TRUE(os.init());
+    PocketOSAppContext store(&os,"APPSTORE"), denied(&os,"HELLO");
+    File* file=nullptr;
+    using R=File::Result;
+    using M=File::Mode;
+    EXPECT_TRUE(pocket_os_open_file(denied,"x",M::Read,file)==R::AccessDenied);
+    EXPECT_TRUE(file==nullptr);
+    EXPECT_TRUE(pocket_os_open_file(store,"x",M::Read,file)==R::NotSupported);
+    EXPECT_TRUE(file==nullptr);
+    const char* invalid[]={"","/x","../x","a/../x","a//x","a/","a\\x","C:x",".","a/."};
+    for(const char* path:invalid) {
+        EXPECT_TRUE(pocket_os_open_file(store,path,M::Read,file)==R::InvalidArgument);
+        EXPECT_TRUE(file==nullptr);
+    }
+    EXPECT_TRUE(pocket_os_open_file(store,"x",static_cast<M>(255),file)==R::InvalidArgument);
 }

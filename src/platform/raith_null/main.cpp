@@ -1,5 +1,6 @@
 #include "pocketos/internal.h"
 #include "pocketos/managed_resources.h"
+#include "pocketos/app_file.h"
 #ifdef POCKETOS_RAITH_LINUX
 #include "raith_linux.h"
 #include <filesystem>
@@ -308,6 +309,12 @@ PocketOSPlatform platform(Adapter& t){
     p.video_framebuffer=framebuffer;p.video_blit_rgb565=blit;p.video_orientation=orientation;
     p.console_write=console_write;p.serial_write=console_write;p.storage_read=storage_read;p.storage_write=storage_write;
     p.audio_play_pcm_s16=play;p.audio_tone=tone;p.audio_volume=volume;p.network_scan=scan;p.network_http=http;
+    p.storage_open=[](void* user,const char* path,uint8_t mode,void*& handle)->uint8_t {
+        File* file=nullptr;
+        const auto result=a(user).vm.filesystem.open(path,static_cast<File::Mode>(mode),file);
+        handle=file;
+        return static_cast<uint8_t>(result);
+    };
     p.restart=restart;p.should_quit=quit;p.audio_loop_pcm_s16=loop_pcm;p.audio_queue_loop_pcm_s16=queue_loop_pcm;
     return p;
 }
@@ -681,6 +688,25 @@ int32_t run(void* opaque){
     if(!loaded || loaded->size!=sizeof data || std::memcmp(loaded->data,data,sizeof data) ||
        loader.retrieve(100)!=loaded || loader.retrieve(101) || loader.retrieve(102))return -32;
     std::puts("RESOURCE | embedded, lazy binary, stable pointer and budget PASS");
+    // Use a real application context, not a bypass around kernel policy.
+    PocketOSAppContext store(os.get(),"APPSTORE");
+    File* raw_file=nullptr;
+    if(pocket_os_open_file(resource_context,"stream.bin",File::Mode::Read,raw_file)!=FileResult::AccessDenied ||
+       raw_file ||
+       pocket_os_open_file(store,"../other",File::Mode::Read,raw_file)!=FileResult::InvalidArgument ||
+       raw_file ||
+       pocket_os_open_file(store,"stream.bin",File::Mode::Truncate,raw_file)!=FileResult::Ok ||
+       !raw_file)return -33;
+    std::unique_ptr<File> stream(raw_file);
+    uint32_t count=0;
+    if(stream->write("abc",3,count)!=FileResult::Ok || count!=3 ||
+       stream->seek(1)!=FileResult::Ok ||
+       stream->write("Z",1,count)!=FileResult::Ok || count!=1 ||
+       stream->close()!=FileResult::Ok)return -34;
+    stream.reset();
+    if(vm->filesystem.read("appdata/APPSTORE/stream.bin",out,sizeof out,count)!=FileResult::Ok ||
+       count!=3 || std::memcmp(out,"aZc",3))return -35;
+    std::puts("FILES | app-scoped open, permissions, traversal rejection and seek PASS");
     char response[32];
 #ifdef POCKETOS_RAITH_LINUX
     if(p.network_http(p.user,"GET","http://127.0.0.1:8088/",nullptr,response,sizeof response)!=-1)return -7;

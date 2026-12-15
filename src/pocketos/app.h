@@ -288,6 +288,8 @@ public:
     int http_get(const char* url,char* output,size_t capacity);
     // Shared system resources; descriptor/payload remain valid for provider lifetime.
     const Resource* retrieve_resource(uint32_t id) const;
+    // Low-level bridge for pocketos/app_file.h; use the typed helper there.
+    uint8_t open_file_handle(const char* path,uint8_t mode,void*& handle);
     bool read_file(const char* path,void* output,size_t capacity,size_t& size);
     bool write_file(const char* path,const void* data,size_t size);
     bool publish(const char* target,const char* topic,const char* payload);

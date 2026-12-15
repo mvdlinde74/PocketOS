@@ -73,6 +73,7 @@ private:
 #endif
     int app_http_request(const char* app_id,const char* method,const char* url,
                          const char* body,char* output,size_t capacity);
+    uint8_t app_storage_open(const char* app_id,const char* path,uint8_t mode,void*& handle);
     bool app_storage_read(const char* app_id,const char* path,void* output,size_t capacity,size_t* size);
     bool app_storage_write(const char* app_id,const char* path,const void* data,size_t size);
     bool app_ipc_publish(const char* app_id,const char* target,const char* topic,const char* payload);

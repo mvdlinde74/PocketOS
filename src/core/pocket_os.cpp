@@ -1,4 +1,5 @@
 #include "pocketos/internal.h"
+#include "pocketos/contracts/File.h"
 
 PocketOS::PocketOS(PocketOSPlatform p):platform_(p){state_=new(state_storage_)State();}
 PocketOS::~PocketOS(){if(state_){state_->~State();state_=nullptr;}}
@@ -94,3 +95,55 @@ bool PocketOS::app_storage_write(const char*id,const char*path,const void*data,s
 bool PocketOS::app_ipc_publish(const char*id,const char*target,const char*topic,const char*payload){if(!app_has_permission(state_,id,PocketOSPermissionSharedMemory)||!target||!topic)return false;PocketOSIPCMessage&m=state_->ipc[state_->ipc_sequence%POCKETOS_IPC_MESSAGE_CAPACITY];m={};m.sequence=++state_->ipc_sequence;pocketos::str_copy(m.sender,sizeof(m.sender),id);pocketos::str_copy(m.target,sizeof(m.target),target);pocketos::str_copy(m.topic,sizeof(m.topic),topic);pocketos::str_copy(m.payload,sizeof(m.payload),payload);return true;}
 bool PocketOS::app_ipc_read(const char*id,uint32_t after,PocketOSIPCMessage&out)const{if(!app_has_permission(state_,id,PocketOSPermissionSharedMemory))return false;for(uint32_t seq=after+1;seq<=state_->ipc_sequence;++seq){const PocketOSIPCMessage&m=state_->ipc[(seq-1)%POCKETOS_IPC_MESSAGE_CAPACITY];if(m.sequence==seq&&(pocketos::str_eq(m.target,id)||pocketos::str_eq(m.target,"*"))){out=m;return true;}}return false;}
 void*PocketOS::app_private_memory(const char*id,size_t requested){if(!state_||!id||requested>POCKETOS_PRIVATE_MEMORY_BYTES)return nullptr;for(size_t i=0;i<state_->app_count&&i<POCKETOS_MAX_APPS;++i)if(pocketos::str_eq(state_->apps[i].id,id))return state_->app_private_memory[i];return nullptr;}
+
+namespace {
+// Only canonical relative ASCII paths are accepted by the new scoped API.
+// The backend never receives the caller's raw path.
+bool scoped_storage_path(const char* id,const char* path,char (&out)[256]) {
+    if(!id||!*id||!path||!*path)return false;
+    size_t pos=0;
+    for(const char* p="appdata/";*p;++p)out[pos++]=*p;
+    for(size_t i=0;id[i];++i) {
+        const char c=id[i];
+        if(i>=11 || !((c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='_'))return false;
+        out[pos++]=c;
+    }
+    out[pos++]='/';
+    size_t component=0;
+    size_t start=pos;
+    for(size_t i=0;;++i) {
+        const char c=path[i];
+        if(c=='/' || !c) {
+            if(!component || (component==1 && out[start]=='.') ||
+               (component==2 && out[start]=='.' && out[start+1]=='.') ||
+               out[pos-1]=='.')return false;
+            if(!c){out[pos]=0;return true;}
+            component=0;
+        } else {
+            if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||
+                 (c>='0'&&c<='9')||c=='_'||c=='-'||c=='.'))return false;
+            ++component;
+        }
+        if(pos>=sizeof(out)-1)return false;
+        out[pos++]=c;
+        if(c=='/')start=pos;
+    }
+}
+}
+uint8_t PocketOS::app_storage_open(const char* id,const char* path,uint8_t mode,void*& handle) {
+    using R=File::Result;
+    using M=File::Mode;
+    handle=nullptr;
+    const auto m=static_cast<M>(mode);
+    if(m!=M::Read&&m!=M::ReadWrite&&m!=M::CreateNew&&m!=M::Truncate)
+        return static_cast<uint8_t>(R::InvalidArgument);
+    if(!app_has_permission(state_,id,PocketOSPermissionStorageRead) ||
+       (m!=M::Read&&!app_has_permission(state_,id,PocketOSPermissionStorageWrite)))
+        return static_cast<uint8_t>(R::AccessDenied);
+    char scoped[256];
+    if(!scoped_storage_path(id,path,scoped))return static_cast<uint8_t>(R::InvalidArgument);
+    if(!platform_.storage_open)return static_cast<uint8_t>(R::NotSupported);
+    const auto result=platform_.storage_open(platform_.user,scoped,mode,handle);
+    if(result==static_cast<uint8_t>(R::Ok)&&!handle)return static_cast<uint8_t>(R::IoError);
+    return result;
+}
