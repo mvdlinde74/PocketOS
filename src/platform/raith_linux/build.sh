@@ -62,6 +62,9 @@ if [ "$MODE" = test ] || [ "$MODE" = sanitize ]; then
     RUN=$(mktemp -d)
     trap 'rm -rf "$RUN"' EXIT HUP INT TERM
     cd "$RUN"
+    "${CXX:-clang++}" -std=c++17 $FLAGS -Wall -Wextra -Werror -pedantic \
+        -I"$TARGET/../../" "$TARGET/../../../tests/clock_outlines.cpp" $LINK_FLAGS -o "$RUN/clock-outlines"
+    "$RUN/clock-outlines"
     python3 "$TARGET/../../../tests/test_host_screenshot.py"
     python3 "$TARGET/../../../tests/hosted_resource_import.py" "$OUT/$BIN"
     "$OUT/$BIN" --install
