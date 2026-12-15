@@ -71,7 +71,8 @@ WASD, IJKL, F/E, R and numeric slots are not mapped by this adapter.
 
 Tap the bottom tabs for Alarm, Clock, Stopwatch or Timer. Tap an alarm row to
 edit its hour, minute and weekday repeat mask; tap its switch to enable or
-disable it. Add alarm opens the editor; Save commits the changes, Cancel
+disable it. Changes take effect immediately; the visual switch uses the
+shared smooth 180 ms transition when system animations are enabled. Add alarm opens the editor; Save commits the changes, Cancel
 leaves them unchanged, Delete removes an existing alarm. Up to eight alarms
 are supported, with four rows per page. Stopwatch and Timer use Start/Pause
 and Reset; timer duration can be adjusted before starting. Dismiss or Snooze

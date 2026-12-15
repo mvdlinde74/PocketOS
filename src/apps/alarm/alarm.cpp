@@ -5,6 +5,7 @@ using pocketos_alarm::Schedule;
 using pocketos_alarm::Counter;
 using pocketos_alarm::Clock;
 static constexpr const char* alarm_file = "apps/alarm.dat";
+static constexpr uint32_t alarm_switch_duration_ms = 180;
 #ifdef POCKETOS_RAITH_LINUX
 static constexpr const char* alarm_clock_label = "Local time";
 #else
@@ -12,6 +13,8 @@ static constexpr const char* alarm_clock_label = "System time (UTC)";
 #endif
 struct AlarmState {
     Schedule schedule;
+    // Stable addresses even when schedule entries are removed or moved.
+    float switch_progress[pocketos_alarm::capacity] = {};
     Clock clock;
     Counter stopwatch, timer;
     Entry draft;
@@ -21,11 +24,17 @@ struct AlarmState {
 };
 static AlarmState alarm;
 static void alarm_reset() { alarm=AlarmState{}; }
+static void alarm_sync_switches(PocketOSAppContext& c) {
+    // Cancel old animation slots before reusing indices (load/add/delete/edit).
+    for(int i=0;i<pocketos_alarm::capacity;++i)
+        c.animate(alarm.switch_progress[i], i<alarm.schedule.count&&alarm.schedule.entries[i].enabled?1.0f:0.0f, 0);
+}
 static void alarm_load(PocketOSAppContext& c) {
     if (alarm.loaded) return;
     alarm.loaded=true;
     uint8_t bytes[Schedule::bytes];size_t n=0;
     if (c.read_file(alarm_file,bytes,sizeof bytes,n)) alarm.storage_error=!alarm.schedule.decode(bytes,n);
+    alarm_sync_switches(c);
 }
 static void alarm_save(PocketOSAppContext& c) {
     uint8_t bytes[Schedule::bytes];alarm.schedule.encode(bytes);
@@ -117,12 +126,25 @@ static void alarm_days(PocketOSAppContext& c,AlarmRect r,uint8_t days,bool enabl
     if(days==pocketos_alarm::weekdays){alarm_label(c,r,"Mon - Fri",c.theme_color(enabled?ACC0:STD0));return;}
     for(int i=0;i<7;++i) alarm_label(c,{r.x+i*r.w/7,r.y,r.w/7,r.h},alarm_day_letters[i],c.theme_color(enabled&&(days&(1u<<i))?ACC0:STD0),PocketOSTextSize::Small);
 }
-static void alarm_switch(PocketOSAppContext& c,AlarmRect r,bool on) {
+static uint16_t alarm_switch_color(uint16_t off,uint16_t on,float progress) {
+    // Interpolate the native RGB565 channels, preserving exact theme endpoints.
+    const auto mix=[progress](int from,int to){return static_cast<int>(from+(to-from)*progress+0.5f);};
+    return static_cast<uint16_t>((mix((off>>11)&31,(on>>11)&31)<<11)
+        |(mix((off>>5)&63,(on>>5)&63)<<5)|mix(off&31,on&31));
+}
+static void alarm_switch(PocketOSAppContext& c,AlarmRect r,int index) {
+    float& motion=alarm.switch_progress[index];
+    const float target=alarm.schedule.entries[index].enabled?1.0f:0.0f;
+    if(!c.animations_enabled()&&motion!=target)c.animate(motion,target,0);
+    // Same smoothstep easing as the native Animation demo. Core owns time,
+    // invalidation, retargeting on rapid taps and the bounded animation slots.
+    const float t=motion<0.0f?0.0f:motion>1.0f?1.0f:motion;
+    const float visual=t*t*(3.0f-2.0f*t);
     const int h=alarm_min(r.h/2,r.w/2),w=h*2;
     if(h<6)return;
     const int x=r.x+(r.w-w)/2,y=r.y+(r.h-h)/2;
-    c.fill_rect(x,y,w,h,h/2,c.theme_color(on?ACC0:STD0));
-    c.fill_circle(x+(on?w-h/2:h/2),y+h/2,h/2-2,c.rgb565(255,255,255));
+    c.fill_rect(x,y,w,h,h/2,alarm_switch_color(c.theme_color(STD0),c.theme_color(ACC0),visual));
+    c.fill_circle(x+h/2+static_cast<int>(h*visual+0.5f),y+h/2,h/2-2,c.rgb565(255,255,255));
 }
 static void alarm_nav(PocketOSAppContext& c,const AlarmLayout& l) {
     static const char* labels[]={"Alarm","Clock","Stopwatch","Timer"};
@@ -183,7 +205,7 @@ static void alarm_update(PocketOSAppContext& c) {
             c.fill_rect(r.x,r.y,r.w,r.h,0,c.theme_color(BG1));
             alarm_label(c,{r.x,r.y,r.w*4/10,r.h},time,c.theme_color(e.enabled?STD1:STD0),PocketOSTextSize::Big);
             alarm_days(c,{r.x+r.w*4/10,r.y,r.w*4/10,r.h},e.days,e.enabled);
-            alarm_switch(c,{r.x+r.w*8/10,r.y,r.w*2/10,r.h},e.enabled);
+            alarm_switch(c,{r.x+r.w*8/10,r.y,r.w*2/10,r.h},alarm.page*4+i);
         }
         if(!alarm.schedule.count)alarm_label(c,{l.list_x,l.list_y,l.list_w,l.row*3},"Add your first alarm",c.theme_color(STD0));
         if(alarm.schedule.count>4)alarm_button(c,l.page_button(),alarm.page?"Page 2 / 2":"Page 1 / 2");
@@ -223,18 +245,23 @@ static bool alarm_event(PocketOSAppContext& c,const PocketOSEvent& e) {
             for(int i=0;i<4;++i)if(l.control(i,4,alarm_edit_y(l,2),h).contains(x,y)){alarm.draft.minute=static_cast<uint16_t>((alarm.draft.minute+steps[i]+1440)%1440);alarm.draft.last_day=-1;return true;}
             for(int i=0;i<7;++i)if(l.control(i,7,alarm_edit_y(l,3),h).contains(x,y)){alarm.draft.days^=static_cast<uint8_t>(1u<<i);return true;}
             if(l.control(0,3,alarm_edit_y(l,4),h).contains(x,y)){alarm.editing=false;return true;}
-            if(alarm.edit>=0&&l.control(1,3,alarm_edit_y(l,4),h).contains(x,y)){alarm.schedule.remove(alarm.edit);alarm.page=0;alarm.editing=false;alarm_save(c);return true;}
+            if(alarm.edit>=0&&l.control(1,3,alarm_edit_y(l,4),h).contains(x,y)){alarm.schedule.remove(alarm.edit);alarm_sync_switches(c);alarm.page=0;alarm.editing=false;alarm_save(c);return true;}
             if(alarm.draft.days&&l.control(2,3,alarm_edit_y(l,4),h).contains(x,y)){
                 if(alarm.edit<0){if(alarm.schedule.add(alarm.draft))alarm.page=(alarm.schedule.count-1)/4;}
                 else alarm.schedule.entries[alarm.edit]=alarm.draft;
-                alarm.editing=false;alarm_save(c);return true;
+                alarm_sync_switches(c);alarm.editing=false;alarm_save(c);return true;
             }
             return false;
         }
         if(l.add().contains(x,y)&&alarm.schedule.count<pocketos_alarm::capacity){alarm.editing=true;alarm.edit=-1;alarm.draft={390,pocketos_alarm::weekdays,true,-1};return true;}
         if(l.page_button().contains(x,y)&&alarm.schedule.count>4){alarm.page=1-alarm.page;return true;}
         for(int i=0;i<4&&alarm.page*4+i<alarm.schedule.count;++i){const auto r=l.item(i);if(!r.contains(x,y))continue;const int j=alarm.page*4+i;auto& entry=alarm.schedule.entries[j];
-            if(x>=r.x+r.w*8/10){entry.enabled=!entry.enabled;alarm_save(c);}else {alarm.editing=true;alarm.edit=j;alarm.draft=entry;}return true;}
+            if(x>=r.x+r.w*8/10){
+                // The logical state and storage change immediately; only pixels animate.
+                entry.enabled=!entry.enabled;
+                c.animate(alarm.switch_progress[j],entry.enabled?1.0f:0.0f,c.animations_enabled()?alarm_switch_duration_ms:0);
+                alarm_save(c);
+            }else {alarm.editing=true;alarm.edit=j;alarm.draft=entry;}return true;}
         return false;
     }
     if(alarm.tab<2)return false;

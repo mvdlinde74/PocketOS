@@ -710,6 +710,46 @@ int32_t run(void* opaque){
             if(!tap(3*w/4,top+body/2+body/8)||!vm->clock.set(previous))return -31;
             std::puts("Alarm scheduled alert while another app is active PASS");
 #endif
+#ifndef POCKETOS_RAITH_LINUX
+            // Use the virtual timer to sample the exact visual midpoint, not a
+            // wall-clock sleep (which is unreliable on sanitized hosted builds).
+            const bool previous_animations=os->animations_enabled();
+            os->set_animations_enabled(true);
+            const int switch_region_x=list_x+list_w*8/10,switch_region_w=list_w*2/10;
+            const int switch_h=std::min((row-pad/2)/2,switch_region_w/2);
+            const int switch_x=switch_region_x+(switch_region_w-switch_h*2)/2;
+            const int switch_y=list_y+(row-pad/2-switch_h)/2;
+            const int toggle_x=list_x+list_w*9/10,toggle_y=list_y+row/2;
+            auto pixel_at=[&](int x,int y){return t->native[y*W+x];};
+            auto motion_slot=[&]()->pocketos::Animation*{
+                for(auto& slot:s->animation_slots)if(slot.active&&slot.duration_ms==180)return &slot;
+                return nullptr;
+            };
+            if(!tap(toggle_x,toggle_y)||!app.read_file("apps/alarm.dat",bytes,sizeof bytes,n)||!schedule.decode(bytes,n)||schedule.entries[0].enabled)return -32;
+            auto* slot=motion_slot();
+            if(!slot||slot->from!=1.0f||slot->to!=0.0f)return -32;
+            float* motion=slot->property;
+            vm->timer.advance(90000);
+            if(!tick(*os,*t,1)||*motion<0.45f||*motion>0.55f)return -32;
+            const auto ink=app.rgb565(255,255,255),off=app.theme_color(PocketOSThemeColor::TextMuted),on=app.theme_color(PocketOSThemeColor::Accent);
+            const auto mid_color=pixel_at(switch_x+switch_h,switch_y+1);
+            if(mid_color==off||mid_color==on||pixel_at(switch_x+switch_h,switch_y+switch_h/2)!=ink)return -32;
+            // Rapid retoggle starts at the currently displayed position.
+            const float midpoint=*motion;
+            if(!tap(toggle_x,toggle_y)||!motion_slot()||motion_slot()->property!=motion||motion_slot()->to!=1.0f||motion_slot()->from!=midpoint)return -32;
+            vm->timer.advance(180000);
+            if(!tick(*os,*t,1)||*motion!=1.0f||motion_slot()||pixel_at(switch_x+switch_h,switch_y+1)!=on||pixel_at(switch_x+switch_h*3/2,switch_y+switch_h/2)!=ink)return -32;
+            // Disabling global animation mid-transition snaps and cancels the
+            // slot; toggling again while disabled must also be instantaneous.
+            if(!tap(toggle_x,toggle_y)||!motion_slot())return -32;
+            vm->timer.advance(50000);
+            if(!tick(*os,*t,1))return -32;
+            os->set_animations_enabled(false);
+            if(!tick(*os,*t,1)||*motion!=0.0f||motion_slot()||pixel_at(switch_x+switch_h,switch_y+1)!=off)return -32;
+            if(!tap(toggle_x,toggle_y)||*motion!=1.0f||motion_slot())return -32;
+            os->set_animations_enabled(previous_animations);
+            std::puts("Alarm switch smooth midpoint, RGB565 blend, rapid retarget, and disabled-animation snap PASS");
+#endif
             if(!tap(list_x+list_w*9/10,list_y+row/2)||!app.read_file("apps/alarm.dat",bytes,sizeof bytes,n)||!schedule.decode(bytes,n)||schedule.entries[0].enabled)return -31;
             if(!tap(w*3/8,footer+2)||!tick(*os,*t,2)||!capture(*t,"alarm-clock.ppm"))return -31;
             if(!tap(w*5/8,footer+2)||!tick(*os,*t,2)||!capture(*t,"alarm-stopwatch.ppm"))return -31;
