@@ -647,6 +647,7 @@ struct Context {
     unsigned calls=0;
 #ifdef POCKETOS_RAITH_LINUX
     bool smoke=false,reset=false,expect_persistence=false;
+    bool fullscreen=false;
 #endif
 };
 int32_t run(void* opaque){
@@ -665,6 +666,10 @@ int32_t run(void* opaque){
         uint32_t size=0;
         if(vm->filesystem.read("apps/probe",persisted,sizeof persisted,size)!=FileResult::Ok||
            size!=5||std::strcmp(persisted,"null")) return -13;
+    }
+    if(!c.smoke && c.fullscreen && !vm->fullscreen() && !vm->toggle_fullscreen()) {
+        std::fprintf(stderr,"RAITH fullscreen: %s\n",SDL_GetError());
+        return -21;
     }
     if(!os->init()) return -1;
     if(!c.smoke) {
@@ -693,6 +698,7 @@ int32_t run(void* opaque){
             vm->delay(1);
 #endif
         }
+        c.fullscreen=vm->fullscreen();
         c.reset=vm->system.request==raith::null_target::NullSystem::Request::Reset;
         return MAGIC;
     }
@@ -1091,7 +1097,11 @@ int main(int argc,char** argv){
     const bool install=argc==2&&!std::strcmp(argv[1],"--install");
     const bool expect_persistence=argc==2&&!std::strcmp(argv[1],"--smoke-restart");
     const bool smoke=expect_persistence||(argc==2&&!std::strcmp(argv[1],"--smoke"));
-    if(argc!=1&&!install&&!smoke) return 1;
+    const bool fullscreen=argc==2&&!std::strcmp(argv[1],"--fullscreen");
+    if(argc!=1&&!install&&!smoke&&!fullscreen) {
+        std::fputs("Usage: PocketOS-RAITH [--fullscreen | --install | --smoke | --smoke-restart]\n",stderr);
+        return 1;
+    }
     constexpr char storage[]="raith-boot.bin";
 #ifdef _WIN32
     constexpr uint8_t image[]={0x42,0x4f,0x4f,0x54,0x04,0x00,0x03,0x00,0x02,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0xe4,0xf2,0x7d,0x52,0xff,0x21};
@@ -1101,7 +1111,7 @@ int main(int argc,char** argv){
     if(!install&&!std::filesystem::is_regular_file(storage)) {
         std::fputs("ATUM: no installed image; run --install explicitly\n",stderr);return 2;
     }
-    Context c{run};c.smoke=smoke;c.expect_persistence=expect_persistence;
+    Context c{run};c.smoke=smoke;c.expect_persistence=expect_persistence;c.fullscreen=fullscreen;
 #ifdef _WIN32
     WindowsBootloader atum(storage,&c);
 #else

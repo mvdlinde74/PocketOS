@@ -3,7 +3,16 @@ set -eu
 TARGET=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ROOT=$(CDPATH= cd -- "$TARGET/../../.." && pwd)
 cd "$ROOT"
-MODE=${1:-run}
+MODE=run
+case "${1:-}" in
+    run|build|test|sanitize) MODE=$1; shift ;;
+esac
+if [ "$#" -gt 0 ]; then
+    if [ "$MODE" != run ] || [ "$#" -ne 1 ] || [ "$1" != --fullscreen ]; then
+        echo "Use [run|build|test|sanitize] [--fullscreen (run only)]" >&2
+        exit 1
+    fi
+fi
 case "$MODE" in run|build|test|sanitize) ;; *) echo "Use run, build, test or sanitize" >&2; exit 1;; esac
 [ "$(uname -s):$(uname -m)" = Linux:x86_64 ] || { echo "RAITH Linux requires Linux x86_64"; exit 1; }
 pkg-config --atleast-version=3.2.2 sdl3 || { echo "SDL3 >= 3.2.2 development libraries required (audio gain fix)"; exit 1; }
@@ -105,4 +114,4 @@ if [ "$MODE" = test ] || [ "$MODE" = sanitize ]; then
     exit 0
 fi
 if [ ! -e raith-boot.bin ]; then ./PocketOS-RAITH --install; fi
-exec ./PocketOS-RAITH
+exec ./PocketOS-RAITH "$@"

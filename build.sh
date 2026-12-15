@@ -7,10 +7,12 @@ if [ "${1:-}" = raith-windows ]; then
 fi
 if [ "${1:-}" = raith-linux-xl ]; then
     export RAITH_HOST_WIDTH=1920 RAITH_HOST_HEIGHT=1080
-    exec sh src/platform/raith_linux/build.sh "${2:-run}"
+    shift
+    exec sh src/platform/raith_linux/build.sh "$@"
 fi
 if [ "${1:-}" = raith-linux ]; then
-    exec sh src/platform/raith_linux/build.sh "${2:-run}"
+    shift
+    exec sh src/platform/raith_linux/build.sh "$@"
 fi
 if [ "${1:-}" = raith-null ]; then
     exec sh src/platform/raith_null/build.sh

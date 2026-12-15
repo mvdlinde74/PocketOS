@@ -107,3 +107,7 @@ These are automated guest-frame captures, not physical monitor readback.
 
 ## Native SVG splash (L / XL)
 Install `inkscape` or `librsvg2-bin`, plus `fonts-freefont-ttf`, for the native-size official banner. The build exports the SVG at 80% of the framebuffer width and embeds RGB565 row runs; the settled splash does not scale a bitmap. The arrival and warp phases retain the original renderer. Missing tools produce an explicit fallback warning; set `POCKETOS_REQUIRE_NATIVE_BOOT=1` to fail instead. CI requires the native export.
+
+## Fullscreen and reset
+
+`sh build.sh raith-linux --fullscreen` or `sh build.sh raith-linux-xl --fullscreen` starts in fullscreen before the PocketOS boot animation. F10 toggles the host window; F1 resets PocketOS via ATUM and restores the current fullscreen state on the new RAITH window. Window recreation may briefly show the desktop. The same executable accepts `--fullscreen` directly from its build directory.
