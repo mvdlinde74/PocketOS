@@ -22,6 +22,7 @@
 #include <cstring>
 #include <fstream>
 #include <memory>
+#include <vector>
 
 #ifdef POCKETOS_RAITH_LINUX
 using raith::linux_target::Computer;
@@ -37,6 +38,67 @@ constexpr pocketos::ManagedResources::Entry external_resources[]={
     {static_cast<uint32_t>(PocketOSResourceId::ExternalTexture),Resource::Type::Texture,nullptr,"resources/texture.p565"},
     {static_cast<uint32_t>(PocketOSResourceId::ExternalBinary),Resource::Type::Binary,nullptr,"resources/data.bin"}
 };
+
+#ifdef POCKETOS_RAITH_LINUX
+// Offline maintenance uses the real RAITH image implementation, not a second
+// disk codec. Never start the VM or touch ATUM boot storage in this path.
+int resource_command(bool importing,const char* kind,const char* input) {
+    constexpr uint32_t limit=64u*1024u;
+    const bool texture=std::strcmp(kind,"texture")==0;
+    if(!texture && std::strcmp(kind,"binary")!=0) {
+        std::fputs("Resource kind must be texture or binary\n",stderr);
+        return 2;
+    }
+    const auto& entry=external_resources[texture?0:1];
+    const auto& other=external_resources[texture?1:0];
+    try {
+        if(!importing) {
+            raith::linux_target::ImageFilesystem disk("pocketos-files.rfs");
+            pocketos::ManagedResources manager(disk,external_resources,2,limit);
+            const auto* asset=manager.retrieve(entry.id);
+            if(!asset)return 3;
+            if(texture) {
+                const auto* image=static_cast<const PocketOSImage*>(asset->data);
+                std::printf("RESOURCE texture %u x %u | %zu bytes\n",
+                    unsigned(image->surface->width),unsigned(image->surface->height),
+                    image->surface->data_size);
+            } else std::printf("RESOURCE binary | %u bytes\n",unsigned(asset->size));
+            return 0;
+        }
+        // Read a bounded host file, validate with the same production loader,
+        // and only then open the persistent guest disk for modification.
+        std::ifstream source(input,std::ios::binary|std::ios::ate);
+        const auto length=source.tellg();
+        const auto maximum=static_cast<std::streamoff>(limit+(texture?8u:0u));
+        if(!source || length<0 || length>maximum)return 3;
+        const auto bytes=static_cast<uint32_t>(length);
+        std::vector<uint8_t> data(bytes);
+        if(!source.seekg(0) ||
+           (bytes && !source.read(reinterpret_cast<char*>(data.data()),bytes)) ||
+           source.peek()!=std::char_traits<char>::eof() || source.bad())return 3;
+        raith::null_target::NullFilesystem staging;
+        if(staging.create(entry.path,data.data(),bytes)!=FileResult::Ok)return 3;
+        pocketos::ManagedResources validator(staging,&entry,1,limit);
+        if(!validator.retrieve(entry.id))return 3;
+        raith::linux_target::ImageFilesystem disk("pocketos-files.rfs");
+        uint32_t other_size=0;
+        const auto existing=disk.get_size(other.path,other_size);
+        if(existing!=FileResult::Ok && existing!=FileResult::NotFound)return 4;
+        // A P565 header is not part of the decoded pixel budget.
+        const auto charge=texture?bytes-8u:bytes;
+        const auto other_charge=(!texture && other_size>=8u)?other_size-8u:other_size;
+        if(other_charge>limit || charge>limit-other_charge)return 3;
+        auto result=disk.update(entry.path,data.data(),bytes);
+        if(result==FileResult::NotFound)result=disk.create(entry.path,data.data(),bytes);
+        if(result!=FileResult::Ok)return 4;
+        std::printf("RESOURCE imported %s | %u bytes\n",kind,unsigned(bytes));
+        return 0;
+    } catch(const std::exception& e) {
+        std::fprintf(stderr,"Resource maintenance failed: %s\n",e.what());
+        return 4;
+    }
+}
+#endif
 
 struct Adapter {
     Computer& vm;
@@ -840,6 +902,10 @@ int32_t run(void* opaque){
 }
 #ifdef POCKETOS_RAITH_LINUX
 int main(int argc,char** argv){
+    if(argc==4&&!std::strcmp(argv[1],"--import-resource"))
+        return resource_command(true,argv[2],argv[3]);
+    if(argc==3&&!std::strcmp(argv[1],"--check-resource"))
+        return resource_command(false,argv[2],nullptr);
     const bool install=argc==2&&!std::strcmp(argv[1],"--install");
     const bool expect_persistence=argc==2&&!std::strcmp(argv[1],"--smoke-restart");
     const bool smoke=expect_persistence||(argc==2&&!std::strcmp(argv[1],"--smoke"));

@@ -81,3 +81,25 @@ texture. File input is read in at most 512-byte chunks. No format detection,
 compressed assets or file installation UI is included. This validates
 structure and bounds, not authenticity. The hosted acceptance injects
 malformed and valid fixtures and verifies native pixels and cache stability.
+
+## Offline asset installation (hosted Linux/Windows)
+
+Stop PocketOS before maintenance. Run from the directory containing the guest
+disk, with the path to the executable if needed:
+
+    ./PocketOS-RAITH --import-resource texture /path/to/texture.p565
+    ./PocketOS-RAITH --import-resource binary /path/to/data.bin
+    ./PocketOS-RAITH --check-resource texture
+    ./PocketOS-RAITH --check-resource binary
+
+On Windows use PocketOS.exe or the PlatformIO program.exe instead.
+The import explicitly replaces the selected fixed resource path only; other
+guest files are retained. The candidate is validated with the runtime resource
+loader before disk modification. The two assets must fit the combined 64 KiB
+decoded payload budget. RAITH handles persistent image publication; ATUM
+boot storage is not opened. A missing guest disk is created only on successful
+import. Exit 2 indicates unknown resource kind, 3 invalid/oversize/missing
+asset, 4 filesystem or maintenance failure. Concurrent guest writers are
+not supported; this is an offline operation, not a live resource installer.
+The shell-based hosted acceptance runs a separate temporary-disk import
+regression before ordinary boot tests.

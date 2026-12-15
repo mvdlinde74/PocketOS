@@ -48,6 +48,7 @@ if [ "$MODE" = test ] || [ "$MODE" = sanitize ]; then
     RUN=$(mktemp -d)
     trap 'rm -rf "$RUN"' EXIT HUP INT TERM
     cd "$RUN"
+    python3 "$TARGET/../../../tests/hosted_resource_import.py" "$OUT/$BIN"
     "$OUT/$BIN" --install
     sha256sum raith-boot.bin > boot.sha256
     for mode in --smoke --smoke-restart; do
