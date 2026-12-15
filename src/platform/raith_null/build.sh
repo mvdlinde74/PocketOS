@@ -13,6 +13,8 @@ get() {
 get raith-d081ef8 raith d081ef8aa7f8786fa89471b97a6d0c1f45ce5ade
 get contracts-dfc7450 PocketOS-Contracts dfc745064b8c35850cfd7b109e4a51248aeea5d0
 get atum atum 235cc76ee0e51faa3487a875a4f2c26d9e31c93a
+cmp src/pocketos/contracts/Resource.h "$OUT/contracts-dfc7450/Resource.h"
+cmp src/pocketos/contracts/ResourceManager.h "$OUT/contracts-dfc7450/ResourceManager.h"
 ROOT=.
 . ./src/sources.sh
 "${CXX:-clang++}" -std=c++17 -O2 -Wall -Wextra -Werror -pedantic -DATUM_BURNER_NULL \

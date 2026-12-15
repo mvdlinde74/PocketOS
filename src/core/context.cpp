@@ -50,6 +50,7 @@ bool PocketOSAppContext::draw_rgb565_frame(uint16_t w,uint16_t h,
 }
 
 const Resource* PocketOSAppContext::retrieve_resource(uint32_t id) const {
+    if(const auto* resource=pocket_os_builtin_resource(id))return resource;
     auto& p=os_->platform_;
     return p.resource_retrieve ? p.resource_retrieve(p.user,id) : nullptr;
 }

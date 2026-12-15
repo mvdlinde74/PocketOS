@@ -2,6 +2,8 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include "pocketos/contracts/Resource.h"
+#include "pocketos/resource_ids.h"
 
 // Packed mask samples are stored most-significant sample first. RGB565 surfaces
 // store one native-endian uint16_t per pixel.
@@ -98,3 +100,6 @@ const PocketOSImage& pocket_os_service_icon(const char* id);
 const PocketOSImage& pocket_os_app_icon(const char* id);
 const PocketOSImage& pocket_os_crown_image();
 const PocketOSAudioClip& pocket_os_boot_sound();
+
+// Immutable embedded system assets, shared by every target. No heap allocation.
+const Resource* pocket_os_builtin_resource(uint32_t id);

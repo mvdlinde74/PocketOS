@@ -183,7 +183,8 @@ struct PocketOSPlatform {
     bool (*audio_queue_loop_pcm_s16)(void* user,const int16_t* samples,size_t frames,
                                      uint32_t rate,uint8_t channels) = nullptr;
 
-    // Optional kernel-owned resource provider. Native targets may omit it.
+    // Optional extension provider for non-system resource IDs. The kernel
+    // resolves built-in resources itself before invoking this callback.
     const Resource* (*resource_retrieve)(void* user,uint32_t id) = nullptr;
 };
 

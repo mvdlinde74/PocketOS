@@ -32,26 +32,8 @@ constexpr int W=800,H=480;
 constexpr int32_t MAGIC=0x1337;
 using FileResult=Filesystem::Result;
 
-const pocketos::ManagedResources::Entry* system_resources() {
-    using Id=PocketOSResourceId;
-    static const Resource resources[]={
-        {static_cast<uint32_t>(Id::Crown),Resource::Type::Texture,static_cast<uint32_t>(sizeof(PocketOSImage)),&pocket_os_crown_image()},
-        {static_cast<uint32_t>(Id::FontSmall),Resource::Type::Font,static_cast<uint32_t>(sizeof(PocketOSFont)),&pocket_os_system_font(PocketOSTextSize::Small)},
-        {static_cast<uint32_t>(Id::FontNormal),Resource::Type::Font,static_cast<uint32_t>(sizeof(PocketOSFont)),&pocket_os_system_font(PocketOSTextSize::Normal)},
-        {static_cast<uint32_t>(Id::BootSound),Resource::Type::Audio,static_cast<uint32_t>(sizeof(PocketOSAudioClip)),&pocket_os_boot_sound()}
-    };
-    static const pocketos::ManagedResources::Entry entries[]={
-        {resources[0].id,resources[0].type,&resources[0],nullptr},
-        {resources[1].id,resources[1].type,&resources[1],nullptr},
-        {resources[2].id,resources[2].type,&resources[2],nullptr},
-        {resources[3].id,resources[3].type,&resources[3],nullptr}
-    };
-    return entries;
-}
-
 struct Adapter {
     Computer& vm;
-    pocketos::ManagedResources resources;
     std::array<uint16_t,W*H> native{};
     unsigned presents=0;
     int orientation=90;
@@ -80,7 +62,7 @@ struct Adapter {
     size_t pending_frames=0;
     unsigned tone_hz=0;
     uint64_t tone_left=0,tone_phase=0;
-    explicit Adapter(Computer& machine):vm(machine),resources(vm.filesystem,system_resources(),4,64u*1024u){}
+    explicit Adapter(Computer& machine):vm(machine){}
 };
 Adapter& a(void* p){return *static_cast<Adapter*>(p);}
 
@@ -326,7 +308,6 @@ PocketOSPlatform platform(Adapter& t){
     p.video_framebuffer=framebuffer;p.video_blit_rgb565=blit;p.video_orientation=orientation;
     p.console_write=console_write;p.serial_write=console_write;p.storage_read=storage_read;p.storage_write=storage_write;
     p.audio_play_pcm_s16=play;p.audio_tone=tone;p.audio_volume=volume;p.network_scan=scan;p.network_http=http;
-    p.resource_retrieve=[](void* user,uint32_t id)->const Resource* {return a(user).resources.retrieve(id);};
     p.restart=restart;p.should_quit=quit;p.audio_loop_pcm_s16=loop_pcm;p.audio_queue_loop_pcm_s16=queue_loop_pcm;
     return p;
 }

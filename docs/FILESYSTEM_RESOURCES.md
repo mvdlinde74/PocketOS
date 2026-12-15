@@ -15,7 +15,21 @@ external assets require a serialization format and validator before enablement.
 
 The guest disk is still a bounded in-memory image with whole-image persistence
 on each successful write; this is not physical SD streaming or an unbounded
-filesystem. Native ESP32 and Web targets retain existing storage callbacks;
-resource retrieval returns null until a provider is supplied. The application
+filesystem. Native ESP32 and Web targets retain existing storage callbacks.
+Built-in resources are resolved in the kernel for every target without heap
+allocation; the optional platform callback is only for additional IDs. The application
 C ABI is unchanged. No general file-open or directory policy is exposed to apps
 in this slice; existing app path permissions are unchanged.
+
+## Shared built-in catalogue
+
+The four original IDs plus the 19 semantic icons are available through
+PocketOSAppContext::retrieve_resource on all target builds. The entries point
+to existing const descriptors, not copies of pixels, fonts or PCM data.
+FOUNTAIN now uses the shared icon IDs. Built-ins take precedence over extension
+providers; unknown IDs still return null if no extension resolves them.
+
+Resource.h and ResourceManager.h are exact snapshots from Contracts commit
+dfc745064b8c35850cfd7b109e4a51248aeea5d0, vendored under
+src/pocketos/contracts for offline/freestanding builds. Hosted NULL acceptance
+compares them byte for byte to the pinned upstream headers.

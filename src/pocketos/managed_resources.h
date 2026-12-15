@@ -1,9 +1,10 @@
 #pragma once
 
-#include "ResourceManager.h"
+#include "pocketos/contracts/ResourceManager.h"
 #include "Filesystem.h"
 #include <memory>
 #include <new>
+#include <utility>
 
 namespace pocketos {
 
