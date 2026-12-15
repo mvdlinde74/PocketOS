@@ -73,9 +73,9 @@ shared Clang runtime as in CI. It is not a test of physical speaker output.
 
 The hosted target enables RIDDIM and SPECTACLE. SPECTACLE builds the pinned
 Demo desktop renderer with CMake and requires cmake and Python 3 in addition
-to the existing tools. Its original 1280x720 RGB565 output is letterboxed into
-the PocketOS framebuffer; the Cardputer direct-render path is unchanged.
-Resize/maximize and F11 fullscreen are host-only controls. Physical acceptance
+to the existing tools. Its original 1280x720 RGB565 output matches the native profile L
+PocketOS framebuffer; the Cardputer direct-render path is unchanged.
+Resize/maximize and F10 fullscreen are host-only controls. Physical acceptance
 of the new features is pending.
 
 ## Hosted keyboard and wide launcher
@@ -89,7 +89,7 @@ horizontal tile spacing matching its top clearance. Physical retest pending.
 
 F1 reset; F2 HOME; F3 PULSE toggle; F4 light/dark; F5 CONSOLE toggle
 (reopens the previous app through its normal lifecycle; type commands in the
-terminal); F6 FPS/process CPU/RSS overlay; F7 actual 800x480 display PNG in
+terminal); F6 FPS/process CPU/RSS overlay; F7 actual 1280x720 display PNG in
 `build/screenshots/`; F8 rotate +90 degrees (locks automatic orientation);
 F9 host audio mute/unmute; F10 fullscreen (replaces F11). Requires zlib headers
 (`sudo apt install zlib1g-dev`). Windows now shares these bindings; the Windows host reads CPU time and working set through Win32 and writes a lossless PNG without an additional zlib DLL.

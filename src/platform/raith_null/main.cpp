@@ -482,7 +482,11 @@ bool screenshot_png(Adapter& t){
     std::ofstream out(path,std::ios::binary|std::ios::trunc);
     const unsigned char signature[]={137,80,78,71,13,10,26,10};
     out.write(reinterpret_cast<const char*>(signature),8);
-    png_chunk(out,"IHDR",{0,0,3,32,0,0,1,224,8,2,0,0,0});
+    png_chunk(out,"IHDR",{
+        static_cast<uint8_t>(uint32_t(W)>>24),static_cast<uint8_t>(uint32_t(W)>>16),
+        static_cast<uint8_t>(uint32_t(W)>>8),static_cast<uint8_t>(W),
+        static_cast<uint8_t>(uint32_t(H)>>24),static_cast<uint8_t>(uint32_t(H)>>16),
+        static_cast<uint8_t>(uint32_t(H)>>8),static_cast<uint8_t>(H),8,2,0,0,0});
     png_chunk(out,"IDAT",compressed);
     png_chunk(out,"IEND",{});
     out.close();
@@ -747,7 +751,7 @@ int32_t run(void* opaque){
 #endif
 #if POCKET_OS_APP_SPECTACLE
         if(id=="SPECTACLE"){
-            // A 16:9 native show on the 800x480 landscape guest is letterboxed.
+            // Letterbox the 16:9 native show only on a taller guest.
             if(!capture(*t,"spectacle.ppm"))return -21;
             if(H*16>W*9) for(int x=0;x<W;++x)if(t->native[x]!=0)return -21;
             bool colored=false;
@@ -857,7 +861,7 @@ int32_t run(void* opaque){
     // Exercise injected touch through the actual HELLO event path.
     vm->touch.update(1,W/2,270,true);
     if(!tick(*os,*t,3))return -8;
-    vm->touch.update(1,400,270,false);
+    vm->touch.update(1,W/2,270,false);
     if(!tick(*os,*t,4)||!s->alert_active)return -9;
     if(!command(*vm,"app launch LAUNCHER\n")||!tick(*os,*t,18)||!active(*os,"LAUNCHER"))return -10;
 #ifdef POCKETOS_RAITH_LINUX

@@ -697,9 +697,11 @@ void Graphics::text(int x, int y, PocketOSTextSize size, uint16_t c, const char*
                     const int y0=dy*f.cell_height, y1=(dy+1)*f.cell_height;
                     uint32_t sum=0;
                     for(int ay=y0/h;ay<=(y1-1)/h;++ay) {
-                        const int wy=std::min(y1,(ay+1)*h)-std::max(y0,ay*h);
+                        const int bottom=(ay+1)*h, top=ay*h;
+                        const int wy=(y1<bottom?y1:bottom)-(y0>top?y0:top);
                         for(int ax=x0/w;ax<=(x1-1)/w;++ax) {
-                            const int wx=std::min(x1,(ax+1)*w)-std::max(x0,ax*w);
+                            const int right=(ax+1)*w, left=ax*w;
+                            const int wx=(x1<right?x1:right)-(x0>left?x0:left);
                             sum+=uint32_t(wx*wy)*mask_alpha(data,f.atlas->width,sx+ax,sy+ay,bpp);
                         }
                     }

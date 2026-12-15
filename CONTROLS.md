@@ -46,7 +46,7 @@ documentation.
 ## 2. RAITH desktop — Ubuntu and Windows
 
 Targets: raith_linux and raith_windows. Same 33-app desktop profile;
-800x480 physical guest framebuffer, with logical orientation changes.
+1280x720 physical guest framebuffer (profile L), with logical orientation changes.
 Windows F1–F10 and SPECTACLE parity are implemented but awaiting
 new Windows acceptance; a green Linux result is not a Windows result.
 
@@ -77,7 +77,7 @@ WASD, IJKL, F/E, R and numeric slots are not mapped by this adapter.
 | F4 | Toggle light/dark theme |
 | F5 | CONSOLE; toggle back to prior app through normal lifecycle |
 | F6 | Toggle FPS / process CPU / resident memory overlay |
-| F7 | Save actual presented RGB565 display as lossless 800x480 PNG |
+| F7 | Save actual presented RGB565 display as lossless 1280x720 PNG |
 | F8 | Lock auto-orientation and rotate logical orientation +90 degrees |
 | F9 | Toggle host audio mute; retain requested volume |
 | F10 | RAITH host window fullscreen toggle; consumed by host |
