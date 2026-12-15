@@ -30,7 +30,21 @@ static unsigned riddim_melody_step=0;
 static int riddim_octave=4,riddim_key=-1,riddim_key_wave=1;
 static uint32_t riddim_key_time=0;
 static unsigned riddim_key_buffer=0;
+#ifdef SPECTACLE_TAB5
+// Keep keyboard audition clips in external RAM as well.
+static int16_t* riddim_key_pcm[2]={nullptr,nullptr};
+static bool riddim_ensure_key_buffers(){
+    if(riddim_key_pcm[0]&&riddim_key_pcm[1])return true;
+    for(unsigned i=0;i<2;++i){
+        if(!riddim_key_pcm[i])riddim_key_pcm[i]=static_cast<int16_t*>(
+            heap_caps_malloc(6400*sizeof(int16_t),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
+    }
+    return riddim_key_pcm[0]&&riddim_key_pcm[1];
+}
+#else
 static int16_t riddim_key_pcm[2][6400];
+static bool riddim_ensure_key_buffers(){return true;}
+#endif
 static bool riddim_song_playing=false;
 static riddim::Song riddim_song;
 // One immutable arrangement buffer while playing; edits require STOP.
@@ -218,6 +232,9 @@ static void riddim_key_play(PocketOSAppContext& c,int note){
         if(riddim_looping){riddim_key=note;riddim_key_time=c.millis();c.invalidate();return;}
     }
     if(riddim_looping){riddim_status="STOP LOOP TO AUDITION KEYS";c.invalidate();return;}
+    if(!riddim_ensure_key_buffers()){
+        riddim_status="KEY AUDIO MEMORY UNAVAILABLE";c.invalidate();return;
+    }
     const unsigned next=1-riddim_key_buffer;
     auto* out=riddim_key_pcm[next];
     const float hz=440.0f*powf(2.0f,(12*(riddim_octave+1)+note-69)/12.0f);
