@@ -3,6 +3,7 @@
 #include "pocketos/app_file.h"
 #if POCKET_OS_APP_ALARM
 #include "apps/alarm/model.h"
+#include "apps/alarm/switch_geometry.h"
 #include "pocketos/display_profile.h"
 #endif
 #ifdef POCKETOS_RAITH_LINUX
@@ -728,10 +729,8 @@ int32_t run(void* opaque){
             // wall-clock sleep (which is unreliable on sanitized hosted builds).
             const bool previous_animations=os->animations_enabled();
             os->set_animations_enabled(true);
-            const int switch_region_x=list_x+list_w*8/10,switch_region_w=list_w*2/10;
-            const int switch_h=std::min((row-pad/2)/2,switch_region_w/2);
-            const int switch_x=switch_region_x+(switch_region_w-switch_h*2)/2;
-            const int switch_y=list_y+(row-pad/2-switch_h)/2;
+            const auto shape=pocketos_alarm::switch_geometry(list_x+list_w*8/10,list_y,list_w*2/10,row-pad/2);
+            if(shape.h<7||shape.w*4<shape.h*7-2||shape.w*4>shape.h*7+2||shape.thumb_radius>=shape.radius)return -32;
             const int toggle_x=list_x+list_w*9/10,toggle_y=list_y+row/2;
             auto pixel_at=[&](int x,int y){return t->native[y*W+x];};
             auto motion_slot=[&]()->pocketos::Animation*{
@@ -745,23 +744,28 @@ int32_t run(void* opaque){
             vm->timer.advance(90000);
             if(!tick(*os,*t,1)||*motion<0.45f||*motion>0.55f)return -32;
             const auto ink=app.rgb565(255,255,255),off=app.theme_color(PocketOSThemeColor::TextMuted),on=app.theme_color(PocketOSThemeColor::Accent);
-            const auto mid_color=pixel_at(switch_x+switch_h,switch_y+1);
-            if(mid_color==off||mid_color==on||pixel_at(switch_x+switch_h,switch_y+switch_h/2)!=ink)return -32;
+            // Rounded card corner is background, and its straight top edge
+            // remains surface; the compact pill also has a visible inset.
+            if(pixel_at(list_x,list_y)!=app.theme_color(PocketOSThemeColor::Background)
+                ||pixel_at(list_x+list_w/2,list_y)!=app.theme_color(PocketOSThemeColor::Surface)
+                ||pixel_at(shape.x,shape.y)!=app.theme_color(PocketOSThemeColor::Surface))return -32;
+            const auto mid_color=pixel_at(shape.center_x(),shape.y+1);
+            if(mid_color==off||mid_color==on||pixel_at(shape.center_x(),shape.center_y())!=ink)return -32;
             // Rapid retoggle starts at the currently displayed position.
             const float midpoint=*motion;
             if(!tap(toggle_x,toggle_y)||!motion_slot()||motion_slot()->property!=motion||motion_slot()->to!=1.0f||motion_slot()->from!=midpoint)return -32;
             vm->timer.advance(180000);
-            if(!tick(*os,*t,1)||*motion!=1.0f||motion_slot()||pixel_at(switch_x+switch_h,switch_y+1)!=on||pixel_at(switch_x+switch_h*3/2,switch_y+switch_h/2)!=ink)return -32;
+            if(!tick(*os,*t,1)||*motion!=1.0f||motion_slot()||pixel_at(shape.center_x(),shape.y+1)!=on||pixel_at(shape.right(),shape.center_y())!=ink)return -32;
             // Disabling global animation mid-transition snaps and cancels the
             // slot; toggling again while disabled must also be instantaneous.
             if(!tap(toggle_x,toggle_y)||!motion_slot())return -32;
             vm->timer.advance(50000);
             if(!tick(*os,*t,1))return -32;
             os->set_animations_enabled(false);
-            if(!tick(*os,*t,1)||*motion!=0.0f||motion_slot()||pixel_at(switch_x+switch_h,switch_y+1)!=off)return -32;
+            if(!tick(*os,*t,1)||*motion!=0.0f||motion_slot()||pixel_at(shape.center_x(),shape.y+1)!=off)return -32;
             if(!tap(toggle_x,toggle_y)||*motion!=1.0f||motion_slot())return -32;
             os->set_animations_enabled(previous_animations);
-            std::puts("Alarm switch smooth midpoint, RGB565 blend, rapid retarget, and disabled-animation snap PASS");
+            std::puts("Alarm rounded tile, compact inset pill, smooth RGB565 blend, rapid retarget and disabled-animation snap PASS");
 #endif
             if(!tap(list_x+list_w*9/10,list_y+row/2)||!app.read_file("apps/alarm.dat",bytes,sizeof bytes,n)||!schedule.decode(bytes,n)||schedule.entries[0].enabled)return -31;
             if(!tap(w*3/8,footer+2)||!tick(*os,*t,2)||!capture(*t,"alarm-clock.ppm"))return -31;

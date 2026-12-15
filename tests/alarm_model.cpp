@@ -1,8 +1,19 @@
 #include "apps/alarm/model.h"
+#include "apps/alarm/switch_geometry.h"
 #include <cassert>
 #include <cstdio>
+#include <initializer_list>
 using namespace pocketos_alarm;
 int main() {
+    // Visual geometry remains centered and inset on the shared M/L/XL layouts.
+    for(int h: {74,108,172}) {
+        const auto g=switch_geometry(100,50,180,h);
+        assert(g.h%2==1&&g.h>0&&g.w*4>=g.h*7-2&&g.w*4<=g.h*7+2);
+        assert(g.thumb_radius<g.radius&&g.left()-g.thumb_radius>g.x);
+        assert(g.right()+g.thumb_radius<g.x+g.w-1&&g.center_y()-g.thumb_radius>g.y);
+        assert(row_radius(500,h)==h/5);
+    }
+    assert(switch_geometry(0,0,8,8).h==0);
     assert(day_number(1970,1,1)==0);
     assert(day_number(2000,2,29)>=0);
     assert(day_number(2100,2,29)==-1);
