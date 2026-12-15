@@ -46,6 +46,11 @@ static PocketOSApp APPS[] = {
      storage_update, storage_exit, nullptr, nullptr, 0, nullptr, 0,
      STORAGE_ACCENT, true},
 #endif
+#if POCKET_OS_APP_ALARM
+    {"ALARM", "Alarm, clock, stopwatch and timer", pocket_os_app_icon("ALARM"), nullptr,
+     alarm_update, nullptr, alarm_event, nullptr, 0, nullptr, 0, 0x1B3F, true, false,
+     PocketOSPermissionStorageRead | PocketOSPermissionStorageWrite},
+#endif
 #if POCKET_OS_APP_TIME
     {"TIME", "Fullscreen time", pocket_os_app_icon("TIME"), nullptr, time_update, nullptr,
      nullptr, nullptr, 0, nullptr, 0, TIME_ACCENT, true},

@@ -105,6 +105,16 @@ struct PocketOSPlatformState {
     // Ordered transient navigation events, consumed by the shell each loop.
     uint8_t navigation_keys[16] = {};
     uint8_t navigation_count = 0;
+
+    // Optional alarm calendar snapshot (local civil time on hosted targets,
+    // UTC on null targets). Zero year means unavailable. The original RTC
+    // fields retain the platform clock contract without timezone conversion.
+    uint16_t rtc_year = 0;
+    uint8_t rtc_month = 0;
+    uint8_t rtc_day = 0;
+    uint8_t rtc_alarm_hour = 0;
+    uint8_t rtc_alarm_minute = 0;
+    uint8_t rtc_alarm_second = 0;
 };
 
 struct PocketOSPlatform {

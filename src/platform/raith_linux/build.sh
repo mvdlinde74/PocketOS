@@ -90,6 +90,7 @@ if [ "$MODE" = test ] || [ "$MODE" = sanitize ]; then
     # Keep the same verified restart frames as the Windows acceptance.
     cp launcher.ppm fountain.ppm hello.ppm spectacle.ppm \
        riddim-pattern.ppm riddim-mixer.ppm resource-preview.ppm \
+       alarm.ppm alarm-clock.ppm alarm-stopwatch.ppm alarm-timer.ppm \
        screenshot-reference.ppm screenshot.png "$OUT/"
     exit 0
 fi

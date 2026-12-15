@@ -13,6 +13,8 @@ case "$MODE" in
 esac
 BUILD="build/standalone/$MODE"
 mkdir -p "$BUILD"
+"$CXX" -std=c++17 -Wall -Wextra -Werror -pedantic $FLAGS -Isrc tests/alarm_model.cpp -o "$BUILD/alarm_model"
+"$BUILD/alarm_model"
 for dir in $(find src/platform acceptance/serial_only tests/standalone/null tests/standalone/kiosk -name pocket_os_settings.h -exec dirname {} \; | sort); do
     "$CXX" -std=c++17 -Wall -Wextra -Werror -pedantic -Isrc -I"$dir" -fsyntax-only tests/standalone/settings_contract.cpp
     echo "Settings $dir: PASS"

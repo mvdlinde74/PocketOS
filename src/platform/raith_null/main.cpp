@@ -1,6 +1,10 @@
 #include "pocketos/internal.h"
 #include "pocketos/managed_resources.h"
 #include "pocketos/app_file.h"
+#if POCKET_OS_APP_ALARM
+#include "apps/alarm/model.h"
+#include "pocketos/display_profile.h"
+#endif
 #ifdef POCKETOS_RAITH_LINUX
 #include "raith_linux.h"
 #include <filesystem>
@@ -246,9 +250,24 @@ void update(void* p,PocketOSPlatformState* s) {
     float ax=0,ay=0,az=0;
     s->imu_ready=vm.accelerometer.get(ax,ay,az)&&vm.gyroscope.get(s->gyro_x,s->gyro_y,s->gyro_z);
     s->accel_x=ax/9.80665f;s->accel_y=ay/9.80665f;s->accel_z=az/9.80665f;
-    Clock::Time time{};
-    s->rtc_ready=vm.clock.get_time(time);
-    s->rtc_hour=time.hour;s->rtc_minute=time.minute;s->rtc_second=time.second;
+    Clock::DateTime time{};
+    s->rtc_ready=vm.clock.get(time);
+    s->rtc_hour=time.time.hour;s->rtc_minute=time.time.minute;s->rtc_second=time.time.second;
+    s->rtc_year=time.date.year;s->rtc_month=time.date.month;s->rtc_day=time.date.day;
+    s->rtc_alarm_hour=time.time.hour;s->rtc_alarm_minute=time.time.minute;s->rtc_alarm_second=time.time.second;
+#ifdef POCKETOS_RAITH_LINUX
+    // RAITH Clock remains UTC. Alarm uses the host's local civil timezone
+    // including DST, without changing the existing system-clock contract.
+    if(s->rtc_ready){
+        const auto utc=static_cast<std::time_t>(vm.clock.now());
+        const std::tm* local=std::localtime(&utc);
+        if(local){
+            s->rtc_year=static_cast<uint16_t>(local->tm_year+1900);
+            s->rtc_month=static_cast<uint8_t>(local->tm_mon+1);s->rtc_day=static_cast<uint8_t>(local->tm_mday);
+            s->rtc_alarm_hour=static_cast<uint8_t>(local->tm_hour);s->rtc_alarm_minute=static_cast<uint8_t>(local->tm_min);s->rtc_alarm_second=static_cast<uint8_t>(local->tm_sec);
+        }else s->rtc_year=0;
+    }
+#endif
     uint8_t battery=0;
     s->power_ready=vm.power.get_battery_percent(battery);
     s->battery_percent=battery;s->charging=vm.power.is_charging();s->usb_power=vm.power.is_external_power();
@@ -647,7 +666,7 @@ int32_t run(void* opaque){
 #endif
     auto* s=pocketos::S(os.get());
     // Keep an exact baseline and account explicitly for opt-in applications.
-    constexpr size_t expected_apps=31+(POCKET_OS_APP_RIDDIM?1u:0u)+(POCKET_OS_APP_SPECTACLE?1u:0u);
+    constexpr size_t expected_apps=31+(POCKET_OS_APP_RIDDIM?1u:0u)+(POCKET_OS_APP_SPECTACLE?1u:0u)+(POCKET_OS_APP_ALARM?1u:0u);
     if(s->app_count!=expected_apps){
         std::fprintf(stderr,"App count mismatch: expected %zu, got %zu\n",expected_apps,s->app_count);
         return -2;
@@ -658,6 +677,46 @@ int32_t run(void* opaque){
         if(!command(*vm,"app launch "+id+"\n")||!tick(*os,*t,18)||!active(*os,id.c_str())){
             std::fprintf(stderr,"App smoke failed: %s\n",id.c_str());return -3;
         }
+#if POCKET_OS_APP_ALARM
+        if(id=="ALARM"){
+            PocketOSAppContext app(os.get(),"ALARM");
+            auto& current=s->apps[s->current_app];
+            auto tap=[&](int x,int y){PocketOSEvent e{};e.type=PocketOSEventType::Tap;e.x=static_cast<int16_t>(x);e.y=static_cast<int16_t>(y);return current.event&&current.event(app,e);};
+            const int w=app.width(),h=app.height(),top=pocketos::display_tokens(w,h).titlebar;
+            const int pad=std::max(8,std::min(w,h)/36),footer=h-std::max(36,h/10),body=footer-top;
+            const int action_h=std::max(30,body/10),action_y=footer-pad-action_h;
+            const int edit_step=(body-2*pad)/5;
+            uint8_t bytes[pocketos_alarm::Schedule::bytes];size_t n=0;pocketos_alarm::Schedule schedule;
+            const int list_x=w>=h?w*35/100+pad:pad,list_y=w>=h?top+pad:top+body/3;
+            const int list_w=w-list_x-pad,row=(action_y-list_y-pad)/4;
+#ifdef POCKETOS_RAITH_LINUX
+            if(c.expect_persistence){
+                if(!app.read_file("apps/alarm.dat",bytes,sizeof bytes,n)||!schedule.decode(bytes,n)||schedule.count!=1||schedule.entries[0].enabled)return -31;
+                if(!tap(list_x+list_w*9/10,list_y+row/2))return -31;
+                std::puts("Alarm persistent schedule after fresh guest boot PASS");
+            }else
+#endif
+            {
+                if(!tap(w-pad*2,action_y+action_h/2)||!tick(*os,*t,2)||!tap(5*w/6,top+pad+4*edit_step+edit_step/2))return -31;
+            }
+            if(!app.read_file("apps/alarm.dat",bytes,sizeof bytes,n)||!schedule.decode(bytes,n)||schedule.count!=1||schedule.entries[0].minute!=390||!schedule.entries[0].enabled)return -31;
+            if(!tick(*os,*t,2)||!capture(*t,"alarm.ppm"))return -31;
+#ifndef POCKETOS_RAITH_LINUX
+            Clock::DateTime previous{};
+            if(!vm->clock.get(previous)||!vm->clock.set({{2026,12,16},{6,29,55}}))return -31;
+            if(!command(*vm,"app launch TIME\n")||!tick(*os,*t,18)||!active(*os,"TIME"))return -31;
+            if(!vm->clock.set({{2026,12,16},{6,30,0}})||!tick(*os,*t,18)||!active(*os,"TIME")||std::strcmp(s->alert_source,"ALARM"))return -31;
+            if(!command(*vm,"app launch ALARM\n")||!tick(*os,*t,18)||!active(*os,"ALARM"))return -31;
+            if(!tap(3*w/4,top+body/2+body/8)||!vm->clock.set(previous))return -31;
+            std::puts("Alarm scheduled alert while another app is active PASS");
+#endif
+            if(!tap(list_x+list_w*9/10,list_y+row/2)||!app.read_file("apps/alarm.dat",bytes,sizeof bytes,n)||!schedule.decode(bytes,n)||schedule.entries[0].enabled)return -31;
+            if(!tap(w*3/8,footer+2)||!tick(*os,*t,2)||!capture(*t,"alarm-clock.ppm"))return -31;
+            if(!tap(w*5/8,footer+2)||!tick(*os,*t,2)||!capture(*t,"alarm-stopwatch.ppm"))return -31;
+            if(!tap(w*7/8,footer+2)||!tick(*os,*t,2)||!capture(*t,"alarm-timer.ppm"))return -31;
+            std::puts("Alarm catalogue, add, persistent schedule and tabs PASS");
+        }
+#endif
 #if POCKET_OS_APP_RIDDIM
         if(id=="RIDDIM"){
             if(!capture(*t,"riddim-pattern.ppm"))return -20;

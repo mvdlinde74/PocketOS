@@ -45,7 +45,7 @@ documentation.
 
 ## 2. RAITH desktop — Ubuntu and Windows
 
-Targets: raith_linux and raith_windows. Same 33-app desktop profile;
+Targets: raith_linux and raith_windows. Same 34-app desktop profile;
 1280x720 physical guest framebuffer (profile L), with logical orientation changes.
 Windows F1–F10 and SPECTACLE parity are implemented but awaiting
 new Windows acceptance; a green Linux result is not a Windows result.
@@ -66,6 +66,21 @@ new Windows acceptance; a green Linux result is not a Windows result.
 Arrows here are hardware-button counters and movement axes, not Cardputer
 launcher focus navigation. Enter does not universally open a selected tile.
 WASD, IJKL, F/E, R and numeric slots are not mapped by this adapter.
+
+### Alarm (RAITH desktop candidate)
+
+Tap the bottom tabs for Alarm, Clock, Stopwatch or Timer. Tap an alarm row to
+edit its hour, minute and weekday repeat mask; tap its switch to enable or
+disable it. Add alarm opens the editor; Save commits the changes, Cancel
+leaves them unchanged, Delete removes an existing alarm. Up to eight alarms
+are supported, with four rows per page. Stopwatch and Timer use Start/Pause
+and Reset; timer duration can be adjusted before starting. Dismiss or Snooze
+5 min appear while an alarm rings. Alarm uses the host local civil time on Ubuntu/Windows (UTC on the null
+target); the system title bar retains the RAITH UTC clock. On a DST jump, a
+skipped minute is not replayed and a repeated minute rings at most once. Alarm scheduling runs
+while PocketOS is running, including when another app is active. It cannot wake
+an asleep or powered-off host and obeys the system mute/volume settings. The
+first release is a candidate, not an independently verified wake-up device.
 
 ### Desktop system keys
 

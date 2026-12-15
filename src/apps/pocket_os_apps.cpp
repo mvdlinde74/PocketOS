@@ -15,6 +15,11 @@
 #include <string.h>
 #endif
 
+#if POCKET_OS_APP_ALARM
+#include "apps/alarm/model.h"
+#include "apps/alarm/runtime.h"
+#endif
+
 #if POCKET_OS_APP_RIDDIM
 #include "apps/riddim/song.h"
 #endif
@@ -63,6 +68,7 @@ namespace {
     uint32_t optional = PocketOSCapabilityTouch | PocketOSCapabilityButtons;
     if (app_id_is(app.id, "AUDIO") || app_id_is(app.id, "RIDDIM")) required |= PocketOSCapabilityAudioOut;
     if (app_id_is(app.id, "STORAGE")) required |= PocketOSCapabilityStorage;
+    if (app_id_is(app.id, "ALARM")) { display_name = "Alarm"; required |= PocketOSCapabilityRTC | PocketOSCapabilityAudioOut | PocketOSCapabilityStorage; }
     if (app_id_is(app.id, "TIME")) required |= PocketOSCapabilityRTC;
     if (app_id_is(app.id, "LEVEL") || app_id_is(app.id, "GYROACCEL") ||
         app_id_is(app.id, "ORIENTATION")) required |= PocketOSCapabilityOrientation;
@@ -97,6 +103,7 @@ namespace {
 #include "apps/riddim/riddim.cpp"
 #include "apps/storage/storage.cpp"
 #include "apps/time/time.cpp"
+#include "apps/alarm/alarm.cpp"
 #include "apps/level/level.cpp"
 #include "apps/gyroaccel/gyroaccel.cpp"
 #include "apps/orientation/orientation.cpp"
@@ -136,5 +143,12 @@ PocketOSApp* pocket_os_default_apps(size_t& count) {
 PocketOSApp* pocket_os_default_apps(size_t& count) {
     count = 0;
     return nullptr;
+}
+#endif
+
+#if POCKET_OS_APP_ALARM
+void pocket_os_alarm_reset() { alarm_reset(); }
+void pocket_os_alarm_tick(PocketOSAppContext& c, bool ready, int year, int month, int day, int hour, int minute, int second) {
+    alarm_tick(c,ready,year,month,day,hour,minute,second);
 }
 #endif

@@ -9,3 +9,6 @@
 #undef POCKETCUBE_RENDER_HEIGHT
 #define POCKETCUBE_RENDER_WIDTH 400
 #define POCKETCUBE_RENDER_HEIGHT 240
+
+// Shared RAITH desktop and headless alarm feature.
+#define POCKET_OS_APP_ALARM 1
