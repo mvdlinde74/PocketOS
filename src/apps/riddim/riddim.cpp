@@ -34,10 +34,42 @@ static void riddim_label(PocketOSAppContext& c,int x,int y,int w,int h,const cha
 }
 static void riddim_button(PocketOSAppContext& c,int x,int y,int w,int h,const char* label,bool pressed=false,bool selected=false){
     if(w<4||h<4)return;
-    const auto fill=selected?c.rgb565(242,192,52):pressed?c.rgb565(66,78,88):c.rgb565(40,49,58);
+    const auto fill=selected?c.theme_color(ACC1):pressed?c.rgb565(66,78,88):c.rgb565(40,49,58);
     c.fill_rect(x,y,w,h,4,fill);
-    c.rect(x+1,y+1,w-2,h-2,selected?c.rgb565(255,215,100):c.rgb565(72,85,96));
-    riddim_label(c,x,y,w,h,label,selected?c.rgb565(20,25,30):riddim_ink(c));
+    // Flat rounded controls, without the old inset rectangular border.
+    riddim_label(c,x,y,w,h,label,selected?0xFFFF:riddim_ink(c));
+}
+// Supersampled vector transport: normalized circle, play triangle and stop
+// square. The same geometry is rasterized at the actual control size.
+static void riddim_transport(PocketOSAppContext& c,int cx,int cy,int diameter,bool playing,uint16_t accent){
+    constexpr int max_size=72;
+    static uint8_t disc[max_size*max_size],glyph[max_size*max_size];
+    static int cached_size=0;
+    static bool cached_playing=false;
+    const int n=diameter>max_size?max_size:diameter;
+    if(n<4)return;
+    if(cached_size!=n||cached_playing!=playing){
+        for(int y=0;y<n;++y)for(int x=0;x<n;++x){
+            unsigned d=0,g=0;
+            for(int sy=0;sy<4;++sy)for(int sx=0;sx<4;++sx){
+                const float u=2*(x+(sx+0.5f)/4)/n-1;
+                const float v=2*(y+(sy+0.5f)/4)/n-1;
+                d+=u*u+v*v<=1;
+                g+=playing?(u>=-0.31f&&u<=0.31f&&v>=-0.31f&&v<=0.31f):
+                    (u>=-0.26f&&u<=0.47f&&fabsf(v)<=(0.47f-u)*0.63f);
+            }
+            disc[y*n+x]=static_cast<uint8_t>((d*255+8)/16);
+            glyph[y*n+x]=static_cast<uint8_t>((g*255+8)/16);
+        }
+        cached_size=n;cached_playing=playing;
+    }
+    const PocketOSSurface bg{PocketOSSurfaceFormat::Mask8Bpp,static_cast<uint16_t>(n),
+        static_cast<uint16_t>(n),static_cast<size_t>(n*n),disc};
+    const PocketOSSurface fg{PocketOSSurfaceFormat::Mask8Bpp,static_cast<uint16_t>(n),
+        static_cast<uint16_t>(n),static_cast<size_t>(n*n),glyph};
+    const PocketOSImage bg_image{PocketOSImageType::Mask,&bg},fg_image{PocketOSImageType::Mask,&fg};
+    c.draw_image(bg_image,cx-n/2,cy-n/2,1,accent);
+    c.draw_image(fg_image,cx-n/2,cy-n/2,1,0xFFFF);
 }
 static bool riddim_submit(PocketOSAppContext& c,bool loop){
     const unsigned next=1-riddim_buffer;
@@ -97,11 +129,15 @@ static void riddim_update(PocketOSAppContext& c){
     if(cell<10 || row<12) return;
     c.fill_rect(6,28,c.width()-12,44,5,c.rgb565(28,35,43));
     char bpm[24];snprintf(bpm,sizeof(bpm),"%u BPM",riddim_pattern().bpm);
-    riddim_button(c,12,34,96,36,"PREVIEW");
+    riddim_transport(c,32,52,36,false,c.rgb565(66,78,88));
+    riddim_label(c,53,34,55,36,"PREVIEW",riddim_ink(c));
     riddim_button(c,116,34,44,36,"-");
     riddim_button(c,168,34,44,36,"+");
     c.text(220,44,PocketOSTextSize::Small,riddim_ink(c),bpm);
-    if(c.width()>=480)riddim_button(c,300,34,64,36,riddim_looping?"STOP":"LOOP",false,riddim_looping);
+    if(c.width()>=480){
+        riddim_transport(c,332,40,64,riddim_looping,c.theme_color(ACC1));
+        if(c.width()>=560)riddim_label(c,368,34,76,36,riddim_looping?"STOP":"LOOP",riddim_ink(c));
+    }
     riddim_button(c,riddim_tab_x(c),34,96,36,riddim_mixer?"PATTERN":"MIXER",false,riddim_mixer);
     riddim_button(c,12,72,44,32,"<");
     char slot[16];snprintf(slot,sizeof slot,"P%02u",riddim_bank.selected+1);
@@ -112,7 +148,8 @@ static void riddim_update(PocketOSAppContext& c){
     if(c.width()>=480)riddim_button(c,348,72,100,32,riddim_instruments?"PATTERN":"SYNTH",false,riddim_instruments);
     if(c.width()>=600)riddim_button(c,460,72,100,32,riddim_song_view?"PATTERN":"SONG",false,riddim_song_view);
     if(riddim_song_view){
-        riddim_button(c,12,116,92,36,riddim_song_playing?"STOP":"PLAY SONG",false,riddim_song_playing);
+        riddim_transport(c,32,134,36,riddim_song_playing,c.theme_color(ACC1));
+        riddim_label(c,54,116,50,36,riddim_song_playing?"STOP":"SONG",riddim_ink(c));
         riddim_button(c,112,116,44,36,"-");
         char bars[20];snprintf(bars,sizeof bars,"%u BARS",unsigned(riddim_song.length));
         c.text(164,128,PocketOSTextSize::Small,riddim_ink(c),bars);
@@ -162,8 +199,8 @@ static void riddim_update(PocketOSAppContext& c){
             const bool on=(riddim_pattern().pads[t]&(1u<<s))!=0;
             const int gap=s%4==3?5:3;
             const int pw=cell-gap;
-            c.fill_rect(x,y,pw,row-3,3,on?color:c.rgb565(s%8<4?36:47,s%8<4?45:56,s%8<4?53:64));
-            if(on)c.fill_rect(x+3,y+3,pw-6,2,0,c.rgb565(243,239,222));
+            c.fill_rect(x,y,pw,row-3,6,on?color:c.rgb565(s%8<4?36:47,s%8<4?45:56,s%8<4?53:64));
+            if(on)c.fill_circle(x+pw/2,y+(row-3)/2,pw>20?4:2,c.rgb565(243,239,222));
             else if(s%4==0)c.fill_rect(x,y,2,row-3,0,c.rgb565(91,106,119));
         }
     }
@@ -176,17 +213,19 @@ static bool riddim_event(PocketOSAppContext& c,const PocketOSEvent& e){
     if(!tap && !(riddim_mixer && e.type==PocketOSEventType::Drag)) return false;
     const int cell=riddim_cell(c), row=riddim_row(c);
     if(cell<10 || row<12) return false;
+    if(tap && c.width()>=480 && e.y>=8 && e.y<72 && e.x>=300 && e.x<364){
+        if(riddim_looping){
+            if(c.stop_pcm_loop()){riddim_looping=false;riddim_song_playing=false;riddim_status="LOOP STOPPED / QUEUE DRAINS";}
+            else riddim_status="STOP UNAVAILABLE";
+        }else if(riddim_submit(c,true))riddim_status="LOOP PLAYING / EDITS NEXT BAR";
+        else riddim_status="LOOP UNAVAILABLE OR MUTED";
+        c.invalidate();return true;
+    }
     if(tap && e.y>=34 && e.y<70){
         if(e.x>=riddim_tab_x(c) && e.x<riddim_tab_x(c)+96){
             riddim_mixer=!riddim_mixer;riddim_instruments=false;riddim_song_view=false;c.invalidate();return true;
         }
-        if(c.width()>=480 && e.x>=300 && e.x<364){
-            if(riddim_looping){
-                if(c.stop_pcm_loop()){riddim_looping=false;riddim_song_playing=false;riddim_status="LOOP STOPPED / QUEUE DRAINS";}
-                else riddim_status="STOP UNAVAILABLE";
-            }else if(riddim_submit(c,true))riddim_status="LOOP PLAYING / EDITS NEXT BAR";
-            else riddim_status="LOOP UNAVAILABLE OR MUTED";
-        }else if(e.x>=12 && e.x<108){
+        if(e.x>=12 && e.x<108){
             if(riddim_submit(c,false))riddim_status="ONE BAR SUBMITTED";
             else riddim_status="AUDIO UNAVAILABLE OR MUTED";
         } else if(e.x>=116 && e.x<160 && riddim_pattern().bpm>60){
