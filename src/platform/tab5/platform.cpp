@@ -143,7 +143,7 @@ void blit(void*,int x,int y,int w,int h,const uint16_t* src,int stride){
     else{interval_stage_us+=staged-start;interval_copy_us+=finished-staged;}
     if(compare_rotation&&!rotation_benchmark.done()){
         if(rotation_benchmark.record(elapsed,direct)){
-            Serial.printf("TAB5 | ROTATE BENCH | staged %.2f ms (%u) | direct %.2f ms (%u) | selected %s\n",
+            if(Serial && Serial.availableForWrite()>=160)Serial.printf("TAB5 | ROTATE BENCH | staged %.2f ms (%u) | direct %.2f ms (%u) | selected %s\n",
                 rotation_benchmark.mean(false)/1000.0,rotation_benchmark.samples(false),
                 rotation_benchmark.mean(true)/1000.0,rotation_benchmark.samples(true),
                 rotation_benchmark.use_dma()&&!direct_failed?"DIRECT":"STAGED");
@@ -151,7 +151,7 @@ void blit(void*,int x,int y,int w,int h,const uint16_t* src,int stride){
     }
     if(full&&!copy_benchmark.done()){
         if(copy_benchmark.record(finished-staged,scanout->last_present_dma())){
-            Serial.printf("TAB5 | COPY BENCH | CPU %.2f ms (%u) | DMA %.2f ms (%u) | selected %s\n",
+            if(Serial && Serial.availableForWrite()>=128)Serial.printf("TAB5 | COPY BENCH | CPU %.2f ms (%u) | DMA %.2f ms (%u) | selected %s\n",
                 copy_benchmark.mean(false)/1000.0,copy_benchmark.samples(false),
                 copy_benchmark.mean(true)/1000.0,copy_benchmark.samples(true),
                 copy_benchmark.use_dma()?"DMA":"CPU");
@@ -229,7 +229,7 @@ void loop(){
         const unsigned n=frames-reported_frames, staged_n=n-interval_direct_frames;
         constexpr auto psram=MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT;
         constexpr auto internal=MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT;
-        if(Serial && Serial.availableForWrite()>0)Serial.printf("TAB5 | frames %u | FPS %.2f | scanout mean %.2f ms peak %.2f ms | stage %.2f ms copy %.2f ms | direct %.2f ms (%u/%u) | bytes/frame %u | DMA %u/%u | PPA rotation %u | PSRAM free %u largest %u | internal free %u largest %u\n",
+        if(Serial && Serial.availableForWrite()>=384)Serial.printf("TAB5 | frames %u | FPS %.2f | scanout mean %.2f ms peak %.2f ms | stage %.2f ms copy %.2f ms | direct %.2f ms (%u/%u) | bytes/frame %u | DMA %u/%u | PPA rotation %u | PSRAM free %u largest %u | internal free %u largest %u\n",
             frames,n*1000.0/elapsed,n?interval_scanout_us/(1000.0*n):0.0,
             interval_peak_scanout_us/1000.0,
             staged_n?interval_stage_us/(1000.0*staged_n):0.0,
