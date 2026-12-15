@@ -1,4 +1,7 @@
 #include "pocketos/internal.h"
+#if defined(POCKETOS_RAITH_LINUX)
+#include "resources/fonts/clock_outlines.h"
+#endif
 #include "pocketos/display_profile.h"
 
 namespace {
@@ -673,6 +676,20 @@ void Graphics::text(int x, int y, PocketOSTextSize size, uint16_t c, const char*
 }
 
 void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c,const char* t) {
+#if defined(POCKETOS_RAITH_LINUX)
+    if(ready() && size==PocketOSTextSize::Big && h>=64 && h<=pocketos_clock_font::Cache::max_h && pocketos_clock_font::supported(t)){
+        static pocketos_clock_font::Cache cache;
+        for(;*t;++t){
+            const int i=pocketos_clock_font::index(*t),w=pocketos_clock_font::advance(i,h);
+            const auto* mask=cache.get(i,h);
+            const PocketOSSurface surface{PocketOSSurfaceFormat::Mask8Bpp,static_cast<uint16_t>(w),static_cast<uint16_t>(h),static_cast<size_t>(w*h),mask};
+            const PocketOSImage image{PocketOSImageType::Mask,&surface};
+            this->image(image,x,y,1,c);
+            x+=w;
+        }
+        return;
+    }
+#endif
     const PocketOSTextStyle style = pocket_os_text_style(size);
     if (h<1 || !ready() || !t || !style.font || !style.font->atlas) return;
     const auto& f = *style.font;
@@ -761,6 +778,10 @@ int Graphics::text_width(const char* t, PocketOSTextSize size) const {
 }
 
 int Graphics::text_width_at_height(const char* t,PocketOSTextSize size,int h) const {
+#if defined(POCKETOS_RAITH_LINUX)
+    if(size==PocketOSTextSize::Big && h>=64 && h<=pocketos_clock_font::Cache::max_h && pocketos_clock_font::supported(t))
+        return pocketos_clock_font::width(t,h);
+#endif
     const PocketOSTextStyle style = pocket_os_text_style(size);
     if (h<1 || !style.font || !style.font->cell_height || !t) return 0;
     const auto& f=*style.font;
