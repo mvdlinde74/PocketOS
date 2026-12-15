@@ -1711,9 +1711,9 @@ inline int index(char c){return c>='0'&&c<='9'?c-'0':c==':'?10:c=='-'?11:-1;}
 inline bool supported(const char* t){if(!t||!*t)return false;for(;*t;++t)if(index(*t)<0)return false;return true;}
 inline int advance(int i,int h){return (glyphs[i].advance*h+16)/32;}
 inline int width(const char* t,int h){int w=0;for(;*t;++t)w+=advance(index(*t),h);return w;}
-// One height, twelve glyphs; bounded 12*256*144 bytes of alpha on desktop.
+// One height, twelve glyphs; bounded 12*512*288 bytes of alpha on desktop.
 struct Cache {
-    static constexpr int max_h=256,max_w=144;
+    static constexpr int max_h=512,max_w=288;
     uint8_t masks[12][max_h*max_w]={};
     bool valid[12]={};
     int height=0;

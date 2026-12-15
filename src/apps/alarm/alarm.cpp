@@ -104,6 +104,10 @@ static void alarm_format(int minute,char (&text)[8]) {
 static void alarm_large_time(PocketOSAppContext& c,AlarmRect r,const char* text,uint16_t ink) {
     constexpr auto style=PocketOSTextSize::Big;
     int h=r.h*4/5;
+#if defined(POCKETOS_RAITH_LINUX)
+    // Keep large desktop clocks within the native outline cache range.
+    h=alarm_min(h,512);
+#endif
     while(h>0 && c.text_width_at_height(text,style,h)>r.w-4)--h;
     if(h<1)return;
     const int w=c.text_width_at_height(text,style,h);

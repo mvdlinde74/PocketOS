@@ -5,9 +5,9 @@
 int main(){
     using namespace pocketos_clock_font;
     static Cache cache;
-    assert(!cache.get(-1,64)&&!cache.get(12,64)&&!cache.get(0,257)&&!cache.get(0,0));
+    assert(!cache.get(-1,64)&&!cache.get(12,64)&&!cache.get(0,513)&&!cache.get(0,0));
     assert(supported("06:30")&&!supported("abc"));
-    for(int h:{64,128,256}){
+    for(int h:{64,128,256,384,512}){
         for(int i=0;i<12;++i){
             const auto* p=cache.get(i,h);
             assert(p&&cache.valid[i]);
