@@ -64,6 +64,9 @@ if [ "$MODE" = test ] || [ "$MODE" = sanitize ]; then
         sha256sum -c boot.sha256
         test -s pocketos-files.rfs
         python3 "$TARGET/../../../tests/verify_host_screenshot.py" .
+        if [ "$mode" = --smoke-restart ]; then
+            cp screenshots/screenshot-000001.png screenshot.png
+        fi
         rm -r screenshots
     done
     cp raith-boot.bin trusted.bin
@@ -77,7 +80,10 @@ if [ "$MODE" = test ] || [ "$MODE" = sanitize ]; then
     echo "ATUM corrupt image: explicit rejection PASS"
     mv trusted.bin raith-boot.bin
     sha256sum -c boot.sha256
-    cp launcher.ppm fountain.ppm hello.ppm spectacle.ppm "$OUT/"
+    # Keep the same verified restart frames as the Windows acceptance.
+    cp launcher.ppm fountain.ppm hello.ppm spectacle.ppm \
+       riddim-pattern.ppm riddim-mixer.ppm resource-preview.ppm \
+       screenshot-reference.ppm screenshot.png "$OUT/"
     exit 0
 fi
 if [ ! -e raith-boot.bin ]; then ./PocketOS-RAITH --install; fi

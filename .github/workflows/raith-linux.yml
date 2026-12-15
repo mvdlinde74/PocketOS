@@ -63,5 +63,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: PocketOS-RAITH-Linux-frames-${{ matrix.mode }}
-          path: src/platform/raith_linux/build/*.ppm
+          path: |
+            src/platform/raith_linux/build/*.ppm
+            src/platform/raith_linux/build/screenshot.png
           if-no-files-found: error

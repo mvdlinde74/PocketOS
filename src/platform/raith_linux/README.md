@@ -94,3 +94,13 @@ terminal); F6 FPS/process CPU/RSS overlay; F7 actual 1280x720 display PNG in
 F9 host audio mute/unmute; F10 fullscreen (replaces F11). Requires zlib headers
 (`sudo apt install zlib1g-dev`). Windows now shares these bindings; the Windows host reads CPU time and working set through Win32 and writes a lossless PNG without an additional zlib DLL.
 The SDL dummy checks key routing, not physical fullscreen behavior.
+
+## Hosted screenshot artifacts
+
+After both cold-start and restart acceptance, the Linux runner preserves the
+same nine visual artifacts as the Windows runner: launcher, FOUNTAIN, HELLO,
+SPECTACLE, RIDDIM pattern and mixer, resource preview, screenshot reference
+(PPM), and the lossless F7 screenshot (PNG). The F7 image is verified against
+the captured RGB565 pixels before being preserved. Each Linux CI mode uploads
+its own artifact bundle; Windows uploads its frames alongside the executable.
+These are automated guest-frame captures, not physical monitor readback.
