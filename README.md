@@ -1,5 +1,7 @@
 # PocketOS 1.1.0
 
+**[Controls — official target-by-target operating guide](CONTROLS.md)**
+
 The restored native desktop baseline, from the original PocketOS source archive
 (commit recorded in the archive comment: `47d31394f75bc8300cea96d29c5e7ca812fabc15`).
 

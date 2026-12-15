@@ -848,7 +848,7 @@ void render_shell_overlay(PocketOS& os) {
                                radius, feedback);
     }
     render_notification(os, controls_visible);
-#if defined(POCKETOS_RAITH_LINUX) && !defined(_WIN32)
+#ifdef POCKETOS_RAITH_LINUX
     if (state->host_perf_visible) {
         auto& g=state->graphics;
         char line[96];

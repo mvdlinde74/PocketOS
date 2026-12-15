@@ -210,7 +210,7 @@ struct PocketOS::State {
     bool video_frame_seen=false;uint32_t video_last_present_us=0;float video_frame_ms=0;
     bool previous_touch=false;int start_x=0,start_y=0,last_x=0,last_y=0;int drag_dispatch_x=0,drag_dispatch_y=0;uint32_t gesture_started_ms=0;uint32_t old_left_count=0,old_right_count=0;
     bool quick_actions_open=false;int quick_actions_page=0;
-#if defined(POCKETOS_RAITH_LINUX) && !defined(_WIN32)
+#ifdef POCKETOS_RAITH_LINUX
     bool host_perf_visible=false;
     float host_cpu_percent=-1.0f;
     uint64_t host_rss_kib=0;
