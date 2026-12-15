@@ -592,15 +592,17 @@ bool title_vector_icon(Graphics& g,int slot,const char* id,int x,int y,int size,
 }
 bool title_crown(Graphics& g,int x,int y,int size,uint16_t gold) {
 #if !defined(POCKET_OS_FREESTANDING)
+    (void)gold;
     static pocketos_crown::Cache cache;
     if(!cache.render(size))return false;
-    PocketOSSurface surface{PocketOSSurfaceFormat::Mask8Bpp,
-        static_cast<uint16_t>(size),static_cast<uint16_t>(size),
-        static_cast<size_t>(size*size),cache.gold};
-    const PocketOSImage image{PocketOSImageType::Mask,&surface};
-    g.image(image,x,y,1,gold);
-    surface.data=cache.edge;
-    g.image(image,x,y,1,rgb565(56,42,19));
+    const uint16_t colors[]={rgb565(0,0,0),rgb565(147,22,22),rgb565(153,99,41),rgb565(56,133,34)};
+    for(int i=0;i<4;++i){
+        const PocketOSSurface surface{PocketOSSurfaceFormat::Mask8Bpp,
+            static_cast<uint16_t>(size),static_cast<uint16_t>(size),
+            static_cast<size_t>(size*size),cache.masks[i]};
+        const PocketOSImage image{PocketOSImageType::Mask,&surface};
+        g.image(image,x,y,1,colors[i]);
+    }
     return true;
 #else
     (void)g;(void)x;(void)y;(void)size;(void)gold;
