@@ -9,6 +9,8 @@ static bool riddim_mixer=false;
 static bool riddim_instruments=false;
 static bool riddim_song_view=false;
 static bool riddim_keys=false;
+static bool riddim_record=false;
+static unsigned riddim_melody_step=0;
 static int riddim_octave=4,riddim_key=-1,riddim_key_wave=1;
 static uint32_t riddim_key_time=0;
 static unsigned riddim_key_buffer=0;
@@ -163,8 +165,8 @@ static bool riddim_play_song(PocketOSAppContext& c){
 static constexpr int riddim_white_notes[]={0,2,4,5,7,9,11,12,14,16,17,19,21,23,24};
 static constexpr int riddim_black_after[]={0,1,3,4,5,7,8,10,11,12};
 struct RiddimKeysLayout{
-    int x=12,y=170,w,h,bw,bh;
-    explicit RiddimKeysLayout(PocketOSAppContext& c):w((int(c.width())-24)/15),h(int(c.height())-222),bw(w*3/5),bh(h*3/5){}
+    int x=12,y=230,w,h,bw,bh;
+    explicit RiddimKeysLayout(PocketOSAppContext& c):w((int(c.width())-24)/15),h(int(c.height())-282),bw(w*3/5),bh(h*3/5){}
     int black_x(int i)const{return x+(i+1)*w-bw/2;}
     int note_at(int px,int py)const{
         if(w<1||h<1||px<x||px>=x+15*w||py<y||py>=y+h)return -1;
@@ -173,6 +175,14 @@ struct RiddimKeysLayout{
     }
 };
 static void riddim_key_play(PocketOSAppContext& c,int note){
+    if(riddim_record){
+        auto& p=riddim_pattern();
+        p.melody[riddim_melody_step]=static_cast<uint8_t>(12*(riddim_octave+1)+note);
+        p.melody_wave=static_cast<uint8_t>(riddim_key_wave);
+        riddim_melody_step=(riddim_melody_step+1)%16;
+        riddim_edited(c,"MELODY STEP RECORDED");
+        if(riddim_looping){riddim_key=note;riddim_key_time=c.millis();c.invalidate();return;}
+    }
     if(riddim_looping){riddim_status="STOP LOOP TO AUDITION KEYS";c.invalidate();return;}
     const unsigned next=1-riddim_key_buffer;
     auto* out=riddim_key_pcm[next];
@@ -203,6 +213,17 @@ static void riddim_keyboard(PocketOSAppContext& c){
     riddim_label(c,92,116,116,40,oct,riddim_ink(c));
     riddim_button(c,212,116,76,40,"OCT +");
     for(int i=1;i<=3;++i)riddim_button(c,300+(i-1)*76,116,72,40,riddim_waves[i],false,riddim_key_wave==i);
+    riddim_button(c,540,116,76,40,"REC",false,riddim_record);
+    riddim_button(c,624,116,44,40,"REST");
+    const int sw=(int(c.width())-24)/16;
+    for(unsigned i=0;i<16;++i){
+        char note[12];
+        const unsigned midi=riddim_pattern().melody[i];
+        const char* names[]={"C","C#","D","D#","E","F","F#","G","G#","A","A#","B"};
+        if(midi)snprintf(note,sizeof note,"%s%d",names[midi%12],int(midi/12)-1);
+        else snprintf(note,sizeof note,"--");
+        riddim_button(c,12+int(i)*sw,170,sw-3,48,note,false,i==riddim_melody_step);
+    }
     for(int i=0;i<15;++i){
         const int x=k.x+i*k.w;
         c.fill_rect(x,k.y,k.w-2,k.h,4,lit&&riddim_key==riddim_white_notes[i]?accent:c.rgb565(236,239,242));
@@ -370,8 +391,18 @@ static bool riddim_event(PocketOSAppContext& c,const PocketOSEvent& e){
             if(e.x>=12&&e.x<88)riddim_octave=riddim_clamp(riddim_octave-1,2,5);
             else if(e.x>=212&&e.x<288)riddim_octave=riddim_clamp(riddim_octave+1,2,5);
             else if(e.x>=300&&e.x<528)riddim_key_wave=1+(e.x-300)/76;
+            else if(e.x>=540&&e.x<616)riddim_record=!riddim_record;
+            else if(e.x>=624&&e.x<668){
+                riddim_pattern().melody[riddim_melody_step]=0;
+                riddim_melody_step=(riddim_melody_step+1)%16;
+                riddim_edited(c,"MELODY REST RECORDED");
+            }
             else return false;
             c.invalidate();return true;
+        }
+        const int sw=(int(c.width())-24)/16;
+        if(sw>0&&e.y>=170&&e.y<218&&e.x>=12&&e.x<12+16*sw){
+            riddim_melody_step=static_cast<unsigned>((e.x-12)/sw);c.invalidate();return true;
         }
         const int note=RiddimKeysLayout(c).note_at(e.x,e.y);
         if(note>=0){riddim_key_play(c,note);return true;}

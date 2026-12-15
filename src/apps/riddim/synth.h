@@ -19,6 +19,8 @@ struct Pattern {
     uint8_t decay[8] = {100,100,100,100,100,100,100,100};
     // 0=original voice, 1=triangle, 2=square, 3=saw, 4=noise.
     uint8_t wave[8] = {};
+    uint8_t melody[16] = {}; // MIDI note, zero means rest
+    uint8_t melody_wave=1;
 };
 class Synth {
 public:
@@ -36,6 +38,12 @@ public:
             for(unsigned s=0;s<16;++s) seq_.set(t,s,(p.pads[t]&(1u<<s))!=0);
         }
         noise_=0x12345678u;
+        uint32_t melody_phase=0,melody_inc=0;
+        unsigned last_step=16;
+        size_t note_age=0;
+        const size_t gate=uint64_t(rate)*60/(p.bpm*4)*85/100;
+        // A4 phase increment, semitone ratios in Q16; no floating point dependency.
+        constexpr uint32_t ratios[]={65536,69433,73562,77936,82570,87480,92682,98193,104032,110218,116772,123715};
         for(size_t i=0;i<n;++i) {
             const uint8_t mask=seq_.tick();
             int32_t mix=0;
@@ -47,6 +55,29 @@ public:
                     mix+=sample*int32_t(gain)/100;
                 }
             }
+            const unsigned step=seq_.step();
+            if(step!=last_step){
+                last_step=step;note_age=0;melody_phase=0;melody_inc=0;
+                const unsigned note=p.melody[step];
+                if(note>=36&&note<=96){
+                    const int semitones=int(note)-69;
+                    const int octave=semitones>=0?semitones/12:(semitones-11)/12;
+                    const unsigned semitone=unsigned(semitones-octave*12);
+                    uint64_t inc=(uint64_t(118111601)*ratios[semitone])>>16;
+                    inc=octave>=0?inc<<octave:inc>>(-octave);
+                    melody_inc=static_cast<uint32_t>(inc);
+                }
+            }
+            if(melody_inc&&note_age<gate){
+                melody_phase+=melody_inc;
+                const int32_t ramp=int32_t(melody_phase>>16)-32768;
+                const int32_t tri=(ramp<0?-ramp:ramp)*2-32768;
+                const int32_t wave=p.melody_wave==2?(ramp<0?-32768:32767):p.melody_wave==3?ramp:tri;
+                const size_t tail=gate-note_age;
+                const size_t env=note_age<96?note_age:tail<96?tail:96;
+                mix+=(wave/6)*static_cast<int32_t>(env)/96;
+            }
+            ++note_age;
             // Short fade at the end of the preview avoids abrupt truncation.
             if(n-i<64) mix=mix*int32_t(n-i)/64;
             if(mix>32767) mix=32767;
