@@ -10,6 +10,8 @@ static bool riddim_instruments=false;
 static bool riddim_song_view=false;
 static bool riddim_keys=false;
 static bool riddim_record=false;
+static bool riddim_roll=false;
+static int riddim_roll_octave=4;
 static unsigned riddim_melody_step=0;
 static int riddim_octave=4,riddim_key=-1,riddim_key_wave=1;
 static uint32_t riddim_key_time=0;
@@ -215,6 +217,7 @@ static void riddim_keyboard(PocketOSAppContext& c){
     for(int i=1;i<=3;++i)riddim_button(c,300+(i-1)*76,116,72,40,riddim_waves[i],false,riddim_key_wave==i);
     riddim_button(c,540,116,76,40,"REC",false,riddim_record);
     riddim_button(c,624,116,44,40,"REST");
+    if(c.width()>=780)riddim_button(c,680,116,88,40,"ROLL");
     const int sw=(int(c.width())-24)/16;
     for(unsigned i=0;i<16;++i){
         char note[12];
@@ -235,6 +238,49 @@ static void riddim_keyboard(PocketOSAppContext& c){
         lit&&riddim_key==riddim_white_notes[i]+1?accent:c.rgb565(32,38,46));
     c.text(12,int(c.height())-38,riddim_font,riddim_dim(c),riddim_status);
     if(lit&&riddim_key>=0)c.invalidate();
+}
+// Piano roll shares the pattern's monophonic melody data; no second model.
+struct RiddimRollLayout{
+    int x=90,y=178,w,h;
+    explicit RiddimRollLayout(PocketOSAppContext& c):w((int(c.width())-102)/16),h((int(c.height())-228)/25){}
+    bool valid()const{return w>=4&&h>=3;}
+    int low()const{return 12*(riddim_roll_octave+1);}
+    int midi(int row)const{return low()+24-row;}
+};
+static void riddim_piano_roll(PocketOSAppContext& c){
+    const RiddimRollLayout l(c);
+    if(!l.valid())return;
+    riddim_button(c,12,116,76,40,"OCT -");
+    char range[24];snprintf(range,sizeof range,"C%d - C%d",riddim_roll_octave,riddim_roll_octave+2);
+    riddim_label(c,92,116,116,40,range,riddim_ink(c));
+    riddim_button(c,212,116,76,40,"OCT +");
+    riddim_button(c,300,116,100,40,"KEYBOARD");
+    riddim_button(c,412,116,100,40,"REST STEP");
+    const auto accent=c.theme_color(ACC1);
+    const auto& p=riddim_pattern();
+    const char* names[]={"C","C#","D","D#","E","F","F#","G","G#","A","A#","B"};
+    for(int col=0;col<16;++col){
+        char step[8];snprintf(step,sizeof step,"%d",col+1);
+        riddim_label(c,l.x+col*l.w,156,l.w,22,step,col==int(riddim_melody_step)?accent:riddim_dim(c));
+    }
+    for(int row=0;row<25;++row){
+        const int midi=l.midi(row),y=l.y+row*l.h;
+        const int pitch=midi%12;
+        const bool black=pitch==1||pitch==3||pitch==6||pitch==8||pitch==10;
+        c.fill_rect(12,y,l.x-15,l.h-1,2,black?c.rgb565(35,42,50):c.rgb565(218,224,230));
+        if(l.h>=c.text_height(riddim_font)){
+            char note[12];snprintf(note,sizeof note,"%s%d",names[pitch],midi/12-1);
+            riddim_label(c,12,y,l.x-15,l.h,note,black?riddim_ink(c):c.rgb565(32,40,48));
+        }
+        for(int col=0;col<16;++col){
+            const int x=l.x+col*l.w;
+            const bool on=p.melody[col]==midi;
+            const auto base=black?c.rgb565(27,34,41):c.rgb565(42,51,60);
+            c.fill_rect(x,y,l.w-1,l.h-1,on?3:0,on?accent:base);
+            if(col%4==0)c.line(x,y,x,y+l.h-1,c.rgb565(78,89,101));
+        }
+    }
+    c.text(12,int(c.height())-38,riddim_font,riddim_dim(c),riddim_status);
 }
 static void riddim_update(PocketOSAppContext& c){
     // Fullscreen workstation: Silk chrome is suppressed by the catalogue.
@@ -264,7 +310,7 @@ static void riddim_update(PocketOSAppContext& c){
     if(c.width()>=480)riddim_button(c,348,72,100,32,riddim_instruments?"PATTERN":"SYNTH",false,riddim_instruments);
     if(c.width()>=600)riddim_button(c,460,72,100,32,riddim_song_view?"PATTERN":"SONG",false,riddim_song_view);
     if(c.width()>=680)riddim_button(c,572,72,100,32,riddim_keys?"PATTERN":"KEYS",false,riddim_keys);
-    if(riddim_keys){riddim_keyboard(c);return;}
+    if(riddim_keys){if(riddim_roll)riddim_piano_roll(c);else riddim_keyboard(c);return;}
     if(riddim_song_view){
         riddim_transport(c,32,134,36,riddim_song_playing,c.theme_color(ACC1));
         riddim_label(c,54,116,50,36,riddim_song_playing?"STOP":"SONG",riddim_ink(c));
@@ -363,7 +409,7 @@ static bool riddim_event(PocketOSAppContext& c,const PocketOSEvent& e){
     }
     if(tap && e.y>=72 && e.y<104){
         if(c.width()>=680&&e.x>=572&&e.x<672){
-            riddim_keys=!riddim_keys;riddim_mixer=false;riddim_instruments=false;riddim_song_view=false;c.invalidate();return true;
+            riddim_keys=!riddim_keys;riddim_roll=false;riddim_mixer=false;riddim_instruments=false;riddim_song_view=false;c.invalidate();return true;
         }
         if(c.width()>=600 && e.x>=460 && e.x<560){
             riddim_song_view=!riddim_song_view;riddim_mixer=false;riddim_instruments=false;riddim_keys=false;c.invalidate();return true;
@@ -387,6 +433,32 @@ static bool riddim_event(PocketOSAppContext& c,const PocketOSEvent& e){
     }
     if(riddim_keys){
         if(!tap)return false;
+        if(riddim_roll){
+            const RiddimRollLayout l(c);
+            if(e.y>=116&&e.y<156){
+                if(e.x>=12&&e.x<88)riddim_roll_octave=riddim_clamp(riddim_roll_octave-1,2,5);
+                else if(e.x>=212&&e.x<288)riddim_roll_octave=riddim_clamp(riddim_roll_octave+1,2,5);
+                else if(e.x>=300&&e.x<400)riddim_roll=false;
+                else if(e.x>=412&&e.x<512){
+                    riddim_pattern().melody[riddim_melody_step]=0;
+                    riddim_edited(c,"MELODY STEP CLEARED");
+                }else return false;
+                c.invalidate();return true;
+            }
+            if(l.valid()&&e.x>=l.x&&e.x<l.x+16*l.w&&e.y>=l.y&&e.y<l.y+25*l.h){
+                const unsigned step=static_cast<unsigned>((e.x-l.x)/l.w);
+                const auto note=static_cast<uint8_t>(l.midi((e.y-l.y)/l.h));
+                auto& slot=riddim_pattern().melody[step];
+                slot=slot==note?0:note;
+                riddim_melody_step=step;
+                riddim_edited(c,"PIANO ROLL / MELODY EDITED");
+                c.invalidate();return true;
+            }
+            return false;
+        }
+        if(c.width()>=780&&e.y>=116&&e.y<156&&e.x>=680&&e.x<768){
+            riddim_roll=true;riddim_roll_octave=riddim_octave;c.invalidate();return true;
+        }
         if(e.y>=116&&e.y<156){
             if(e.x>=12&&e.x<88)riddim_octave=riddim_clamp(riddim_octave-1,2,5);
             else if(e.x>=212&&e.x<288)riddim_octave=riddim_clamp(riddim_octave+1,2,5);
