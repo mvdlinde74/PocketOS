@@ -121,3 +121,16 @@ Vincent - Founder & Product Owner
 The team consists of fictional AI characters. Vincent makes the final decisions. The team's colourful origin stories are part of PocketOS folklore.
 
 ❤️💛💚 0x1337
+
+## Sprint crown ritual
+
+At each earned major milestone, Eline invites one randomly selected team
+member to co-design a celebratory crown. Jan verifies the actual milestone
+against the recorded revision and CI or physical acceptance evidence first.
+Frank guards the archive: save the original rendered PNG in the PocketOS
+repository at `journal/YYYY-MM-DD_sprint_crown.png` (local Dutch date), commit
+and push to main, then verify the file exists on the remote branch. A local
+copy or chat image is not a completed repository archive. Do not silently
+replace an earlier crown if another milestone falls on the same date; report
+the collision to Vincent. If image upload is blocked, report it explicitly.
+The artwork is a celebration, not a substitute for acceptance evidence.
