@@ -127,6 +127,8 @@ struct Adapter {
     int orientation=90;
 #ifdef POCKETOS_RAITH_LINUX
     bool escape_pending=false;
+    bool defer_frame_sleep=false;
+    uint64_t frame_sleep_until=0;
     uint16_t function_pending=0;
     int console_return=0;
     int requested_volume=70;
@@ -302,7 +304,15 @@ uint32_t micros(void* p){
 }
 void delay(void* p,uint32_t ms){
 #ifdef POCKETOS_RAITH_LINUX
-    a(p).vm.delay(ms);
+    auto& t=a(p);
+#ifndef _WIN32
+    if(t.defer_frame_sleep){
+        t.vm.sync_time();
+        t.frame_sleep_until=t.vm.timer.micros()+uint64_t(ms)*1000;
+        return;
+    }
+#endif
+    t.vm.delay(ms);
 #else
     a(p).vm.timer.advance(uint64_t(ms)*1000);
 #endif
@@ -657,18 +667,28 @@ int32_t run(void* opaque){
     if(!c.smoke) {
         while(vm->poll()) {
             const auto before=t->presents;
+#ifndef _WIN32
+            // Render first. Let VSync consume the remaining SleepyCore budget
+            // instead of sleeping before the blocking SDL presentation.
+            t->frame_sleep_until=0;
+            t->defer_frame_sleep=true;
+#endif
             os->loop();
+            t->defer_frame_sleep=false;
             host_functions(*os,*t);
             if(host_escape(*os,*t))break;
-            if(t->presents!=before){
-                if(!vm->present()) return -12;
+            const bool presented=t->presents!=before;
+            if(presented&&!vm->present()) return -12;
 #ifndef _WIN32
-                // SDL present already paces a rendered frame via VSync.
-                // Keep the idle delay below for loops without damage.
-                continue;
-#endif
-            }
+            vm->sync_time();
+            const uint64_t now=vm->timer.micros();
+            if(t->frame_sleep_until>now){
+                const auto remaining=t->frame_sleep_until-now;
+                if(remaining>=1000)vm->delay(static_cast<uint32_t>(remaining/1000));
+            }else if(!presented)vm->delay(1);
+#else
             vm->delay(1);
+#endif
         }
         c.reset=vm->system.request==raith::null_target::NullSystem::Request::Reset;
         return MAGIC;
