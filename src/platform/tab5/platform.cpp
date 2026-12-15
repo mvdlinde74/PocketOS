@@ -9,6 +9,11 @@
 #include "tab5_framebuffer.h"
 #include "copy_benchmark.h"
 #include "pocketos/pocket_os.h"
+#ifdef POCKETOS_TAB5_SD_RESOURCES
+#include <SPI.h>
+#include <SD.h>
+#include "sd_resources.h"
+#endif
 
 namespace {
 constexpr int W=1280,H=720;
@@ -18,6 +23,10 @@ uint16_t* rotated=nullptr;
 Tab5Framebuffer* scanout=nullptr;
 PocketOS* os=nullptr;
 bool display_ready=false;
+#ifdef POCKETOS_TAB5_SD_RESOURCES
+bool sd_ready=false;
+uint32_t sd_free_mb=0;
+#endif
 int rotation=90;
 unsigned frames=0;
 uint32_t last_report=0;
@@ -36,6 +45,10 @@ void update(void*,PocketOSPlatformState* s){
     s->video_ready=display_ready;
     s->touch_ready=true;
     s->serial_ready=true;
+#ifdef POCKETOS_TAB5_SD_RESOURCES
+    s->storage_ready=sd_ready;
+    s->storage_mb=sd_free_mb;
+#endif
     s->touching=false;
     for(int i=0;i<M5.Touch.getCount();++i){
         auto t=M5.Touch.getDetail(i);
@@ -149,6 +162,9 @@ PocketOSPlatform platform(){
     p.video_framebuffer=framebuffer;p.video_blit_rgb565=blit;
     p.video_orientation=orientation;p.video_brightness=brightness;
     p.console_write=print;p.serial_write=print;p.restart=restart;
+#ifdef POCKETOS_TAB5_SD_RESOURCES
+    if(sd_ready){p.resource_retrieve=tab5_sd_resource;p.storage_open=tab5_sd_open;}
+#endif
     return p;
 }
 void fail(const char* reason){
@@ -171,6 +187,19 @@ void setup(){
     if(!fb||!rotated||!state){fail("PSRAM allocation");return;}
     std::memset(fb,0,PIXELS*2);
     display_ready=true;
+#ifdef POCKETOS_TAB5_SD_RESOURCES
+    // Vendor-documented SPI pins; no formatting on mount failure.
+    SPI.begin(43,39,44,42);
+    sd_ready=SD.begin(42,SPI,25000000,"/sd",5,false);
+    if(sd_ready) {
+        const auto total=SD.totalBytes(), used=SD.usedBytes();
+        const auto free_mb=(total>=used?total-used:0)/(1024ull*1024ull);
+        sd_free_mb=static_cast<uint32_t>(std::min<uint64_t>(free_mb,UINT32_MAX));
+        Serial.println("TAB5 | SD mounted | read-only PocketOS resource provider");
+    } else {
+        Serial.println("TAB5 | SD unavailable | embedded resources remain available");
+    }
+#endif
     os=new(state) PocketOS(platform());
     if(!os->init()){os=nullptr;display_ready=false;fail("PocketOS init");return;}
     os->set_target_fps(30);

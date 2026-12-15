@@ -26,3 +26,14 @@ jobs:
             .pio/build/tab5/bootloader.bin
             .pio/build/tab5/partitions.bin
           if-no-files-found: error
+
+      - name: Experimental SD resource firmware (manual acceptance)
+        if: github.event_name == 'workflow_dispatch'
+        run: pio run -e tab5_sd
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: pocketos-tab5-sd-candidate
+          include-hidden-files: true
+          path: .pio/build/tab5_sd/firmware.bin
+          if-no-files-found: error

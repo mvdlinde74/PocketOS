@@ -141,3 +141,18 @@ resynchronization in RAITH. The host test checks exact portrait mapping
 and guarded bounds. Serial reports ROTATE BENCH, direct sample count and
 separate timing. Like the previous scanout, this is not VSYNC page flipping;
 physical display artifacts and actual speed remain acceptance gates.
+
+## Experimental SD resource candidate
+
+Default `tab5` firmware is unchanged. The separate `tab5_sd` environment
+adds read-only FAT32 media access and the STORAGE preview. Build it with
+`pio run -e tab5_sd`; the manual Tab5 workflow also builds this candidate.
+No physical acceptance yet. The pin mapping and SPI setup follow the
+[M5Stack Tab5 microSD example](https://docs.m5stack.com/en/arduino/m5tab5/microsd).
+No formatting, auto-repair, write support or hot removal support is enabled.
+
+With power off, insert a FAT32 card containing /resources/texture.p565
+and optionally /resources/data.bin, then boot the candidate. Verify the
+SD mount log, open STORAGE in landscape and inspect the texture preview.
+Reboot without a card to confirm normal fallback. Leave the card inserted
+while powered. Existing embedded assets remain available on mount failure.
