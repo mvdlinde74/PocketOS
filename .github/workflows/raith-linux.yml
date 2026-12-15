@@ -26,7 +26,7 @@ jobs:
           ref: release-3.2.2
           path: sdl
       - name: Install PNG development dependency
-        run: sudo apt-get update && sudo apt-get install -y zlib1g-dev librsvg2-bin fonts-freefont-ttf
+        run: sudo apt-get update -o Dir::Etc::sourceparts=- -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources && sudo apt-get install -y zlib1g-dev librsvg2-bin fonts-freefont-ttf
       - name: Build pinned SDL3
         env:
           MODE: ${{ matrix.mode }}
@@ -70,7 +70,7 @@ jobs:
           set -eu
           BIN="$PWD/src/platform/raith_linux/build/PocketOS-RAITH"
           test -x "$BIN"
-          sudo apt-get update && sudo apt-get install -y gdb
+          sudo apt-get update -o Dir::Etc::sourceparts=- -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources && sudo apt-get install -y gdb
           RUN=$(mktemp -d)
           trap 'rm -rf "$RUN"' EXIT
           cd "$RUN"

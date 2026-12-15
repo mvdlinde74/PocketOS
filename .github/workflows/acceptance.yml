@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y clang libsdl2-2.0-0
+      - run: sudo apt-get update -o Dir::Etc::sourceparts=- -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources && sudo apt-get install -y clang libsdl2-2.0-0
       - run: sh build.sh
       - run: test -x build/PocketOS && git diff --exit-code
   native:
@@ -22,7 +22,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y clang libsdl2-2.0-0
+      - run: sudo apt-get update -o Dir::Etc::sourceparts=- -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources && sudo apt-get install -y clang libsdl2-2.0-0
       - run: sh build.sh atum flame
       - run: sh build.sh atum burner-test
       - run: git diff --exit-code
@@ -41,7 +41,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: sudo apt-get update && sudo apt-get install -y clang lld
+      - run: sudo apt-get update -o Dir::Etc::sourceparts=- -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources && sudo apt-get install -y clang lld
       - run: sh build.sh atum web
       - run: git diff --exit-code
       - uses: actions/upload-artifact@v4
@@ -54,7 +54,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y clang
+      - run: sudo apt-get update -o Dir::Etc::sourceparts=- -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources && sudo apt-get install -y clang
       - run: python3 tests/test_ppm_to_p565.py
       - run: sh build.sh raith-null
       - run: git diff --exit-code
