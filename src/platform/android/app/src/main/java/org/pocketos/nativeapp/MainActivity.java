@@ -12,7 +12,7 @@ import android.view.WindowManager;
 
 public final class MainActivity extends Activity implements SurfaceHolder.Callback, Choreographer.FrameCallback {
     static { System.loadLibrary("pocketos"); }
-    private static native long create(Surface surface);
+    private static native long create(Surface surface,int width,int height,String files);
     private static native void destroy(long handle);
     private static native void frame(long handle);
     private static native void touch(long handle,float x,float y,int width,int height,boolean down);
@@ -20,7 +20,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private SurfaceView view;
     private long handle;
     private boolean resumed, scheduled;
-    private int pointer=-1;
+    private int pointer=-1, frameWidth, frameHeight;
     private void immersive() {
         getWindow().getDecorView().setSystemUiVisibility(
             View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN |
@@ -30,9 +30,17 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if(android.os.Build.VERSION.SDK_INT>=28){
+            WindowManager.LayoutParams attrs=getWindow().getAttributes();
+            attrs.layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(attrs);
+        }
         immersive();
         view=new SurfaceView(this);
         view.getHolder().addCallback(this);
+        view.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,oright,ob)->{
+            if(view.getHolder().getSurface().isValid())ensureCore(view.getHolder());
+        });
         view.setOnTouchListener((v,e)->{
             if(handle==0)return true;
             int action=e.getActionMasked(), index=e.getActionIndex();
@@ -64,14 +72,21 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         scheduled=false;
         if(resumed&&handle!=0){frame(handle);schedule();}
     }
-    @Override public void surfaceCreated(SurfaceHolder holder) {
-        if(handle==0)handle=create(holder.getSurface());
-        if(handle==0){android.util.Log.e("PocketOSNative","Native Core creation failed");finish();return;}
-        schedule();
+    private void ensureCore(SurfaceHolder holder) {
+        final int width=view.getWidth(),height=view.getHeight();
+        if(width<=0||height<=0||!holder.getSurface().isValid())return;
+        if(handle!=0 && (width!=frameWidth || height!=frameHeight)){
+            unschedule();releaseTouch();destroy(handle);handle=0;
+        }
+        if(handle==0){
+            handle=create(holder.getSurface(),width,height,getFilesDir().getAbsolutePath());
+            if(handle==0){android.util.Log.e("PocketOSNative","Native Core creation failed");finish();return;}
+            frameWidth=width;frameHeight=height;
+        }
+        redraw(handle);schedule();
     }
-    @Override public void surfaceChanged(SurfaceHolder holder,int format,int width,int height) {
-        if(handle!=0)redraw(handle);schedule();
-    }
+    @Override public void surfaceCreated(SurfaceHolder holder) {ensureCore(holder);}
+    @Override public void surfaceChanged(SurfaceHolder holder,int format,int width,int height) {ensureCore(holder);}
     @Override public void surfaceDestroyed(SurfaceHolder holder) {
         unschedule();releaseTouch();
         if(handle!=0){destroy(handle);handle=0;}

@@ -1,6 +1,6 @@
 # PocketOS Android native — first-light candidate
 
-Builds the original PocketOS Core, Silk and twelve built-in applications from the canonical source manifest using the Android NDK. Java owns only the SurfaceView, lifecycle and touch transport; native C++ renders RGB565. No WebView, WASM, SDL or replacement launcher. This initial target uses direct Core boot and the local Android presenter, not ATUM/RAITH qualification. No audio, storage, network or sensor capability is advertised.
+Builds the original PocketOS Core, Silk and thirteen built-in applications from the canonical source manifest using the Android NDK. Java owns only the SurfaceView, lifecycle and touch transport; native C++ renders RGB565. No WebView, WASM, SDL or replacement launcher. This initial target uses direct Core boot and the local Android presenter, not ATUM/RAITH qualification. App-private storage supports the original TODO app. Audio, network and sensors are not advertised.
 
 JDK 17, Gradle 8.9, Android SDK 35, NDK 27.2.12479018, CMake 3.22.1:
 
@@ -9,6 +9,9 @@ JDK 17, Gradle 8.9, Android SDK 35, NDK 27.2.12479018, CMake 3.22.1:
 
 Install app/build/outputs/apk/debug/app-debug.apk, or download the PocketOS-Android-native artifact from a successful Android native APK workflow. Universal debug APK (ARM64 + x86-64); no permissions. Verify SHA256SUMS after extraction. Debug signing keys may vary by CI runner; do not uninstall an existing build without backing up required data.
 
-Physical acceptance: launch and inspect Silk and Launcher, tap HELLO and return HOME, verify four corners and swipe, background/foreground, close and reopen. Observe CORE INIT PASS and FIRST RGB565 FRAME PASS via adb logcat -s PocketOSNative. Native build and real-device acceptance are separate gates. Surface recreation currently cold-boots Core; state persistence, audio, SPECTACLE, RIDDIM, ATUM and RAITH integration are later gates.
+Physical acceptance: launch and inspect Silk and Launcher, tap HELLO and return HOME, verify four corners and swipe, background/foreground, close and reopen. Observe CORE INIT PASS and FIRST RGB565 FRAME PASS via adb logcat -s PocketOSNative. Native build and real-device acceptance are separate gates. Surface recreation currently cold-boots Core; audio, SPECTACLE, RIDDIM, ATUM and RAITH integration are later gates.
 
 The Android SDK setup and RGBA8888 native surface presentation follow the existing [ATUM-Ports Android Spectacle implementation](https://github.com/vincentteuben/atum-ports/tree/main/targets/android). Core pixels remain RGB565; only the Android compositor boundary converts them. RAITH-Ports main currently lists Android as planned. This is not yet a claim that the independent RAITH kernel is integrated into PocketOS.
+
+## S21 Ultra first light (2026-12-16)
+The operator supplied a photo of the original launcher on a physical Galaxy S21 Ultra 5G running c83797a. Display first light PASS; touch, persistence and other apps are not independently qualified by this photo. The fixed 1280x720 framebuffer stretched on the 20:9 display. This candidate allocates native buffers at the actual Android view pixel size (up to 3200x1440 on the S21 Ultra when WQHD+ is active). Size changes rebuild Core, preserving app-private files; no forced display-mode change. Touch uses the matching surface bounds. TODO uses its existing UI, database and checksum; native file storage uses atomic replacement under Android's private files directory. Test capture, app exit, process restart and saved item. Reminder timing and full high-DPI TODO layout still require physical validation. Debug APK signing remains CI-local; replacing a differently signed APK requires uninstall, which deletes app data.

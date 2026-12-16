@@ -18,6 +18,7 @@ jobs:
           cat > /tmp/android-test.cpp <<'CPP'
           #include "framebuffer.h"
           #include "touch.h"
+          #include "storage.h"
           #include <cassert>
           #include <limits>
           int main() {
@@ -34,6 +35,23 @@ jobs:
             assert(p.x==1279 && p.y==0);
             assert(!pocketos_android::map_touch(0,0,0,500,1280,720,p));
             assert(!pocketos_android::map_touch(std::numeric_limits<float>::quiet_NaN(),0,1000,500,1280,720,p));
+            assert(pocketos_android::map_touch(1600,720,3200,1440,3200,1440,p));
+            assert(p.x==1600 && p.y==720);
+            assert(pocketos_android::map_touch(2399,1079,2400,1080,2400,1080,p));
+            assert(p.x==2399 && p.y==1079);
+            char dir[]="/tmp/pocketos-storage-XXXXXX";
+            assert(mkdtemp(dir));
+            assert(pocketos_android::write_file(dir,"apps/todo.dat",src,sizeof(src)));
+            uint16_t loaded[6]{}; size_t bytes=0;
+            assert(pocketos_android::read_file(dir,"apps/todo.dat",loaded,sizeof(loaded),&bytes));
+            assert(bytes==sizeof(src) && std::memcmp(src,loaded,bytes)==0);
+            assert(!pocketos_android::read_file(dir,"apps/todo.dat",loaded,2,&bytes));
+            assert(!pocketos_android::write_file(dir,"apps/../bad",src,sizeof(src)));
+            assert(!pocketos_android::write_file(dir,"/tmp/bad",src,sizeof(src)));
+            assert(pocketos_android::write_file(dir,"apps/todo.dat",dst,sizeof(dst)));
+            assert(!pocketos_android::read_file(dir,"apps/todo.dat",loaded,sizeof(loaded),&bytes));
+            std::remove((std::string(dir)+"/apps/todo.dat").c_str());
+            rmdir((std::string(dir)+"/apps").c_str());rmdir(dir);
           }
           CPP
           g++ -std=c++17 -Wall -Wextra -Werror -fsanitize=address,undefined -I src/platform/android /tmp/android-test.cpp -o /tmp/android-test
