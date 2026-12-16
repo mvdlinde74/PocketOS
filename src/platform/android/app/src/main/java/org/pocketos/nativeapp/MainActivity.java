@@ -45,7 +45,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 .setAudioFormat(new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                     .setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
                 .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(frames*2).build();
-            if(tone.getState()!=AudioTrack.STATE_INITIALIZED||tone.write(pcm,0,frames)!=frames){stopTone();return false;}
+            if(tone.getState()==AudioTrack.STATE_UNINITIALIZED||tone.write(pcm,0,frames)!=frames||
+                tone.getState()!=AudioTrack.STATE_INITIALIZED){stopTone();return false;}
             tone.setVolume(Math.max(0,Math.min(100,volume))/100f);
             tone.play();return true;
         }catch(RuntimeException e){stopTone();android.util.Log.e("PocketOSNative","Tone playback failed",e);return false;}
