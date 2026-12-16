@@ -109,9 +109,18 @@ make = compiler / "mingw32-make.exe"
 generator = ["-G", "MinGW Makefiles", "-DCMAKE_MAKE_PROGRAM=" + str(make)] if make.is_file() else ["-G", "Ninja"]
 if not make.is_file() and not shutil.which("ninja", path=build_env["PATH"]):
     raise RuntimeError("Install Ninja or use WinLibs with mingw32-make")
-subprocess.check_call([cmake, "-S", str(deps / "demo"), "-B", str(demo_build), *generator,
-    "-DDEMO_HEADLESS=ON", "-DBUILD_SHARED_LIBS=OFF", "-DCMAKE_BUILD_TYPE=Release",
-    "-DCMAKE_CXX_COMPILER=" + str(exe), "-DCMAKE_CXX_FLAGS=-O2"], env=build_env)
+def configure_demo():
+    subprocess.check_call([cmake, "-S", str(deps / "demo"), "-B", str(demo_build), *generator,
+        "-DDEMO_HEADLESS=ON", "-DBUILD_SHARED_LIBS=OFF", "-DCMAKE_BUILD_TYPE=Release",
+        "-DCMAKE_CXX_COMPILER=" + str(exe), "-DCMAKE_CXX_FLAGS=-O2"], env=build_env)
+try:
+    configure_demo()
+except subprocess.CalledProcessError:
+    # FetchContent can leave a partial Git checkout after a failed clone.
+    # Reset only the generated Demo build tree and retry once.
+    print("Demo configure failed; resetting generated build cache and retrying once", flush=True)
+    shutil.rmtree(demo_build)
+    configure_demo()
 subprocess.check_call([cmake, "--build", str(demo_build), "--target", "logo", "--parallel", "2"], env=build_env)
 logo = demo_build / "liblogo.a"
 xml = demo_build / "_deps/tinyxml2-build/libtinyxml2.a"
