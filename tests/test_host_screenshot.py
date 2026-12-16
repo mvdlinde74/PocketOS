@@ -1,10 +1,12 @@
 """Dependency-free regression tests for hosted capture validation."""
 import pathlib
+import struct
+import zlib
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from verify_host_screenshot import FRAME_NAMES, verify_frame_set, verify_ppm
+from verify_host_screenshot import FRAME_NAMES, verify, verify_frame_set, verify_ppm
 
 
 class HostedCaptureTests(unittest.TestCase):
@@ -44,6 +46,24 @@ class HostedCaptureTests(unittest.TestCase):
         self.assertEqual([call.args[0].name for call in verify.call_args_list],
                          list(FRAME_NAMES))
         self.assertEqual(len(set(FRAME_NAMES)), 8)
+
+    def test_explicit_profile_geometry(self):
+        def chunk(kind, body):
+            return (struct.pack(">I", len(body)) + kind + body
+                    + struct.pack(">I", zlib.crc32(kind + body)))
+
+        screenshots = self.root / "screenshots"
+        screenshots.mkdir()
+        png = (b"\x89PNG\r\n\x1a\n"
+               + chunk(b"IHDR", struct.pack(">IIBBBBB", 2, 1, 8, 2, 0, 0, 0))
+               + chunk(b"IDAT", zlib.compress(b"\0" + self.pixels))
+               + chunk(b"IEND", b""))
+        (screenshots / "screenshot-000001.png").write_bytes(png)
+        for name in FRAME_NAMES:
+            (self.root / name).write_bytes(self.header + self.pixels)
+        verify(self.root, 2, 1)
+        with self.assertRaisesRegex(ValueError, "PNG geometry"):
+            verify(self.root, 1, 2)
 
     def test_missing_frame_rejected(self):
         with self.assertRaises(FileNotFoundError):
