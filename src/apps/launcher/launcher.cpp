@@ -181,7 +181,7 @@ static void launcher_update(PocketOSAppContext& c) {
         const int icon_size = vector ? vector_size : (fallback_size > 0 ? fallback_size : 1);
         const int icon_x = tile_x + (tile_width - icon_size) / 2;
         const int icon_y = tile_y + (tile_height - icon_size) / 2;
-        const uint16_t ink = launcher_icon_color(tile_color);
+        const uint16_t ink = strcmp(id, "TODO") == 0 ? 0xFFFF : launcher_icon_color(tile_color);
         if (vector) {
             const PocketOSSurface surface{PocketOSSurfaceFormat::Mask4Bpp,
                 static_cast<uint16_t>(icon_size), static_cast<uint16_t>(icon_size),

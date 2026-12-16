@@ -1104,6 +1104,24 @@ TEST(Launcher_UsesProfileSquareTilesAndLaunchesSelectedApplication) {
     EXPECT_EQ(pixels[(h-12)*state->graphics.stride()+w/2],0x35DF);
     press(w/2,67+(h>=640 ? 63 : h>=460 ? 48 : 33)+18);
     app.update(todo);
+    const int row = 67+(h>=640 ? 63 : h>=460 ? 48 : 33)+18;
+    const int answer_y = 70+4*((h-80)/5)+10;
+    auto finish_task = [&] {
+        press(3*w/4,answer_y);  // Actionable
+        press(3*w/4,answer_y);  // By me
+        press(3*w/10,80);       // Today
+        press(w/2,row);         // Mark finished
+        press(9*w/10,80);       // Finished
+        press(w/2,row);         // Open the decision screen
+    };
+    finish_task();
+    press(3*w/4,answer_y);      // Re-open
+    press(w/2,row);             // Task is back in Inbox
+    finish_task();
+    press(w/4,answer_y);        // Delete
+    tap.x = w/2;
+    tap.y = row;
+    EXPECT_FALSE(app.event(todo,tap));
     tap.y = 110;
     EXPECT_TRUE(pocketos::shell_launch_app(*os, "LAUNCHER"));
     tap.x = 184;

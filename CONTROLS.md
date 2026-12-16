@@ -228,3 +228,4 @@ When enabled, TODO occupies the first launcher tile. In Inbox, tap **+ New task*
 Tap Shift for uppercase, 123 or ABC to switch layouts, DEL to erase, Space to
 insert a space, Cancel to discard or Done to submit. Tap an inbox row to
 process it. Delegation uses the same keyboard and 1, 3, 7 or 14 day presets.
+Tap a finished task to choose **Delete** or **Re-open**. Re-open returns it to Inbox.

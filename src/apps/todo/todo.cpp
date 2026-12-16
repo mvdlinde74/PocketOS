@@ -27,6 +27,7 @@ enum class TodoView : uint8_t {
     ProcessActionable,
     ProcessRemember,
     ProcessByMe,
+    ProcessFinished,
     DelegateWho,
     DelegateDays,
     Keyboard,
@@ -377,10 +378,16 @@ static void todo_draw_tabs_view(PocketOSAppContext& c) {
     todo_draw_capture_button(c);
 }
 
+static TodoBox todo_answer(PocketOSAppContext& c, bool left) {
+    const int height = (c.height() - 80) / 5;
+    const int half_width = (c.width() - 32) / 2;
+    return {left ? 16 : 20 + half_width, 70 + 4 * height, half_width - 4, height};
+}
+
 static void todo_draw_question(PocketOSAppContext& c, const char* title,
                                const char* question, const char* left,
                                const char* right) {
-    c.gui_page("PROCESS INBOX", "DECIDE ONCE");
+    c.gui_page(TODO_VIEW == TodoView::ProcessFinished ? "FINISHED" : "PROCESS INBOX", "");
     const int h = (c.height()-80)/5;
     const int w = c.width()-32;
     c.gui_panel(16,70,w,2*h,20,true);
@@ -388,8 +395,8 @@ static void todo_draw_question(PocketOSAppContext& c, const char* title,
         todo_label(c,{24,70,w-16,2*h},TODO_DB.items[TODO_PROCESS_INDEX].text,38,c.theme_color(PocketOSThemeColor::Text));
     todo_label(c,{16,70+2*h,w,h},title,30,c.theme_color(PocketOSThemeColor::TextMuted));
     todo_label(c,{16,70+3*h,w,h},question,42,c.theme_color(PocketOSThemeColor::Text));
-    todo_button(c,{16,70+4*h,w/2-4,h},left,false);
-    todo_button(c,{20+w/2,70+4*h,w/2-4,h},right,true);
+    todo_button(c, todo_answer(c, true), left, false);
+    todo_button(c, todo_answer(c, false), right, true);
 }
 
 static void todo_draw_delegate_days(PocketOSAppContext& c) {
@@ -426,6 +433,10 @@ static int todo_row_length(const char* row) {
 
 // Special keys use control codes outside the printable keyboard range.
 enum TodoKey { Shift=1, Mode, Cancel, Erase, Submit };
+static TodoBox TODO_PRESSED_KEY{};
+static float TODO_KEY_SCALE = 0.0f;
+static bool TODO_KEY_GROWING = false;
+
 static int todo_keyboard(PocketOSAppContext& c, const PocketOSEvent* tap) {
     const int width = c.width();
     const int gap = width >= 800 ? 8 : 4;
@@ -435,8 +446,33 @@ static int todo_keyboard(PocketOSAppContext& c, const PocketOSEvent* tap) {
     const int unit = (width-gap)/10;
     auto key = [&](TodoBox r, const char* label, int code, bool blue) {
         const int letter = unit < 64 ? unit*2/3 : 42;
-        if (!tap) todo_button(c,r,label,blue,code>32 ? letter : (unit<64 ? 20 : 32));
-        return tap && r.contains(*tap);
+        if (tap) {
+            if (!r.contains(*tap)) return false;
+            if (c.animations_enabled()) {
+                TODO_PRESSED_KEY = r;
+                TODO_KEY_GROWING = true;
+                c.animate(TODO_KEY_SCALE, 0.0f, 0);
+                c.animate(TODO_KEY_SCALE, 1.0f, 75);
+            }
+            return true;
+        }
+
+        int height = code > 32 ? letter : (unit < 64 ? 20 : 32);
+        if (c.animations_enabled() && r.x == TODO_PRESSED_KEY.x &&
+            r.y == TODO_PRESSED_KEY.y && r.w == TODO_PRESSED_KEY.w) {
+            if (TODO_KEY_GROWING && TODO_KEY_SCALE >= 1.0f) {
+                TODO_KEY_GROWING = false;
+                c.animate(TODO_KEY_SCALE, 0.0f, 130);
+            }
+            const int grow = static_cast<int>((gap - 1) * TODO_KEY_SCALE + 0.5f);
+            r.x -= grow / 2;
+            r.y -= grow / 2;
+            r.w += grow;
+            r.h += grow;
+            height += grow;
+        }
+        todo_button(c, r, label, blue, height);
+        return false;
     };
     if (!tap) {
         c.gui_page(TODO_INPUT==TodoInput::Capture ? "CAPTURE" : "WAITING FOR","");
@@ -487,6 +523,8 @@ static void todo_alert_due(PocketOSAppContext& c) {
 }
 
 static void todo_init(PocketOSAppContext& c) {
+    c.animate(TODO_KEY_SCALE, 0.0f, 0);
+    TODO_KEY_GROWING = false;
     TODO_VIEW = TodoView::Tabs;
     TODO_TAB = TodoBucket::Inbox;
     TODO_PROCESS_INDEX = -1;
@@ -511,6 +549,9 @@ static void todo_update(PocketOSAppContext& c) {
             break;
         case TodoView::ProcessByMe:
             todo_draw_question(c, "ACTIONABLE", "BY ME?", "DELEGATE", "YES");
+            break;
+        case TodoView::ProcessFinished:
+            todo_draw_question(c, "FINISHED TASK", "What next?", "Delete", "Re-open");
             break;
         case TodoView::DelegateWho:
             todo_begin_input(TodoInput::WaitingFor);
@@ -587,9 +628,8 @@ static bool todo_tab_event(PocketOSAppContext& c, const PocketOSEvent& event) {
             todo_save(c);
             c.alert("INBOX", "Memory returned for processing", 1800, TODO_ACCENT);
         } else {
-            todo_remove(index);
-            todo_save(c);
-            c.alert("CLEARED", "Finished item removed", 1400, TODO_ACCENT);
+            TODO_PROCESS_INDEX = index;
+            TODO_VIEW = TodoView::ProcessFinished;
         }
         c.invalidate();
         return true;
@@ -598,13 +638,13 @@ static bool todo_tab_event(PocketOSAppContext& c, const PocketOSEvent& event) {
 }
 
 static bool todo_question_event(PocketOSAppContext& c, const PocketOSEvent& event) {
-    if (event.type != PocketOSEventType::Tap || event.y < 70+4*((c.height()-80)/5) || event.y >= 70+5*((c.height()-80)/5))
-        return false;
+    if (event.type != PocketOSEventType::Tap) return false;
+    const bool left = todo_answer(c, true).contains(event);
+    if (!left && !todo_answer(c, false).contains(event)) return false;
     if (TODO_PROCESS_INDEX < 0 || TODO_PROCESS_INDEX >= TODO_MAX_ITEMS) {
         TODO_VIEW = TodoView::Tabs;
         return true;
     }
-    const bool left = event.x < c.width() / 2;
 
     if (TODO_VIEW == TodoView::ProcessActionable) {
         TODO_VIEW = left ? TodoView::ProcessRemember : TodoView::ProcessByMe;
@@ -615,6 +655,15 @@ static bool todo_question_event(PocketOSAppContext& c, const PocketOSEvent& even
         } else {
             todo_move(TODO_PROCESS_INDEX, TodoBucket::Memory);
             todo_finish_processing(c, "MEMORY", "Saved for later reference");
+        }
+    } else if (TODO_VIEW == TodoView::ProcessFinished) {
+        if (left) {
+            todo_remove(TODO_PROCESS_INDEX);
+            todo_finish_processing(c, "DELETED", "Finished task removed");
+            TODO_TAB = TodoBucket::Finished;
+        } else {
+            todo_move(TODO_PROCESS_INDEX, TodoBucket::Inbox);
+            todo_finish_processing(c, "RE-OPENED", "Task moved to Inbox");
         }
     } else if (TODO_VIEW == TodoView::ProcessByMe) {
         if (left) {
@@ -715,6 +764,7 @@ static bool todo_event(PocketOSAppContext& c, const PocketOSEvent& event) {
         case TodoView::ProcessActionable:
         case TodoView::ProcessRemember:
         case TodoView::ProcessByMe:
+        case TodoView::ProcessFinished:
             return todo_question_event(c, event);
         case TodoView::DelegateWho:
             TODO_VIEW = TodoView::Keyboard;
