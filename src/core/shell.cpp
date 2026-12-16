@@ -32,15 +32,18 @@ struct ShellQuickAction {
 };
 
 void fit_shell_text(Graphics& graphics, const char* value, int max_width,
-                    char* output, size_t output_size, PocketOSTextSize size=SHELL_TEXT) {
+                    char* output, size_t output_size, PocketOSTextSize size=SHELL_TEXT, int text_height=0) {
+    const auto measure = [&](const char* text) {
+        return text_height > 0 ? graphics.text_width_at_height(text,size,text_height) : graphics.text_width(text,size);
+    };
     str_copy(output, output_size, value);
-    if (graphics.text_width(output, size) <= max_width) return;
+    if (measure(output) <= max_width) return;
     constexpr const char* ELLIPSIS = "...";
-    const int ellipsis_width = graphics.text_width(ELLIPSIS, size);
+    const int ellipsis_width = measure(ELLIPSIS);
     size_t length = strlen(output);
     while (length > 0) {
         output[--length] = 0;
-        if (graphics.text_width(output, size) + ellipsis_width <= max_width) {
+        if (measure(output) + ellipsis_width <= max_width) {
             strncat(output, ELLIPSIS, output_size - strlen(output) - 1);
             return;
         }
@@ -617,7 +620,11 @@ void render_title_bar(PocketOS& os) {
         state->apps[state->current_app].fullscreen) return;
     Graphics& graphics = state->graphics;
     const int width = graphics.width();
-    const int bar_height = display_tokens(width,graphics.height()).titlebar;
+    PocketOSApp& app = state->apps[state->current_app];
+    const bool home = str_eq(app.id, "LAUNCHER");
+    const auto tokens = home ? launcher_display_tokens(width,graphics.height()) :
+                               display_tokens(width,graphics.height());
+    const int bar_height = tokens.titlebar;
     // Silk follows the exact active theme, including custom palette edits.
     const uint16_t background = os.theme_color(ThemeBackgroundLow);
     const uint16_t foreground = os.theme_color(ThemeStandardHigh);
@@ -628,12 +635,14 @@ void render_title_bar(PocketOS& os) {
     const char* hhmm = state->service_registry.get_string(
         "/DATETIME/hhmm", "--:--");
     const auto title_size=bar_height>=24?PocketOSTextSize::Normal:SHELL_TEXT;
-    const int text_y = (bar_height - graphics.text_height(title_size))/2;
+    const int title_height = title_size == PocketOSTextSize::Normal ? tokens.normal_font : tokens.small_font;
+    const auto title_width = [&](const char* text) {
+        return graphics.text_width_at_height(text,title_size,title_height);
+    };
+    const int text_y = (bar_height - title_height)/2;
     const int pad = bar_height/5 > 1 ? bar_height/5 : 1;
-    graphics.text(pad, text_y, title_size, foreground, hhmm);
+    graphics.text_at_height(pad, text_y, title_size, title_height, foreground, hhmm);
 
-    PocketOSApp& app = state->apps[state->current_app];
-    const bool home = str_eq(app.id, "LAUNCHER");
     const char* name = home
         ? state->core_registry.get_string("/root/os_name", "PocketOS")
         : (app.manifest.display_name ? app.manifest.display_name : app.id);
@@ -641,14 +650,14 @@ void render_title_bar(PocketOS& os) {
     const int logo_size = bar_height* 3/5;
     const int status_size = bar_height*2/5;
     const int pitch = status_size + pad;
-    const int left = graphics.text_width(hhmm, title_size)+2*pad;
+    const int left = title_width(hhmm)+2*pad;
     const int right = width-3*pitch-pad;
     const int available = right-left;
     // Keep the center group inside the free area on narrow devices.
     if(available>=logo_size){
         char fitted[64]={};
-        fit_shell_text(graphics,name,available-logo_size-pad,fitted,sizeof fitted,title_size);
-        const int name_width=graphics.text_width(fitted,title_size);
+        fit_shell_text(graphics,name,available-logo_size-pad,fitted,sizeof fitted,title_size,title_height);
+        const int name_width=title_width(fitted);
         const int group_width=logo_size+(fitted[0]?pad+name_width:0);
         const int group_x=clamp_int((width-group_width)/2,left,right-group_width);
         const int logo_y=(bar_height-logo_size)/2;
@@ -657,7 +666,7 @@ void render_title_bar(PocketOS& os) {
         if(!vector)
             graphics.image_scaled(logo,group_x,(bar_height-logo_size)/2,
                                   logo_size,logo_size,home?gold:foreground);
-        if(fitted[0])graphics.text(group_x+logo_size+pad,text_y,title_size,foreground,fitted);
+        if(fitted[0])graphics.text_at_height(group_x+logo_size+pad,text_y,title_size,title_height,foreground,fitted);
     }
 
     const bool wifi = state->service_registry.get_int("/NETWORK/count", 0) > 0;

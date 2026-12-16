@@ -5,6 +5,7 @@
 
 #if POCKET_OS_APP_LAUNCHER
 #include "apps/launcher/vector_icons.h"
+#include "apps/launcher/layout.h"
 #endif
 
 #if defined(POCKET_OS_FREESTANDING)

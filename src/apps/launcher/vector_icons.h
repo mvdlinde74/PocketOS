@@ -53,7 +53,12 @@ inline const char* find(const char* id) {
     return nullptr;
 }
 inline constexpr int min_size = 24;
+#if defined(POCKETOS_NATIVE_TOUCH_UI)
+// Android has room for native-density vector masks; embedded RAM is unchanged.
+inline constexpr int max_size = 320;
+#else
 inline constexpr int max_size = 120;
+#endif
 inline constexpr int capacity = (max_size * max_size + 1) / 2;
 
 struct Point { float x, y; };

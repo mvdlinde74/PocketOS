@@ -3,10 +3,14 @@ on:
   push:
     paths:
       - 'src/platform/android/**'
+      - 'src/apps/launcher/**'
+      - 'src/pocketos/display_profile.h'
       - '.github/workflows/android-primitives.yml'
   pull_request:
     paths:
       - 'src/platform/android/**'
+      - 'src/apps/launcher/**'
+      - 'src/pocketos/display_profile.h'
       - '.github/workflows/android-primitives.yml'
 jobs:
   primitives:
@@ -56,3 +60,7 @@ jobs:
           CPP
           g++ -std=c++17 -Wall -Wextra -Werror -fsanitize=address,undefined -I src/platform/android /tmp/android-test.cpp -o /tmp/android-test
           /tmp/android-test
+      - name: Test native-density launcher geometry and vector raster
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -fsanitize=address,undefined -DPOCKETOS_NATIVE_TOUCH_UI=1 -I src src/platform/android/launcher_ui_test.cpp -o /tmp/android-launcher-test
+          /tmp/android-launcher-test

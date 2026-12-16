@@ -20,77 +20,7 @@ static const char* launcher_label(const char* id) {
     return id;
 }
 
-// Fixed pixel geometry shared by painting and input, independent of orientation.
-struct LauncherLayout {
-    int width, height, columns, rows, page_size, page_count, dots, bottom;
-    int tile_width, tile_height, cell_width, cell_height, grid_left, grid_top, top, gap, label_gap, icon, radius;
-    PocketOSTextSize label_size;
-    LauncherLayout(PocketOSAppContext& c, int total)
-        : width(c.width()), height(c.height()) {
-        const auto tokens = pocketos::display_tokens(width,height);
-        label_size = PocketOSTextSize::Normal;
-        tile_width = tile_height = tokens.tile;
-        gap = tokens.gap; label_gap = gap/2;
-        icon = tokens.icon; radius = tokens.radius;
-        top = tokens.titlebar + gap;
-        cell_width = tile_width + gap;
-        cell_height = tile_height + label_gap +
-                      c.text_height(label_size) + gap;
-        columns = width > 0 ? (width + gap) / cell_width : 0;
-#ifdef SPECTACLE_TAB5
-        // Tab5 has no physical page buttons. Limit the grid to five columns
-        // so the standard app set spans multiple swipe-accessible pages.
-        if (columns > 5) columns = 5;
-#endif
-        if (columns < 1) columns = 1;
-        const int available = height - top;
-        rows = (available + gap) / cell_height;
-        if (rows < 1) rows = 1;
-        const int count = total > 1 ? total - 1 : 0;
-        dots = count > columns * rows ? tokens.small_font + gap : 0;
-        bottom = height - dots;
-        rows = (bottom - top + gap) / cell_height;
-        if (rows < 1) rows = 1;
-        page_size = columns * rows;
-        page_count = count > 0 ? (count + page_size - 1) / page_size : 1;
-        grid_left = (width - (columns * cell_width - gap)) / 2;
-        grid_top = top;
-    }
-    int x(int column) const { return grid_left + column * cell_width; }
-    int y(int row) const { return grid_top + row * cell_height; }
-    // Never draw a dot that actually means "next" or "previous".
-    // Prefer direct page selection; a narrow footer gets explicit arrows.
-    bool direct_pages() const { return width / page_count >= 18; }
-    int dot_count() const { return direct_pages() ? page_count : 3; }
-    int dot_pitch() const {
-        const int pitch=width/dot_count();
-        return pitch<28?pitch:28;
-    }
-    int dot_left() const { return (width - dot_count() * dot_pitch()) / 2; }
-    int dot_x(int i) const { return dot_left() + i * dot_pitch() + dot_pitch()/2; }
-    int footer_page(int px, int py, int current) const {
-        if (!valid() || !dots || py < bottom || py >= height ||
-            dot_pitch() < 1 || px < dot_left() ||
-            px >= dot_left() + dot_count()*dot_pitch()) return -1;
-        const int i=(px-dot_left())/dot_pitch();
-        if (direct_pages()) return i;
-        if (i==0) return (current+page_count-1)%page_count;
-        if (i==2) return (current+1)%page_count;
-        return -1;
-    }
-    bool valid() const { return grid_left >= 0 && grid_top >= top &&
-        grid_top + rows * cell_height - gap <= bottom; }
-    int slot_at(int px, int py) const {
-        if (!valid() || px < 0 || px >= width || py < top || py >= bottom)
-            return -1;
-        for (int row = 0; row < rows; ++row)
-            for (int column = 0; column < columns; ++column)
-                if (px >= x(column) && px < x(column) + tile_width &&
-                    py >= y(row) && py < y(row) + cell_height - gap)
-                    return row * columns + column;
-        return -1;
-    }
-};
+using LauncherLayout = pocketos_launcher::Layout;
 
 static uint16_t launcher_icon_color(uint16_t tile) {
     // White pixel icons on the default blue in both themes. Custom bright
@@ -102,7 +32,7 @@ static uint16_t launcher_icon_color(uint16_t tile) {
 }
 
 static void launcher_fit_label(PocketOSAppContext& c, const char* label,
-                               PocketOSTextSize size, int width,
+                               PocketOSTextSize size, int height, int width,
                                char (&out)[40]) {
     snprintf(out, sizeof(out), "%s", label);
     // Presentation only: preserve the registered application name and ID.
@@ -111,8 +41,8 @@ static void launcher_fit_label(PocketOSAppContext& c, const char* label,
         if (ch >= 'A' && ch <= 'Z' && i != 0) ch += 'a' - 'A';
         else if (ch >= 'a' && ch <= 'z' && i == 0) ch -= 'a' - 'A';
     }
-    if (c.text_width(out, size) <= width) return;
-    if (c.text_width("...", size) > width) { out[0] = 0; return; }
+    if (c.text_width_at_height(out, size, height) <= width) return;
+    if (c.text_width_at_height("...", size, height) > width) { out[0] = 0; return; }
     int n = (int)strlen(out);
     if (n > (int)sizeof(out) - 4) n = sizeof(out) - 4;
     for (; n >= 0; --n) {
@@ -120,7 +50,7 @@ static void launcher_fit_label(PocketOSAppContext& c, const char* label,
         out[n + 1] = '.';
         out[n + 2] = '.';
         out[n + 3] = '\0';
-        if (c.text_width(out, size) <= width) return;
+        if (c.text_width_at_height(out, size, height) <= width) return;
     }
     out[0] = 0;
 }
@@ -185,7 +115,7 @@ static void launcher_update(PocketOSAppContext& c) {
         return;
     }
 #endif
-    const LauncherLayout layout(c, total);
+    const LauncherLayout layout(c.width(), c.height(), total);
     const int page_count = layout.page_count;
     if (LAUNCHER_PAGE >= page_count) LAUNCHER_PAGE = page_count - 1;
     c.clear(c.theme_color(BG0));
@@ -206,9 +136,9 @@ static void launcher_update(PocketOSAppContext& c) {
         const int tile_x = layout.x(column), tile_y = layout.y(row);
         const int tile_width = layout.tile_width, tile_height = layout.tile_height;
         const int center_x = tile_x + tile_width / 2;
-        const auto size = layout.label_size;
+        const auto size = PocketOSTextSize::Normal;
         char fitted[40];
-        launcher_fit_label(c, launcher_label(display_name), size, tile_width, fitted);
+        launcher_fit_label(c, launcher_label(display_name), size, layout.label_height, tile_width, fitted);
         const bool show_label = fitted[0] != 0;
         const int gap = layout.label_gap;
         const int radius = layout.radius;
@@ -243,8 +173,8 @@ static void launcher_update(PocketOSAppContext& c) {
                                 icon_size, icon_size, ink);
         }
         if (show_label)
-            c.text(center_x - c.text_width(fitted, size) / 2,
-                   tile_y + tile_height + gap, size, c.theme_color(STD1), fitted);
+            c.text_at_height(center_x - c.text_width_at_height(fitted, size, layout.label_height) / 2,
+                   tile_y + tile_height + gap, size, layout.label_height, c.theme_color(STD1), fitted);
     }
     if (layout.dots > 0) {
         if (layout.direct_pages()) {
@@ -284,7 +214,7 @@ static bool launcher_event(PocketOSAppContext& c,
     }
 #endif
     const int total = c.service_int("APPMGR", "count");
-    const LauncherLayout layout(c, total);
+    const LauncherLayout layout(c.width(), c.height(), total);
     const int page_count = layout.page_count;
     if (LAUNCHER_PAGE >= page_count) LAUNCHER_PAGE = page_count - 1;
     const int count = total > 1 ? total-1 : 0;
