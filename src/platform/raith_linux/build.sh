@@ -89,7 +89,7 @@ if [ "$MODE" = test ] || [ "$MODE" = sanitize ]; then
         RAITH_TRACE_TEARDOWN=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy timeout 180 "$OUT/$BIN" "$mode" </dev/null
         sha256sum -c boot.sha256
         test -s pocketos-files.rfs
-        python3 "$TARGET/../../../tests/verify_host_screenshot.py" .
+        python3 "$TARGET/../../../tests/verify_host_screenshot.py" . --width "$WIDTH" --height "$HEIGHT"
         if [ "$mode" = --smoke-restart ]; then
             cp screenshots/screenshot-000001.png screenshot.png
         fi
