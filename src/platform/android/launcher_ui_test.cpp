@@ -1,4 +1,6 @@
 #include "apps/launcher/layout.h"
+#include "ui_size.h"
+#include "touch.h"
 #include "apps/launcher/vector_icons.h"
 #include <cassert>
 #include <cstddef>
@@ -34,7 +36,19 @@ int main() {
     Layout many(2400,1080,25);
     assert(many.valid() && many.page_count==2 && many.dots>0);
     assert(many.footer_page(many.dot_x(1),many.bottom,0)==1);
-    // App layout profile is deliberately unchanged, as are other targets.
+    constexpr auto a=pocketos_android::ui_size(2400,1080);
+    constexpr auto b=pocketos_android::ui_size(3200,1440);
+    static_assert(a.width==1600 && a.height==720 && b.width==1600 && b.height==720);
+    static_assert(pocketos_android::ui_size(1280,720).width==1280);
+    static_assert(pocketos_android::ui_size(1080,2400).height==1600);
+    static_assert(pocketos_android::ui_size(0,720).width==0);
+    Layout phone(a.width,a.height,14); // thirteen apps including Alarm
+    assert(phone.valid() && phone.columns==6 && phone.rows==2 && phone.page_count==2);
+    assert(phone.tile_width==192 && phone.label_height==30);
+    pocketos_android::TouchPoint contact;
+    assert(pocketos_android::map_touch(1600,720,3200,1440,b.width,b.height,contact));
+    assert(contact.x==800 && contact.y==360);
+    // Other target profile tokens remain unchanged.
     static_assert(pocketos::display_tokens(2400,1080).tile==144);
     static_assert(pocketos::display_tokens(1280,720).tile==168);
 }

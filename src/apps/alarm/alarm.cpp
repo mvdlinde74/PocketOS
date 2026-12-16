@@ -6,7 +6,7 @@ using pocketos_alarm::Counter;
 using pocketos_alarm::Clock;
 static constexpr const char* alarm_file = "apps/alarm.dat";
 static constexpr uint32_t alarm_switch_duration_ms = 180;
-#ifdef POCKETOS_RAITH_LINUX
+#if defined(POCKETOS_RAITH_LINUX) || defined(POCKETOS_NATIVE_TOUCH_UI)
 static constexpr const char* alarm_clock_label = "Local time";
 #else
 static constexpr const char* alarm_clock_label = "System time (UTC)";
