@@ -184,6 +184,14 @@ static void riddim_exit(PocketOSAppContext& c){
     riddim_knob_track=-1;riddim_knob_column=-1;
     riddim_looping=false;riddim_song_playing=false;riddim_status="EDIT PADS / PREVIEW ONE BAR";
 }
+#if defined(POCKETOS_NATIVE_TOUCH_UI)
+// Android can destroy/recreate its surface without a normal app exit.
+static void riddim_reset_transport(){
+    riddim_looping=false;riddim_song_playing=false;
+    riddim_knob_track=-1;riddim_knob_column=-1;
+    riddim_status="EDIT PADS / PREVIEW ONE BAR";
+}
+#endif
 static constexpr const char* riddim_file="apps/riddim.bank";
 static bool riddim_save(PocketOSAppContext& c){
     uint8_t data[riddim::Bank::bytes];

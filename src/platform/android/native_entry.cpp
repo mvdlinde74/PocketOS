@@ -16,6 +16,7 @@
 #include "native_window.h"
 #include "touch.h"
 
+void pocket_os_riddim_reset_transport();
 namespace {
 constexpr const char* TAG="PocketOSNative";
 using Clock=std::chrono::steady_clock;
@@ -27,7 +28,7 @@ struct Host {
     std::unique_ptr<PocketOS> os;
     JNIEnv* env=nullptr; // All Core calls and destruction run on the Activity UI thread.
     jobject activity=nullptr;
-    jmethodID play_tone=nullptr;
+    jmethodID play_tone=nullptr, play_pcm=nullptr, set_volume=nullptr;
     int volume=70;
     Clock::time_point epoch=Clock::now();
     pocketos_android::TouchPoint contact{};
@@ -47,7 +48,7 @@ uint32_t millis(void* p){
 void update(void* p,PocketOSPlatformState* state){
     auto& h=host(p);
     state->video_ready=state->touch_ready=state->serial_ready=state->storage_ready=true;
-    state->audio_ready=h.activity&&h.play_tone;
+    state->audio_ready=h.activity&&h.play_tone&&h.play_pcm;
     const std::time_t now=std::time(nullptr);
     std::tm local{};
     state->rtc_ready=now!=static_cast<std::time_t>(-1)&&localtime_r(&now,&local)!=nullptr;
@@ -101,7 +102,36 @@ bool read_file(void* p,const char* path,void* out,size_t cap,size_t* n){
 bool write_file(void* p,const char* path,const void* data,size_t n){
     return pocketos_android::write_file(host(p).files,path,data,n);
 }
-void audio_volume(void* p,int v){host(p).volume=std::clamp(v,0,100);}
+bool submit_pcm(void* p,const int16_t* samples,size_t frames,uint32_t rate,uint8_t channels,int mode){
+    auto& h=host(p);
+    if(!h.env||!h.activity||!h.play_pcm)return false;
+    auto* env=h.env;
+    if(mode==3){
+        const bool ok=env->CallBooleanMethod(h.activity,h.play_pcm,nullptr,0,0,mode);
+        if(env->ExceptionCheck()){env->ExceptionClear();return false;}
+        return ok;
+    }
+    // Bounded copy: enough for a full sixteen-bar RIDDIM arrangement.
+    if(!samples||!frames||frames>1048576||rate<8000||rate>192000||(channels!=1&&channels!=2))return false;
+    const auto count=static_cast<jsize>(frames*channels);
+    jshortArray copy=env->NewShortArray(count);
+    if(!copy){if(env->ExceptionCheck())env->ExceptionClear();return false;}
+    env->SetShortArrayRegion(copy,0,count,reinterpret_cast<const jshort*>(samples));
+    bool ok=false;
+    if(!env->ExceptionCheck())ok=env->CallBooleanMethod(h.activity,h.play_pcm,copy,static_cast<jint>(rate),static_cast<jint>(channels),mode);
+    if(env->ExceptionCheck()){env->ExceptionClear();ok=false;}
+    env->DeleteLocalRef(copy);return ok;
+}
+bool audio_play(void* p,const int16_t* s,size_t n,uint32_t r,uint8_t c){return submit_pcm(p,s,n,r,c,0);}
+bool audio_loop(void* p,const int16_t* s,size_t n,uint32_t r,uint8_t c){return submit_pcm(p,s,n,r,c,s?1:3);}
+bool audio_queue(void* p,const int16_t* s,size_t n,uint32_t r,uint8_t c){return submit_pcm(p,s,n,r,c,2);}
+void audio_volume(void* p,int v){
+    auto& h=host(p);h.volume=std::clamp(v,0,100);
+    if(h.activity&&h.set_volume&&h.env){
+        h.env->CallVoidMethod(h.activity,h.set_volume,h.volume);
+        if(h.env->ExceptionCheck())h.env->ExceptionClear();
+    }
+}
 void audio_tone(void* p,int hz,int ms){
     auto& h=host(p);
     if(!h.activity||!h.play_tone||!h.env)return;
@@ -117,6 +147,7 @@ PocketOSPlatform platform(Host& h){
     p.console_write=log_line;p.serial_write=log_line;
     p.storage_read=read_file;p.storage_write=write_file;
     p.audio_tone=audio_tone;p.audio_volume=audio_volume;
+    p.audio_play_pcm_s16=audio_play;p.audio_loop_pcm_s16=audio_loop;p.audio_queue_loop_pcm_s16=audio_queue;
     return p;
 }
 Host* from(jlong p){return reinterpret_cast<Host*>(static_cast<intptr_t>(p));}
@@ -135,10 +166,16 @@ extern "C" JNIEXPORT jlong JNICALL Java_org_pocketos_nativeapp_MainActivity_crea
     h->env=env;
     h->activity=env->NewGlobalRef(activity);
     jclass cls=env->GetObjectClass(activity);
-    if(cls){h->play_tone=env->GetMethodID(cls,"playTone","(III)Z");env->DeleteLocalRef(cls);}
+    if(cls){
+        h->play_tone=env->GetMethodID(cls,"playTone","(III)Z");
+        if(!env->ExceptionCheck())h->play_pcm=env->GetMethodID(cls,"playPcm","([SIII)Z");
+        if(!env->ExceptionCheck())h->set_volume=env->GetMethodID(cls,"setPcmVolume","(I)V");
+        env->DeleteLocalRef(cls);
+    }
     if(env->ExceptionCheck())env->ExceptionClear();
-    if(!h->activity||!h->play_tone){log_line(nullptr,"AUDIO BRIDGE INIT FAIL");return 0;}
+    if(!h->activity||!h->play_tone||!h->play_pcm||!h->set_volume){log_line(nullptr,"AUDIO BRIDGE INIT FAIL");return 0;}
     __android_log_print(ANDROID_LOG_INFO,TAG,"LOGICAL FRAMEBUFFER %d x %d RGB565; VIEW %d x %d",ui.width,ui.height,width,height);
+    pocket_os_riddim_reset_transport();
     h->os.reset(new(std::nothrow) PocketOS(platform(*h)));
     if(!h->os||!h->os->init()){
         log_line(nullptr,"CORE INIT FAIL");return 0;

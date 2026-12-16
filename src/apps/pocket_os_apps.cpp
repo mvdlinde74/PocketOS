@@ -189,6 +189,10 @@ PocketOSApp* pocket_os_default_apps(size_t& count) {
 }
 #endif
 
+#if POCKET_OS_APP_RIDDIM && defined(POCKETOS_NATIVE_TOUCH_UI)
+void pocket_os_riddim_reset_transport() { riddim_reset_transport(); }
+#endif
+
 #if POCKET_OS_APP_ALARM
 void pocket_os_alarm_reset() { alarm_reset(); }
 void pocket_os_alarm_tick(PocketOSAppContext& c, bool ready, int year, int month, int day, int hour, int minute, int second) {

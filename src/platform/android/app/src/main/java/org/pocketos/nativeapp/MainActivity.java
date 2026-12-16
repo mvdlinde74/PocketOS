@@ -22,6 +22,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private static native void redraw(long handle);
     private SurfaceView view;
     private AudioTrack tone;
+    private final PcmTransport pcmTransport=new PcmTransport();
+    private boolean playPcm(short[] samples,int rate,int channels,int mode){
+        if(mode==3){pcmTransport.stopLoop();return true;}
+        return resumed&&pcmTransport.submit(samples,rate,channels,mode);
+    }
+    private void setPcmVolume(int volume){pcmTransport.setVolume(volume);}
     private void stopTone() {
         if(tone!=null){try{tone.release();}catch(RuntimeException ignored){} tone=null;}
     }
@@ -109,7 +115,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         final int width=view.getWidth(),height=view.getHeight();
         if(width<=0||height<=0||!holder.getSurface().isValid())return;
         if(handle!=0 && (width!=frameWidth || height!=frameHeight)){
-            unschedule();releaseTouch();destroy(handle);handle=0;
+            unschedule();releaseTouch();pcmTransport.close();destroy(handle);handle=0;
         }
         if(handle==0){
             handle=create(holder.getSurface(),width,height,getFilesDir().getAbsolutePath());
@@ -121,10 +127,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override public void surfaceCreated(SurfaceHolder holder) {ensureCore(holder);}
     @Override public void surfaceChanged(SurfaceHolder holder,int format,int width,int height) {ensureCore(holder);}
     @Override public void surfaceDestroyed(SurfaceHolder holder) {
-        unschedule();releaseTouch();stopTone();
+        unschedule();releaseTouch();stopTone();pcmTransport.close();
         if(handle!=0){destroy(handle);handle=0;}
     }
-    @Override protected void onResume(){super.onResume();resumed=true;immersive();if(handle!=0)redraw(handle);schedule();}
-    @Override protected void onPause(){resumed=false;unschedule();releaseTouch();stopTone();super.onPause();}
+    @Override protected void onResume(){super.onResume();resumed=true;pcmTransport.setPaused(false);immersive();if(handle!=0)redraw(handle);schedule();}
+    @Override protected void onPause(){resumed=false;unschedule();releaseTouch();stopTone();pcmTransport.setPaused(true);super.onPause();}
     @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus)immersive();else releaseTouch();}
 }
