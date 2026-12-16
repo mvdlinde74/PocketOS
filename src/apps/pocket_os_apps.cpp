@@ -170,7 +170,7 @@ PocketOSApp* pocket_os_default_apps(size_t& count) {
         {"APPSTORE",0x33ee},
         {"FLAPPY",0x6c47},
         {"POCKETCUBE",0xc327},
-        {"TODO",0x53ec},
+        {"TODO",0x35DF},
         {"EVENTTX",0x8ab0},
         {"EVENTRX",0x5b74},
     };

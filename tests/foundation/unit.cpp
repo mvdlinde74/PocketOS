@@ -1075,7 +1075,7 @@ TEST(Launcher_UsesProfileSquareTilesAndLaunchesSelectedApplication) {
     EXPECT_TRUE(state->graphics.damage().valid);
     const uint16_t* pixels = state->graphics.pixels();
     EXPECT_EQ(pixels[65 * state->graphics.stride() + 45],
-              os->theme_color(pocketos::ThemeAccentHigh));
+              0x35DF);
     EXPECT_EQ(pixels[60 * state->graphics.stride() + 2],
               os->theme_color(pocketos::ThemeBackgroundLow));
 
@@ -1084,11 +1084,31 @@ TEST(Launcher_UsesProfileSquareTilesAndLaunchesSelectedApplication) {
     tap.x = 98;
     tap.y = 110;
     pocketos::dispatch_shell_event(*os, tap);
-    EXPECT_STREQ(state->apps[state->current_app].id, "GROVEGUARD");
+    EXPECT_STREQ(state->apps[state->current_app].id, "TODO");
+    PocketOSAppContext todo(os.get(), "TODO");
+    auto& app = state->apps[state->current_app];
+    const int w = todo.width(), h = todo.height(), pitch = (h-66)/5;
+    auto press = [&](int x, int y) {
+        tap.x = x;
+        tap.y = y;
+        EXPECT_TRUE(app.event(todo,tap));
+    };
+    app.update(todo);
+    press(w/2,h-30);
+    app.update(todo);
+    press(w/20,h-4*pitch+pitch/2);  // Q
+    press(9*w/10,h-5*pitch+pitch/2); // Delete
+    press(w/10,h-3*pitch+pitch/2);  // A
+    press(9*w/10,h-pitch/2);        // Done
+    app.update(todo);
+    EXPECT_EQ(pixels[(h-12)*state->graphics.stride()+w/2],0x35DF);
+    press(w/2,67+(h>=640 ? 63 : h>=460 ? 48 : 33)+18);
+    app.update(todo);
+    tap.y = 110;
     EXPECT_TRUE(pocketos::shell_launch_app(*os, "LAUNCHER"));
     tap.x = 184;
     pocketos::dispatch_shell_event(*os, tap);
-    EXPECT_STREQ(state->apps[state->current_app].id, "CORE");
+    EXPECT_STREQ(state->apps[state->current_app].id, "GROVEGUARD");
 }
 
 TEST(HelloButton_PostsFiveSecondNotificationBelowQuickActions) {
