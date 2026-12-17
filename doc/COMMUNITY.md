@@ -17,6 +17,9 @@ PocketOS is open source. Official ATUM, RAITH, Contracts, ports, OS and Store ar
 
 The first Store format `raith-web-v1` is a RAITH/ATUM **web application preview**, not the native PocketOS app ABI or a .pos package. The target is the exact official pinned ATUM and RAITH binaries in RAM, without a prior runtime installation, using the Store's portable builder. An older builder or legacy installed-only preview needs a compatible runtime on the same origin; do not silently install it or invent a new renderer. No camera, microphone, audio, network or filesystem through this graphics/input format. Keep native/capability extensions separate until independently qualified.
 
+## Cold-chat source access
+A repository URL in a prompt is not proof that the host retrieved it. Before proposing the app, read the actual Store instructions and identify the source revision (or label the attachment's provenance unverified). If retrieval is blocked, use the [portable handoff prompt](create-handoff.txt) and ask the user to attach the [official Store ZIP](https://github.com/vincentteuben/PocketOS-Store/archive/refs/heads/main.zip). Do not build a replacement project. A host that cannot read or execute the attached sources must report the relevant limitation; no network/write access alone does not prevent local building from an accessible ZIP. Store builder checks, app execution and provider acceptance remain different stages.
+
 ## Guardrails
 
 - Maintainers protect official default branches: PR-only, no force push, no deletion, no bypass by community users. CI checks and human review before acceptance. GitHub permissions rather than prompt instructions are the actual enforcement.
