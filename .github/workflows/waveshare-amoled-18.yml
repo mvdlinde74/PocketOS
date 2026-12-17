@@ -22,6 +22,8 @@ jobs:
           P=.pio/waveshare-deps/atum-ports/targets/waveshare-amoled-18
           c++ -std=c++17 -Wall -Wextra -Werror -I"$P/include" "$P/test/geometry.cpp" -o /tmp/waveshare-geometry
           /tmp/waveshare-geometry
+          c++ -std=c++17 -Wall -Wextra -Werror -I"$P/include" -Isrc/platform/waveshare_amoled_18 -I.pio/waveshare-deps/contracts -Isrc test/waveshare_amoled_18/frame_delta.cpp -o /tmp/waveshare-delta
+          /tmp/waveshare-delta
       - uses: actions/upload-artifact@v4
         with:
           name: pocketos-waveshare-amoled-18-v1

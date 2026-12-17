@@ -6,6 +6,7 @@
 #include <cstring>
 #include <cstdio>
 #include "waveshare_raith.h"
+#include "frame_delta.h"
 #include "pocketos/pocket_os.h"
 
 // Do not include contract File in the Arduino FS translation unit.
@@ -22,10 +23,12 @@ uint32_t sd_mb=0;
 int rotation=0;
 Rect damage{};
 bool force_full=true;
+uint8_t* previous_wire=nullptr;
 uint32_t core_started=0,core_finished=0;
 struct Performance {
     uint32_t epoch=0,frames=0;
-    uint64_t core=0,wire=0,copy=0,spi=0,total_bytes=0,stripes=0;
+    uint64_t core=0,wire=0,copy=0,spi=0,total_bytes=0,stripes=0,delta=0;
+    uint32_t panel_frames=0;
 } perf;
 void print(void*,const char* text){
     // Native USB is optional. Never wait for a host or an absent monitor.
@@ -103,12 +106,22 @@ int32_t render(void*,uint16_t* output,uint32_t w,uint32_t h){
 }
 int32_t present(void*,const uint8_t* data,uint32_t w,uint32_t h){
     const uint32_t present_started=::micros();
-    const Rect dirty=force_full?Rect{0,0,width(rotation),height(rotation)}:damage;
-    if(data!=runtime.wire||w!=W||h!=H||!panel.present_region(data,bytes,rotation,dirty)){
-        display_ready=false;return -1;
+    if(data!=runtime.wire||w!=W||h!=H){display_ready=false;return -1;}
+    Rect dirty=force_full?Rect{0,0,width(rotation),height(rotation)}:damage;
+    if(previous_wire&&!force_full)dirty=frame_delta(data,previous_wire,rotation);
+    const uint32_t diff_done=::micros();
+    ScanoutProfile scanout{};
+    if(dirty.w&&dirty.h){
+        if(!panel.present_region(data,bytes,rotation,dirty)){
+            display_ready=false;return -1;
+        }
+        scanout=panel.profile();
+        ++perf.panel_frames;
     }
+    const uint32_t snapshot_started=::micros();
+    if(previous_wire)remember_frame(previous_wire,data,dirty,rotation);
+    perf.delta+=uint32_t(diff_done-present_started)+uint32_t(::micros()-snapshot_started);
     force_full=false;
-    const auto& scanout=panel.profile();
     const uint32_t now=::millis();
     if(!perf.frames)perf.epoch=now;
     ++perf.frames;
@@ -127,6 +140,8 @@ int32_t present(void*,const uint8_t* data,uint32_t w,uint32_t h){
         print(nullptr,line);
         std::snprintf(line,sizeof(line),"PERF copy_us=%u spi_us=%u bytes=%u stripes=%u",mean(perf.copy),mean(perf.spi),mean(perf.total_bytes),mean(perf.stripes));
         print(nullptr,line);
+        std::snprintf(line,sizeof(line),"PERF diff_us=%u panel_frames=%u/%u",mean(perf.delta),unsigned(perf.panel_frames),unsigned(perf.frames));
+        print(nullptr,line);
         perf=Performance{};
     }
     static bool first=true;
@@ -142,6 +157,10 @@ void setup(){
     Serial.begin(115200);
     print(nullptr,"PocketOS | Waveshare AMOLED 1.8 V1 | ATUM boot");
     if(!panel.begin()||!runtime.allocate()){fail("Panel or PSRAM FAIL");return;}
+    // Optional third PSRAM framebuffer; allocation failure retains original
+    // damage-hint behavior. Never consume internal DMA-capable memory.
+    previous_wire=static_cast<uint8_t*>(heap_caps_malloc(bytes,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
+    print(nullptr,previous_wire?"PERF exact frame delta enabled":"PERF frame delta unavailable (PSRAM)");
     display_ready=true;
     sd_ready=panel.enable_sd()&&SD_MMC.setPins(2,1,3)&&SD_MMC.begin("/sdcard",true,false);
     if(sd_ready)sd_mb=uint32_t(SD_MMC.cardSize()/1048576ULL);

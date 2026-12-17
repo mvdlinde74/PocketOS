@@ -5,7 +5,8 @@ RGB565, 16 MiB flash, 8 MiB PSRAM. Shared Core/SILK/Launcher, theme, system
 apps, animation, Fountain, Hello and USB Console. ATUM BURNER validates
 and executes the pinned native RAITH BOOT v4 image. RAITH converts Core's
 native framebuffer to wire RGB565; the port scans out in internal DMA stripes.
-Two PSRAM framebuffers (329,728 bytes each) and PSRAM Core state.
+Two required PSRAM framebuffers (329,728 bytes each), optional previous-wire
+snapshot of the same size, and PSRAM Core state.
 
 Build from the candidate branch:
 ```sh
@@ -52,3 +53,18 @@ microseconds per frame, plus bytes and stripe count. Compare the same VIDEO
 screen, animation and launcher at portrait and rotated orientations. The
 30 FPS goal is a target, not a measured result. Verify partial updates do not
 leave stale pixels, especially after rotations, animation and page changes.
+
+
+### Launcher follow-up
+Owner hardware logs (2026-12-17): after boot approximately 13 FPS, then
+5.7 FPS / 174 ms on Launcher. Core averages 133 ms (includes pacing and
+input), wire conversion 16 ms, stripe copy 5.6 ms and SPI 18.3 ms.
+The launcher had a single vector mask cache, so visible slots evicted each
+other. This target now retains nine masks (about 57.6 KB more static RAM).
+An optional third PSRAM frame compares exact wire pixels, bypasses identical
+presents, and submits only the bounding rectangle of changed pixels. A first
+frame or orientation change always sends a complete frame. Without snapshot
+allocation the prior damage-hint behavior remains. The new `PERF diff_us`
+includes comparison and snapshot-copy overhead; `panel_frames=N/M` reports
+actual scanouts versus logical presents in the interval. QSPI timing and
+touch configuration are unchanged. Hardware improvement remains to be measured.
