@@ -172,6 +172,14 @@ host-dependent and not qualified as a separate PocketOS input adapter.
 Do not claim access to a physical keyboard, speaker or touch event merely
 because the WASM compiles.
 
+### Store Preview Lab (separate RAITH ABI 1 draft host)
+
+The public Create handoff is not the SILK launcher. Review app.js, select
+Run preview to start the isolated worker, and Stop to discard it. Tap/drag
+the 800 × 480 canvas or focus it and use arrows, Space or Enter; meaning
+is app-specific. No OS hotkeys, audio or native installation. Browser
+fixture tests and physical iPad acceptance are separate.
+
 ## 6. Legacy Linux SDL2 / ATUM BURNER
 
 Targets: linux_sdl and atum_burner (shared SDL2 adapter; app catalogues differ).

@@ -17,3 +17,7 @@ The interactive workflow compiles the pinned actual images, runs the existing No
 Only successful main push/manual runs can upload and deploy the public Pages artifact. PRs test but never deploy. The previous frozen Safari preview workflow is retired. The Pages source must be GitHub Actions. The deployment remains the last successful publication if a subsequent build fails. See `boot.json` for the source commit, workflow run and SHA-256 of index.html. Pages is static and needs no server or paid PocketOS subscription; provider limits still apply.
 
 See [controls](../CONTROLS.md), [target guide](BUILD_AND_TARGETS.md), [LLM protocol](../llms.txt) and [workflow](https://github.com/vincentteuben/PocketOS/actions/workflows/interactive-web.yml).
+
+## Preview Lab (separate Create draft route)
+
+The same site stages the trusted [Preview Lab](https://vincentteuben.github.io/PocketOS/create/) from a reviewed, exactly pinned Store revision and tests the actual staged file in Chromium and WebKit before deployment. Check create/preview.json for the Store revision and page SHA-256. App source stays data in the host and runs only after a user click in an opaque sandboxed iframe and disposable worker. The Lab is not a native PocketOS launch, Store validation or publication of the app. No arbitrary community app is executed in CI. See the [Store browser handoff](https://github.com/vincentteuben/PocketOS-Store/blob/main/BROWSER_PREVIEW.md).
