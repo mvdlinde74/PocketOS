@@ -25,3 +25,5 @@
 - [Actual CI jobs](https://github.com/vincentteuben/PocketOS/actions).
 
 Technical documentation should be added here, not in a second root-level documentation directory. Target-local READMEs remain next to their source; link to these shared contracts rather than duplicate them.
+
+- [Waveshare ESP32-S3-Touch-AMOLED-1.8 V1 native port](../src/platform/waveshare_amoled_18/README.md)

@@ -237,3 +237,13 @@ Tap Shift for uppercase, 123 or ABC to switch layouts, DEL to erase, Space to
 insert a space, Cancel to discard or Done to submit. Tap an inbox row to
 process it. Delegation uses the same keyboard and 1, 3, 7 or 14 day presets.
 Tap a finished task to choose **Delete** or **Re-open**. Re-open returns it to Inbox.
+
+## Waveshare ESP32-S3-Touch-AMOLED-1.8 V1
+
+Target: `waveshare_amoled_18`. Native 368×448 portrait, matching touch and
+scanout transforms in all four logical orientations. Common SILK touch
+gestures above; single contact. Native USB CONSOLE at 115200, printable
+ASCII/LF/Backspace as on TAB5. No physical button navigation or desktop
+function keys. Geometry and touch decoding have host regression coverage;
+actual gesture, panel and touch acceptance requires the physical V1 board.
+See [target README](src/platform/waveshare_amoled_18/README.md).

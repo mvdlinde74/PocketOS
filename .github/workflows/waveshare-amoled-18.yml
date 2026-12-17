@@ -1,0 +1,34 @@
+name: PocketOS Waveshare AMOLED 1.8 V1
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install platformio==6.1.18
+      - run: pio run -e waveshare_amoled_18
+      - name: Native portrait and rotation/touch regressions
+        run: |
+          P=.pio/waveshare-deps/atum-ports/targets/waveshare-amoled-18
+          c++ -std=c++17 -Wall -Wextra -Werror -I"$P/include" "$P/test/geometry.cpp" -o /tmp/waveshare-geometry
+          /tmp/waveshare-geometry
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pocketos-waveshare-amoled-18-v1
+          include-hidden-files: true
+          path: |
+            .pio/build/waveshare_amoled_18/firmware.bin
+            .pio/build/waveshare_amoled_18/bootloader.bin
+            .pio/build/waveshare_amoled_18/partitions.bin
+            .pio/build/waveshare_amoled_18/raith.img
+          if-no-files-found: error
