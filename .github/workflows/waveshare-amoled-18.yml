@@ -24,6 +24,13 @@ jobs:
           /tmp/waveshare-geometry
           c++ -std=c++17 -Wall -Wextra -Werror -I"$P/include" -Isrc/platform/waveshare_amoled_18 -I.pio/waveshare-deps/contracts -Isrc test/waveshare_amoled_18/frame_delta.cpp -o /tmp/waveshare-delta
           /tmp/waveshare-delta
+      - name: Exact cached vs uncached font pixels
+        run: |
+          for slots in 0 64; do
+            c++ -std=c++17 -O2 -Wall -Wextra -Werror -DPOCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS=$slots -Isrc/platform/waveshare_amoled_18 -I.pio/waveshare-deps/contracts -Isrc src/core/graphics.cpp test/waveshare_amoled_18/glyph_pixels.cpp -o /tmp/waveshare-glyph-$slots
+            /tmp/waveshare-glyph-$slots > /tmp/waveshare-glyph-$slots.bin
+          done
+          cmp /tmp/waveshare-glyph-0.bin /tmp/waveshare-glyph-64.bin
       - uses: actions/upload-artifact@v4
         with:
           name: pocketos-waveshare-amoled-18-v1

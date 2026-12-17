@@ -68,3 +68,16 @@ allocation the prior damage-hint behavior remains. The new `PERF diff_us`
 includes comparison and snapshot-copy overhead; `panel_frames=N/M` reports
 actual scanouts versus logical presents in the interval. QSPI timing and
 touch configuration are unchanged. Hardware improvement remains to be measured.
+
+
+### Filtered text cache
+Owner hardware log after launcher/delta changes: 8.4 FPS / 119 ms idle,
+90.2 ms core, 16.0 ms wire, 11.4 ms delta, zero SPI bytes and 0/18 panel
+presents. This confirms exact idle scanout suppression; UI render/logic
+remain the principal cost. Opt in to the existing filtered glyph cache with
+64 entries (24x24 maximum alpha pixels each) to avoid re-filtering common
+UI font heights. Native RGB565 results must be byte-identical with and without
+the cache (test compares clipped strings, alternate fonts/colors and sizes
+beyond the cache). Other targets keep their existing cache behavior.
+The VIDEO log now also emits `draw_us` to distinguish app/Silk drawing from
+the broader Core timings. The performance increase is not yet hardware validated.

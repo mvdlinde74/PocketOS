@@ -128,6 +128,10 @@ void driver_video_frame_complete(PocketOS& os, uint32_t now_ms) {
         s->fps_epoch_ms = now_ms;
         core_log(os, LogLevel::Debug, "VIDEO",
                  "fps %.1f frame %.1fms", s->fps, s->video_frame_ms);
+#if defined(POCKETOS_VIDEO_PROFILE_DRAW) && POCKETOS_VIDEO_PROFILE_DRAW
+        core_log(os, LogLevel::Debug, "VIDEO",
+                 "draw_us %lu", static_cast<unsigned long>(s->draw_us));
+#endif
     }
 
     DriverContext context(&os, "VIDEO");

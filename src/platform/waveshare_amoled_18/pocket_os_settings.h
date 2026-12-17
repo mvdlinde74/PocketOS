@@ -14,6 +14,12 @@
 #define POCKET_OS_APP_LAUNCHER 1
 // Hold all nine visible vector masks; avoid rerasterizing on every frame.
 #define POCKETOS_LAUNCHER_ICON_CACHE_SLOTS 9
+// Cache exact resampled alpha for the native UI's 12/16/24px type.
+#ifndef POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS
+#define POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS 64
+#endif
+#define POCKETOS_GRAPHICS_GLYPH_CACHE_EDGE 24
+#define POCKETOS_VIDEO_PROFILE_DRAW 1
 #define POCKET_OS_APP_CORE 1
 #define POCKET_OS_APP_VIDEO 1
 #define POCKET_OS_APP_INPUT 1
