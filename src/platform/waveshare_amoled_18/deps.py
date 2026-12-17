@@ -17,7 +17,7 @@ def checkout(name,repo,rev):
     if subprocess.check_output(["git","-C",str(p),"rev-parse","HEAD"],text=True).strip()!=rev:
         raise RuntimeError("Dependency revision mismatch: "+name)
     return p
-ports=checkout("raith-ports","vincentteuben/raith-ports","f64ee9cb71dc83737420350b3d1ea001d3679a1d")
+ports=checkout("raith-ports","vincentteuben/raith-ports","e0b5fde684a4ed7edf255f285917a10ce50aac01")
 contracts=checkout("contracts","vincentteuben/PocketOS-Contracts","dfc745064b8c35850cfd7b109e4a51248aeea5d0")
 target=ports/"targets/waveshare-amoled-18"
 env.Append(CPPPATH=[str(target/"include"),str(contracts)])

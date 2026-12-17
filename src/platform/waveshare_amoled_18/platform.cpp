@@ -4,6 +4,7 @@
 #include <SD_MMC.h>
 #include <new>
 #include <cstring>
+#include <cstdio>
 #include "waveshare_raith.h"
 #include "pocketos/pocket_os.h"
 
@@ -19,6 +20,13 @@ PocketOS* os=nullptr;
 bool display_ready=false,sd_ready=false,pending=false,scanout_error=false;
 uint32_t sd_mb=0;
 int rotation=0;
+Rect damage{};
+bool force_full=true;
+uint32_t core_started=0,core_finished=0;
+struct Performance {
+    uint32_t epoch=0,frames=0;
+    uint64_t core=0,wire=0,copy=0,spi=0,total_bytes=0,stripes=0;
+} perf;
 void print(void*,const char* text){
     // Native USB is optional. Never wait for a host or an absent monitor.
     if(!text||!Serial)return;
@@ -53,7 +61,9 @@ uint32_t ms(void*){return ::millis();}
 uint32_t us(void*){return ::micros();}
 void sleep_ms(void*,uint32_t n){delay(n);}
 uint16_t* fb(void*,size_t* n){if(n)*n=runtime.artwork?pixels:0;return runtime.artwork;}
-void rotate(void*,int r){if(r==0||r==90||r==180||r==270)rotation=r;}
+void rotate(void*,int r){
+    if(valid_rotation(r)&&rotation!=r){rotation=r;force_full=true;}
+}
 void brightness(void*,int percent){panel.brightness(percent<0?0:unsigned(percent));}
 void blit(void*,int x,int y,int w,int h,const uint16_t* src,int stride){
     const int lw=width(rotation),lh=height(rotation);
@@ -61,6 +71,7 @@ void blit(void*,int x,int y,int w,int h,const uint16_t* src,int stride){
        stride!=lw||src!=runtime.artwork+size_t(y)*lw+x){
         scanout_error=true;return;
     }
+    damage=merge(damage,{uint16_t(x),uint16_t(y),uint16_t(w),uint16_t(h)});
     pending=true;
 }
 void restart(void*){ESP.restart();}
@@ -76,6 +87,8 @@ PocketOSPlatform platform(){
 }
 int32_t render(void*,uint16_t* output,uint32_t w,uint32_t h){
     if(output!=runtime.artwork||w!=W||h!=H)return -1;
+    core_started=::micros();
+    pending=false;damage={0,0,0,0};
     if(!os){
         void* state=heap_caps_malloc(sizeof(PocketOS),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
         if(!state)return -2;
@@ -84,13 +97,37 @@ int32_t render(void*,uint16_t* output,uint32_t w,uint32_t h){
         os->set_target_fps(30);
         print(nullptr,"ATUM / RAITH / PocketOS | core init PASS");
     }
-    pending=false;
     while(!pending&&!scanout_error){os->loop();if(!pending)delay(1);}
+    core_finished=::micros();
     return scanout_error?-4:1;
 }
 int32_t present(void*,const uint8_t* data,uint32_t w,uint32_t h){
-    if(data!=runtime.wire||w!=W||h!=H||!panel.present(data,bytes,rotation)){
+    const uint32_t present_started=::micros();
+    const Rect dirty=force_full?Rect{0,0,width(rotation),height(rotation)}:damage;
+    if(data!=runtime.wire||w!=W||h!=H||!panel.present_region(data,bytes,rotation,dirty)){
         display_ready=false;return -1;
+    }
+    force_full=false;
+    const auto& scanout=panel.profile();
+    const uint32_t now=::millis();
+    if(!perf.frames)perf.epoch=now;
+    ++perf.frames;
+    perf.core+=core_finished-core_started;
+    perf.wire+=present_started-core_finished;
+    perf.copy+=scanout.copy_us;perf.spi+=scanout.spi_us;
+    perf.total_bytes+=scanout.bytes_sent;perf.stripes+=scanout.stripes;
+    const uint32_t elapsed=now-perf.epoch;
+    if(elapsed>=2000&&perf.frames>1){
+        // Means in microseconds per frame; core includes pacing/touch/logic.
+        // Interval FPS uses completed presents, not just Core's own counter.
+        const unsigned fps10=unsigned(uint64_t(perf.frames-1)*10000u/elapsed);
+        const auto mean=[](uint64_t total){return unsigned(total/perf.frames);};
+        char line[120];
+        std::snprintf(line,sizeof(line),"PERF fps=%u.%u core_us=%u wire_us=%u",fps10/10,fps10%10,mean(perf.core),mean(perf.wire));
+        print(nullptr,line);
+        std::snprintf(line,sizeof(line),"PERF copy_us=%u spi_us=%u bytes=%u stripes=%u",mean(perf.copy),mean(perf.spi),mean(perf.total_bytes),mean(perf.stripes));
+        print(nullptr,line);
+        perf=Performance{};
     }
     static bool first=true;
     if(first){first=false;print(nullptr,"PocketOS | first RAITH RGB565 scanout submitted | inspect AMOLED");}

@@ -36,3 +36,19 @@ resource provider; card removal/reinsertion requires reboot in this version.
 - Physical results must be recorded separately from compile tests.
 
 No automatic flash or formatting. No V2 support.
+
+## Performance qualification
+First physical PocketOS boot (owner photo, 2026-12-17): VIDEO reported 4.4 FPS
+and 225.5 ms. This is baseline board evidence, not acceptance of subsequent
+changes. The performance candidate uses an aligned pairwise RAITH RGB565
+conversion, native portrait memcpy into DMA stripes, and aligned physical
+damage rectangles (full redraw on first frame or orientation change).
+The QSPI clock remains at 40 MHz; no unqualified overclock.
+
+USB console emits nonblocking `PERF` diagnostics approximately every two
+seconds while frames are presented: interval FPS, average Core+wait time,
+RAITH wire conversion time, stripe copy time, and SPI transaction time in
+microseconds per frame, plus bytes and stripe count. Compare the same VIDEO
+screen, animation and launcher at portrait and rotated orientations. The
+30 FPS goal is a target, not a measured result. Verify partial updates do not
+leave stale pixels, especially after rotations, animation and page changes.
