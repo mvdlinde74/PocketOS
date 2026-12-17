@@ -34,6 +34,21 @@ jobs:
         run: NODE_PATH="$RUNNER_TEMP/pocketos-browser/node_modules" node src/platform/atum/interactive/public-browser-test.cjs "$RUNNER_TEMP/pocketos-site" chromium
       - name: Public cold boot on WebKit mobile
         run: NODE_PATH="$RUNNER_TEMP/pocketos-browser/node_modules" node src/platform/atum/interactive/public-browser-test.cjs "$RUNNER_TEMP/pocketos-site" webkit
+      - name: Checkout reviewed Store browser handoff
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: vincentteuben/PocketOS-Store
+          ref: f96b67779a6ef4d5c8d211c1c3e41989cb400336
+          path: .preview-store
+          persist-credentials: false
+      - name: Stage pinned Preview Lab and provenance
+        run: |
+          python3 .preview-store/tools/browser_preview.py --output "$RUNNER_TEMP/pocketos-site/create/index.html"
+          python3 -c 'import hashlib,json,pathlib,subprocess,sys; p=pathlib.Path(sys.argv[1]); (p.parent/"preview.json").write_text(json.dumps({"schema":"pocketos.preview-lab.v1","store_commit":subprocess.check_output(["git","-C",".preview-store","rev-parse","HEAD"],text=True).strip(),"sha256":hashlib.sha256(p.read_bytes()).hexdigest()},indent=2)+"\n")' "$RUNNER_TEMP/pocketos-site/create/index.html"
+      - name: Test staged Preview Lab in Chromium
+        run: NODE_PATH="$RUNNER_TEMP/pocketos-browser/node_modules" node .preview-store/tests/test_browser_preview.cjs "$RUNNER_TEMP/pocketos-site/create/index.html" chromium
+      - name: Test staged Preview Lab in WebKit mobile
+        run: NODE_PATH="$RUNNER_TEMP/pocketos-browser/node_modules" node .preview-store/tests/test_browser_preview.cjs "$RUNNER_TEMP/pocketos-site/create/index.html" webkit
       - name: Assemble portable read-only browser package
         run: |
           cp src/platform/atum/interactive/serve.cjs src/platform/atum/build/interactive/serve.cjs
