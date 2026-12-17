@@ -6,7 +6,7 @@
 #include <cstring>
 #include <cstdio>
 #include "waveshare_raith.h"
-#include "frame_delta.h"
+#include "scanout_delta.h"
 #include "pocketos/pocket_os.h"
 
 // Do not include contract File in the Arduino FS translation unit.
@@ -21,13 +21,11 @@ PocketOS* os=nullptr;
 bool display_ready=false,sd_ready=false,pending=false,scanout_error=false;
 uint32_t sd_mb=0;
 int rotation=0;
-Rect damage{};
 bool force_full=true;
-uint8_t* previous_wire=nullptr;
 uint32_t core_started=0,core_finished=0;
 struct Performance {
     uint32_t epoch=0,frames=0;
-    uint64_t core=0,wire=0,copy=0,spi=0,total_bytes=0,stripes=0,delta=0;
+    uint64_t core=0,wire=0,copy=0,spi=0,total_bytes=0,stripes=0;
     uint32_t panel_frames=0;
 } perf;
 void print(void*,const char* text){
@@ -74,7 +72,6 @@ void blit(void*,int x,int y,int w,int h,const uint16_t* src,int stride){
        stride!=lw||src!=runtime.artwork+size_t(y)*lw+x){
         scanout_error=true;return;
     }
-    damage=merge(damage,{uint16_t(x),uint16_t(y),uint16_t(w),uint16_t(h)});
     pending=true;
 }
 void restart(void*){ESP.restart();}
@@ -91,7 +88,7 @@ PocketOSPlatform platform(){
 int32_t render(void*,uint16_t* output,uint32_t w,uint32_t h){
     if(output!=runtime.artwork||w!=W||h!=H)return -1;
     core_started=::micros();
-    pending=false;damage={0,0,0,0};
+    pending=false;
     if(!os){
         void* state=heap_caps_malloc(sizeof(PocketOS),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
         if(!state)return -2;
@@ -101,15 +98,15 @@ int32_t render(void*,uint16_t* output,uint32_t w,uint32_t h){
         print(nullptr,"ATUM / RAITH / PocketOS | core init PASS");
     }
     while(!pending&&!scanout_error){os->loop();if(!pending)delay(1);}
+    runtime.prepare_frame(rotation,force_full);
     core_finished=::micros();
     return scanout_error?-4:1;
 }
 int32_t present(void*,const uint8_t* data,uint32_t w,uint32_t h){
     const uint32_t present_started=::micros();
     if(data!=runtime.wire||w!=W||h!=H){display_ready=false;return -1;}
-    Rect dirty=force_full?Rect{0,0,width(rotation),height(rotation)}:damage;
-    if(previous_wire&&!force_full)dirty=frame_delta(data,previous_wire,rotation);
-    const uint32_t diff_done=::micros();
+    Rect dirty{};
+    if(!scanout_rect(runtime.delta(),rotation,force_full,dirty)){display_ready=false;return -1;}
     ScanoutProfile scanout{};
     if(dirty.w&&dirty.h){
         if(!panel.present_region(data,bytes,rotation,dirty)){
@@ -118,9 +115,6 @@ int32_t present(void*,const uint8_t* data,uint32_t w,uint32_t h){
         scanout=panel.profile();
         ++perf.panel_frames;
     }
-    const uint32_t snapshot_started=::micros();
-    if(previous_wire)remember_frame(previous_wire,data,dirty,rotation);
-    perf.delta+=uint32_t(diff_done-present_started)+uint32_t(::micros()-snapshot_started);
     force_full=false;
     const uint32_t now=::millis();
     if(!perf.frames)perf.epoch=now;
@@ -136,11 +130,11 @@ int32_t present(void*,const uint8_t* data,uint32_t w,uint32_t h){
         const unsigned fps10=unsigned(uint64_t(perf.frames-1)*10000u/elapsed);
         const auto mean=[](uint64_t total){return unsigned(total/perf.frames);};
         char line[120];
-        std::snprintf(line,sizeof(line),"PERF fps=%u.%u core_us=%u wire_us=%u",fps10/10,fps10%10,mean(perf.core),mean(perf.wire));
+        std::snprintf(line,sizeof(line),"PERF fps=%u.%u core_us=%u wire_delta_us=%u",fps10/10,fps10%10,mean(perf.core),mean(perf.wire));
         print(nullptr,line);
         std::snprintf(line,sizeof(line),"PERF copy_us=%u spi_us=%u bytes=%u stripes=%u",mean(perf.copy),mean(perf.spi),mean(perf.total_bytes),mean(perf.stripes));
         print(nullptr,line);
-        std::snprintf(line,sizeof(line),"PERF diff_us=%u panel_frames=%u/%u",mean(perf.delta),unsigned(perf.panel_frames),unsigned(perf.frames));
+        std::snprintf(line,sizeof(line),"PERF fused_delta=on panel_frames=%u/%u",unsigned(perf.panel_frames),unsigned(perf.frames));
         print(nullptr,line);
         perf=Performance{};
     }
@@ -157,10 +151,7 @@ void setup(){
     Serial.begin(115200);
     print(nullptr,"PocketOS | Waveshare AMOLED 1.8 V1 | ATUM boot");
     if(!panel.begin()||!runtime.allocate()){fail("Panel or PSRAM FAIL");return;}
-    // Optional third PSRAM framebuffer; allocation failure retains original
-    // damage-hint behavior. Never consume internal DMA-capable memory.
-    previous_wire=static_cast<uint8_t*>(heap_caps_malloc(bytes,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
-    print(nullptr,previous_wire?"PERF exact frame delta enabled":"PERF frame delta unavailable (PSRAM)");
+    print(nullptr,"PERF RAITH fused wire delta enabled");
     display_ready=true;
     sd_ready=panel.enable_sd()&&SD_MMC.setPins(2,1,3)&&SD_MMC.begin("/sdcard",true,false);
     if(sd_ready)sd_mb=uint32_t(SD_MMC.cardSize()/1048576ULL);

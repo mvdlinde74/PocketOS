@@ -5,8 +5,8 @@ RGB565, 16 MiB flash, 8 MiB PSRAM. Shared Core/SILK/Launcher, theme, system
 apps, animation, Fountain, Hello and USB Console. ATUM BURNER validates
 and executes the pinned native RAITH BOOT v4 image. RAITH converts Core's
 native framebuffer to wire RGB565; the port scans out in internal DMA stripes.
-Two required PSRAM framebuffers (329,728 bytes each), optional previous-wire
-snapshot of the same size, and PSRAM Core state.
+Two PSRAM framebuffers (329,728 bytes each), a 28-byte private RAITH wire
+metadata tail, and PSRAM Core state.
 
 Build from the candidate branch:
 ```sh
@@ -61,13 +61,13 @@ Owner hardware logs (2026-12-17): after boot approximately 13 FPS, then
 input), wire conversion 16 ms, stripe copy 5.6 ms and SPI 18.3 ms.
 The launcher had a single vector mask cache, so visible slots evicted each
 other. This target now retains nine masks (about 57.6 KB more static RAM).
-An optional third PSRAM frame compares exact wire pixels, bypasses identical
-presents, and submits only the bounding rectangle of changed pixels. A first
+The previous candidate used an optional third PSRAM frame to compare exact wire pixels, bypass identical
+presents, and submit only the bounding rectangle of changed pixels. A first
 frame or orientation change always sends a complete frame. Without snapshot
-allocation the prior damage-hint behavior remains. The new `PERF diff_us`
+allocation the prior damage-hint behavior remains. That candidate’s `PERF diff_us`
 includes comparison and snapshot-copy overhead; `panel_frames=N/M` reports
 actual scanouts versus logical presents in the interval. QSPI timing and
-touch configuration are unchanged. Hardware improvement remains to be measured.
+touch configuration are unchanged. Hardware results for these changes are recorded below.
 
 
 ### Filtered text cache
@@ -80,4 +80,17 @@ UI font heights. Native RGB565 results must be byte-identical with and without
 the cache (test compares clipped strings, alternate fonts/colors and sizes
 beyond the cache). Other targets keep their existing cache behavior.
 The VIDEO log now also emits `draw_us` to distinguish app/Silk drawing from
-the broader Core timings. The performance increase is not yet hardware validated.
+the broader Core timings. Hardware results for this cache are recorded below.
+
+
+### Fused RAITH scanout
+Owner hardware log after filtered glyph cache: stable 16.1 FPS / 62 ms idle,
+Core ~34.0 ms including draw ~28.3 ms, wire 16.0 ms, delta 11.4 ms, zero
+panel scanouts (0/34). During interaction observed 12.6–14.4 logical FPS.
+The earlier third PSRAM snapshot is now superseded by the RAITH target's
+one-pass exact compare/convert of RGB565 pairs in its own wire buffer.
+PocketOS validates the metadata rectangle and submits only the aligned
+changed region. Force complete conversion and scanout on first frame and
+orientation changes. `wire_delta_us` measures the fused stage, replacing
+separate `wire_us` and `diff_us`. No frame skipping in Core; no API/contract
+change and no QSPI overclock. Runtime improvement requires board validation.
