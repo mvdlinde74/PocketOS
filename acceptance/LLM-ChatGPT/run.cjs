@@ -6,7 +6,7 @@
 const fs=require('node:fs/promises');
 const path=require('node:path');
 const {chromium}=require('playwright');
-const {BASE,CHAT,CROWN_SHA256,STAGES,ACCEPTANCE_MATRIX,Verdict,check,fail,blocked,routeMatches,sha256,pngBytes,CLOCK,comparePng,nonBlank,guestPixelHash,distinctSilk}=require('./oracle.cjs');
+const {BASE,CHAT,CROWN_SHA256,STAGES,PROVIDERS,ACCEPTANCE_MATRIX,Verdict,check,fail,blocked,routeMatches,sha256,pngBytes,CLOCK,comparePng,nonBlank,guestPixelHash,distinctSilk}=require('./oracle.cjs');
 
 const TIMEOUT=90000;
 const VIEWPORT={width:1280,height:900};
@@ -75,6 +75,51 @@ async function guestChat(page,prompt) {
   } catch { blocked('Guest response not completed or assistant DOM unavailable'); }
   if(await assistant.getByText(/verify you are human|unusual activity|captcha/i).count()) blocked('ChatGPT requested verification');
   return assistant;
+}
+
+// Fail-closed public guest adapters. No sign-in, session transfer, alternate
+// endpoints, request headers, CAPTCHA handling or retries. UI changes are
+// BLOCKED, not model failures. Only dedicated assistant message nodes count.
+const GUEST_UI=Object.freeze({
+  Claude:{url:'https://claude.ai/new',composer:'[contenteditable="true"].ProseMirror, [contenteditable="true"][data-testid="chat-input"]',
+    reply:'[data-testid="assistant-message"], .font-claude-message',signIn:/^(log in|sign in|sign up|continue with google)$/i},
+  Gemini:{url:'https://gemini.google.com/app',composer:'rich-textarea [contenteditable="true"], .ql-editor[contenteditable="true"]',
+    reply:'model-response',signIn:/^(sign in|log in)$/i}
+});
+async function guestChatOther(page,prompt,provider) {
+  const ui=GUEST_UI[provider];
+  if(!ui) blocked('Unsupported provider: '+provider);
+  const nav=await page.goto(ui.url,{waitUntil:'domcontentloaded',timeout:45000}).catch(e=>blocked(provider+' navigation unavailable: '+e.message));
+  if(!nav||nav.status()>=400) blocked(provider+' HTTP '+(nav?nav.status():'unavailable'));
+  if(new URL(page.url()).origin!==new URL(ui.url).origin) blocked(provider+' redirected outside its public guest origin (login or access restriction)');
+  const signIn=page.getByRole('button',{name:ui.signIn}).or(page.getByRole('link',{name:ui.signIn})).filter({visible:true}).first();
+  const composer=page.locator(ui.composer).filter({visible:true}).first();
+  try { await composer.waitFor({state:'visible',timeout:20000}); }
+  catch { blocked(provider+' guest composer unavailable (login, access restriction, or UI change)'); }
+  if(!await signIn.isVisible().catch(()=>false)) blocked(provider+' anonymous guest session not verifiable');
+  const replies=page.locator(ui.reply);
+  if(await replies.count()) blocked(provider+' fresh empty conversation not verifiable');
+  try { await composer.fill(prompt); }
+  catch { blocked(provider+' guest composer cannot accept text'); }
+  check((await composer.evaluate(e=>e.value??e.innerText)).trim()===prompt,'Exact prompt was not entered');
+  try { await composer.press('Enter',{timeout:10000}); }
+  catch { blocked(provider+' guest send control unavailable'); }
+  const assistant=replies.last();
+  try { await assistant.waitFor({state:'visible',timeout:TIMEOUT}); }
+  catch { blocked(provider+' guest assistant response unavailable (login, restriction, or UI change)'); }
+  // Wait for a nonempty stable reply and no visible stop control. Never
+  // navigate a partial link while response generation is still observed.
+  const stop=page.getByRole('button',{name:/^(stop|stop response|stop generating|stop streaming)$/i}).filter({visible:true}).first();
+  let previous='',stable=0;
+  const until=Date.now()+TIMEOUT;
+  while(Date.now()<until){
+    const current=await assistant.innerText().catch(()=>'');
+    if(current.trim()&&current===previous&&!await stop.isVisible().catch(()=>false)) stable++;else stable=0;
+    if(stable>=5) return assistant;
+    previous=current;
+    await page.waitForTimeout(1000);
+  }
+  blocked(provider+' guest reply did not settle');
 }
 
 async function openReturnedLink(page,assistant,stage) {
@@ -193,8 +238,9 @@ async function inlineInfo(assistant,reference,dir) {
 }
 
 async function qualifyOne(browser,stage,root) {
+  await fs.mkdir(root,{recursive:true});
   const dir=path.join(root,stage.id.toLowerCase());await fs.mkdir(dir);
-  const result={id:stage.id,prompt:stage.prompt,status:'BLOCKED',started:new Date().toISOString()};
+  const result={provider:stage.provider||'ChatGPT',id:stage.id,prompt:stage.prompt,status:'BLOCKED',started:new Date().toISOString()};
   let context,referenceContext,chat,actual,reference;
   try {
     context=await browser.newContext(CONTEXT);
@@ -204,7 +250,7 @@ async function qualifyOne(browser,stage,root) {
     const documents=[];
     context.on('response',r=>{if(r.request().resourceType()==='document'&&routeMatches(r.url(),stage.url)) documents.push(r)});
     chat=await context.newPage();
-    const assistant=await guestChat(chat,stage.prompt);
+    const assistant=stage.provider==='ChatGPT'||!stage.provider?await guestChat(chat,stage.prompt):await guestChatOther(chat,stage.prompt,stage.provider);
     await save(chat,path.join(dir,'chat-response.png'));
     const urls=await assistant.locator('a[href]').evaluateAll(xs=>xs.map(a=>a.href));
     const hasLink=urls.some(u=>routeMatches(u,stage.url));
@@ -263,38 +309,41 @@ async function qualifyOne(browser,stage,root) {
   return result;
 }
 
-async function runSuite(browser,root,qualify=qualifyOne) {
+async function runSuite(browser,root,qualify=qualifyOne,providers=['ChatGPT']) {
   const results=[];
-  for(const stage of ACCEPTANCE_MATRIX.filter(s=>s.provider==='ChatGPT')) {
-    // All three run even when a previous external service result is red.
-    try { results.push(await qualify(browser,stage,root)); }
-    catch(e) { results.push({id:stage.id,prompt:stage.prompt,status:'BLOCKED',reason:String(e.message||e).slice(0,750)}); }
-    console.log(stage.id+' | '+results.at(-1).status+' | '+results.at(-1).reason);
+  for(const stage of ACCEPTANCE_MATRIX.filter(s=>providers.includes(s.provider))) {
+    // All requested cases run even on external service FAIL/BLOCKED.
+    const stageRoot=providers.length>1?path.join(root,stage.provider.toLowerCase()):root;
+    try { results.push({...await qualify(browser,stage,stageRoot),provider:stage.provider}); }
+    catch(e) { results.push({provider:stage.provider,id:stage.id,prompt:stage.prompt,status:'BLOCKED',reason:String(e.message||e).slice(0,750)}); }
+    console.log(stage.provider+' | '+stage.id+' | '+results.at(-1).status+' | '+results.at(-1).reason);
   }
   return results;
 }
 async function main() {
   const args=process.argv.slice(2);
-  if(args.length!==2||args[0]!=='--output') {
-    console.error('Usage: node acceptance/LLM-ChatGPT/run.cjs --output <new directory>');process.exitCode=2;return;
+  const all=args.length===3&&args[2]==='--all';
+  if((args.length!==2&&!all)||args[0]!=='--output') {
+    console.error('Usage: node acceptance/LLM-ChatGPT/run.cjs --output <new directory> [--all]');process.exitCode=2;return;
   }
+  const providers=all?PROVIDERS:['ChatGPT'];
   const root=path.resolve(args[1]);
   await fs.mkdir(root,{recursive:false}); // fail closed: do not overwrite old evidence
-  let browser;
-  let results;
+  let browser,results;
   try {
     browser=await chromium.launch({headless:true,...(process.env.POCKETOS_CHROMIUM?{executablePath:process.env.POCKETOS_CHROMIUM}:{})});
-    results=await runSuite(browser,root);
+    results=await runSuite(browser,root,qualifyOne,providers);
   } catch(e) {
-    results=STAGES.map(s=>({id:s.id,prompt:s.prompt,status:'BLOCKED',reason:'Browser launch unavailable: '+String(e.message||e).slice(0,500)}));
+    results=ACCEPTANCE_MATRIX.filter(s=>providers.includes(s.provider)).map(s=>({provider:s.provider,id:s.id,prompt:s.prompt,status:'BLOCKED',reason:'Browser launch unavailable: '+String(e.message||e).slice(0,500)}));
+    for(const r of results) console.log(r.provider+' | '+r.id+' | '+r.status+' | '+r.reason);
   } finally { await browser?.close().catch(()=>{}); }
-  await fs.writeFile(path.join(root,'report.json'),JSON.stringify({schema:'pocketos.llm-chatgpt.v1',mode:'anonymous-live-no-connectors',results},null,2)+'\n');
-  const table=['# LLM-ChatGPT','', '| Test | Status | Evidence |','| --- | --- | --- |',
-    ...results.map(r=>'| '+r.id+' | '+r.status+' | '+r.reason.replace(/[\r\n|]/g,' ')+' |'),'',
+  await fs.writeFile(path.join(root,'report.json'),JSON.stringify({schema:all?'pocketos.llm-acceptance.v1':'pocketos.llm-chatgpt.v1',mode:'anonymous-live-no-connectors',results},null,2)+'\n');
+  const table=['# '+(all?'LLM-Acceptance':'LLM-ChatGPT'),'', '| Provider | Test | Status | Evidence |','| --- | --- | --- | --- |',
+    ...results.map(r=>'| '+r.provider+' | '+r.id+' | '+r.status+' | '+r.reason.replace(/[\r\n|]/g,' ')+' |'),'',
     'Pixel oracle: exact decoded 800×480 RGBA; only the 96×24 wall-clock region is masked for guest screens. SPARK has no mask.',
     'No PASS is inferred from CI, a mock response, or a manually opened fallback.'].join('\n')+'\n';
   await fs.writeFile(path.join(root,'report.md'),table);
   if(results.some(r=>r.status!=='PASS')) process.exitCode=1;
 }
-module.exports={guestChat,installSilkObserver,openReturnedLink,actualRuntime,compareAndSave,runSuite,qualifyOne};
+module.exports={guestChat,guestChatOther,installSilkObserver,openReturnedLink,actualRuntime,compareAndSave,runSuite,qualifyOne};
 if(require.main===module) main().catch(e=>{console.error(e.message);process.exitCode=2});
