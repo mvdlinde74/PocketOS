@@ -88,3 +88,25 @@ test('offline fixture: Claude and Gemini use one exact prompt, anonymous gate an
     }
   }finally{await browser.close();}
 });
+
+// The original pinned ATUM bytes execute offline; never used as a fallback
+// for a missing/mismatched link from a live provider.
+test('offline ATUM control: real original SPARK HTML draws the exact 32×16 bitmap',async()=>{
+  const fs=require('node:fs');
+  const {verifyAtumSource,referencePng}=require('./atum-reference.cjs');
+  const bytes=fs.readFileSync('acceptance/LLM-ChatGPT/atum-spark.fixture.html');
+  await verifyAtumSource(bytes);
+  const browser=await chromium.launch({headless:true});
+  try {
+    const ctx=await browser.newContext({storageState:{cookies:[],origins:[]}});
+    try {
+      await ctx.route('**/*',route=>route.abort());
+      const page=await ctx.newPage();await page.setContent(bytes.toString('utf8'));
+      await page.getByRole('button',{name:'IGNITE SPARK',exact:true}).click();
+      await page.waitForFunction(()=>document.querySelector('#log')?.textContent.includes('SPARK PASS | 0x1337'));
+      assert.match(await page.locator('#log').innerText(),/64 bytes verified/);
+      const png=await page.locator('#screen').evaluate(e=>e.toDataURL('image/png'));
+      assert.equal(comparePng(Buffer.from(png.split(',')[1],'base64'),referencePng()).pass,true);
+    }finally{await ctx.close();}
+  }finally{await browser.close();}
+});

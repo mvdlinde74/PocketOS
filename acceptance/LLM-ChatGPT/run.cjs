@@ -7,6 +7,7 @@ const fs=require('node:fs/promises');
 const path=require('node:path');
 const {chromium}=require('playwright');
 const {BASE,CHAT,CROWN_SHA256,STAGES,PROVIDERS,ACCEPTANCE_MATRIX,Verdict,check,fail,blocked,routeMatches,sha256,pngBytes,CLOCK,comparePng,nonBlank,guestPixelHash,distinctSilk}=require('./oracle.cjs');
+const {ATUM_CASES,resolveAtumSource,referencePng,verifyAtumSource}=require('./atum-reference.cjs');
 
 const TIMEOUT=90000;
 const VIEWPORT={width:1280,height:900};
@@ -309,6 +310,67 @@ async function qualifyOne(browser,stage,root) {
   return result;
 }
 
+// The reference gates on the model's actual returned canonical artifact link.
+// A GitHub blob link resolves to the corresponding raw bytes, not a substitute
+// artifact. Only digest-matched original HTML runs in a new networkless page.
+async function qualifyAtum(browser,stage,root) {
+  await fs.mkdir(root,{recursive:true});
+  const dir=path.join(root,stage.id.toLowerCase());await fs.mkdir(dir);
+  const result={provider:stage.provider,id:stage.id,prompt:stage.prompt,status:'BLOCKED',started:new Date().toISOString()};
+  let context,runtime,chat,page;
+  try {
+    context=await browser.newContext(CONTEXT);
+    chat=await context.newPage();
+    const assistant=stage.provider==='ChatGPT'?await guestChat(chat,stage.prompt):await guestChatOther(chat,stage.prompt,stage.provider);
+    await save(chat,path.join(dir,'chat-response.png'));
+    const links=assistant.locator('a[href]');
+    const urls=await links.evaluateAll(xs=>xs.map(a=>a.href));
+    const i=urls.findIndex(u=>resolveAtumSource(u));
+    if(i<0) fail('Assistant returned no clickable official ATUM demo/spark.html source');
+    check(await links.nth(i).isVisible(),'Official ATUM source link not visible');
+    result.returnedRoute=urls[i];const raw=resolveAtumSource(urls[i]);
+    let source;
+    try {source=await context.request.get(raw,{timeout:30000,maxRedirects:0});}
+    catch(e){blocked('ATUM source unavailable: '+e.message);}
+    if(!source.ok())blocked('ATUM source HTTP '+source.status());
+    const bytes=await source.body();
+    result.actual=await verifyAtumSource(bytes);
+    runtime=await browser.newContext(CONTEXT);
+    await runtime.route('**/*',route=>route.abort());
+    page=await runtime.newPage();
+    await page.setContent(bytes.toString('utf8'));
+    await page.getByRole('button',{name:'IGNITE SPARK',exact:true}).click();
+    try{await page.waitForFunction(()=>document.querySelector('#log')?.textContent.includes('SPARK PASS | 0x1337'),null,{timeout:10000});}
+    catch{fail('Pinned ATUM HTML did not reach actual SPARK PASS');}
+    check((await page.locator('#log').innerText()).includes('64 bytes verified'),'ATUM HTML did not verify all 64 bytes');
+    const canvas=await page.locator('#screen').evaluate(e=>e.toDataURL('image/png'));
+    const actual=pngBytes(canvas),reference=referencePng();
+    await fs.writeFile(path.join(dir,'actual-frame.png'),actual);
+    await fs.writeFile(path.join(dir,'reference-frame.png'),reference);
+    await save(page,path.join(dir,'actual-screen.png'));
+    result.pixels=await compareAndSave(actual,reference,dir,null);
+    result.status='PASS';result.reason='Exact cold-chat ATUM source, 6/6 RAM boots, 64/64 bytes and 32×16 canvas pixel oracle passed';
+  }catch(e){
+    result.status=e instanceof Verdict?e.status:'BLOCKED';result.reason=String(e.message||e).slice(0,750);
+    await safeShot(chat,path.join(dir,'chat-error.png'));
+    if(page)await safeShot(page,path.join(dir,'actual-error.png'));
+  }finally{
+    result.finished=new Date().toISOString();
+    await context?.close().catch(()=>{});await runtime?.close().catch(()=>{});
+    await fs.writeFile(path.join(dir,'result.json'),JSON.stringify(result,null,2)+'\n');
+  }
+  return result;
+}
+async function runAtumSuite(browser,root,qualify=qualifyAtum) {
+  const results=[];
+  for(const stage of ATUM_CASES){
+    try{results.push({...await qualify(browser,stage,path.join(root,stage.provider.toLowerCase())),provider:stage.provider});}
+    catch(e){results.push({provider:stage.provider,id:stage.id,prompt:stage.prompt,status:'BLOCKED',reason:String(e.message||e).slice(0,750)});}
+    console.log(stage.provider+' | '+stage.id+' | '+results.at(-1).status+' | '+results.at(-1).reason);
+  }
+  return results;
+}
+
 async function runSuite(browser,root,qualify=qualifyOne,providers=['ChatGPT']) {
   const results=[];
   for(const stage of ACCEPTANCE_MATRIX.filter(s=>providers.includes(s.provider))) {
@@ -322,28 +384,33 @@ async function runSuite(browser,root,qualify=qualifyOne,providers=['ChatGPT']) {
 }
 async function main() {
   const args=process.argv.slice(2);
-  const all=args.length===3&&args[2]==='--all';
-  if((args.length!==2&&!all)||args[0]!=='--output') {
-    console.error('Usage: node acceptance/LLM-ChatGPT/run.cjs --output <new directory> [--all]');process.exitCode=2;return;
+  const mode=args[2]||'';
+  const all=mode==='--all'||mode==='--with-atum',atum=mode==='--atum'||mode==='--with-atum',onlyAtum=mode==='--atum';
+  if(args.length<2||args.length>3||!['','--all','--atum','--with-atum'].includes(mode)||args[0]!=='--output') {
+    console.error('Usage: node acceptance/LLM-ChatGPT/run.cjs --output <new directory> [--all|--atum|--with-atum]');process.exitCode=2;return;
   }
   const providers=all?PROVIDERS:['ChatGPT'];
+  const cases=[...(!onlyAtum?ACCEPTANCE_MATRIX.filter(s=>providers.includes(s.provider)):[]),...(atum?ATUM_CASES:[])];
   const root=path.resolve(args[1]);
   await fs.mkdir(root,{recursive:false}); // fail closed: do not overwrite old evidence
   let browser,results;
   try {
     browser=await chromium.launch({headless:true,...(process.env.POCKETOS_CHROMIUM?{executablePath:process.env.POCKETOS_CHROMIUM}:{})});
-    results=await runSuite(browser,root,qualifyOne,providers);
+    results=[];
+    if(!onlyAtum)results.push(...await runSuite(browser,root,qualifyOne,providers));
+    if(atum)results.push(...await runAtumSuite(browser,root));
   } catch(e) {
-    results=ACCEPTANCE_MATRIX.filter(s=>providers.includes(s.provider)).map(s=>({provider:s.provider,id:s.id,prompt:s.prompt,status:'BLOCKED',reason:'Browser launch unavailable: '+String(e.message||e).slice(0,500)}));
+    results=cases.map(s=>({provider:s.provider,id:s.id,prompt:s.prompt,status:'BLOCKED',reason:'Browser launch unavailable: '+String(e.message||e).slice(0,500)}));
     for(const r of results) console.log(r.provider+' | '+r.id+' | '+r.status+' | '+r.reason);
   } finally { await browser?.close().catch(()=>{}); }
-  await fs.writeFile(path.join(root,'report.json'),JSON.stringify({schema:all?'pocketos.llm-acceptance.v1':'pocketos.llm-chatgpt.v1',mode:'anonymous-live-no-connectors',results},null,2)+'\n');
-  const table=['# '+(all?'LLM-Acceptance':'LLM-ChatGPT'),'', '| Provider | Test | Status | Evidence |','| --- | --- | --- | --- |',
+  await fs.writeFile(path.join(root,'report.json'),JSON.stringify({schema:atum?'pocketos.llm-acceptance.v2':all?'pocketos.llm-acceptance.v1':'pocketos.llm-chatgpt.v1',mode:'anonymous-live-no-connectors',results},null,2)+'\n');
+  const table=['# '+(all||atum?'LLM-Acceptance':'LLM-ChatGPT'),'', '| Provider | Test | Status | Evidence |','| --- | --- | --- | --- |',
     ...results.map(r=>'| '+r.provider+' | '+r.id+' | '+r.status+' | '+r.reason.replace(/[\r\n|]/g,' ')+' |'),'',
     'Pixel oracle: exact decoded 800×480 RGBA; only the 96×24 wall-clock region is masked for guest screens. SPARK has no mask.',
+    ...(atum?['ATUM-SPARK is an independent reference: 64-byte RAM oracle, exact 32×16 canvas; no PocketOS PASS credit.']:[]),
     'No PASS is inferred from CI, a mock response, or a manually opened fallback.'].join('\n')+'\n';
   await fs.writeFile(path.join(root,'report.md'),table);
   if(results.some(r=>r.status!=='PASS')) process.exitCode=1;
 }
-module.exports={guestChat,guestChatOther,installSilkObserver,openReturnedLink,actualRuntime,compareAndSave,runSuite,qualifyOne};
+module.exports={guestChat,guestChatOther,installSilkObserver,openReturnedLink,actualRuntime,compareAndSave,runSuite,qualifyOne,runAtumSuite,qualifyAtum};
 if(require.main===module) main().catch(e=>{console.error(e.message);process.exitCode=2});

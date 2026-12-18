@@ -8,20 +8,34 @@ on:
     paths:
       - '.github/workflows/llm-acceptance.yml'
   workflow_dispatch:
+    inputs:
+      suite:
+        description: 'Select the nine PocketOS cases, the three ATUM controls, or both'
+        type: choice
+        options: [both, pocketos, atum]
+        default: both
 permissions:
   contents: read
 jobs:
-  live-nine:
-    if: github.repository == 'vincentteuben/PocketOS' && (github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'maintainer/llm-acceptance'))
+  live-acceptance:
+    if: github.repository == 'vincentteuben/PocketOS' && (github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'maintainer/llm-acceptance' || github.event.pull_request.head.ref == 'maintainer/llm-atum-reference')))
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Run exact nine live cold-chat cases (no credentials or retries)
+      - name: Run selected exact cold-chat cases (no credentials or retries)
         id: live
-        run: sh acceptance/LLM-ChatGPT/run-local.sh --all
+        env:
+          SUITE: ${{ github.event_name == 'pull_request' && (github.event.pull_request.head.ref == 'maintainer/llm-atum-reference' && 'atum' || 'pocketos') || inputs.suite }}
+        run: |
+          case "$SUITE" in
+            atum) sh acceptance/LLM-ChatGPT/run-local.sh --atum ;;
+            pocketos) sh acceptance/LLM-ChatGPT/run-local.sh --all ;;
+            both) sh acceptance/LLM-ChatGPT/run-local.sh --with-atum ;;
+            *) echo 'BLOCKED — unknown acceptance suite'; exit 2 ;;
+          esac
       - name: Publish real qualification status
         if: always()
         env:
