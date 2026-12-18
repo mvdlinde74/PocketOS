@@ -13,9 +13,28 @@ login requirement is BLOCKED, never a PASS.
 
 | Provider | SPARK | FLAME | BURNER |
 | --- | --- | --- | --- |
-| ChatGPT | FAIL (reply gate) | FAIL (reply gate) | FAIL (reply gate) |
-| Claude | NOT RUN | NOT RUN | NOT RUN |
-| Gemini | NOT RUN | NOT RUN | NOT RUN |
+| ChatGPT | BLOCKED (HTTP 403) | BLOCKED (HTTP 403) | BLOCKED (HTTP 403) |
+| Claude | BLOCKED (HTTP 403) | BLOCKED (HTTP 403) | BLOCKED (HTTP 403) |
+| Gemini | FAIL (reply gate) | FAIL (reply gate) | FAIL (reply gate) |
+
+**Latest automated run, 2026-12-18 at 20:20–20:21 CET**, standard
+GitHub-hosted Ubuntu 24.04 runner, source
+`e177b0b7274b18b7368102dcf9c96d24eb11e0c7`:
+[LLM-Acceptance run 50370044264](https://github.com/vincentteuben/PocketOS/actions/runs/50370044264)
+([evidence artifact](https://github.com/vincentteuben/PocketOS/actions/runs/50370044264/artifacts/17257639891)).
+All nine isolated cases were attempted once. **0 PASS, 3 FAIL, 6 BLOCKED.**
+ChatGPT and Claude returned HTTP 403 before an anonymous prompt could be
+submitted. Gemini accepted all three exact prompts and produced real answers;
+the saved screenshots show that it could not locate the named repositories in
+its public search results and returned unrelated information or asked for
+local files. Both repositories are marked public in GitHub metadata; the
+observed discovery problem is not proof that the repositories are private or
+offline. None of the live cases reached the canonical pixel/WASM gate. The
+separate offline container job completed 9/9 tests successfully, including
+both new guest UI plumbing fixtures, and does not qualify any live case.
+Do not repeat blocked provider requests or substitute an alternate prompt.
+
+### Earlier ChatGPT observations
 
 **Observed 2026-12-18, approximately 19:25–19:28 CET, at main
 `2fbb36f7be062d926196cb4c7753375f9086de18`:** three new empty anonymous
@@ -32,12 +51,11 @@ These are real reply-gate failures, **not** HTTP 403, not WASM failures and not
 three automated isolated-browser qualifications. The browser shared a guest
 profile; pixel/boot tests could not proceed from the incorrect replies.
 No fallback navigation was performed. **0/9 full PASS.** This is a dated
-observation, not a claim about all future responses. The next step is to
-qualify exact short-command discovery; the nine-case workflow attempts all providers without changing the exact prompts.
+observation, not a claim about all future responses. The latest automated results are recorded above.
 
 ## Exact prompts and PASS requirements
 
-One runner in PocketOS, three independent anonymous ChatGPT browser contexts.
+One runner in PocketOS, three independent anonymous browser contexts per provider.
 No account login, connector, project instructions, supplied handoff, injected
 reply, previous message, or fallback prompt. The model receives only:
 
