@@ -18,3 +18,5 @@ mkdir -p "build/foundation/$MODE"
     src/platform/linux_sdl/platform_sdl.cpp tests/foundation/unit.cpp \
     -ldl -o "build/foundation/$MODE/unit"
 "build/foundation/$MODE/unit"
+CXX="$CXX" sh tests/pocketgui.sh "$MODE"
+

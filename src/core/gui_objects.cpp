@@ -305,10 +305,335 @@ bool PocketGUIKnob::event(PocketOSAppContext& c,const PocketOSEvent& e){
         model_.drag(e.x);model_.end();break;
     case PocketOSEventType::Tap:
         if(!bounds_.contains(e.x,e.y))return false;
-        model_.tap();break;
+        model_.tap_at(e.x);break;
     default:return false;
     }
     c.invalidate();return true;
+}
+
+PocketGUIRect PocketGUIWaveformView::plot(PocketOSAppContext& c)const {
+    PocketGUIRect p=bounds_;
+    if(time_labels_){const int h=c.text_height(PocketOSTextSize::Small)+2;
+        if(p.h>h+8)p.h-=h;}
+    return p;
+}
+void PocketGUIWaveformView::render(PocketOSAppContext& c){
+    if(!visible_||bounds_.w<=0||bounds_.h<=0)return;
+    const auto surface=c.theme_color(PocketOSThemeColor::Surface);
+    const auto bg=c.theme_color(PocketOSThemeColor::Background);
+    const auto muted=c.theme_color(PocketOSThemeColor::TextMuted);
+    const auto ink=c.theme_color(PocketOSThemeColor::Text);
+    const auto accent=c.theme_color(PocketOSThemeColor::AccentBright);
+    c.fill_rect(bounds_.x,bounds_.y,bounds_.w,bounds_.h,0,surface);
+    const auto p=plot(c);
+    if(p.w<2||p.h<2||!model_.available()){
+        if(bounds_.h>=c.text_height(PocketOSTextSize::Small)){
+            PocketGUILabel label(bounds_,"NO DATA",PocketOSTextSize::Small,muted,PocketGUITextAlign::Center);label.render(c);
+        }return;
+    }
+    const auto trim=model_.trim(),view=model_.view();
+    const int start=model_.pixel_at(trim.start,p.w),end=model_.pixel_at(trim.end,p.w);
+    const bool intersects=trim.start<view.end&&trim.end>view.start;
+    if(trim_enabled_){
+        if(!intersects)c.fill_rect(p.x,p.y,p.w,p.h,0,bg);
+        else if(start>0)c.fill_rect(p.x,p.y,start,p.h,0,bg);
+        if(intersects&&end<p.w-1)c.fill_rect(p.x+end+1,p.y,p.w-end-1,p.h,0,bg);
+    }
+    const int mid=p.y+(p.h-1)/2;
+    c.line(p.x,mid,p.x+p.w-1,mid,muted);
+    for(int x=0;x<p.w;++x){
+        WaveformPeak peak{};
+        if(!model_.peak_at(x,p.w,peak))continue;
+        // Exact endpoint mapping, including -32768 and +32767.
+        const int hi=p.y+int(int64_t(32767-int(peak.high))*(p.h-1)/65535);
+        const int lo=p.y+int(int64_t(32767-int(peak.low))*(p.h-1)/65535);
+        c.line(p.x+x,hi,p.x+x,lo,enabled_&&(!trim_enabled_||(intersects&&x>=start&&x<=end))?accent:muted);
+    }
+    if(trim_enabled_){
+        const uint32_t f[]={trim.start,trim.end};
+        for(unsigned i=0;i<2;++i){
+            if(f[i]<view.start||f[i]>view.end)continue;
+            const int x=model_.pixel_at(f[i],p.w);
+            c.line(p.x+x,p.y,p.x+x,p.y+p.h-1,enabled_?(focused_&&end_==bool(i)?ink:accent):muted);
+            const int l=x>3?x-3:0,r=x+4<p.w?x+4:p.w;
+            if(r>l)c.fill_rect(p.x+l,p.y+p.h-(p.h>7?7:p.h),r-l,p.h>7?7:p.h,2,enabled_?accent:muted);
+        }
+    }
+    uint32_t head=0;
+    if(model_.playhead(head)&&head>=view.start&&head<=view.end){
+        const int x=p.x+model_.pixel_at(head,p.w);c.line(x,p.y,x,p.y+p.h-1,ink);
+    }
+    const int label_h=bounds_.h-p.h;
+    if(label_h>0){
+        char a[24],b[24];
+        // Frame-to-time conversion is integer and overflow-safe.
+        auto format=[&](char* out,size_t n,uint32_t frame){
+            const uint64_t ms=uint64_t(frame)*1000/model_.rate();
+            if(ms<=UINT32_MAX)snprintf(out,n,"%lu ms",static_cast<unsigned long>(ms));
+            else snprintf(out,n,"%lu s",static_cast<unsigned long>(ms/1000));
+        };
+        format(a,sizeof a,view.start);format(b,sizeof b,view.end);
+        const int half=p.w/2;
+        PocketGUILabel left({p.x,p.y+p.h,half,label_h},a,PocketOSTextSize::Small,muted);
+        PocketGUILabel right({p.x+half,p.y+p.h,p.w-half,label_h},b,PocketOSTextSize::Small,muted,PocketGUITextAlign::Right);
+        left.render(c);right.render(c);
+    }
+}
+void PocketGUIWaveformView::change(PocketOSAppContext& c,uint32_t frame){
+    if(model_.move_marker(end_,frame)){if(changed_)changed_(user_,model_.trim());c.invalidate();}
+}
+bool PocketGUIWaveformView::event(PocketOSAppContext& c,const PocketOSEvent& e){
+    if(!visible_||!enabled_||!trim_enabled_||!model_.available())return false;
+    const auto p=plot(c);if(p.w<2||p.h<2)return false;
+    if(e.type==PocketOSEventType::DragEnd&&dragging_){change(c,model_.frame_at(e.x-p.x,p.w));cancel();return true;}
+    if((e.type==PocketOSEventType::Drag||e.type==PocketOSEventType::Tap)&&dragging_){change(c,model_.frame_at(e.x-p.x,p.w));return true;}
+    const auto trim=model_.trim();
+    if(e.type==PocketOSEventType::Tap||e.type==PocketOSEventType::DragStart){
+        if(!p.contains(e.x,e.y))return false;
+        focused_=true;
+        const auto f=model_.frame_at(e.x-p.x,p.w);
+        const uint32_t ds=f>trim.start?f-trim.start:trim.start-f,de=f>trim.end?f-trim.end:trim.end-f;
+        end_=de<ds||(de==ds&&end_);
+        if(e.type==PocketOSEventType::DragStart)dragging_=true;
+        change(c,f);return true;
+    }
+    if(!focused_)return false;
+    if(e.type==PocketOSEventType::KeyEscape){set_focused(false);c.invalidate();return true;}
+    if(e.type==PocketOSEventType::KeyActivate){end_=!end_;c.invalidate();return true;}
+    if(e.type==PocketOSEventType::KeyLeft||e.type==PocketOSEventType::KeyRight){
+        const uint32_t f=end_?trim.end:trim.start;
+        const uint32_t next=e.type==PocketOSEventType::KeyLeft?(f?f-1:0):(f<model_.frames()?f+1:f);
+        change(c,next);return true;
+    }
+    return false;
+}
+
+void PocketGUIPianoKeyboard::render(PocketOSAppContext& c){
+    if(!visible_||bounds_.w<=0||bounds_.h<=0)return;
+    const auto muted=c.theme_color(PocketOSThemeColor::TextMuted);
+    const auto accent=c.theme_color(PocketOSThemeColor::AccentBright);
+    c.fill_rect(bounds_.x,bounds_.y,bounds_.w,bounds_.h,0,muted);
+    for(unsigned pass=0;pass<2;++pass)for(unsigned n=model_.first();n<=model_.last();++n){
+        const bool black=PianoKeyboardModel::black(n);if(black!=(pass==1))continue;
+        PianoKeyRect r{};if(!model_.key_rect(n,bounds_.w,bounds_.h,r))continue;
+        const int x=bounds_.x+r.x,y=bounds_.y;
+        const bool held=model_.held(n);
+        const uint16_t fill=!enabled_?muted:held?accent:black?c.rgb565(35,42,52):c.rgb565(250,250,250);
+        c.fill_rect(x,y,r.w,r.h,0,fill);
+        if(r.w>2&&r.h>2)c.rect(x,y,r.w,r.h,c.rgb565(95,105,116));
+        if(enabled_&&focused_&&model_.focus()==n&&r.w>4&&r.h>4)c.rect(x+1,y+1,r.w-2,r.h-2,accent);
+        const int th=c.text_height(PocketOSTextSize::Small);
+        if(legends_&&r.h>th+4){
+            static const char* names[]={"C","C#","D","D#","E","F","F#","G","G#","A","A#","B"};
+            char label[12];snprintf(label,sizeof label,"%s%d",names[n%12],int(n/12)-1);
+            if(c.text_width(label,PocketOSTextSize::Small)<r.w-2){
+                PocketGUILabel l({x,y+r.h-th-2,r.w,th},label,PocketOSTextSize::Small,
+                    held||black?0xffff:c.rgb565(32,40,48),PocketGUITextAlign::Center);l.render(c);
+            }
+        }
+    }
+}
+bool PocketGUIPianoKeyboard::event(PocketOSAppContext& c,const PocketOSEvent& e){
+    if(!visible_||!enabled_)return false;
+    if(e.type==PocketOSEventType::KeyEscape&&focused_){set_focused(false);c.invalidate();return true;}
+    if(focused_&&(e.type==PocketOSEventType::KeyLeft||e.type==PocketOSEventType::KeyRight)){
+        model_.move_focus(e.type==PocketOSEventType::KeyLeft?-1:1);c.invalidate();return true;
+    }
+    if(focused_&&e.type==PocketOSEventType::KeyActivate){
+        if(model_.press(key_token,model_.focus()))model_.release(key_token);
+        c.invalidate();return true;
+    }
+    if(e.type==PocketOSEventType::DragEnd&&pointer_active_){
+        model_.release(pointer_token);pointer_active_=false;c.invalidate();return true;
+    }
+    const bool start=e.type==PocketOSEventType::DragStart;
+    const bool tap=e.type==PocketOSEventType::Tap;
+    const bool drag=e.type==PocketOSEventType::Drag;
+    if(!start&&!tap&&!(drag&&pointer_active_))return false;
+    const int pitch=model_.hit(e.x-bounds_.x,e.y-bounds_.y,bounds_.w,bounds_.h);
+    if(pitch<0){
+        if(pointer_active_){model_.release(pointer_token);if(tap)pointer_active_=false;c.invalidate();return true;}
+        return false;
+    }
+    focused_=true;
+    if(start)pointer_active_=true;
+    if(model_.press(pointer_token,unsigned(pitch))&&tap){model_.release(pointer_token);pointer_active_=false;}
+    c.invalidate();return true;
+}
+
+bool PocketGUILevelMeter::configure(LevelMeterScale scale,unsigned channels){
+    if(channels<1||channels>2)return false;
+    LevelMeterModel candidate;if(!candidate.configure(scale))return false;
+    levels_[0]=candidate;levels_[1]=candidate;channels_=channels;now_=0;return true;
+}
+bool PocketGUILevelMeter::update(unsigned channel,int32_t value,bool clip,uint32_t now){
+    if(channel>=channels_)return false;
+    levels_[channel].update(value,clip,now);now_=now;return true;
+}
+bool PocketGUILevelMeter::tick(uint32_t now){
+    bool changed=false;for(unsigned i=0;i<channels_;++i)changed|=levels_[i].peak_at(now)!=levels_[i].peak_at(now_);
+    now_=now;return changed;
+}
+void PocketGUILevelMeter::render(PocketOSAppContext& c){
+    if(!visible_||bounds_.w<=0||bounds_.h<=0)return;
+    const auto muted=c.theme_color(PocketOSThemeColor::TextMuted);
+    const auto normal=custom_colors_?normal_:c.theme_color(PocketOSThemeColor::AccentBright);
+    const auto warning=custom_colors_?warning_:c.rgb565(239,177,30);
+    const auto danger=custom_colors_?danger_:c.rgb565(227,65,58);
+    const bool vertical=orientation_==PocketGUIOrientation::Vertical;
+    const int th=c.text_height(PocketOSTextSize::Small);
+    PocketGUIRect p=bounds_;
+    if((minimum_label_||maximum_label_)&&p.h>=2*th+4){
+        if(vertical){
+            PocketGUILabel hi({p.x,p.y,p.w,th},maximum_label_,PocketOSTextSize::Small,muted,PocketGUITextAlign::Center);
+            PocketGUILabel lo({p.x,p.y+p.h-th,p.w,th},minimum_label_,PocketOSTextSize::Small,muted,PocketGUITextAlign::Center);
+            hi.render(c);lo.render(c);p.y+=th;p.h-=2*th;
+        }else{
+            p.h-=th;const int half=p.w/2;
+            PocketGUILabel a({p.x,p.y+p.h,half,th},minimum_label_,PocketOSTextSize::Small,muted);
+            PocketGUILabel b({p.x+half,p.y+p.h,p.w-half,th},maximum_label_,PocketOSTextSize::Small,muted,PocketGUITextAlign::Right);
+            a.render(c);b.render(c);
+        }
+    }
+    const int breadth=vertical?p.w:p.h,length=vertical?p.h:p.w;
+    const int gap=channels_==2&&breadth>5?2:0;
+    const int usable=breadth-gap;if(usable<int(channels_)||length<1)return;
+    for(unsigned i=0;i<channels_;++i){
+        const int a=usable*int(i)/int(channels_)+int(i)*gap;
+        const int b=usable*int(i+1)/int(channels_)+int(i)*gap;
+        const int x=vertical?p.x+a:p.x,y=vertical?p.y:p.y+a,w=vertical?b-a:p.w,h=vertical?p.h:b-a;
+        c.fill_rect(x,y,w,h,0,c.theme_color(PocketOSThemeColor::Surface));
+        const auto& m=levels_[i];
+        if(!m.available()){c.line(x,y,x+w-1,y+h-1,muted);continue;}
+        const unsigned n=m.pixels(m.level(),unsigned(length));
+        const unsigned warn=m.pixels(m.scale().warning,unsigned(length));
+        const unsigned high=m.pixels(m.scale().danger,unsigned(length));
+        auto segment=[&](unsigned from,unsigned to,uint16_t color){
+            if(to<=from)return;
+            if(vertical)c.fill_rect(x,y+h-int(to),w,int(to-from),0,color);
+            else c.fill_rect(x+int(from),y,int(to-from),h,0,color);
+        };
+        if(segmented_){
+            for(unsigned pos=0;pos<n;pos+=4){
+                unsigned end=pos+3<n?pos+3:n;segment(pos,end,pos>=high?danger:pos>=warn?warning:normal);
+            }
+        }else{
+            segment(0,n<warn?n:warn,normal);
+            if(n>warn)segment(warn,n<high?n:high,warning);
+            if(n>high)segment(high,n,danger);
+        }
+        if(m.scale().show_peak){
+            unsigned peak=m.pixels(m.peak_at(now_),unsigned(length));
+            if(peak) --peak;
+            const auto ink=c.theme_color(PocketOSThemeColor::Text);
+            if(vertical)c.line(x,y+h-1-int(peak),x+w-1,y+h-1-int(peak),ink);
+            else c.line(x+int(peak),y,x+int(peak),y+h-1,ink);
+        }
+        if(m.clipped()){
+            if(vertical)c.fill_rect(x,y,w,h>3?3:h,0,danger);
+            else c.fill_rect(x+w-(w>3?3:w),y,w>3?3:w,h,0,danger);
+        }
+    }
+}
+
+void PocketGUIDataGrid::set_geometry(int w,int h,int row_header,int column_header){
+    cell_w_=w<12?12:w;row_h_=h<12?12:h;
+    row_header_=row_header<0?0:row_header;column_header_=column_header<0?0:column_header;layout();
+}
+PocketGUIRect PocketGUIDataGrid::body()const{
+    const int left=row_header_<bounds_.w?row_header_:bounds_.w;
+    const int top=column_header_<bounds_.h?column_header_:bounds_.h;
+    return {bounds_.x+left,bounds_.y+top,bounds_.w-left,bounds_.h-top};
+}
+void PocketGUIDataGrid::layout(){
+    const auto p=body();
+    // Complete cells only; partial last row/column left as background.
+    model_.viewport(p.h>0?uint32_t(p.h/row_h_):0,p.w>0?uint32_t(p.w/cell_w_):0);
+}
+void PocketGUIDataGrid::label(PocketOSAppContext& c,DataGridLabel kind,DataGridCell cell,PocketGUIRect rect,uint16_t ink){
+    if(rect.w<3||rect.h<c.text_height(PocketOSTextSize::Small))return;
+    char value[64]={};
+    if(text_)text_(user_,kind,cell,value,sizeof value);
+    else if(kind!=DataGridLabel::Cell)snprintf(value,sizeof value,"%lu",
+        static_cast<unsigned long>(kind==DataGridLabel::RowHeader?cell.row:cell.column));
+    value[sizeof value-1]=0;
+    PocketGUILabel l({rect.x+1,rect.y,rect.w-2,rect.h},value,PocketOSTextSize::Small,ink,PocketGUITextAlign::Center);l.render(c);
+}
+void PocketGUIDataGrid::render(PocketOSAppContext& c){
+    if(!visible_||bounds_.w<=0||bounds_.h<=0)return;
+    layout();
+    const auto p=body();
+    const auto bg=c.theme_color(PocketOSThemeColor::Background),surface=c.theme_color(PocketOSThemeColor::Surface);
+    const auto ink=c.theme_color(PocketOSThemeColor::Text),muted=c.theme_color(PocketOSThemeColor::TextMuted);
+    const auto accent=c.theme_color(PocketOSThemeColor::AccentBright);
+    c.fill_rect(bounds_.x,bounds_.y,bounds_.w,bounds_.h,0,surface);
+    const auto selected=model_.selection();
+    for(uint32_t col=0;col<model_.visible_columns();++col){
+        PocketGUIRect rect{p.x+int(col)*cell_w_,bounds_.y,cell_w_,p.y-bounds_.y};
+        if(rect.h>0){
+            const DataGridCell cell{UINT32_MAX,model_.left()+col};
+            const auto style=style_?style_(user_,DataGridLabel::ColumnHeader,cell):DataGridStyle{};
+            if(style.has_background)c.fill_rect(rect.x,rect.y,rect.w-1,rect.h,0,style.background);
+            label(c,DataGridLabel::ColumnHeader,cell,rect,enabled_?(style.has_ink?style.ink:ink):muted);
+        }
+    }
+    for(uint32_t row=0;row<model_.visible_rows();++row){
+        const int y=p.y+int(row)*row_h_;
+        PocketGUIRect header{bounds_.x,y,p.x-bounds_.x,row_h_};
+        if(header.w>0){
+            const DataGridCell cell{model_.top()+row,UINT32_MAX};
+            const auto style=style_?style_(user_,DataGridLabel::RowHeader,cell):DataGridStyle{};
+            if(style.has_background)c.fill_rect(header.x,header.y,header.w,header.h-1,0,style.background);
+            label(c,DataGridLabel::RowHeader,cell,header,enabled_?(style.has_ink?style.ink:ink):muted);
+        }
+        for(uint32_t col=0;col<model_.visible_columns();++col){
+            DataGridCell cell{};if(!model_.cell(row,col,cell))continue;
+            PocketGUIRect r{p.x+int(col)*cell_w_,y,cell_w_,row_h_};
+            const bool on=selected==cell;
+            const auto style=style_?style_(user_,DataGridLabel::Cell,cell):DataGridStyle{};
+            c.fill_rect(r.x,r.y,r.w-1,r.h-1,0,on&&focused_&&enabled_?accent:style.has_background?style.background:bg);
+            if(on)c.rect(r.x,r.y,r.w-1,r.h-1,enabled_?accent:muted);
+            label(c,DataGridLabel::Cell,cell,r,on&&focused_&&enabled_?0xffff:enabled_?(style.has_ink?style.ink:ink):muted);
+        }
+    }
+}
+bool PocketGUIDataGrid::event(PocketOSAppContext& c,const PocketOSEvent& e){
+    if(!visible_||!enabled_||bounds_.w<=0||bounds_.h<=0)return false;
+    layout();const auto p=body();
+    if(e.type==PocketOSEventType::DragStart&&p.contains(e.x,e.y)){
+        dragging_=true;drag_moved_=false;drag_x_=e.x;drag_y_=e.y;drag_top_=model_.top();drag_left_=model_.left();return true;
+    }
+    if(dragging_&&(e.type==PocketOSEventType::Drag||e.type==PocketOSEventType::DragEnd)){
+        model_.scroll(drag_top_,drag_left_);
+        model_.scroll_by((drag_y_-int(e.y))/row_h_,(drag_x_-int(e.x))/cell_w_);
+        drag_moved_|=model_.top()!=drag_top_||model_.left()!=drag_left_;
+        if(e.type==PocketOSEventType::DragEnd)dragging_=false;
+        c.invalidate();return true;
+    }
+    if(e.type==PocketOSEventType::Tap&&dragging_&&drag_moved_)return true;
+    if(e.type==PocketOSEventType::Tap&&p.contains(e.x,e.y)){
+        DataGridCell cell{};if(!model_.cell(uint32_t(e.y-p.y)/unsigned(row_h_),uint32_t(e.x-p.x)/unsigned(cell_w_),cell))return false;
+        const bool activate=focused_&&model_.selection()==cell;
+        focused_=true;model_.select(cell);
+        notify(activate&&!read_only_?DataGridAction::Activate:DataGridAction::Select);c.invalidate();return true;
+    }
+    if(!focused_)return false;
+    int row=0,col=0;
+    switch(e.type){
+    case PocketOSEventType::KeyLeft:col=-1;break;
+    case PocketOSEventType::KeyRight:col=1;break;
+    case PocketOSEventType::KeyUp:row=-1;break;
+    case PocketOSEventType::KeyDown:row=1;break;
+    case PocketOSEventType::KeyPreviousPage:row=-int(model_.visible_rows());break;
+    case PocketOSEventType::KeyNextPage:row=int(model_.visible_rows());break;
+    case PocketOSEventType::KeyActivate:
+        if(read_only_||!model_.valid(model_.selection()))return false;
+        notify(DataGridAction::Activate);return true;
+    case PocketOSEventType::KeyEscape:set_focused(false);c.invalidate();return true;
+    default:return false;
+    }
+    if(!model_.move(row,col))return false;
+    notify(DataGridAction::Select);c.invalidate();return true;
 }
 
 } // namespace pocketos

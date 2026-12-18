@@ -19,6 +19,7 @@
 
 - [Build and targets (former technical README, historical)](BUILD_AND_TARGETS.md).
 - [Target matrix](TARGET_MATRIX.md), [controls](../CONTROLS.md), [display](Display.md).
+- [PocketGUI reusable components](PocketGUI.md).
 - [Display and design standard](PocketOS_Dispay_and_Design_Standard.md) (legacy filename retained).
 - [Hardware contracts (all interfaces)](CONTRACTS.md).
 - [Filesystem and resource contracts](FILESYSTEM_RESOURCES.md).
@@ -29,3 +30,4 @@
 - [Actual CI jobs](https://github.com/vincentteuben/PocketOS/actions).
 
 Technical documentation should be added here, not in a second root-level documentation directory. Target-local READMEs remain next to their source; link to these shared contracts rather than duplicate them.
+
