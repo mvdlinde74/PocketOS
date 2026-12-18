@@ -251,3 +251,35 @@ Tap AUDITION to submit a short PCM phrase using the current draft; active
 loop/song playback must be stopped first. Draft changes are not persisted
 or assigned to sequencer channels yet. SILK vertical gestures are unchanged.
 Compact/physical input and audible acceptance remain pending.
+
+### Reusable PocketGUI components (candidate)
+
+These are widget-level controls available to applications; they do not
+register global bindings or change SILK defaults. The application owns focus,
+routes keyboard events to one focused widget, and cancels held input before
+exit, focus loss or opening overlays.
+
+- **WaveformView:** tap or drag the nearest trim marker horizontally, exact
+  source-frame changes with start < end. With focus, KeyActivate selects
+  the other marker, KeyLeft/Right moves it one source frame, KeyEscape
+  clears focus. The caller supplies zoom/scroll window and playhead.
+- **PianoKeyboard:** pointer down presses a key; drag changes the note;
+  release/cancel releases it. Physical navigation uses focused KeyLeft/Right
+  and KeyActivate (one press/release pair). The caller handles timed
+  audition for instantaneous events and supplies physical note mappings.
+  Current SILK is one pointer stream; explicit distinct tokens permit up
+  to eight externally mapped simultaneous notes, not eight physical touches.
+- **LevelMeter:** display only; caller supplies measurements, timestamps,
+  no-data state and optional peak-reset controls.
+- **DataGrid:** tap selects; tap the focused selected cell again requests
+  editing if writable. Focused arrow keys navigate; KeyNext/PreviousPage
+  move by a visible page, KeyActivate requests editing, KeyEscape clears
+  focus. Drag scrolls by full rows/columns when delivered to the widget.
+  A scroll gesture cannot activate editing. App-provided scroll controls
+  can set the viewport directly. Read-only cells can be selected but not
+  activated; disabled grids do not handle input.
+
+Default SILK vertical swipes remain system HOME/PULSE actions, so a vertical
+grid drag can be intercepted on release; use focused navigation or app
+scroll controls where the system gesture is reserved. The components do not
+promise new device mappings or independently qualified touch/physical input.
