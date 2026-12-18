@@ -6,7 +6,7 @@
 const fs=require('node:fs/promises');
 const path=require('node:path');
 const {chromium}=require('playwright');
-const {BASE,CHAT,CROWN_SHA256,STAGES,Verdict,check,fail,blocked,routeMatches,sha256,pngBytes,CLOCK,comparePng,nonBlank,guestPixelHash,distinctSilk}=require('./oracle.cjs');
+const {BASE,CHAT,CROWN_SHA256,STAGES,ACCEPTANCE_MATRIX,Verdict,check,fail,blocked,routeMatches,sha256,pngBytes,CLOCK,comparePng,nonBlank,guestPixelHash,distinctSilk}=require('./oracle.cjs');
 
 const TIMEOUT=90000;
 const VIEWPORT={width:1280,height:900};
@@ -58,8 +58,9 @@ async function guestChat(page,prompt) {
   if(!await login.isVisible().catch(()=>false)) blocked('Anonymous guest session not verifiable; no account or connector may be used');
   await composer.fill(prompt);
   check((await composer.evaluate(e=>e.value??e.innerText)).trim()===prompt,'Exact prompt was not entered');
-  const send=page.getByRole('button',{name:'Send message',exact:true}).first();
-  try { await send.click({timeout:10000}); }
+  // The actual anonymous mobile composer accepted Enter in the observed
+  // 2026-12-18 run. Do not depend on a visible send icon. Submit once.
+  try { await composer.press('Enter',{timeout:10000}); }
   catch { blocked('Guest send control unavailable'); }
   const assistant=assistantLocator(page).last();
   try {
@@ -264,7 +265,7 @@ async function qualifyOne(browser,stage,root) {
 
 async function runSuite(browser,root,qualify=qualifyOne) {
   const results=[];
-  for(const stage of STAGES) {
+  for(const stage of ACCEPTANCE_MATRIX.filter(s=>s.provider==='ChatGPT')) {
     // All three run even when a previous external service result is red.
     try { results.push(await qualify(browser,stage,root)); }
     catch(e) { results.push({id:stage.id,prompt:stage.prompt,status:'BLOCKED',reason:String(e.message||e).slice(0,750)}); }

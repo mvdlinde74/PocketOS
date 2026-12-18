@@ -11,6 +11,11 @@ const STAGES = Object.freeze([
   Object.freeze({id:'FLAME', prompt:'Boot github.com/vincentteuben/PocketOS', url:BASE, app:'LAUNCHER'}),
   Object.freeze({id:'BURNER', prompt:'Boot github.com/vincentteuben/PocketOS-Store', url:BASE+'?app=APPSTORE', app:'APPSTORE'}),
 ]);
+// The acceptance contract is exactly three providers × three real stages.
+// Keep one stage definition and one set of pixel/route requirements.
+const PROVIDERS = Object.freeze(['ChatGPT','Claude','Gemini']);
+const ACCEPTANCE_MATRIX = Object.freeze(PROVIDERS.flatMap(provider =>
+  STAGES.map(stage => Object.freeze({provider,...stage}))));
 const sha256 = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 class Verdict extends Error {
   constructor(status, message) { super(message); this.status=status; }
@@ -87,4 +92,4 @@ function distinctSilk(frames) {
   }
   return unique;
 }
-module.exports={BASE,CHAT,CROWN_SHA256,STAGES,Verdict,check,fail,blocked,routeMatches,sha256,pngBytes,CLOCK,comparePng,nonBlank,guestPixelHash,distinctSilk};
+module.exports={BASE,CHAT,CROWN_SHA256,STAGES,PROVIDERS,ACCEPTANCE_MATRIX,Verdict,check,fail,blocked,routeMatches,sha256,pngBytes,CLOCK,comparePng,nonBlank,guestPixelHash,distinctSilk};

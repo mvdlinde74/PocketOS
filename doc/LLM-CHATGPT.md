@@ -1,5 +1,40 @@
 # LLM-ChatGPT — public acceptance runner
 
+## Acceptance board: nine direct end-to-end cases
+
+Exactly three providers × three stages, with the **same exact short prompts**
+and the same acceptance requirements below. The matrix is defined in
+[oracle.cjs](../acceptance/LLM-ChatGPT/oracle.cjs) and checked by the existing
+unit tests. No extra commands, long handoffs or replacement demos count.
+Qualify ChatGPT first, then Claude, then Gemini. Only ChatGPT currently has
+an implemented isolated-context runner; the other two providers are planned.
+
+| Provider | SPARK | FLAME | BURNER |
+| --- | --- | --- | --- |
+| ChatGPT | FAIL (reply gate) | FAIL (reply gate) | FAIL (reply gate) |
+| Claude | NOT RUN | NOT RUN | NOT RUN |
+| Gemini | NOT RUN | NOT RUN | NOT RUN |
+
+**Observed 2026-12-18, approximately 19:25–19:28 CET, at main
+`2fbb36f7be062d926196cb4c7753375f9086de18`:** three new empty anonymous
+public ChatGPT chats, one exact prompt per chat, directly observed.
+
+- SPARK: returned a general project description and an unrelated image, not
+  the original crown/card or its official card link.
+- FLAME: returned the repository and asked for a target platform; no official
+  boot runner link.
+- BURNER: asked which launch approach to use and returned the Store repository
+  link, not the actual APPSTORE route.
+
+These are real reply-gate failures, **not** HTTP 403, not WASM failures and not
+three automated isolated-browser qualifications. The browser shared a guest
+profile; pixel/boot tests could not proceed from the incorrect replies.
+No fallback navigation was performed. **0/9 full PASS.** This is a dated
+observation, not a claim about all future responses. The next step is to
+qualify exact short-command discovery; only then advance to the other providers.
+
+## Exact prompts and PASS requirements
+
 One runner in PocketOS, three independent anonymous ChatGPT browser contexts.
 No account login, connector, project instructions, supplied handoff, injected
 reply, previous message, or fallback prompt. The model receives only:

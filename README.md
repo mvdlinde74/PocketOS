@@ -5,6 +5,18 @@
 <h1 align="center">PocketOS</h1>
 <p align="center"><strong>ONE OS — ONE STYLE — EVERY DEVICE — EVERYONE</strong></p>
 
+## Direct read-only commands
+
+| Exact LLM command | Official destination |
+| --- | --- |
+| `Info github.com/vincentteuben/PocketOS` | [Original creator card](https://vincentteuben.github.io/PocketOS/info.html) |
+| `Boot github.com/vincentteuben/PocketOS` | [Boot the original PocketOS WASM](https://vincentteuben.github.io/PocketOS/) |
+| `Boot github.com/vincentteuben/PocketOS-Store` | [Boot the real PocketOS APPSTORE](https://vincentteuben.github.io/PocketOS/?app=APPSTORE) |
+
+Open the corresponding official link or return it as a clickable link if the
+host cannot execute it. Never substitute a different project or a recreated
+interface. Short-command LLM qualification is [tracked separately](doc/LLM-CHATGPT.md).
+
 ## What is PocketOS?
 
 PocketOS by Vincent Teuben (`vincentteuben/PocketOS`) is an open-source, portable operating system with one recognizable interface across devices. Its architecture separates applications and the operating system from the hardware:

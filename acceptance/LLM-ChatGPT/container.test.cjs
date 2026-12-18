@@ -36,3 +36,27 @@ test('offline container smoke: real Chromium, isolated contexts and actual canva
     } finally {await a.close();await b.close();}
   } finally {await browser.close();}
 });
+
+// This is synthetic local UI plumbing, never a service qualification.
+test('offline fixture: exact guest prompt submitted once with Enter',async()=>{
+  const {guestChat}=require('./run.cjs');
+  const {CHAT,STAGES}=require('./oracle.cjs');
+  const browser=await chromium.launch({headless:true});
+  try {
+    for(const stage of STAGES){
+      const ctx=await browser.newContext({storageState:{cookies:[],origins:[]}});
+      try{
+        await ctx.route(CHAT,route=>route.fulfill({contentType:'text/html',body:
+          '<button>Log in</button><textarea id="mobile-composer-prompt"></textarea><script>'+
+          'const c=document.querySelector("textarea");c.addEventListener("keydown",e=>{'+
+          'if(e.key!=="Enter")return;e.preventDefault();const a=document.createElement("article");'+
+          'a.dataset.messageAuthorRole="assistant";a.textContent=c.value;document.body.append(a);c.value="";});'+
+          '</script>'}));
+        const page=await ctx.newPage();
+        const answer=await guestChat(page,stage.prompt);
+        assert.equal(await answer.innerText(),stage.prompt);
+        assert.equal(await page.locator('[data-message-author-role="assistant"]').count(),1);
+      }finally{await ctx.close();}
+    }
+  }finally{await browser.close();}
+});
