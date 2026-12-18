@@ -3,7 +3,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const {PNG}=require('pngjs');
-const {STAGES,BASE,CROWN_SHA256,sha256,routeMatches,CLOCK,comparePng,nonBlank,distinctSilk}=require('./oracle.cjs');
+const {STAGES,PROVIDERS,ACCEPTANCE_MATRIX,BASE,CROWN_SHA256,sha256,routeMatches,CLOCK,comparePng,nonBlank,distinctSilk}=require('./oracle.cjs');
 const {runSuite}=require('./run.cjs');
 function png(changes=[],width=800,height=480,blank=false) {
   const p=new PNG({width,height}); for(let i=0;i<p.data.length;i+=4) p.data.set(blank?[0,0,0,255]:[12,40,200,255],i);
@@ -17,6 +17,15 @@ test('exact cold prompts and canonical targets',()=>{
   for(const s of STAGES) assert.ok(routeMatches(s.url,s.url));
   assert.ok(routeMatches(BASE+'?app=APPSTORE&utm_source=chatgpt.com',STAGES[2].url));
   for(const u of [BASE,BASE+'?app=CONSOLE',BASE+'?app=APPSTORE&app=CONSOLE',BASE+'?app=APPSTORE&x=y',BASE+'?app=APPSTORE#x','https://github.com/vincentteuben/PocketOS-Store','https://example.com/PocketOS/?app=APPSTORE']) assert.equal(routeMatches(u,STAGES[2].url),false,u);
+});
+test('exactly nine end-to-end cases, ordered ChatGPT then Claude then Gemini',()=>{
+  assert.deepEqual(PROVIDERS,['ChatGPT','Claude','Gemini']);
+  assert.equal(ACCEPTANCE_MATRIX.length,9);
+  assert.equal(new Set(ACCEPTANCE_MATRIX.map(s=>s.provider+'/'+s.id)).size,9);
+  for(const provider of PROVIDERS){
+    const stages=ACCEPTANCE_MATRIX.filter(s=>s.provider===provider).map(({provider,...stage})=>stage);
+    assert.deepEqual(stages,STAGES);
+  }
 });
 test('RGBA oracle rejects single non-clock pixel change',()=>{
   const a=png(), b=png([[550,250]]), clock=png([[4,4]]);
