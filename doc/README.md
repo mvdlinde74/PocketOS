@@ -10,6 +10,7 @@
 - [Portable Ask handoff](ask-handoff.txt) — source-grounded questions and read-only team routing.
 - [Official creator card](https://vincentteuben.github.io/PocketOS/info.html) — original crown and creator credit.
 - [Portable Create handoff](create-handoff.txt) — restricted-chat source attachment fallback.
+- [Create tester sprint and feedback](CREATE_TESTER_SPRINT.md) — priorities, test guide and voluntary reporting.
 - [Community workflow](COMMUNITY.md) — design, cost, forks, preview, story, submission and acceptance.
 - [Store Create UX](https://github.com/vincentteuben/PocketOS-Store/blob/main/CREATE.md) and [contribution guide](https://github.com/vincentteuben/PocketOS-Store/blob/main/CONTRIBUTING.md).
 - [Team and journal style](TEAM.md).

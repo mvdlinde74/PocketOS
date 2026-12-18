@@ -13,7 +13,7 @@ const requests=[];
 const server=http.createServer((req,res)=>{
  requests.push(req.url);
  const file=new URL(req.url,'http://localhost').pathname==='/PocketOS/'?'index.html':new URL(req.url,'http://localhost').pathname.replace(/^\/PocketOS\//,'');
- if(!['index.html','protocol.html','llms.txt','boot.json','crown.svg','LICENSE','create-handoff.txt','ask-handoff.txt','boot-handoff.txt','info-handoff.txt','info.html','create-llms.txt','create-kit.json','create/preview.json'].includes(file)){res.writeHead(404).end();return;}
+ if(!['index.html','protocol.html','llms.txt','boot.json','crown.svg','LICENSE','create-handoff.txt','ask-handoff.txt','boot-handoff.txt','info-handoff.txt','info.html','create-llms.txt','create-kit.json','create/preview.json','testers.html'].includes(file)){res.writeHead(404).end();return;}
  res.setHeader('Content-Type',file.endsWith('.html')?'text/html':file.endsWith('.svg')?'image/svg+xml':'text/plain');
  res.end(fs.readFileSync(path.join(site,file)));
 });
@@ -121,6 +121,54 @@ const server=http.createServer((req,res)=>{
   assert.ok(await protocol.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'Info has no horizontal overflow');
   assert.ok((await (await protocol.request.get(url+'crown.svg')).body()).equals(fs.readFileSync(path.join(site,'crown.svg'))));
   await protocol.close();
+  // Tester guide: provider-specific handoff and bounded, explicitly shared feedback.
+  const tester=await browser.newPage(options);
+  const testerErrors=[];tester.on('pageerror',e=>testerErrors.push(e.message));
+  const testerRequests=[];tester.on('request',r=>testerRequests.push(r.url()));
+  await tester.goto(url+'testers.html');
+  assert.match(await tester.title(),/Try PocketOS/);
+  assert.equal(await tester.locator('#chatgpt').getAttribute('aria-pressed'),'true');
+  await tester.locator('#idea').fill('ORIGINAL_IDEA_DO_NOT_LOG');
+  assert.match(await tester.locator('#prompt').inputValue(),/ORIGINAL_IDEA_DO_NOT_LOG/);
+  assert.match(await tester.locator('#prompt').inputValue(),/create-llms\.txt.*END DRAFT KIT/);
+  assert.equal(await tester.locator('#openChat').getAttribute('href'),'https://chatgpt.com/');
+  await tester.locator('#stage-source').selectOption('pass');
+  await tester.locator('#claude').click();
+  assert.equal(await tester.locator('#stage-source').inputValue(),'unknown');
+  assert.equal(await tester.locator('#openChat').getAttribute('href'),'https://claude.ai/new');
+  assert.match(await tester.locator('#prompt').inputValue(),/web fetch reads the kit/);
+  await tester.locator('#route').selectOption('url');
+  await tester.locator('#stage-source').selectOption('pass');
+  await tester.locator('#stage-play').selectOption('blocked');
+  await tester.locator('#reason').selectOption('preview');
+  const feedback=await tester.locator('#report').inputValue();
+  const report=JSON.parse(feedback.split('\n\n')[1]);
+  assert.equal(report.provider,'claude');assert.equal(report.stages.source,'pass');
+  assert.equal(report.stages.play,'blocked');assert.equal(report.reason,'preview');
+  assert.ok(!feedback.includes('ORIGINAL_IDEA_DO_NOT_LOG'));
+  const issue=new URL(await tester.locator('#shareReport').getAttribute('href'));
+  assert.equal(issue.origin,'https://github.com');
+  assert.equal(issue.pathname,'/vincentteuben/PocketOS/issues/new');
+  assert.equal(issue.searchParams.get('body'),feedback);
+  assert.equal(await tester.locator('#downloadKit').getAttribute('href'),'create-llms.txt');
+  assert.equal(await tester.locator('#openLab').getAttribute('href'),'create/');
+  await tester.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.testerCopied=text;}},configurable:true}));
+  await tester.locator('#copyPrompt').click();
+  await tester.waitForFunction(()=>document.querySelector('#copyStatus').textContent==='Copied.');
+  assert.match(await tester.evaluate(()=>window.testerCopied),/ORIGINAL_IDEA_DO_NOT_LOG/);
+  assert.match(await tester.locator('#report').inputValue(),/"prompt_copied": 1/);
+  await tester.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:()=>Promise.reject(Error('unsupported'))},configurable:true}));
+  await tester.locator('#copyReport').click();
+  await tester.waitForFunction(()=>document.querySelector('#reportStatus').textContent.includes('manually'));
+  await tester.locator('#reset').click();
+  assert.equal(await tester.locator('#stage-play').inputValue(),'unknown');
+  assert.equal(await tester.locator('#reason').inputValue(),'none');
+  assert.match(await tester.locator('#report').inputValue(),/"prompt_copied": 0/);
+  assert.ok(await tester.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'Tester guide has no horizontal overflow');
+  assert.deepEqual(testerErrors,[]);
+  assert.ok(testerRequests.every(u=>u.startsWith(url)),'Tester guide sends no automatic external requests');
+  await tester.close();
+
   const retry=await browser.newPage(options);
   await retry.addInitScript(()=>{const original=WebAssembly.Module;let once=true;WebAssembly.Module=new Proxy(original,{construct(target,args){if(once){once=false;throw Error('test cold-boot failure');}return Reflect.construct(target,args);}});});
   await retry.goto(url);

@@ -44,6 +44,8 @@ See the [documentation](doc/README.md), [build and target guide](doc/BUILD_AND_T
 
 ## Create your own app
 
+**[Try Create — ChatGPT or Claude](https://vincentteuben.github.io/PocketOS/testers.html)** — copy an idea-specific prompt, use the official preview and optionally share a stage-by-stage report.
+
 Tell your preferred LLM what you want to make:
 
 ```text
