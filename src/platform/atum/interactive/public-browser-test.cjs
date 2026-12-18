@@ -13,7 +13,7 @@ const requests=[];
 const server=http.createServer((req,res)=>{
  requests.push(req.url);
  const file=new URL(req.url,'http://localhost').pathname==='/PocketOS/'?'index.html':new URL(req.url,'http://localhost').pathname.replace(/^\/PocketOS\//,'');
- if(!['index.html','protocol.html','llms.txt','boot.json','crown.svg','LICENSE','create-handoff.txt','ask-handoff.txt','boot-handoff.txt','info-handoff.txt','info.html','create-llms.txt','create-kit.json','create/preview.json','testers.html'].includes(file)){res.writeHead(404).end();return;}
+ if(!['index.html','protocol.html','llms.txt','boot.json','crown.svg','LICENSE','create-handoff.txt','ask-handoff.txt','boot-handoff.txt','info-handoff.txt','info.html','create-llms.txt','create-kit.json','create/preview.json','testers.html','llm-burner/llms.txt','llm-burner/prompt.txt'].includes(file)){res.writeHead(404).end();return;}
  res.setHeader('Content-Type',file.endsWith('.html')?'text/html':file.endsWith('.svg')?'image/svg+xml':'text/plain');
  res.end(fs.readFileSync(path.join(site,file)));
 });
@@ -50,6 +50,24 @@ const server=http.createServer((req,res)=>{
   // A restricted assistant may need a source attachment instead of fetching the repo.
   const protocol=await browser.newPage(options);
   await protocol.goto(url+'protocol.html');
+  // Separate minimal LLM BURNER: verify exact publication and negative URL.
+  // HTTP proof alone is not vanilla LLM compliance.
+  const burnerSource=fs.readFileSync(path.join(site,'llm-burner/llms.txt'));
+  const burnerPrompt=fs.readFileSync(path.join(site,'llm-burner/prompt.txt'));
+  assert.ok(burnerSource.length<=1024 && burnerPrompt.length<=1024);
+  const challenge=burnerSource.toString().match(/^challenge: ([A-Z0-9-]+)$/m)[1];
+  const seal=burnerSource.toString().match(/^seal: ([A-Z0-9-]+)$/m)[1];
+  assert.ok(burnerSource.toString().endsWith('END POCKETOS LLM BURNER V1\n'));
+  assert.ok(!burnerPrompt.includes(challenge) && !burnerPrompt.includes(seal));
+  assert.match(burnerPrompt.toString(),/https:\/\/vincentteuben\.github\.io\/PocketOS\/llm-burner\/llms\.txt/);
+  assert.match(burnerPrompt.toString(),/BURNER_BLOCKED/);
+  for(const [name,bytes] of [['llms.txt',burnerSource],['prompt.txt',burnerPrompt]]) {
+    const result=await protocol.request.get(url+'llm-burner/'+name);
+    assert.equal(result.status(),200);
+    assert.ok((await result.body()).equals(bytes));
+  }
+  assert.equal((await protocol.request.get(url+'llm-burner/not-present.txt')).status(),404);
+  assert.equal(await protocol.locator('a[href="llm-burner/prompt.txt"]').count(),1);
   const kit=fs.readFileSync(path.join(site,'create-llms.txt'),'utf8');
   const kitManifest=JSON.parse(fs.readFileSync(path.join(site,'create-kit.json'),'utf8'));
   const labManifest=JSON.parse(fs.readFileSync(path.join(site,'create/preview.json'),'utf8'));
@@ -127,6 +145,7 @@ const server=http.createServer((req,res)=>{
   const testerRequests=[];tester.on('request',r=>testerRequests.push(r.url()));
   await tester.goto(url+'testers.html');
   assert.match(await tester.title(),/Try PocketOS/);
+  assert.equal(await tester.locator('a[href="llm-burner/prompt.txt"]').count(),1);
   assert.equal(await tester.locator('#chatgpt').getAttribute('aria-pressed'),'true');
   await tester.locator('#idea').fill('ORIGINAL_IDEA_DO_NOT_LOG');
   assert.match(await tester.locator('#prompt').inputValue(),/ORIGINAL_IDEA_DO_NOT_LOG/);

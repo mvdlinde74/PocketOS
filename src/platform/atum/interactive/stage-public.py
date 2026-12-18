@@ -37,4 +37,11 @@ for mode, content in (("create", handoff), ("ask", ask_handoff), ("boot", (root 
     (site / f"{mode}-handoff.txt").write_bytes(content)
     protocol = protocol.replace(marker, html.escape(content.decode("utf-8")))
 (site / "protocol.html").write_text(protocol, encoding="utf-8")
+# Tiny read-only LLM source-access POC, byte-for-byte, separate from Create.
+burner = site / "llm-burner"
+burner.mkdir(exist_ok=True)
+for name in ("llms.txt", "prompt.txt"):
+    content = (root / "poc" / "llm-burner" / name).read_bytes()
+    assert 0 < len(content) <= 1024, "Keep the LLM BURNER tiny"
+    (burner / name).write_bytes(content)
 (site / ".nojekyll").touch()
