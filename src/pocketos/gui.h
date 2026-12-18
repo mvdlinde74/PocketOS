@@ -1,6 +1,7 @@
 #pragma once
 
 #include "pocketos/app.h"
+#include "pocketos/knob_model.h"
 
 namespace pocketos {
 
@@ -170,4 +171,26 @@ private:
     void* user_ = nullptr;
 };
 
+// Reusable rotary component. The caller owns its domain/formatting and
+// keeps the instance alive across drag events. Horizontal drag avoids SILK's
+// vertical system gestures. Tap advances in 10% increments.
+class PocketGUIKnob final : public PocketGUIObject {
+public:
+    explicit PocketGUIKnob(PocketGUIRect bounds = {}): PocketGUIObject(bounds) {}
+    void set_value(float value) { if(!model_.dragging())model_.set(value); }
+    float value() const { return model_.value(); }
+    void set_label(const char* label, const char* display) {
+        label_=label; display_=display;
+    }
+    void cancel() { model_.end(); }
+    bool dragging() const { return model_.dragging(); }
+    void render(PocketOSAppContext& context) override;
+    bool event(PocketOSAppContext& context, const PocketOSEvent& event) override;
+private:
+    PocketGUIKnobModel model_{};
+    const char* label_=nullptr;
+    const char* display_=nullptr;
+};
+
 } // namespace pocketos
+

@@ -308,3 +308,13 @@ sample-frame arithmetic. It does not instantiate a production Song, Player,
 audio provider, or GUI component; those require subsequent implementation
 and TDD. All remaining technical defaults are reviewable design decisions,
 not claims of implementation.
+
+### Dushi integration follow-up (candidate)
+
+Team Dushi's PR #23 is the DSP source for the V2 `SynthRuntime`; the
+ported implementation satisfies the existing runtime interface without
+altering the contract. The first shared PocketGUI component is the Knob
+(issue #24). The legacy app hosts the synth editor and a bounded-render
+audition bridge until the production Song/Player and streaming sink exist.
+See [riddim.md](riddim.md) for precise limitations. This does not constitute
+the remaining PocketGUI milestone or the complete V2 screen migration.
