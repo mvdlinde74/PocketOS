@@ -13,7 +13,7 @@ const requests=[];
 const server=http.createServer((req,res)=>{
  requests.push(req.url);
  const file=new URL(req.url,'http://localhost').pathname==='/PocketOS/'?'index.html':new URL(req.url,'http://localhost').pathname.replace(/^\/PocketOS\//,'');
- if(!['index.html','protocol.html','llms.txt','boot.json','crown.svg','LICENSE','create-handoff.txt','ask-handoff.txt','boot-handoff.txt','info-handoff.txt','info.html'].includes(file)){res.writeHead(404).end();return;}
+ if(!['index.html','protocol.html','llms.txt','boot.json','crown.svg','LICENSE','create-handoff.txt','ask-handoff.txt','boot-handoff.txt','info-handoff.txt','info.html','create-llms.txt','create-kit.json','create/preview.json'].includes(file)){res.writeHead(404).end();return;}
  res.setHeader('Content-Type',file.endsWith('.html')?'text/html':file.endsWith('.svg')?'image/svg+xml':'text/plain');
  res.end(fs.readFileSync(path.join(site,file)));
 });
@@ -50,6 +50,22 @@ const server=http.createServer((req,res)=>{
   // A restricted assistant may need a source attachment instead of fetching the repo.
   const protocol=await browser.newPage(options);
   await protocol.goto(url+'protocol.html');
+  const kit=fs.readFileSync(path.join(site,'create-llms.txt'),'utf8');
+  const kitManifest=JSON.parse(fs.readFileSync(path.join(site,'create-kit.json'),'utf8'));
+  const labManifest=JSON.parse(fs.readFileSync(path.join(site,'create/preview.json'),'utf8'));
+  assert.equal(kitManifest.store_commit,labManifest.store_commit);
+  assert.equal(kitManifest.preview_sha256,labManifest.sha256);
+  assert.equal(kitManifest.source_commit,manifest.source_commit);
+  assert.equal(kitManifest.sha256,crypto.createHash('sha256').update(kit).digest('hex'));
+  assert.ok(kit.endsWith('END DRAFT KIT\n'));
+  assert.match(kit,/gpu\.bitmapText/);
+  assert.match(kit,/gpu\.contacts/);
+  assert.match(kit,/user's own fork/);
+  assert.match(kit,/Store build\/validation NOT RUN/);
+  assert.match(kit,/Let’s create the future of personal computing together!/);
+  assert.match(kit,/#app=ENCODED/);
+  assert.equal(await protocol.locator('a[href="create-llms.txt"]').count(),1);
+  assert.equal(await (await protocol.request.get(url+'create-llms.txt')).text(),kit);
   const prompt=fs.readFileSync(path.join(site,'create-handoff.txt'),'utf8');
   assert.equal(await protocol.locator('#handoff').inputValue(),prompt);
   assert.match(prompt,/STOP before generating code/);
