@@ -12,7 +12,8 @@ reply, previous message, or fallback prompt. The model receives only:
 
 Reference captures are made independently from the canonical public deployment.
 They are **not** substitute destinations for failed chat responses. Compare
-decoded pixels exactly (the guest's top-left 96×24 clock mask is explicit in the
+decoded pixels exactly after the guest’s 220 ms app transition and three
+matching samples 150 ms apart (the guest's top-left 96×24 clock mask is explicit in the
 oracle; no mask for SPARK). Save the real chat and final screenshots, the 800×480
 framebuffer, up to eight distinct SILK frames, the per-pixel difference image
 and machine-readable results. A returned link by itself is insufficient.

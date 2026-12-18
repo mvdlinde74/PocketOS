@@ -53,7 +53,8 @@ const server=http.createServer((req,res)=>{
   if(engine==='chromium'){
     const {installSilkObserver,actualRuntime,compareAndSave}=require('../../../../acceptance/LLM-ChatGPT/run.cjs');
     const {STAGES,CLOCK}=require('../../../../acceptance/LLM-ChatGPT/oracle.cjs');
-    const evidence=fs.mkdtempSync(path.join(os.tmpdir(),'pocketos-oracle-'));
+    const evidence=process.env.RUNNER_TEMP?path.join(process.env.RUNNER_TEMP,'pocketos-staged-oracle'):fs.mkdtempSync(path.join(os.tmpdir(),'pocketos-oracle-'));
+    fs.mkdirSync(evidence,{recursive:true});
     try{
       for(const stage of STAGES.slice(1)){
         const a=await browser.newContext(options),b=await browser.newContext(options);
@@ -66,11 +67,11 @@ const server=http.createServer((req,res)=>{
           const first=await actualRuntime(actual,stage,dir,'actual',true);
           await reference.goto(target);
           const second=await actualRuntime(reference,stage,dir,'reference',false);
-          await compareAndSave(first.image,second.image,dir,CLOCK);
+          try{await compareAndSave(first.image,second.image,dir,CLOCK);}catch(e){throw Error(stage.id+': '+e.message);}
           console.log(stage.id+' | deterministic staged guest pixel/animation oracle PASS (not live ChatGPT)');
         }finally{await a.close();await b.close();}
       }
-    }finally{fs.rmSync(evidence,{recursive:true,force:true});}
+    }finally{if(!process.env.RUNNER_TEMP)fs.rmSync(evidence,{recursive:true,force:true});}
   }
   // New read-only public Store route: real guest, not a Preview Lab or mock.
   const storePage=await browser.newPage(options);

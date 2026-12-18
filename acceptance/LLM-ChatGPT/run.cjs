@@ -6,7 +6,7 @@
 const fs=require('node:fs/promises');
 const path=require('node:path');
 const {chromium}=require('playwright');
-const {BASE,CHAT,CROWN_SHA256,STAGES,Verdict,check,fail,blocked,routeMatches,sha256,pngBytes,CLOCK,comparePng,nonBlank,distinctSilk}=require('./oracle.cjs');
+const {BASE,CHAT,CROWN_SHA256,STAGES,Verdict,check,fail,blocked,routeMatches,sha256,pngBytes,CLOCK,comparePng,nonBlank,guestPixelHash,distinctSilk}=require('./oracle.cjs');
 
 const TIMEOUT=90000;
 const VIEWPORT={width:1280,height:900};
@@ -113,24 +113,36 @@ async function confirmDocument(response,m) {
 async function actualRuntime(page,stage,dir,label,recordAnimation) {
   try {
     await page.waitForFunction(id=>document.querySelector('#status')?.textContent.includes('ATUM → RAITH → PocketOS | '+id+' |'),stage.app,{timeout:30000});
-    // Allow two subsequent rendered frames so a state change cannot be mistaken
-    // for the previous canvas. This does not alter runtime timing.
-    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    // The guest explicitly fades the app in for 220 ms (src/core/shell.cpp
+    // and src/core/boot.cpp). Wait past that transition without altering
+    // the clock, then require a stable final framebuffer across samples.
+    await page.waitForTimeout(500);
   } catch {
     const status=await page.locator('#status').textContent({timeout:1000}).catch(()=>null);
     if(status?.includes('FAIL |')) fail('Original WASM runtime reported '+status.slice(0,200));
     fail('Guest did not reach '+stage.app);
   }
-  const data=await page.evaluate(()=>{
+  const sample=()=>page.evaluate(()=>{
     const canvas=document.querySelector('#screen');
     return {width:canvas.width,height:canvas.height,png:canvas.toDataURL('image/png'),
       status:document.querySelector('#status').textContent,
       frames:window.__pocketosQualificationFrames||[]};
   });
-  const image=pngBytes(data.png);
+  let data=await sample(),image=pngBytes(data.png),same=0;
+  let previous=guestPixelHash(image);
+  // Three equal decoded framebuffer samples, each at least 150 ms apart.
+  // Never pick the best matching frame from a collection.
+  for(let n=0;n<20&&same<2;n++){
+    await page.waitForTimeout(150);
+    data=await sample();image=pngBytes(data.png);
+    check(data.status.includes(' | '+stage.app+' |'),'Guest left expected '+stage.app+' state before settling');
+    const hash=guestPixelHash(image);
+    same=hash===previous?same+1:0;previous=hash;
+  }
   check(nonBlank(image),'Guest framebuffer is empty or not 800×480');
   await fs.writeFile(path.join(dir,label+'-frame.png'),image);
   await save(page,path.join(dir,label+'-screen.png'));
+  check(same>=2,'Guest screen did not settle to three equal framebuffer samples');
   const result={guest:data.status,dimensions:[data.width,data.height],sha256:sha256(image)};
   if(recordAnimation) {
     const frames=distinctSilk(data.frames);
@@ -146,7 +158,7 @@ async function compareAndSave(a,b,dir,mask) {
   const {diff,...stats}=comparePng(a,b,mask);
   if(diff) await fs.writeFile(path.join(dir,'pixel-diff.png'),diff);
   await fs.writeFile(path.join(dir,'pixels.json'),JSON.stringify(stats,null,2)+'\n');
-  check(stats.pass,'Pixel comparison failed: '+(stats.reason||stats.mismatches+' differing pixels'));
+  check(stats.pass,'Pixel comparison failed: '+(stats.reason||stats.mismatches+' differing pixels, bounds '+JSON.stringify(stats.bounds)));
   return stats;
 }
 async function qualifyCard(page,dir,label,reference=false) {

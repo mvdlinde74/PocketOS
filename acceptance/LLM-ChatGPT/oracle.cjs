@@ -73,17 +73,18 @@ function nonBlank(bytes) {
   for(let i=0;i<a.length;i+=4) if(a[i]||a[i+1]||a[i+2]) colourful++;
   return p.width===800 && p.height===480 && colourful>1000;
 }
+function guestPixelHash(bytes) {
+  const p=PNG.sync.read(bytes);
+  for(let y=0;y<CLOCK.height;y++) p.data.fill(0,4*y*p.width,4*(y*p.width+CLOCK.width));
+  return sha256(p.data);
+}
 function distinctSilk(frames) {
   const unique=new Map();
   for(const frame of frames) {
     if(frame.active!=='SILK') continue;
     const bytes=pngBytes(frame.png);
-    if(nonBlank(bytes)) {
-      const p=PNG.sync.read(bytes);
-      for(let y=0;y<CLOCK.height;y++) p.data.fill(0,4*y*p.width,4*(y*p.width+CLOCK.width));
-      unique.set(sha256(p.data),bytes);
-    }
+    if(nonBlank(bytes)) unique.set(guestPixelHash(bytes),bytes);
   }
   return unique;
 }
-module.exports={BASE,CHAT,CROWN_SHA256,STAGES,Verdict,check,fail,blocked,routeMatches,sha256,pngBytes,CLOCK,comparePng,nonBlank,distinctSilk};
+module.exports={BASE,CHAT,CROWN_SHA256,STAGES,Verdict,check,fail,blocked,routeMatches,sha256,pngBytes,CLOCK,comparePng,nonBlank,guestPixelHash,distinctSilk};
