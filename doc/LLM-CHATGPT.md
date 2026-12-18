@@ -6,8 +6,10 @@ Exactly three providers × three stages, with the **same exact short prompts**
 and the same acceptance requirements below. The matrix is defined in
 [oracle.cjs](../acceptance/LLM-ChatGPT/oracle.cjs) and checked by the existing
 unit tests. No extra commands, long handoffs or replacement demos count.
-Qualify ChatGPT first, then Claude, then Gemini. Only ChatGPT currently has
-an implemented isolated-context runner; the other two providers are planned.
+Execute ChatGPT first, then Claude, then Gemini. All nine cases share the
+same isolated-context runner and pixel oracle. Claude and Gemini use
+fail-closed public guest UI adapters; a missing anonymous composer or
+login requirement is BLOCKED, never a PASS.
 
 | Provider | SPARK | FLAME | BURNER |
 | --- | --- | --- | --- |
@@ -31,7 +33,7 @@ three automated isolated-browser qualifications. The browser shared a guest
 profile; pixel/boot tests could not proceed from the incorrect replies.
 No fallback navigation was performed. **0/9 full PASS.** This is a dated
 observation, not a claim about all future responses. The next step is to
-qualify exact short-command discovery; only then advance to the other providers.
+qualify exact short-command discovery; the nine-case workflow attempts all providers without changing the exact prompts.
 
 ## Exact prompts and PASS requirements
 
@@ -112,9 +114,31 @@ and their test evidence are saved; no real user conversations are collected.
 
 [LLM-ChatGPT container](https://github.com/vincentteuben/PocketOS/actions/workflows/llm-chatgpt.yml)
 builds and smoke-tests the local runner image on relevant changes. The test
-container has networking disabled. GitHub **no longer sends live anonymous
-ChatGPT requests**. The live SPARK/FLAME/BURNER suite runs only when the local
-operator explicitly starts the runner. A green build or fixture test is not
-live LLM acceptance; use the local run's reports and screenshots for that.
+container has networking disabled and this standard CI job never sends
+live anonymous requests. Live tests run when explicitly started locally
+or in the separate opt-in workflow below. A green build or fixture test
+is not live LLM acceptance; inspect the real reports and screenshots.
 The staged Chromium/WebKit guest tests in the interactive WASM workflow
 remain unchanged.
+
+## LLM-Acceptance — nine live cases, standard GitHub runner
+
+[LLM-Acceptance](https://github.com/vincentteuben/PocketOS/actions/workflows/llm-acceptance.yml)
+is a separate opt-in workflow. The initial trusted maintainer PR runs it
+once; subsequent runs can be dispatched manually. It executes on Ubuntu
+24.04 (GitHub-hosted) using the existing pinned container with all nine
+cases in separate empty contexts, no secrets or mounted credentials.
+
+To execute the exact same nine cases locally:
+
+```sh
+sh acceptance/LLM-ChatGPT/run-local.sh --all
+```
+
+The `pocketos.llm-acceptance.v1` report includes provider, stage, prompt,
+verdict and evidence. The nine-case job is red on any FAIL or BLOCKED;
+artifacts (including real chat and pixel screenshots when available) are
+retained for seven days. The report does not count infrastructure checks or
+fixture results as live qualification. HTTP 403, login requirements, guest
+UI changes and other access restrictions are BLOCKED; the runner does not
+work around them. There is no API fallback. Ordinary CI remains offline.

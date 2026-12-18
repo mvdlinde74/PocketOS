@@ -60,3 +60,31 @@ test('offline fixture: exact guest prompt submitted once with Enter',async()=>{
     }
   }finally{await browser.close();}
 });
+
+// Synthetic UI fixtures only. Never contact an external LLM in the offline job.
+test('offline fixture: Claude and Gemini use one exact prompt, anonymous gate and distinct assistant node',async()=>{
+  const {guestChatOther}=require('./run.cjs');
+  const {STAGES}=require('./oracle.cjs');
+  const browser=await chromium.launch({headless:true});
+  try {
+    for(const [provider,url,composer,reply] of [
+      ['Claude','https://claude.ai/new','<div class="ProseMirror" contenteditable="true"></div>','<div class="font-claude-message"></div>'],
+      ['Gemini','https://gemini.google.com/app','<rich-textarea><div contenteditable="true"></div></rich-textarea>','<model-response></model-response>']]) {
+      const ctx=await browser.newContext({storageState:{cookies:[],origins:[]}});
+      try {
+        const body='<button>Sign in</button>'+composer+'<script>window.sent=0;const c=document.querySelector("[contenteditable]");c.addEventListener("keydown",e=>{if(e.key!=="Enter")return;e.preventDefault();window.sent++;const t=document.createElement("template");t.innerHTML='+JSON.stringify(reply)+';const a=t.content.firstElementChild;a.textContent=c.innerText;document.body.append(a);c.innerText=""})</script>';
+        await ctx.route(url,route=>route.fulfill({contentType:'text/html',body}));
+        const page=await ctx.newPage();
+        const answer=await guestChatOther(page,STAGES[0].prompt,provider);
+        assert.equal(await answer.innerText(),STAGES[0].prompt);
+        assert.equal(await page.evaluate(()=>window.sent),1);
+      }finally{await ctx.close();}
+      const blockedContext=await browser.newContext({storageState:{cookies:[],origins:[]}});
+      try {
+        await blockedContext.route(url,route=>route.fulfill({status:403,contentType:'text/plain',body:'Access denied'}));
+        const page=await blockedContext.newPage();
+        await assert.rejects(guestChatOther(page,STAGES[0].prompt,provider),e=>e.status==='BLOCKED'&&e.message.includes('HTTP 403'));
+      }finally{await blockedContext.close();}
+    }
+  }finally{await browser.close();}
+});

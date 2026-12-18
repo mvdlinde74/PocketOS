@@ -4,8 +4,9 @@
 set -eu
 case "${1-}" in
   '') mode=live ;;
+  --all) mode=all ;;
   --self-test) mode=self-test ;;
-  *) echo "Usage: sh acceptance/LLM-ChatGPT/run-local.sh [--self-test]" >&2; exit 2 ;;
+  *) echo "Usage: sh acceptance/LLM-ChatGPT/run-local.sh [--self-test|--all]" >&2; exit 2 ;;
 esac
 [ "$#" -le 1 ] || { echo "Unexpected arguments" >&2; exit 2; }
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -56,10 +57,17 @@ fi
 output=$(mktemp -d "${TMPDIR:-/tmp}/pocketos-llm-chatgpt.XXXXXX")
 output=$(CDPATH= cd -- "$output" && pwd)
 echo "Evidence directory: $output/result"
+# The Actions job uploads the real report even when live qualification fails.
+if [ -n "${GITHUB_OUTPUT:-}" ]; then printf "evidence=%s/result\n" "$output" >> "$GITHUB_OUTPUT"; fi
 status=0
+# Preserve default three-case output; the nine-case command shares the oracle.
+if [ "$mode" = all ]; then
+  set -- "$@" --mount "type=bind,source=$output,target=/evidence" "$image_id" --output /evidence/result --all
+else
+  set -- "$@" --mount "type=bind,source=$output,target=/evidence" "$image_id"
+fi
 "$engine" run --rm --init --cap-drop=ALL --security-opt=no-new-privileges \
-  --shm-size=512m --user "$(id -u):$(id -g)" "$@" \
-  --mount "type=bind,source=$output,target=/evidence" "$image_id" || status=$?
+  --shm-size=512m --user "$(id -u):$(id -g)" "$@" || status=$?
 if [ -f "$output/result/report.md" ]; then
   cat "$output/result/report.md"
 else

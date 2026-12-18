@@ -52,3 +52,17 @@ test('all three independent tests run even on a failed or blocked stage',async()
   assert.deepEqual(attempted,['SPARK','FLAME','BURNER']);
   assert.deepEqual(results.map(r=>r.status),['BLOCKED','FAIL','PASS']);
 });
+
+test('all nine provider cases run through the same stage oracle even on blocked providers',async()=>{
+  const attempted=[];
+  const results=await runSuite(null,'not used',async(_,s,root)=>{
+    attempted.push([s.provider,s.id,root]);
+    if(s.provider==='ChatGPT') throw Error('fixture unavailable');
+    return {id:s.id,status:'FAIL',reason:'control-flow fixture only'};
+  },PROVIDERS);
+  assert.deepEqual(attempted.map(([p,id])=>p+'/'+id),ACCEPTANCE_MATRIX.map(s=>s.provider+'/'+s.id));
+  assert.deepEqual(results.map(r=>r.provider+'/'+r.id),ACCEPTANCE_MATRIX.map(s=>s.provider+'/'+s.id));
+  assert.equal(results.filter(r=>r.status==='BLOCKED').length,3);
+  assert.equal(results.filter(r=>r.status==='FAIL').length,6);
+  assert.equal(new Set(attempted.map(a=>a[2])).size,3);
+});
