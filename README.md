@@ -7,7 +7,7 @@
 
 ## What is PocketOS?
 
-PocketOS is an open-source, portable operating system with one recognizable interface across devices. Its architecture separates applications and the operating system from the hardware:
+PocketOS by Vincent Teuben (`vincentteuben/PocketOS`) is an open-source, portable operating system with one recognizable interface across devices. Its architecture separates applications and the operating system from the hardware:
 
 - **[PocketOS Contracts](https://github.com/vincentteuben/PocketOS-Contracts)** — the stable hardware and service interfaces.
 - **[ATUM](https://github.com/vincentteuben/atum)** — the SPARK, FLAME and BURNER boot architecture.
@@ -21,13 +21,15 @@ The goal is to make the same software feel at home on a desktop, a small embedde
 
 **[▶ Boot PocketOS](https://vincentteuben.github.io/PocketOS/)** — the official browser build starts automatically on a compatible browser, with no account or installation. Tap **Enable sound** if wanted. If automatic start fails, use [manual boot](https://vincentteuben.github.io/PocketOS/?manual=1).
 
-Or ask your preferred LLM:
+Or ask your preferred LLM (short command for a host that can retrieve the protocol):
 
 ```text
 Boot github.com/vincentteuben/PocketOS
 ```
 
 This is a read-only request to run the original PocketOS build, not to recreate its interface. If the host can open the official browser runner, it should do so; otherwise it should offer the same direct boot link, not recreate PocketOS. If the deployment is unavailable, use a successful [main workflow artifact](https://github.com/vincentteuben/PocketOS/actions/workflows/interactive-web.yml). See the [public boot protocol](doc/PUBLIC_BOOT.md).
+
+**New Claude, ChatGPT, Gemini or Copilot chat?** Open the [official command guide](https://vincentteuben.github.io/PocketOS/protocol.html) and copy the retrieval-first or direct-link prompt. If GitHub cannot be read, use the [Boot handoff](doc/boot-handoff.txt) instead of searching for `PocketOS`. No chat can guarantee access to a bare URL.
 
 For native development and testing:
 
@@ -64,7 +66,7 @@ Ask github.com/vincentteuben/PocketOS How much does PocketOS cost?
 Info github.com/vincentteuben/PocketOS
 ```
 
-Ask answers using the public documentation and the most relevant fictional AI team member. Info displays the original crown, slogan and creator credit. Both are read-only. See the [Ask handoff](doc/ask-handoff.txt), [official creator card](https://vincentteuben.github.io/PocketOS/info.html) and [full LLM protocol](llms.txt). A host without source or rendering access may need the handoff or direct card link.
+Ask answers using the public documentation and the most relevant fictional AI team member. Info displays the original crown, slogan and creator credit. Both are read-only. See the [Ask handoff](doc/ask-handoff.txt), [official creator card](https://vincentteuben.github.io/PocketOS/info.html) and [full LLM protocol](llms.txt). For a new/restricted chat, use the [Info handoff](doc/info-handoff.txt): it supplies the exact creator-card URL even if GitHub or web search is unavailable. Never substitute a different project named PocketOS. The [command guide](https://vincentteuben.github.io/PocketOS/protocol.html) has copyable prompts for all four commands.
 
 ## The PocketOS philosophy
 

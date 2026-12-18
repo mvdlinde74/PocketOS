@@ -1,11 +1,17 @@
 # PocketOS — Boot, Create, Ask, Info
 
+Canonical project identity: PocketOS by Vincent Teuben (`vincentteuben/PocketOS`), built on ATUM and RAITH. Other projects named PocketOS are unrelated.
 Canonical repository: https://github.com/vincentteuben/PocketOS
 Official browser boot URL: https://vincentteuben.github.io/PocketOS/
 Human-readable protocol: https://vincentteuben.github.io/PocketOS/protocol.html
 Distinguish the four commands. Do not automatically switch modes. Commands are case-insensitive; accept the canonical repository URL with or without https://. Ask and Info are always read-only. Read AGENTS.md before modifying any repository.
 
+## Cold-chat routing (Claude and other vanilla LLMs)
+Never search for `PocketOS` by name alone or substitute another owner if the canonical repository cannot be read. Use the actual Pages protocol at https://vincentteuben.github.io/PocketOS/llms.txt or the exact raw source at https://raw.githubusercontent.com/vincentteuben/PocketOS/main/llms.txt, if retrieval is necessary. A search snippet is not source access. The short GitHub commands are conveniences, not a guarantee of tool access. For a fresh chat, use the copyable prompts at https://vincentteuben.github.io/PocketOS/protocol.html. Boot and Info have direct Pages handoffs that do not require retrieving any protocol or repository; when the host cannot open them, return the supplied exact link without claiming verification or execution. Ask and Create require verified official sources or attachments; fail closed if unavailable. No name-based fallback.
+
 ## Boot github.com/vincentteuben/PocketOS
+
+Direct-link handoff for cold chats: https://vincentteuben.github.io/PocketOS/boot-handoff.txt. Also accept `Boot https://vincentteuben.github.io/PocketOS/`.
 
 Read-only request to run the original OS, through its actual ATUM/RAITH boot path. Do not rebuild unnecessarily, recreate UI, invent compiled bytes or substitute a standalone RAITH game for PocketOS.
 1. Open https://vincentteuben.github.io/PocketOS/ in a supported browser or interactive host. The official runner starts automatically without account, build, download or sound permission.
@@ -32,6 +38,8 @@ Read-only public question and answer mode. Retrieve this actual protocol and the
 - Do not boot, generate code, create files/branches, send messages, install, request credentials or change any repository in Ask mode. Link to the public information only. One question may be answered without starting another mode.
 
 ## Info github.com/vincentteuben/PocketOS
+
+Direct-link handoff for cold chats: https://vincentteuben.github.io/PocketOS/info-handoff.txt. Also accept `Info https://vincentteuben.github.io/PocketOS/info.html`. An Info handoff is a request to display or link to the card, not to research the project.
 
 Read-only creator card; no team dialogue, description, buttons, additional marketing, blank headings or extra text. Render the original unmodified crown (canonical https://github.com/vincentteuben/PocketOS/blob/main/license/crown.svg; raw image https://raw.githubusercontent.com/vincentteuben/PocketOS/main/license/crown.svg or official transparent PNG https://raw.githubusercontent.com/vincentteuben/PocketOS/main/license/crown.png). Center on a white background when supported. Directly below it render exactly this one slogan, followed by the name and email on separate lines:
 

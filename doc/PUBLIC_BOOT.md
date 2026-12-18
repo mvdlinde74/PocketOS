@@ -25,3 +25,16 @@ The same site stages the trusted [Preview Lab](https://vincentteuben.github.io/P
 ## Public Ask and Info (read-only)
 
 The same deployment stages the [four-command protocol](https://vincentteuben.github.io/PocketOS/protocol.html), [Ask handoff](https://vincentteuben.github.io/PocketOS/ask-handoff.txt) and [creator card](https://vincentteuben.github.io/PocketOS/info.html). The card references the staged byte-for-byte original crown; it does not boot the OS or contact an AI service. Ask uses the reader's own LLM and public sources; there is no PocketOS-hosted AI endpoint. The public browser test checks the staged card and handoff, not third-party LLM compliance.
+
+## Cold-chat direct-link handoffs
+
+The command guide also stages copyable [Boot](https://vincentteuben.github.io/PocketOS/boot-handoff.txt) and [Info](https://vincentteuben.github.io/PocketOS/info-handoff.txt) prompts. They embed the exact official Pages destination and instruct the host to return the same clickable URL even when retrieval is unavailable. This avoids GitHub search and collisions with other projects named PocketOS. Ask and Create keep source-access requirements. The four short GitHub commands remain supported where discovery works; they cannot be guaranteed in an unconfigured LLM. Acceptance requires a real fresh-session test in each provider (including failed retrieval), not only the staged-page browser test.
+
+Manual provider acceptance (no connector, project context, uploaded files or prior chat):
+
+1. In a fresh Claude chat send the original `Info github.com/vincentteuben/PocketOS`. Record whether the canonical source is actually retrieved; a different owner's repository is a FAIL. If retrieval fails, do not mark the short command as supported.
+2. In a second fresh chat paste the Info direct-link handoff verbatim. PASS requires the exact original card or only the exact clickable Pages URL (never a substitute crown, repository summary or guessed project). Open the link in the browser and verify the original crown, slogan, name and email.
+3. In a third fresh chat paste the Boot handoff. PASS requires an observed official browser boot or only the exact clickable browser-runner URL. Check actual boot separately from the chat's response.
+4. Check Ask/Create with blocked GitHub retrieval: use exact official sources if readable; otherwise request the relevant attachment or report the block. No alternate project or framework.
+
+Record provider/model, date, exact prompt, retrieval outcome, response and actual browser/run evidence. The reported Claude Sonnet 5.5 screenshot on 2026-12-18 shows the bare Info command selecting an unrelated repository after an aborted fetch; short-command acceptance is therefore open until retested.
