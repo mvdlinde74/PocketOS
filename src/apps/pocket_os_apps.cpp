@@ -24,6 +24,7 @@
 
 #if POCKET_OS_APP_RIDDIM
 #include "apps/riddim/song.h"
+#include "apps/riddim/v2/synth_runtime.h"
 #endif
 
 #if POCKET_OS_APP_SPECTACLE
@@ -199,3 +200,4 @@ void pocket_os_alarm_tick(PocketOSAppContext& c, bool ready, int year, int month
     alarm_tick(c,ready,year,month,day,hour,minute,second);
 }
 #endif
+

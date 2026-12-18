@@ -237,3 +237,17 @@ Tap Shift for uppercase, 123 or ABC to switch layouts, DEL to erase, Space to
 insert a space, Cancel to discard or Done to submit. Tap an inbox row to
 process it. Delegation uses the same keyboard and 1, 3, 7 or 14 day presets.
 Tap a finished task to choose **Delete** or **Re-open**. Re-open returns it to Inbox.
+
+
+### RIDDIM SYNTH V2 (candidate integration)
+
+On supported touch/pointer layouts, tap SYNTH V2 in the RIDDIM top row
+(minimum width 340; the editor also requires sufficient height). Tap PATTERN
+to return. Tap an oscillator to select it. Tap a rotary knob to advance
+10% of its normalized travel (wrap at maximum), or drag horizontally for
+fine control (100 logical pixels for the full travel). The displayed
+cutoff, resonance and ADSR use musical units; knob travel need not be linear.
+Tap AUDITION to submit a short PCM phrase using the current draft; active
+loop/song playback must be stopped first. Draft changes are not persisted
+or assigned to sequencer channels yet. SILK vertical gestures are unchanged.
+Compact/physical input and audible acceptance remain pending.

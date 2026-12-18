@@ -255,4 +255,61 @@ bool PocketGUISlider::event(PocketOSAppContext& context,
     return true;
 }
 
+void PocketGUIKnob::render(PocketOSAppContext& c) {
+    if(!visible_ || bounds_.w<=0 || bounds_.h<=0)return;
+    const auto text=c.theme_color(PocketOSThemeColor::Text);
+    const auto muted=c.theme_color(PocketOSThemeColor::TextMuted);
+    const auto surface=c.theme_color(PocketOSThemeColor::Surface);
+    const auto background=c.theme_color(PocketOSThemeColor::Background);
+    const auto accent=c.theme_color(PocketOSThemeColor::AccentBright);
+    const int th=c.text_height(PocketOSTextSize::Small);
+    int r=(bounds_.h-2*th-10)/2;
+    if(r>bounds_.w/2-4)r=bounds_.w/2-4;
+    if(r>40)r=40;
+    const int cx=bounds_.x+bounds_.w/2,cy=bounds_.y+4+r;
+    if(r>=8){
+        c.fill_circle(cx,cy,r,muted);
+        c.fill_circle(cx,cy,r-3,background);
+        for(int i=0;i<=24;++i){
+            const float a=(135.0f+270.0f*i/24)*0.01745329252f;
+            const float x=cosf(a),y=sinf(a);
+            c.line(cx+int(x*(r-3)),cy+int(y*(r-3)),cx+int(x*r),cy+int(y*r),
+                   i<=int(model_.value()*24)?accent:muted);
+        }
+        const float a=(135.0f+270.0f*model_.value())*0.01745329252f;
+        c.line(cx,cy,cx+int(cosf(a)*(r-5)),cy+int(sinf(a)*(r-5)),accent);
+    }else{
+        c.fill_rect(bounds_.x,bounds_.y,bounds_.w,bounds_.h,5,surface);
+    }
+    const int y=r>=8?cy+r+2:bounds_.y;
+    if(y+th<=bounds_.y+bounds_.h){
+        PocketGUILabel name({bounds_.x,y,bounds_.w,th},label_,PocketOSTextSize::Small,text,PocketGUITextAlign::Center);
+        name.render(c);
+    }
+    if(y+2*th<=bounds_.y+bounds_.h){
+        PocketGUILabel value({bounds_.x,y+th,bounds_.w,th},display_,PocketOSTextSize::Small,muted,PocketGUITextAlign::Center);
+        value.render(c);
+    }
+}
+bool PocketGUIKnob::event(PocketOSAppContext& c,const PocketOSEvent& e){
+    if(!visible_)return false;
+    switch(e.type){
+    case PocketOSEventType::DragStart:
+        if(!bounds_.contains(e.x,e.y))return false;
+        model_.begin(e.x);return true;
+    case PocketOSEventType::Drag:
+        if(!model_.dragging())return false;
+        model_.drag(e.x);break;
+    case PocketOSEventType::DragEnd:
+        if(!model_.dragging())return false;
+        model_.drag(e.x);model_.end();break;
+    case PocketOSEventType::Tap:
+        if(!bounds_.contains(e.x,e.y))return false;
+        model_.tap();break;
+    default:return false;
+    }
+    c.invalidate();return true;
+}
+
 } // namespace pocketos
+

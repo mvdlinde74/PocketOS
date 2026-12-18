@@ -56,3 +56,27 @@ Vincent reported audible RIDDIM output on a physical Windows PC and supplied a p
 
 ## Fullscreen workstation
 RIDDIM now opts into PocketOS' existing fullscreen app flag. Silk titlebar is hidden only in RIDDIM, with a compact local RIDDIM heading and HOME button. Controls and touch hit areas move up 48 pixels, expanding the eight-track grid by six pixels per row at 800×480; SONG also gains vertical space. HOME uses normal launcher navigation and the app exit hook stops loop playback. Existing configurable Silk swipe gestures remain untouched. This does not maximize the host RAITH window or change the global theme. Hosted smoke checks the fullscreen flag, upper-left background, shifted input and HOME/loop cleanup; CI and visual acceptance remain separate.
+
+## Dushi synth integration candidate
+
+Team Dushi (Michel / mvdlinde74), MIT, [PR #23](https://github.com/vincentteuben/PocketOS/pull/23),
+donor head `2751b42837f8a23e652af2b822481953a48949a6`: PolyBLEP saw/square,
+sine/triangle/noise, trapezoidal resonant SVF low-pass, ADSR and soft saturation.
+The V2 port is [SynthRuntime](../src/apps/riddim/v2/synth_runtime.h), implementing
+`InstrumentRuntime` with exact VoiceId releases, 1–8 preallocated independent
+voices, deterministic oldest-voice stealing, 8–192 kHz, stereo Q1.30 and
+explicit prepare/panic. Tonal notes at or above Nyquist return Unsupported;
+cutoff is limited to 45% of sample rate internally without changing the patch.
+The runtime accepts the full contract ADSR range, including zero duration.
+Event dispatch occurs at the current render boundary, not a local event queue.
+
+The adapted donor editor uses a `SynthPatch` draft and a shared
+`PocketGUIKnob` (see [gui.h](../src/pocketos/gui.h)) and PocketGUI buttons.
+Its six controls show Hz, normalized resonance/sustain and ms (editor
+0–5000 ms, quadratic travel; runtime supports the full contract).
+In the legacy app, AUDITION uses the existing double-buffered 16 kHz mono
+clip submission and bounded stereo-to-mono conversion of the V2 runtime.
+This is explicitly not the continuous V2 Player, tracker channel assignment,
+patch persistence, General MIDI, sampler or complete facelift. The existing
+V1 pattern engine remains untouched. Target builds, touch capture, visual
+and physical listening acceptance must precede cutover.
