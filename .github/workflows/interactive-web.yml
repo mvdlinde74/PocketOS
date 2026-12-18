@@ -30,10 +30,6 @@ jobs:
         run: NODE_PATH="$RUNNER_TEMP/pocketos-browser/node_modules" node src/platform/atum/interactive/browser-test.cjs src/platform/atum/build/interactive/pocketos.html webkit
       - name: Assemble public auto-boot site
         run: python3 src/platform/atum/interactive/stage-public.py src/platform/atum/build/interactive/pocketos.html "$RUNNER_TEMP/pocketos-site"
-      - name: Public cold boot on Chromium
-        run: NODE_PATH="$RUNNER_TEMP/pocketos-browser/node_modules" node src/platform/atum/interactive/public-browser-test.cjs "$RUNNER_TEMP/pocketos-site" chromium
-      - name: Public cold boot on WebKit mobile
-        run: NODE_PATH="$RUNNER_TEMP/pocketos-browser/node_modules" node src/platform/atum/interactive/public-browser-test.cjs "$RUNNER_TEMP/pocketos-site" webkit
       - name: Checkout reviewed Store browser handoff
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -45,6 +41,21 @@ jobs:
         run: |
           python3 .preview-store/tools/browser_preview.py --output "$RUNNER_TEMP/pocketos-site/create/index.html"
           python3 -c 'import hashlib,json,pathlib,subprocess,sys; p=pathlib.Path(sys.argv[1]); (p.parent/"preview.json").write_text(json.dumps({"schema":"pocketos.preview-lab.v1","store_commit":subprocess.check_output(["git","-C",".preview-store","rev-parse","HEAD"],text=True).strip(),"sha256":hashlib.sha256(p.read_bytes()).hexdigest()},indent=2)+"\n")' "$RUNNER_TEMP/pocketos-site/create/index.html"
+      - name: Checkout pinned RAITH text API
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: vincentteuben/RAITH
+          ref: 57a67d24b465942a884c32b71131ed6974bb009c
+          path: .preview-raith
+          sparse-checkout: llms.txt
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Stage single-fetch Create source kit
+        run: python3 src/platform/atum/interactive/stage-create-kit.py "$RUNNER_TEMP/pocketos-site" .preview-store .preview-raith
+      - name: Public cold boot on Chromium
+        run: NODE_PATH="$RUNNER_TEMP/pocketos-browser/node_modules" node src/platform/atum/interactive/public-browser-test.cjs "$RUNNER_TEMP/pocketos-site" chromium
+      - name: Public cold boot on WebKit mobile
+        run: NODE_PATH="$RUNNER_TEMP/pocketos-browser/node_modules" node src/platform/atum/interactive/public-browser-test.cjs "$RUNNER_TEMP/pocketos-site" webkit
       - name: Test staged Preview Lab in Chromium
         run: NODE_PATH="$RUNNER_TEMP/pocketos-browser/node_modules" node .preview-store/tests/test_browser_preview.cjs "$RUNNER_TEMP/pocketos-site/create/index.html" chromium
       - name: Test staged Preview Lab in WebKit mobile

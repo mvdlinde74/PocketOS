@@ -26,6 +26,10 @@ The same site stages the trusted [Preview Lab](https://vincentteuben.github.io/P
 
 The same deployment stages the [four-command protocol](https://vincentteuben.github.io/PocketOS/protocol.html), [Ask handoff](https://vincentteuben.github.io/PocketOS/ask-handoff.txt) and [creator card](https://vincentteuben.github.io/PocketOS/info.html). The card references the staged byte-for-byte original crown; it does not boot the OS or contact an AI service. Ask uses the reader's own LLM and public sources; there is no PocketOS-hosted AI endpoint. The public browser test checks the staged card and handoff, not third-party LLM compliance.
 
+## Single-fetch Create draft kit
+
+The public workflow stages [create-llms.txt](https://vincentteuben.github.io/PocketOS/create-llms.txt) from the exact pinned Store and RAITH sources alongside the same tested Preview Lab. It contains the source excerpts, proposal/approval rules, app API, metadata, journal and link/paste transport, with a matching [provenance manifest](https://vincentteuben.github.io/PocketOS/create-kit.json). A restricted assistant can read this single explicit URL as its first fetch; no SDK or ZIP is required for the local draft. Full canonical Store builds and submission still require their complete current sources and validation. No provider acceptance is inferred from CI. A truncated or inaccessible kit requires attaching the actual text or official source archive.
+
 ## Cold-chat direct-link handoffs
 
 The command guide also stages copyable [Boot](https://vincentteuben.github.io/PocketOS/boot-handoff.txt) and [Info](https://vincentteuben.github.io/PocketOS/info-handoff.txt) prompts. They embed the exact official Pages destination and instruct the host to return the same clickable URL even when retrieval is unavailable. This avoids GitHub search and collisions with other projects named PocketOS. Ask and Create keep source-access requirements. The four short GitHub commands remain supported where discovery works; they cannot be guaranteed in an unconfigured LLM. Acceptance requires a real fresh-session test in each provider (including failed retrieval), not only the staged-page browser test.
