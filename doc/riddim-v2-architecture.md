@@ -318,3 +318,27 @@ altering the contract. The first shared PocketGUI component is the Knob
 audition bridge until the production Song/Player and streaming sink exist.
 See [riddim.md](riddim.md) for precise limitations. This does not constitute
 the remaining PocketGUI milestone or the complete V2 screen migration.
+
+## Native integration milestone (2026-12-19)
+
+The opt-in native workspace realizes the control-thread model with
+`SongStore` (8 channels, 16 instruments, 4 sample metadata slots, 8 patterns,
+128 events per pattern, 32 order entries). The workspace uses the approved
+widgets; the source actions add or edit the corresponding Instrument type.
+One generated sample and one file import are exposed in this UI. The local
+bank has eight original synth patches; it is not General MIDI.
+
+`SampleRuntime` implements local PCM16 playback with stereo, pitch/rate
+conversion, trim and one-shot/loop semantics. `PreviewRenderer` resolves
+local providers, schedules exact frame boundaries and distinct voice IDs,
+and renders channel / master mix and measured peaks. The preview adapter
+is synchronous, 16 kHz stereo, at most four seconds and 1024 scheduled
+events per render. The clip is repeated by the existing PocketOS loop API;
+pattern rendering warms a cycle before emitting a fixed clip. It is not
+the contract's continuous `Player`, and the GUI does not claim streaming,
+completion, live note audition, real-time parameter edits or capture.
+The production Player, persistence/resource provider interfaces, GM/hardware
+provider and full-length transport described above remain follow-up work.
+No change to the original V2 public contracts or the V1 file format.
+See [RIDDIM](riddim.md) for user-facing behavior and acceptance limits.
+
