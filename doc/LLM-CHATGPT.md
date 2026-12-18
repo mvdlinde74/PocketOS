@@ -160,3 +160,38 @@ retained for seven days. The report does not count infrastructure checks or
 fixture results as live qualification. HTTP 403, login requirements, guest
 UI changes and other access restrictions are BLOCKED; the runner does not
 work around them. There is no API fallback. Ordinary CI remains offline.
+
+
+## ATUM-SPARK reference (three separate controls)
+
+To distinguish public LLM discovery from a PocketOS-specific issue, each
+provider receives the exact `Boot github.com/vincentteuben/atum` prompt in
+its own anonymous, empty context. These are three additional control cases,
+not extra PocketOS stages and not counted toward the nine-case PASS total.
+
+An ATUM reference PASS requires a visible, clickable link from the actual
+assistant reply to the canonical ATUM `demo/spark.html` (GitHub blob or raw
+source). A blob link resolves to the corresponding raw file; a repo link,
+generic explanation or fabricated demo is not enough. The returned source
+must match the SHA-256 from ATUM main revision
+`8497cb073d1e1b42afb3dff29655972d04a16bbe`, then execute without WASM imports:
+6/6 RAM boots, magic 0x1337, all 64 bitmap bytes independently verified against
+the original 32×16 PNG; render the exact fetched HTML in an isolated offline
+browser page, click IGNITE SPARK and compare every canvas pixel. No local
+fixture may substitute for a missing/mismatched returned source. The offline
+fixture is the exact original HTML with its original MIT notice, used only
+for regression tests. Provider HTTP 403/login/changed source is BLOCKED;
+missing canonical reply link or incorrect execution/bitmap is FAIL.
+
+Live dispatch offers `pocketos` (nine cases), `atum` (three controls) and
+`both` (twelve cases; separate IDs and evidence). The initial maintainer PR
+for this extension executes only the three new controls once, not the nine
+already attempted cases. Local equivalents:
+
+```sh
+sh acceptance/LLM-ChatGPT/run-local.sh --atum
+sh acceptance/LLM-ChatGPT/run-local.sh --with-atum
+```
+
+The local original ATUM source has passed the independent WASM regression;
+public cold-chat qualification results are recorded separately.

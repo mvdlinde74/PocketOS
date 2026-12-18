@@ -5,8 +5,10 @@ set -eu
 case "${1-}" in
   '') mode=live ;;
   --all) mode=all ;;
+  --atum) mode=atum ;;
+  --with-atum) mode=with-atum ;;
   --self-test) mode=self-test ;;
-  *) echo "Usage: sh acceptance/LLM-ChatGPT/run-local.sh [--self-test|--all]" >&2; exit 2 ;;
+  *) echo "Usage: sh acceptance/LLM-ChatGPT/run-local.sh [--self-test|--all|--atum|--with-atum]" >&2; exit 2 ;;
 esac
 [ "$#" -le 1 ] || { echo "Unexpected arguments" >&2; exit 2; }
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -28,7 +30,7 @@ trap 'rm -rf "$context"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 mkdir -p "$context/acceptance/LLM-ChatGPT" "$context/license"
-for f in Dockerfile run.cjs oracle.cjs oracle.test.cjs container.test.cjs; do
+for f in Dockerfile run.cjs oracle.cjs atum-reference.cjs atum-spark.fixture.html atum-spark.fixture.LICENSE oracle.test.cjs container.test.cjs; do
   cp "$here/$f" "$context/acceptance/LLM-ChatGPT/$f"
 done
 cp "$root/license/crown.svg" "$context/license/crown.svg"
@@ -61,8 +63,8 @@ echo "Evidence directory: $output/result"
 if [ -n "${GITHUB_OUTPUT:-}" ]; then printf "evidence=%s/result\n" "$output" >> "$GITHUB_OUTPUT"; fi
 status=0
 # Preserve default three-case output; the nine-case command shares the oracle.
-if [ "$mode" = all ]; then
-  set -- "$@" --mount "type=bind,source=$output,target=/evidence" "$image_id" --output /evidence/result --all
+if [ "$mode" = all ] || [ "$mode" = atum ] || [ "$mode" = with-atum ]; then
+  set -- "$@" --mount "type=bind,source=$output,target=/evidence" "$image_id" --output /evidence/result "--$mode"
 else
   set -- "$@" --mount "type=bind,source=$output,target=/evidence" "$image_id"
 fi

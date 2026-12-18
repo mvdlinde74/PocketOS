@@ -66,3 +66,24 @@ test('all nine provider cases run through the same stage oracle even on blocked 
   assert.equal(results.filter(r=>r.status==='FAIL').length,6);
   assert.equal(new Set(attempted.map(a=>a[2])).size,3);
 });
+
+test('ATUM is an independent three-case control with exact source links and original WASM',async()=>{
+  const {ATUM_CASES,ATUM_PROMPT,resolveAtumSource,verifyAtumSource,referencePng}=require('./atum-reference.cjs');
+  const {runAtumSuite}=require('./run.cjs');
+  assert.equal(ATUM_PROMPT,'Boot github.com/vincentteuben/atum');
+  assert.deepEqual(ATUM_CASES.map(c=>c.provider),PROVIDERS);
+  assert.ok(ATUM_CASES.every(c=>c.id==='ATUM-SPARK'));
+  assert.equal(ACCEPTANCE_MATRIX.length,9);
+  const raw='https://raw.githubusercontent.com/vincentteuben/atum/main/demo/spark.html';
+  assert.equal(resolveAtumSource('https://github.com/vincentteuben/atum/blob/main/demo/spark.html'),raw);
+  assert.equal(resolveAtumSource(raw),raw);
+  for(const u of ['https://github.com/vincentteuben/atum','https://github.com/vincentteuben/atum/blob/main/llms.txt',raw+'?x=1',raw+'#a',raw.replace('atum/','other/'),'https://example.com/vincentteuben/atum/blob/main/demo/spark.html'])assert.equal(resolveAtumSource(u),null,u);
+  const bytes=fs.readFileSync('acceptance/LLM-ChatGPT/atum-spark.fixture.html');
+  const actual=await verifyAtumSource(bytes);
+  assert.equal(actual.boots,6);assert.equal(actual.magic,'0x1337');assert.equal(actual.bytesVerified,64);
+  await assert.rejects(verifyAtumSource(Buffer.concat([bytes,Buffer.from('x')])),e=>e.status==='BLOCKED');
+  const bitmap=PNG.sync.read(referencePng());assert.equal(bitmap.width,32);assert.equal(bitmap.height,16);
+  const attempted=[];
+  const results=await runAtumSuite(null,'not used',async(_,stage)=>{attempted.push(stage.provider);throw Error('offline control flow only');});
+  assert.deepEqual(attempted,PROVIDERS);assert.equal(results.length,3);assert.ok(results.every(r=>r.status==='BLOCKED'));
+});
