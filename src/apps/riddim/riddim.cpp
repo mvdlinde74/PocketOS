@@ -179,6 +179,44 @@ static void riddim_edited(PocketOSAppContext& c,const char* idle_status){
         && c.queue_pcm_loop(riddim_pcm[scratch],n,riddim::Synth::rate,1);
     riddim_status=ok?"EDIT QUEUED / NEXT BAR":"QUEUE FAILED / LOOP UNCHANGED";
 }
+// ISLANDS (DUSHI-001): explicit preset picker. Loading only fills the first
+// empty slot (no pads, no melody) and never touches stored files.
+static bool riddim_islands=false;
+static char riddim_islands_msg[48];
+static int riddim_islands_top(int row){return 108+8*row+4;}
+static void riddim_islands_button(PocketOSAppContext& c,int row){
+    const int h=int(c.height())-riddim_islands_top(row)-6;
+    riddim_button(c,int(c.width())-108,riddim_islands_top(row),96,h>32?32:h,riddim_islands?"PATTERN":"ISLANDS",false,riddim_islands);
+}
+struct RiddimIslandsLayout{
+    int y0,bw,bh;
+    RiddimIslandsLayout(PocketOSAppContext& c,int row,int th)
+        :y0(108+th+10),bw((int(c.width())-24)/2),bh((108+8*row-y0)/3){}
+    bool valid()const{return bw>=40&&bh>=14;}
+};
+static void riddim_islands_draw(PocketOSAppContext& c,int row){
+    const int th=c.text_height(riddim_font);
+    c.text(12,110,riddim_font,riddim_dim(c),"ISLAND RIDDIMS / LOADS INTO FIRST EMPTY SLOT");
+    const RiddimIslandsLayout l(c,row,th);
+    if(!l.valid())return;
+    for(unsigned i=0;i<riddim::island_count;++i){
+        const int x=12+int(i%2)*l.bw,y=l.y0+int(i/2)*l.bh;
+        const auto& preset=riddim::island_presets[i];
+        char label[32];snprintf(label,sizeof label,"%s  %u BPM",preset.name,preset.bpm);
+        const char* text=c.text_width(label,riddim_font)<=l.bw-10?label:preset.name;
+        riddim_button(c,x,y,l.bw-6,l.bh-6,text);
+        c.fill_rect(x,y+4,3,l.bh-14,0,i%2?c.rgb565(242,192,52):c.rgb565(58,205,110));
+    }
+}
+static void riddim_islands_pick(PocketOSAppContext& c,unsigned index){
+    const int slot=riddim::island_load(riddim_bank,index);
+    if(slot<0){riddim_status="BANK FULL / NOTHING CHANGED";c.invalidate();return;}
+    snprintf(riddim_islands_msg,sizeof riddim_islands_msg,"%s IN P%02d / SAVE TO KEEP",
+             riddim::island_presets[index].name,slot+1);
+    riddim_islands=false;
+    riddim_edited(c,riddim_islands_msg);
+    c.invalidate();
+}
 static void riddim_exit(PocketOSAppContext& c){
     if(riddim_looping)c.stop_pcm_loop();
     riddim_knob_track=-1;riddim_knob_column=-1;
@@ -403,6 +441,14 @@ static void riddim_update(PocketOSAppContext& c){
         c.text(12,int(c.height())-40,PocketOSTextSize::Small,riddim_dim(c),riddim_status);
         return;
     }
+    if(!riddim_mixer&&!riddim_instruments){
+        riddim_islands_button(c,row);
+        if(riddim_islands){
+            riddim_islands_draw(c,row);
+            c.text(12,108+8*row+5,PocketOSTextSize::Small,riddim_dim(c),riddim_status);
+            return;
+        }
+    }
     for(unsigned t=0;t<8;++t){
         const int y=108+int(t)*row;
         const uint16_t color=riddim_track_color(c,t);
@@ -459,6 +505,8 @@ static bool riddim_event(PocketOSAppContext& c,const PocketOSEvent& e){
     if(!tap && !(riddim_mixer && drag) && !(riddim_instruments&&(drag||drag_start))) return false;
     const int cell=riddim_cell(c), row=riddim_row(c);
     if(cell<10 || row<12) return false;
+    // Any header control leaves the preset picker; the tap still acts.
+    if(tap && e.y<104)riddim_islands=false;
     if(tap && c.width()>=480 && e.y>=8 && e.y<72 && e.x>=300 && e.x<364){
         if(riddim_looping){
             if(c.stop_pcm_loop()){riddim_looping=false;riddim_song_playing=false;riddim_status="LOOP STOPPED / QUEUE DRAINS";}
@@ -614,6 +662,22 @@ static bool riddim_event(PocketOSAppContext& c,const PocketOSEvent& e){
             riddim_pattern().solo^=uint8_t(1u<<t);
         }else return false;
         riddim_edited(c,"MIXER EDIT / PREVIEW TO HEAR");c.invalidate();return true;
+    }
+    if(tap && !riddim_mixer && !riddim_instruments){
+        const int top=riddim_islands_top(row);
+        if(e.y>=top && e.y<top+32 && e.x>=int(c.width())-108 && e.x<int(c.width())-12){
+            riddim_islands=!riddim_islands;
+            riddim_status=riddim_islands?"PICK AN ISLAND RIDDIM":"EDIT PADS / PREVIEW ONE BAR";
+            c.invalidate();return true;
+        }
+        if(riddim_islands){
+            const RiddimIslandsLayout l(c,row,c.text_height(riddim_font));
+            if(l.valid() && e.x>=12 && e.x<12+2*l.bw && e.y>=l.y0 && e.y<l.y0+3*l.bh){
+                const unsigned i=unsigned((e.y-l.y0)/l.bh)*2+unsigned((e.x-12)/l.bw);
+                if(i<riddim::island_count){riddim_islands_pick(c,i);return true;}
+            }
+            return true; // the picker covers the pad grid
+        }
     }
     if(tap && !riddim_mixer && !riddim_instruments && e.x>=74 && e.x<74+16*cell && e.y>=108 && e.y<108+8*row){
         const unsigned t=unsigned((e.y-108)/row),s=unsigned((e.x-74)/cell);

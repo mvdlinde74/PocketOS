@@ -6,6 +6,9 @@
 #include "apps/alarm/switch_geometry.h"
 #include "pocketos/display_profile.h"
 #endif
+#if POCKET_OS_APP_RIDDIM
+#include "apps/riddim/presets.h"
+#endif
 #ifdef POCKETOS_RAITH_LINUX
 #include "raith_linux.h"
 #include <filesystem>
@@ -885,6 +888,23 @@ int32_t run(void* opaque){
             for(size_t i=25600;i<51200;++i)nonzero|=t->pcm[i]!=0;
             if(!nonzero||!tap(60,132)||!tap(510,87))return -19;
             std::puts("RIDDIM song arrangement, playback and storage PASS");
+            // DUSHI-001: ISLANDS picker loads a preset into the first empty
+            // slot only; preview must equal the headless preset render.
+            {
+                const int top=108+8*row+4, th=app.text_height(PocketOSTextSize::Small);
+                const int y0=108+th+10, bw=(int(app.width())-24)/2, bh=(108+8*row-y0)/3;
+                if(!tap(int(app.width())-60,top+16)||!tick(*os,*t,2)||!capture(*t,"riddim-islands.ppm"))return -22;
+                if(!tap(12+bw/2,y0+bh/2)||!tick(*os,*t,2)||!capture(*t,"riddim-islands-loaded.ppm"))return -22;
+                if(!tap(50,52)||!t->pcm)return -22;
+                const auto expected_pattern=riddim::island_pattern(riddim::island_presets[0]);
+                riddim::Synth synth;std::vector<int16_t> expected(riddim::Synth::max_frames);
+                if(!synth.render(expected_pattern,expected.data(),expected.size()))return -22;
+                if(t->pcm_count!=riddim::Synth::frames_for(expected_pattern.bpm)||
+                   !std::equal(t->pcm,t->pcm+t->pcm_count,expected.begin()))return -22;
+                // Nothing was saved: LOAD restores the stored bank.
+                if(!tap(298,87)||!tap(30,87))return -22;
+                std::puts("RIDDIM ISLANDS picker, empty-slot load and preview PCM PASS");
+            }
             if(!tap(320,52)||!t->pcm_loop)return -20;
             if(!tap(int(app.width())-48,17)||!tick(*os,*t,18)||!active(*os,"LAUNCHER")||t->pcm_loop)return -20;
             std::puts("RIDDIM fullscreen HOME and loop cleanup PASS");

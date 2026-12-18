@@ -23,6 +23,10 @@
 #endif
 
 #if POCKET_OS_APP_RIDDIM
+#include "apps/riddim/presets.h" // DUSHI-001 island presets
+#endif
+
+#if POCKET_OS_APP_RIDDIM
 #include "apps/riddim/song.h"
 #endif
 
