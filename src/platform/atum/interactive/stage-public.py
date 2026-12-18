@@ -29,6 +29,7 @@ for source_path, name in (("llms.txt", "llms.txt"), ("LICENSE", "LICENSE"), ("li
 handoff = (root / "doc/create-handoff.txt").read_bytes()
 ask_handoff = (root / "doc/ask-handoff.txt").read_bytes()
 (site / "info.html").write_bytes((root / "doc/public-info.html").read_bytes())
+(site / "testers.html").write_bytes((root / "doc/public-testers.html").read_bytes())
 protocol = (root / "doc/public-protocol.html").read_text(encoding="utf-8")
 for mode, content in (("create", handoff), ("ask", ask_handoff), ("boot", (root / "doc/boot-handoff.txt").read_bytes()), ("info", (root / "doc/info-handoff.txt").read_bytes())):
     marker = f"@{mode}.handoff@"
