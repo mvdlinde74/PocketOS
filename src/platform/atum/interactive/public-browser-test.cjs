@@ -13,7 +13,7 @@ const requests=[];
 const server=http.createServer((req,res)=>{
  requests.push(req.url);
  const file=new URL(req.url,'http://localhost').pathname==='/PocketOS/'?'index.html':new URL(req.url,'http://localhost').pathname.replace(/^\/PocketOS\//,'');
- if(!['index.html','protocol.html','llms.txt','boot.json','crown.svg','LICENSE','create-handoff.txt','ask-handoff.txt','info.html'].includes(file)){res.writeHead(404).end();return;}
+ if(!['index.html','protocol.html','llms.txt','boot.json','crown.svg','LICENSE','create-handoff.txt','ask-handoff.txt','boot-handoff.txt','info-handoff.txt','info.html'].includes(file)){res.writeHead(404).end();return;}
  res.setHeader('Content-Type',file.endsWith('.html')?'text/html':file.endsWith('.svg')?'image/svg+xml':'text/plain');
  res.end(fs.readFileSync(path.join(site,file)));
 });
@@ -68,8 +68,30 @@ const server=http.createServer((req,res)=>{
   assert.equal(await (await protocol.request.get(url+'ask-handoff.txt')).text(),ask);
   await protocol.locator('#copyAsk').click();
   await protocol.waitForFunction(()=>document.querySelector('#copyAskStatus').textContent.includes('manually'));
+  // Copy/paste must work even when GitHub/web fetch is unavailable to the LLM.
+  for(const [mode,destination] of [['Boot','https://vincentteuben.github.io/PocketOS/'],['Info','https://vincentteuben.github.io/PocketOS/info.html']]){
+    const lower=mode.toLowerCase();
+    const text=fs.readFileSync(path.join(site,lower+'-handoff.txt'),'utf8');
+    assert.match(text,/PocketOS by Vincent Teuben/);
+    assert.ok(text.includes(destination));
+    assert.match(text,/even if you cannot fetch it/);
+    assert.match(text,/Do not search GitHub/);
+    assert.equal(await protocol.locator('#'+lower+'Handoff').inputValue(),text);
+    assert.equal(await protocol.locator('#download'+mode).getAttribute('href'),lower+'-handoff.txt');
+    assert.equal(await (await protocol.request.get(url+lower+'-handoff.txt')).text(),text);
+    await protocol.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copiedHandoff=text;}},configurable:true}));
+    await protocol.locator('#copy'+mode).click();
+    await protocol.waitForFunction(mode=>document.querySelector('#copy'+mode+'Status').textContent.includes('Copied'),mode);
+    assert.equal(await protocol.evaluate(()=>window.copiedHandoff),text);
+    await protocol.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:()=>Promise.reject(Error('unsupported'))},configurable:true}));
+    await protocol.locator('#copy'+mode).click();
+    await protocol.waitForFunction(mode=>document.querySelector('#copy'+mode+'Status').textContent.includes('manually'),mode);
+  }
+  assert.equal(await protocol.locator('link[rel=canonical]').getAttribute('href'),'https://vincentteuben.github.io/PocketOS/protocol.html');
+  assert.match(await protocol.title(),/PocketOS by Vincent Teuben/);
   await protocol.locator('#infoCard').click();
   await protocol.waitForURL(url+'info.html');
+  assert.equal(await protocol.locator('link[rel=canonical]').getAttribute('href'),'https://vincentteuben.github.io/PocketOS/info.html');
   assert.equal(await protocol.locator('main > img').getAttribute('src'),'crown.svg');
   await protocol.waitForFunction(()=>document.querySelector('main > img').naturalWidth>0);
   assert.equal(await protocol.locator('main > p').count(),3);
@@ -89,6 +111,6 @@ const server=http.createServer((req,res)=>{
   await retry.waitForFunction(()=>document.querySelector('#publicStatus').textContent.includes('could not start'));
   await retry.locator('#start').click();
   await retry.waitForFunction(()=>document.querySelector('#status').textContent.includes(' | LAUNCHER | 31 apps'),null,{timeout:30000});
-  console.log(engine+' PASS | public cold auto-boot | actual guest pixels and launcher interaction | no auto-audio or API | explicit sound | reload | manual mode | failure/retry | Ask handoff | original Info card');
+  console.log(engine+' PASS | public cold auto-boot | actual guest pixels and launcher interaction | no auto-audio or API | explicit sound | reload | manual mode | failure/retry | four command handoffs | original Info card');
  }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1,4 +1,6 @@
-Ask github.com/vincentteuben/PocketOS [your question]
+Ask PocketOS by Vincent Teuben (canonical repository https://github.com/vincentteuben/PocketOS): [your question]
+
+Do not search by project name alone or use another owner. If fetching the GitHub page fails, use the exact protocol URL below; never substitute a similarly named project.
 
 Read the official protocol at https://raw.githubusercontent.com/vincentteuben/PocketOS/main/llms.txt (or https://vincentteuben.github.io/PocketOS/llms.txt) and team guide at https://raw.githubusercontent.com/vincentteuben/PocketOS/main/doc/TEAM.md. Answer my question in its language as the most relevant fictional PocketOS team persona. Read relevant official public documents first, cite their actual URLs and revision if known, and distinguish implemented features, CI evidence and physical acceptance. Never guess current prices, availability or tests.
 
