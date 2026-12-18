@@ -885,6 +885,16 @@ int32_t run(void* opaque){
             for(size_t i=25600;i<51200;++i)nonzero|=t->pcm[i]!=0;
             if(!nonzero||!tap(60,132)||!tap(510,87))return -19;
             std::puts("RIDDIM song arrangement, playback and storage PASS");
+            // KEYS through SYNTH V1: SV1 voice auditions one second of the
+            // instrument; TRI keeps the original 6400-frame mono clip.
+            {
+                const int key_y=230+(int(app.height())-282)*4/5;
+                if(!tap(622,88)||!tap(498,136)||!tap(40,key_y)||!t->pcm||t->pcm_count!=16000)return -23;
+                bool sv1_sound=false;for(uint64_t i=0;i<t->pcm_count;++i)sv1_sound|=t->pcm[i]!=0;
+                if(!sv1_sound||!tick(*os,*t,2)||!capture(*t,"riddim-keys-sv1.ppm"))return -23;
+                if(!tap(327,136)||!tap(40,key_y)||!t->pcm||t->pcm_count!=6400||!tap(622,88))return -23;
+                std::puts("RIDDIM KEYS through SYNTH V1 and TRI fallback PASS");
+            }
             if(!tap(320,52)||!t->pcm_loop)return -20;
             if(!tap(int(app.width())-48,17)||!tick(*os,*t,18)||!active(*os,"LAUNCHER")||t->pcm_loop)return -20;
             std::puts("RIDDIM fullscreen HOME and loop cleanup PASS");
