@@ -21,3 +21,7 @@ See [controls](../CONTROLS.md), [target guide](BUILD_AND_TARGETS.md), [LLM proto
 ## Preview Lab (separate Create draft route)
 
 The same site stages the trusted [Preview Lab](https://vincentteuben.github.io/PocketOS/create/) from a reviewed, exactly pinned Store revision and tests the actual staged file in Chromium and WebKit before deployment. Check create/preview.json for the Store revision and page SHA-256. App source stays data in the host and runs only after a user click in an opaque sandboxed iframe and disposable worker. The Lab is not a native PocketOS launch, Store validation or publication of the app. No arbitrary community app is executed in CI. See the [Store browser handoff](https://github.com/vincentteuben/PocketOS-Store/blob/main/BROWSER_PREVIEW.md).
+
+## Public Ask and Info (read-only)
+
+The same deployment stages the [four-command protocol](https://vincentteuben.github.io/PocketOS/protocol.html), [Ask handoff](https://vincentteuben.github.io/PocketOS/ask-handoff.txt) and [creator card](https://vincentteuben.github.io/PocketOS/info.html). The card references the staged byte-for-byte original crown; it does not boot the OS or contact an AI service. Ask uses the reader's own LLM and public sources; there is no PocketOS-hosted AI endpoint. The public browser test checks the staged card and handoff, not third-party LLM compliance.

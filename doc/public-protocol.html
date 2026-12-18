@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>PocketOS — Boot or Create</title><style>body{font:18px/1.6 system-ui,sans-serif;max-width:760px;margin:auto;padding:24px;color:#182b42;background:#f3f6fa}a{color:#1454a0}img{width:72px}code{overflow-wrap:anywhere}h1,h2{line-height:1.2}.boot{display:inline-block;background:#1757a6;color:white;padding:12px 24px;border-radius:10px;text-decoration:none}textarea{box-sizing:border-box;width:100%;font:16px/1.45 system-ui,sans-serif;padding:12px;border:1px solid #aebccd;border-radius:8px;color:#182b42;background:white}button{font:inherit;padding:8px 16px;border:1px solid #1757a6;border-radius:8px;color:#1757a6;background:white;cursor:pointer}button:focus,textarea:focus,a:focus{outline:2px solid #1757a6;outline-offset:3px}</style></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>PocketOS — Boot, Create, Ask, Info</title><style>body{font:18px/1.6 system-ui,sans-serif;max-width:760px;margin:auto;padding:24px;color:#182b42;background:#f3f6fa}a{color:#1454a0}img{width:72px}code{overflow-wrap:anywhere}h1,h2{line-height:1.2}.boot{display:inline-block;background:#1757a6;color:white;padding:12px 24px;border-radius:10px;text-decoration:none}textarea{box-sizing:border-box;width:100%;font:16px/1.45 system-ui,sans-serif;padding:12px;border:1px solid #aebccd;border-radius:8px;color:#182b42;background:white}button{font:inherit;padding:8px 16px;border:1px solid #1757a6;border-radius:8px;color:#1757a6;background:white;cursor:pointer}button:focus,textarea:focus,a:focus{outline:2px solid #1757a6;outline-offset:3px}</style></head>
 <body><img src="crown.svg" alt="PocketOS crown"><h1>PocketOS</h1><p>One OS — one style — every device — everyone.</p>
 <h2>Boot PocketOS</h2><p><a class="boot" href="https://vincentteuben.github.io/PocketOS/">Boot PocketOS</a></p>
 <p>The official compiled ATUM → RAITH → PocketOS runner starts automatically in a compatible browser. No sign-in or installation. Sound is optional.</p>
@@ -25,4 +25,28 @@ document.getElementById("copy").addEventListener("click", async () => {
   }
 });
 </script>
+<h2>Ask the team</h2>
+<p><code>Ask github.com/vincentteuben/PocketOS How much does PocketOS cost?</code></p>
+<p>Ask uses your preferred LLM, public documentation and the most relevant fictional team member; no PocketOS AI server is needed. It is read-only. If your LLM cannot retrieve the bare URL, copy the instructions below, replace the question and paste them into a new chat.</p>
+<label for="askHandoff">Ask instructions (plain text)</label>
+<textarea id="askHandoff" rows="8" readonly>@ask.handoff@</textarea>
+<p><button type="button" id="copyAsk">Copy Ask instructions</button> <a id="downloadAsk" href="ask-handoff.txt" download>Download instructions (.txt)</a></p>
+<p id="copyAskStatus" role="status"></p>
+<script>
+document.getElementById("copyAsk").addEventListener("click", async () => {
+  const box = document.getElementById("askHandoff");
+  const status = document.getElementById("copyAskStatus");
+  try {
+    await navigator.clipboard.writeText(box.value);
+    status.textContent = "Copied. Paste into your chat and replace the question.";
+  } catch {
+    box.focus();
+    box.select();
+    status.textContent = "Select and copy the instructions manually, or download the text file.";
+  }
+});
+</script>
+<h2>Info</h2>
+<p><code>Info github.com/vincentteuben/PocketOS</code></p>
+<p><a class="boot" id="infoCard" href="info.html">View original creator card</a></p>
 <p><a href="https://github.com/vincentteuben/PocketOS">Source</a> · <a href="https://github.com/vincentteuben/PocketOS-Store">Store</a> · <a href="LICENSE">MIT license</a></p></body></html>

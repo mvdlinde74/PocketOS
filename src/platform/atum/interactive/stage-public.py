@@ -28,7 +28,11 @@ for source_path, name in (("llms.txt", "llms.txt"), ("LICENSE", "LICENSE"), ("li
     (site / name).write_bytes((root / source_path).read_bytes())
 handoff = (root / "doc/create-handoff.txt").read_bytes()
 (site / "create-handoff.txt").write_bytes(handoff)
+ask_handoff = (root / "doc/ask-handoff.txt").read_bytes()
+(site / "ask-handoff.txt").write_bytes(ask_handoff)
+(site / "info.html").write_bytes((root / "doc/public-info.html").read_bytes())
 protocol = (root / "doc/public-protocol.html").read_text(encoding="utf-8")
 assert protocol.count("@create.handoff@") == 1
-(site / "protocol.html").write_text(protocol.replace("@create.handoff@", html.escape(handoff.decode("utf-8"))), encoding="utf-8")
+assert protocol.count("@ask.handoff@") == 1
+(site / "protocol.html").write_text(protocol.replace("@create.handoff@", html.escape(handoff.decode("utf-8"))).replace("@ask.handoff@", html.escape(ask_handoff.decode("utf-8"))), encoding="utf-8")
 (site / ".nojekyll").touch()

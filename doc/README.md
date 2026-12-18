@@ -4,9 +4,11 @@
 
 ## Start and contribute
 
-- [Public README](../README.md) — what PocketOS is, Boot and Create, philosophy.
+- [Public README](../README.md) — what PocketOS is, Boot, Create, Ask, Info, philosophy.
 - [Public auto-boot and deployment](PUBLIC_BOOT.md) — one-click browser entry, fallbacks and acceptance.
-- [LLM entry protocol](../llms.txt) — the authoritative Boot/Create commands.
+- [LLM entry protocol](../llms.txt) — the authoritative Boot/Create/Ask/Info commands.
+- [Portable Ask handoff](ask-handoff.txt) — source-grounded questions and read-only team routing.
+- [Official creator card](https://vincentteuben.github.io/PocketOS/info.html) — original crown and creator credit.
 - [Portable Create handoff](create-handoff.txt) — restricted-chat source attachment fallback.
 - [Community workflow](COMMUNITY.md) — design, cost, forks, preview, story, submission and acceptance.
 - [Store Create UX](https://github.com/vincentteuben/PocketOS-Store/blob/main/CREATE.md) and [contribution guide](https://github.com/vincentteuben/PocketOS-Store/blob/main/CONTRIBUTING.md).
