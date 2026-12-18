@@ -14,3 +14,6 @@ esac
 "${CXX:-g++}" -std=c++17 -Wall -Wextra -Werror -pedantic $FLAGS \
     -Isrc -Isrc/platform/raith_null src/core/gui_objects.cpp tests/pocketgui_components.cpp -o "$OUT/test"
 "$OUT/test"
+"${CXX:-g++}" -std=c++17 -Wall -Wextra -Werror -pedantic $FLAGS \
+    -Isrc -Isrc/platform/raith_null src/core/gui_objects.cpp tests/pocketgui_riddim_workspace.cpp -o "$OUT/riddim_workspace"
+"$OUT/riddim_workspace"

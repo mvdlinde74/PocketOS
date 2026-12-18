@@ -283,3 +283,38 @@ Default SILK vertical swipes remain system HOME/PULSE actions, so a vertical
 grid drag can be intercepted on release; use focused navigation or app
 scroll controls where the system gesture is reserved. The components do not
 promise new device mappings or independently qualified touch/physical input.
+
+## RIDDIM V2 workspace (opt-in candidate)
+
+On an at-least 800×480 framebuffer, tap **RIDDIM V2** in the existing
+RIDDIM header. **V1** returns to the legacy app. The V2 session is retained
+in RAM; opening it does not migrate or overwrite V1 banks.
+
+- Tracker: select a cell with tap or focused arrows; activate the selected
+  cell or tap **KEYBOARD ENTRY** to enter notes. Drag to scroll (subject to
+  SILK's reserved swipe gestures). **NEW** creates an empty 16-step pattern;
+  previous/next select a pattern. **EDIT** edits the selected channel's
+  existing instrument; source buttons add channels only after Apply/Select.
+- Keyboard: tap/touch a note or use the focused keyboard navigation to enter
+  a sixteenth note, then advance one row. Octave +/- changes the note range;
+  Rest/Next advances without changing a cell; Clear Cell removes its event.
+- Synth: choose oscillator; drag the round cutoff, resonance and ADSR knobs.
+  Audition Loop previews middle C; Apply assigns the draft to the song.
+- Bank: choose one of eight local synth presets, Audition Loop, Select.
+  No General MIDI hardware/soundfont is claimed.
+- Sampler: built-in kick or Load WAV from `apps/riddim-sample.wav` (PCM16
+  mono/stereo, at most 32768 interleaved samples, bounded file size); drag
+  waveform markers, select one-shot/loop, adjust pitch/gain/release, then Select.
+  REC N/A is disabled because PCM capture is not available in this adapter.
+- Mixer: previous/next channel, gain/pan knobs, mute/solo and master gain;
+  meter displays measured peak of the last successful render, not live audio.
+- Song Arrangement: add the currently selected pattern, remove/move rows,
+  adjust repeats. Play Loop previews an arrangement clip up to four seconds.
+- Playback: Play Loop/Stop; stop before edits or leaving editors. Audition
+  Loop is a repeating one-second clip; no live recording. Project is a
+  nonfunctional information screen. No V2 save/load/share yet.
+
+Headless workspace integration is checked with real PocketGUI objects and a
+fake drawing/PCM sink; physical target input, appearance and audio are not
+qualified by that test.
+

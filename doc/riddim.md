@@ -80,3 +80,33 @@ This is explicitly not the continuous V2 Player, tracker channel assignment,
 patch persistence, General MIDI, sampler or complete facelift. The existing
 V1 pattern engine remains untouched. Target builds, touch capture, visual
 and physical listening acceptance must precede cutover.
+
+## V2 native workspace — first integrated candidate (2026-12-19)
+
+Open RIDDIM and tap **RIDDIM V2** on a framebuffer at least 800×480. V1
+remains the default and is not migrated. See [controls](../CONTROLS.md#riddim-v2-workspace-opt-in-candidate).
+The candidate includes SongStore, DataGrid tracker, Dushi synth editor with
+Knob and computed filter/ADSR graphs, internal preset bank, WaveformView
+sampler with built-in generated kick and PCM16 WAV import, PianoKeyboard
+step entry, channel mixer and measured LevelMeter, and pattern arrangement.
+The project panel is informational only. Instruments are assigned by ID to
+channels and all editors work against the same in-memory SongStore.
+
+The temporary playback adapter renders bounded 16 kHz interleaved stereo
+clips (at most 64000 frames) synchronously and submits them to the existing
+loop API. It repeats a fixed clip, not a live sequencer; the audition is a
+one-second repeating clip. Stop before edits; there is no live note audio,
+recording, genuine GM provider, hardware bank, full-length song playback,
+project persistence, export, or live metering. A V2 cutoff above the
+preview Nyquist limit is constrained by SynthRuntime. A WAV import is kept
+in memory for the session, not copied to persistent storage. The UI is an
+initial implementation of the approved design, not visual acceptance.
+Small framebuffers keep V1; the V2 workspace is allocated lazily (PSRAM on
+Tab5) and retains its buffer for the borrowed audio API. The target memory,
+latency, display and audio quality still need real device acceptance.
+
+Run `sh tests/riddim.sh` (contract, store, WAV, sample, bank, clip and legacy
+regressions) and `sh tests/pocketgui.sh normal` / `sanitize` (actual native
+widgets, bounded drawing recorder and control-to-Song-to-PCM integration).
+No simulated hardware pass is claimed.
+

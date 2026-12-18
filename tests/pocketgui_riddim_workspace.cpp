@@ -1,0 +1,113 @@
+#include "pocketos/gui.h"
+#include <cassert>
+#include <cstdio>
+#include <cstring>
+#include <vector>
+
+// Real PocketGUI component code, linked against a deterministic drawing/input
+// recorder rather than a device or audio backend. All draw primitives must
+// stay inside the selected viewport. This is not a hardware/visual test.
+namespace {
+int sw=0,sh=0,draws=0,invalidations=0;
+std::vector<uint16_t> pixels;
+void point(int x,int y,uint16_t color){
+    assert(x>=0&&y>=0&&x<sw&&y<sh);pixels[size_t(y)*sw+x]=color;
+}
+void box(int x,int y,int w,int h,uint16_t color){
+    assert(w>=0&&h>=0);
+    if(!w||!h)return;
+    assert(x>=0&&y>=0&&x+w<=sw&&y+h<=sh);
+    ++draws;
+    for(int j=y;j<y+h;++j)for(int i=x;i<x+w;++i)point(i,j,color);
+}
+void screen(int w,int h){sw=w;sh=h;pixels.assign(size_t(w)*h,0);draws=0;}
+}
+PocketOSAppContext::PocketOSAppContext(PocketOS* os,const char* id):os_(os),app_id_(id){}
+uint16_t PocketOSAppContext::rgb565(uint8_t r,uint8_t g,uint8_t b)const{return uint16_t(((r&248)<<8)|((g&252)<<3)|(b>>3));}
+uint16_t PocketOSAppContext::theme_color(PocketOSThemeColor slot)const{
+    const uint16_t colors[]={0xffff,0xdefb,0x7bef,0x18e3,0x041f,0x051f};return colors[unsigned(slot)];
+}
+int PocketOSAppContext::text_width(const char* s,PocketOSTextSize)const{return s?int(std::strlen(s))*6:0;}
+int PocketOSAppContext::text_height(PocketOSTextSize)const{return 8;}
+void PocketOSAppContext::text(int x,int y,PocketOSTextSize z,uint16_t ink,const char* s){box(x,y,text_width(s,z),text_height(z),ink);}
+void PocketOSAppContext::fill_rect(int x,int y,int w,int h,int,uint16_t ink){box(x,y,w,h,ink);}
+void PocketOSAppContext::rect(int x,int y,int w,int h,uint16_t ink){if(w&&h){box(x,y,w,1,ink);box(x,y+h-1,w,1,ink);box(x,y,1,h,ink);box(x+w-1,y,1,h,ink);}}
+void PocketOSAppContext::line(int x,int y,int x1,int y1,uint16_t color){++draws;point(x,y,color);point(x1,y1,color);}
+void PocketOSAppContext::fill_circle(int x,int y,int r,uint16_t color){box(x-r,y-r,2*r+1,2*r+1,color);}
+void PocketOSAppContext::gui_button(int x,int y,int w,int h,const char*,bool,bool){box(x,y,w,h,0x2222);}
+void PocketOSAppContext::gui_toggle(int x,int y,int w,bool){box(x,y,w,1,0x1111);}
+void PocketOSAppContext::invalidate(){++invalidations;}
+
+#include "apps/riddim/v2/preview.h"
+#include <new>
+#include <cmath>
+
+namespace {
+const int16_t* borrowed=nullptr;
+size_t borrowed_frames=0;
+bool stop_available=true;
+}
+uint16_t PocketOSAppContext::width()const{return uint16_t(sw);}
+uint16_t PocketOSAppContext::height()const{return uint16_t(sh);}
+uint32_t PocketOSAppContext::millis()const{return 1234;}
+void PocketOSAppContext::clear(uint16_t color){box(0,0,sw,sh,color);}
+bool PocketOSAppContext::loop_pcm(const int16_t* p,size_t n,uint32_t rate,uint8_t channels){
+    assert(p&&n&&rate==16000&&channels==2&&!borrowed);borrowed=p;borrowed_frames=n;return true;
+}
+bool PocketOSAppContext::stop_pcm_loop(){if(!stop_available)return false;borrowed=nullptr;borrowed_frames=0;return true;}
+bool PocketOSAppContext::read_file(const char* path,void* out,size_t cap,size_t& n){
+    const uint8_t wav[]={'R','I','F','F',40,0,0,0,'W','A','V','E','f','m','t',' ',16,0,0,0,1,0,1,0,0x80,0x3e,0,0,0,0x7d,0,0,2,0,16,0,'d','a','t','a',4,0,0,0,0,64,0,192};
+    if(std::strcmp(path,"apps/riddim-sample.wav")||cap<sizeof wav)return false;
+    std::memcpy(out,wav,sizeof wav);n=sizeof wav;return true;
+}
+namespace {
+static int riddim_clamp(int value,int lo,int hi){return value<lo?lo:value>hi?hi:value;}
+static void riddim_label(PocketOSAppContext& c,int x,int y,int w,int h,const char* s,uint16_t ink){
+    const auto z=PocketOSTextSize::Small;
+    const int tw=c.text_width(s,z),th=c.text_height(z);
+    if(tw<=w-2&&th<=h)c.text(x+(w-tw)/2,y+(h-th)/2,z,ink,s);
+}
+#include "apps/riddim/v2/workspace.inc"
+using namespace riddim_workspace;
+using namespace riddim::v2;
+static void tap(PocketOSAppContext& c,int x,int y){
+    auto& w=*workspace;w.render(c);
+    auto r=w.rect(x,y,1,1);PocketOSEvent e{};e.type=PocketOSEventType::Tap;e.x=int16_t(r.x);e.y=int16_t(r.y);
+    assert(w.event(c,e));w.render(c);
+}
+static unsigned nonzero(){unsigned sum=0;for(size_t i=0;i<borrowed_frames*2;++i)sum+=borrowed[i]!=0;return sum;}
+}
+int main(){
+    PocketOSAppContext c(nullptr,"RIDDIM");
+    screen(799,480);assert(!open(c));screen(800,480);assert(open(c));auto& w=*workspace;
+    assert(validateSong(w.song)==Result::Ok&&w.song.channelCount()==3);
+    w.render(c);
+    tap(c,716,25);assert(w.playing&&borrowed_frames==25600&&nonzero()>100);
+    const auto n=nonzero();tap(c,772,84);assert(w.song.bpm()==150&&nonzero()==n);
+    stop_available=false;tap(c,716,25);assert(w.playing&&borrowed&&nonzero()==n);
+    stop_available=true;tap(c,716,25);assert(!w.playing&&!borrowed);
+    tap(c,216,83);assert(w.screen==SynthScreen);tap(c,330,88);assert(w.draft.synth.waveform==Waveform::Triangle);
+    tap(c,710,25);assert(w.playing&&nonzero()>0);tap(c,710,25);
+    tap(c,400,423);assert(w.screen==Tracker&&w.song.channelCount()==4);
+    tap(c,370,83);assert(w.screen==BankScreen);tap(c,590,125);assert(w.draft.bank.program==1);
+    tap(c,400,423);assert(w.song.channelCount()==5);
+    tap(c,530,83);assert(w.screen==SampleScreen&&w.waveform.model().available());
+    tap(c,520,75);assert(w.import_id&&w.draft.sample.end_frame==2);
+    tap(c,400,280);assert(w.draft.sample.mode==SampleMode::Loop);
+    tap(c,400,423);assert(w.song.channelCount()==6);
+    tap(c,660,420);assert(w.screen==Keyboard);
+    auto cell=w.grid.model().selection();tap(c,28,345);assert(w.grid.model().selection().row==cell.row+1);
+    tap(c,710,404);assert(w.screen==Tracker);
+    tap(c,386,420);assert(w.screen==Mixer);tap(c,90,302);assert(w.channel().mix.mute);
+    tap(c,48,25);tap(c,214,420);assert(w.song.patternCount()==2);
+    tap(c,482,420);assert(w.screen==Arrangement);tap(c,68,370);assert(w.song.orderCount()==2);
+    tap(c,310,370);OrderEntry o{};assert(w.song.orderAt(0,o)==Result::Ok&&o.pattern==w.pattern_id);
+    tap(c,700,370);assert(w.song.orderAt(0,o)==Result::Ok&&o.repeats==2);
+    tap(c,48,25);tap(c,68,83);assert(w.screen==Project);
+    screen(1280,720);w.render(c);tap(c,48,25);tap(c,216,83);w.render(c);tap(c,48,25);
+    assert(validateSong(w.song)==Result::Ok);
+    exit(c);assert(!active&&!borrowed);
+    // Hosted test owns the state and can release it; device retains buffers.
+    delete workspace;workspace=nullptr;
+    puts("RIDDIM V2 NATIVE WORKSPACE PASS");
+}
