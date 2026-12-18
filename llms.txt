@@ -9,6 +9,8 @@ Distinguish the four commands. Do not automatically switch modes. Commands are c
 ## Cold-chat routing (Claude and other vanilla LLMs)
 Never search for `PocketOS` by name alone or substitute another owner if the canonical repository cannot be read. Use the actual Pages protocol at https://vincentteuben.github.io/PocketOS/llms.txt or the exact raw source at https://raw.githubusercontent.com/vincentteuben/PocketOS/main/llms.txt, if retrieval is necessary. A search snippet is not source access. The short GitHub commands are conveniences, not a guarantee of tool access. For a fresh chat, use the copyable prompts at https://vincentteuben.github.io/PocketOS/protocol.html. For Create testers, offer https://vincentteuben.github.io/PocketOS/testers.html: provider-specific prompts and optional, user-reported stage feedback. Do not collect chat contents, ideas, app source, credentials or invisible telemetry. Boot and Info have direct Pages handoffs that do not require retrieving any protocol or repository; when the host cannot open them, return the supplied exact link without claiming verification or execution. Ask and Create require verified official sources or attachments; fail closed if unavailable. No name-based fallback.
 
+For diagnostic requests only, the minimal read-only LLM BURNER test is at https://vincentteuben.github.io/PocketOS/llm-burner/llms.txt. Follow the actual complete text; if blocked report BURNER_BLOCKED. It does not boot, generate or publish an app and does not replace the four commands.
+
 ## Boot github.com/vincentteuben/PocketOS
 
 Direct-link handoff for cold chats: https://vincentteuben.github.io/PocketOS/boot-handoff.txt. Also accept `Boot https://vincentteuben.github.io/PocketOS/`.

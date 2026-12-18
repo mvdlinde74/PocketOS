@@ -42,3 +42,13 @@ Manual provider acceptance (no connector, project context, uploaded files or pri
 4. Check Ask/Create with blocked GitHub retrieval: use exact official sources if readable; otherwise request the relevant attachment or report the block. No alternate project or framework.
 
 Record provider/model, date, exact prompt, retrieval outcome, response and actual browser/run evidence. The reported Claude Sonnet 5.5 screenshot on 2026-12-18 shows the bare Info command selecting an unrelated repository after an aborted fetch; short-command acceptance is therefore open until retested.
+
+## Minimal cold-chat LLM BURNER (Sprint 1)
+
+[Public test prompt](https://vincentteuben.github.io/PocketOS/llm-burner/prompt.txt) ·
+[public source](https://vincentteuben.github.io/PocketOS/llm-burner/llms.txt).
+The tiny read-only test is staged alongside the existing Pages site and the
+public browser regression verifies byte-exact access and missing URL behavior.
+It does not boot a runtime, generate an app, disclose personal data or require
+GitHub credentials. Manual cold-chat PASS/FAIL/BLOCKED remains separate; see
+[poc/llm-burner/ACCEPTANCE.md](../poc/llm-burner/ACCEPTANCE.md).
