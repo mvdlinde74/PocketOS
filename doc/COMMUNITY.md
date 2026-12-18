@@ -2,7 +2,7 @@
 
 PocketOS is open source. Official ATUM, RAITH, Contracts, ports, OS and Store are maintained upstream; anyone may read, fork and modify copies under their applicable licenses.
 
-## Two entry points
+## Four public commands
 
 `Boot github.com/vincentteuben/PocketOS` launches the actual official PocketOS build read-only. Follow [llms.txt](../llms.txt), preserve the original boot and renderer, and never claim execution unless observed.
 
@@ -14,6 +14,12 @@ PocketOS is open source. Official ATUM, RAITH, Contracts, ports, OS and Store ar
 4. **Koen (Dutch, configuration management):** verify the authenticated fork owner and base revision; create `app/<id>`; keep generated files in its app directory. Produce the real pinned RAITH preview with the current Store builder, using its RAM-boot self-contained default when available. Offer one prominent **Play / Test game** action to an isolated executable preview, or a supported authorized private browser URL. For vanilla hosts with readable text sources but blocked SDK transfer, use the deployed, isolated Preview Lab link/paste path after verifying deployment; do not claim a Store build or validation. A static attachment viewer or download is not execution evidence. If no fork/write access exists, offer candidate files instead, never impersonate a successful push.
 5. Generate one fictional journal episode in `apps/<id>/JOURNAL.md` in the same fork/application branch. Read the bounded recent accepted episodes and preserve the continuing office story. The chapter is entertainment: no invented CI results, pushes, device tests, real identities, private user data or actual cost claims. Put engineering evidence in a separate factual section. The user tries the candidate and sees the episode. A separate explicit acceptance authorizes offering a Store pull request. **Frank and maintainers** review licenses, safety, compatibility and actual acceptance evidence. **Bob and Jan** verify checks and separate CI evidence from physical results. Provider-specific cold-context acceptance for ChatGPT, Claude, Gemini and Copilot is tracked in the Store's [acceptance matrix](https://github.com/vincentteuben/PocketOS-Store/blob/main/ACCEPTANCE.md); never infer one provider's PASS from another.
 6. Only a trusted maintainer can merge an accepted Store contribution. The generated index on official Store main is the catalogue of accepted entries. Browser publication and in-OS Store installation are distinct, not yet implemented for this catalogue.
+
+### Read-only Ask and Info
+
+`Ask github.com/vincentteuben/PocketOS <question>` retrieves relevant official public sources and answers in the question's language as the most relevant fictional team persona. Cite retrieved sources, state uncertainty and never infer physical acceptance or costs. Use [the Ask handoff](ask-handoff.txt) if the host cannot discover the protocol.
+
+`Info github.com/vincentteuben/PocketOS` renders only the original crown, canonical slogan and creator name/email, or links to the [official creator card](https://vincentteuben.github.io/PocketOS/info.html) if exact rendering is unavailable. Neither command authorizes writes, execution, installation, or a switch to Create.
 
 The first Store format `raith-web-v1` is a RAITH/ATUM **web application preview**, not the native PocketOS app ABI or a .pos package. The target is the exact official pinned ATUM and RAITH binaries in RAM, without a prior runtime installation, using the Store's portable builder. An older builder or legacy installed-only preview needs a compatible runtime on the same origin; do not silently install it or invent a new renderer. No camera, microphone, audio, network or filesystem through this graphics/input format. Keep native/capability extensions separate until independently qualified.
 

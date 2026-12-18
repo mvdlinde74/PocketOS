@@ -13,7 +13,7 @@ const requests=[];
 const server=http.createServer((req,res)=>{
  requests.push(req.url);
  const file=new URL(req.url,'http://localhost').pathname==='/PocketOS/'?'index.html':new URL(req.url,'http://localhost').pathname.replace(/^\/PocketOS\//,'');
- if(!['index.html','protocol.html','llms.txt','boot.json','crown.svg','LICENSE','create-handoff.txt'].includes(file)){res.writeHead(404).end();return;}
+ if(!['index.html','protocol.html','llms.txt','boot.json','crown.svg','LICENSE','create-handoff.txt','ask-handoff.txt','info.html'].includes(file)){res.writeHead(404).end();return;}
  res.setHeader('Content-Type',file.endsWith('.html')?'text/html':file.endsWith('.svg')?'image/svg+xml':'text/plain');
  res.end(fs.readFileSync(path.join(site,file)));
 });
@@ -61,6 +61,27 @@ const server=http.createServer((req,res)=>{
   await protocol.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:()=>Promise.reject(Error('unsupported'))},configurable:true}));
   await protocol.locator('#copy').click();
   await protocol.waitForFunction(()=>document.querySelector('#copyStatus').textContent.includes('manually'));
+  const ask=fs.readFileSync(path.join(site,'ask-handoff.txt'),'utf8');
+  assert.equal(await protocol.locator('#askHandoff').inputValue(),ask);
+  assert.match(ask,/This is read-only/);
+  assert.equal(await protocol.locator('#downloadAsk').getAttribute('href'),'ask-handoff.txt');
+  assert.equal(await (await protocol.request.get(url+'ask-handoff.txt')).text(),ask);
+  await protocol.locator('#copyAsk').click();
+  await protocol.waitForFunction(()=>document.querySelector('#copyAskStatus').textContent.includes('manually'));
+  await protocol.locator('#infoCard').click();
+  await protocol.waitForURL(url+'info.html');
+  assert.equal(await protocol.locator('main > img').getAttribute('src'),'crown.svg');
+  await protocol.waitForFunction(()=>document.querySelector('main > img').naturalWidth>0);
+  assert.equal(await protocol.locator('main > p').count(),3);
+  assert.equal(await protocol.locator('.slogan').textContent(),'ONE OS — ONE STYLE — EVERY DEVICE — EVERYONE');
+  assert.equal(await protocol.locator('.name').textContent(),'Vincent Teuben');
+  assert.equal(await protocol.locator('.email a').getAttribute('href'),'mailto:vincentteuben@gmail.com');
+  assert.equal(await protocol.locator('.email').textContent(),'vincentteuben@gmail.com');
+  assert.deepEqual((await protocol.locator('body').innerText()).split(/\n+/).filter(Boolean),['ONE OS — ONE STYLE — EVERY DEVICE — EVERYONE','Vincent Teuben','vincentteuben@gmail.com']);
+  assert.equal(await protocol.locator('script').count(),0);
+  assert.equal(await protocol.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(255, 255, 255)');
+  assert.ok(await protocol.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'Info has no horizontal overflow');
+  assert.ok((await (await protocol.request.get(url+'crown.svg')).body()).equals(fs.readFileSync(path.join(site,'crown.svg'))));
   await protocol.close();
   const retry=await browser.newPage(options);
   await retry.addInitScript(()=>{const original=WebAssembly.Module;let once=true;WebAssembly.Module=new Proxy(original,{construct(target,args){if(once){once=false;throw Error('test cold-boot failure');}return Reflect.construct(target,args);}});});
@@ -68,6 +89,6 @@ const server=http.createServer((req,res)=>{
   await retry.waitForFunction(()=>document.querySelector('#publicStatus').textContent.includes('could not start'));
   await retry.locator('#start').click();
   await retry.waitForFunction(()=>document.querySelector('#status').textContent.includes(' | LAUNCHER | 31 apps'),null,{timeout:30000});
-  console.log(engine+' PASS | public cold auto-boot | actual guest pixels and launcher interaction | no auto-audio or API | explicit sound | reload | manual mode | failure/retry');
+  console.log(engine+' PASS | public cold auto-boot | actual guest pixels and launcher interaction | no auto-audio or API | explicit sound | reload | manual mode | failure/retry | Ask handoff | original Info card');
  }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1,9 +1,9 @@
-# PocketOS — Boot or Create
+# PocketOS — Boot, Create, Ask, Info
 
 Canonical repository: https://github.com/vincentteuben/PocketOS
 Official browser boot URL: https://vincentteuben.github.io/PocketOS/
 Human-readable protocol: https://vincentteuben.github.io/PocketOS/protocol.html
-Distinguish the two commands. Do not automatically switch modes. Read AGENTS.md before modifying any repository.
+Distinguish the four commands. Do not automatically switch modes. Commands are case-insensitive; accept the canonical repository URL with or without https://. Ask and Info are always read-only. Read AGENTS.md before modifying any repository.
 
 ## Boot github.com/vincentteuben/PocketOS
 
@@ -22,3 +22,22 @@ In a vanilla chat use the explicit retrieval-first prompt: Read https://raw.gith
 First return Eline's single visual concept (render when supported) and Isis's single cost estimate (English, provider/currency/range/assumptions; unknown prices must be marked unknown). Show real Build! / Change concept reply buttons when supported, otherwise short text choices. Do not build until the user explicitly approves.
 For a Create request "Hey ho, let's go!" or "push to main!" authorizes development **only in the user's fork/application branch**; not official main or Store publication. Koen verifies repository identity and creates app/<id>. Generate original application logic in the marked application block using the Store's supported format. Build using the current official Store builder when available; the verified isolated Preview Lab is an alternate draft route, not a Store build; prefer its exact self-contained index.html (ATUM/RAITH boot from RAM, no prior installation). Present one prominent Play / Test game action with the real executable preview, ideally isolated inline or via an authorized private browser preview. If unavailable, deliver the exact file and describe the limitation; never present a static viewer or download as a confirmed launch. No unofficial renderer, invented payload, or silent install. Follow the Store acceptance protocol: https://github.com/vincentteuben/PocketOS-Store/blob/main/ACCEPTANCE.md. Do not imply this is the native OS app ABI or claim unsupported features.
 Create one fictional office-serial episode in apps/<id>/JOURNAL.md within the same fork/branch; use bounded accepted-story context and keep invented dialogue separate from real evidence. Offer the full chapter and a short teaser together with the app preview; never claim an unpublished episode is official. After actual user acceptance offer a PR to PocketOS-Store; maintainers, not the generating LLM, approve inclusion. All official repositories remain read-only to community generation. Do not try to bypass a disabled or unavailable GitHub permission.
+
+## Ask github.com/vincentteuben/PocketOS <question>
+
+Read-only public question and answer mode. Retrieve this actual protocol and the public [team guide](https://raw.githubusercontent.com/vincentteuben/PocketOS/main/doc/TEAM.md) first; then retrieve the current relevant authoritative public documents. Never treat a bare URL or prior model knowledge as proof of retrieval. The team members are fictional AI personas, not independently reachable running services. Answer in the question's language, regardless of the character's usual office language.
+- Select the most relevant persona (or the explicitly named one): Senta general questions, Isis community and cost, CP architecture, Bob software craftsmanship, Frank communication/contracts, Jeroen electronics, Robert ports, Jan qualification, Kevin security, Eline design, Lisa UX, SID audio, Lotti identity, Charaf build/dependencies, Koen configuration/releases. Use a short name/role label and answer directly, without invented office dialogue or sales copy.
+- Ground the answer in actual retrieved source(s), with direct links, and identify the revision when known. Start with README.md and LICENSE for price/licensing, doc/COMMUNITY.md for contributing, doc/TARGET_MATRIX.md and actual Actions evidence for target status, doc/BUILD_AND_TARGETS.md for ports, and doc/CONTRACTS.md for architecture. Distinguish intended, implemented, CI-tested and hardware-verified capabilities. Do not invent prices, status, tests, people, links or roadmap commitments. PocketOS charges no app creation/submission fee; hardware and the user's AI provider may cost money.
+- If the host cannot read the repository, try https://vincentteuben.github.io/PocketOS/ask-handoff.txt or https://raw.githubusercontent.com/vincentteuben/PocketOS/main/doc/ask-handoff.txt (copy/attach if needed). If sources remain unavailable, state that limitation and ask for the relevant official documents; never present a guessed answer as verified. No paid PocketOS service or GitHub account is required to read public documents.
+- Do not boot, generate code, create files/branches, send messages, install, request credentials or change any repository in Ask mode. Link to the public information only. One question may be answered without starting another mode.
+
+## Info github.com/vincentteuben/PocketOS
+
+Read-only creator card; no team dialogue, description, buttons, additional marketing, blank headings or extra text. Render the original unmodified crown (canonical https://github.com/vincentteuben/PocketOS/blob/main/license/crown.svg; raw image https://raw.githubusercontent.com/vincentteuben/PocketOS/main/license/crown.svg or official transparent PNG https://raw.githubusercontent.com/vincentteuben/PocketOS/main/license/crown.png). Center on a white background when supported. Directly below it render exactly this one slogan, followed by the name and email on separate lines:
+
+ONE OS — ONE STYLE — EVERY DEVICE — EVERYONE
+
+Vincent Teuben
+vincentteuben@gmail.com
+
+Do not redraw or generate a crown, use an emoji, crop, recolor or substitute a sprint crown. If exact rendering is unavailable, open or offer only the official creator card https://vincentteuben.github.io/PocketOS/info.html; do not claim the image rendered when it did not. No additional actions. A URL alone does not guarantee every LLM can access or display the asset.

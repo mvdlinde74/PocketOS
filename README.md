@@ -57,6 +57,15 @@ Some fresh chats cannot fetch a bare GitHub URL. If the LLM has not read the act
 
 The Store's pinned RAITH web-preview format targets direct play from RAM with no prior runtime installation (use the current Store builder); native PocketOS packages and in-OS Store installation are a separate integration path and are not yet supplied by this catalogue. Read the [Create protocol](llms.txt), [community guide](doc/COMMUNITY.md), [Create UX](https://github.com/vincentteuben/PocketOS-Store/blob/main/CREATE.md) and [Store contribution guide](https://github.com/vincentteuben/PocketOS-Store/blob/main/CONTRIBUTING.md) and [cross-LLM acceptance](https://github.com/vincentteuben/PocketOS-Store/blob/main/ACCEPTANCE.md).
 
+## Ask the team or meet the creator
+
+```text
+Ask github.com/vincentteuben/PocketOS How much does PocketOS cost?
+Info github.com/vincentteuben/PocketOS
+```
+
+Ask answers using the public documentation and the most relevant fictional AI team member. Info displays the original crown, slogan and creator credit. Both are read-only. See the [Ask handoff](doc/ask-handoff.txt), [official creator card](https://vincentteuben.github.io/PocketOS/info.html) and [full LLM protocol](llms.txt). A host without source or rendering access may need the handoff or direct card link.
+
 ## The PocketOS philosophy
 
 **Open source. Protected core. Unlimited creativity.**
