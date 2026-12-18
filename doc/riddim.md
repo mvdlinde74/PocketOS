@@ -2,7 +2,14 @@
 
 Approved project name: RIDDIM (2026-12-14). SID: audio engine; Eline: interaction design; Lotti: design guardrails and review; Uncle Bob: TDD and architecture. A playable groovebox, not an audio diagnostic.
 
-## Product scope
+## V2 facelift — approved direction (2026-12-18)
+
+See [RIDDIM V2 contracts and architecture](riddim-v2-architecture.md) for
+the approved eight-screen design (seven functional; Project & Share visual
+only) and step-1 contract proposal. The existing app, formats and historical
+qualification below remain V1 until separately migrated and tested.
+
+## V1 product scope
 8 tracks, 16 steps per pattern, 16 patterns, 60–200 BPM, swing, synthesized percussion/bass/lead, volume/mute/solo, live pattern switching, persistent songs. Views: PATTERN, SYNTH, MIXER, SONG, LIVE. Touch, mouse and keyboard; compact Cardputer layout. Dark PocketOS palette with red percussion, gold bass, green melodies and cyan chiptune accents; preserve the crown and shell identity. Original demo compositions: BABYLON (90 BPM), SILICON REBELLION (128), UNDERGROUND (138), WORLD DOMINATION (150).
 
 ## Current main audit
