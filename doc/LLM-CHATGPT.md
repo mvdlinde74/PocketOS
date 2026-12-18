@@ -26,7 +26,36 @@ This is a read-only smoke qualification, not a Store download, installation,
 catalogue or contribution test. APPSTORE is the real guest, not the Preview Lab.
 The public web host does not expose the local installation service.
 
-## Run locally
+## Run locally — recommended: one command
+
+A machine/container host with Docker or rootless Podman, access to the
+versioned Playwright image and npm for the initial build, and normal access to
+ChatGPT and the public PocketOS Pages deployment for the live run:
+
+```sh
+sh acceptance/LLM-ChatGPT/run-local.sh
+```
+
+The runner builds a local image containing version-matched Chromium and Node
+dependencies, then executes the original three tests without requiring a
+browser, Node or Playwright on the host. It prints a unique evidence path
+containing `result/report.json`, `result/report.md` and screenshots. Only the
+evidence directory is mounted; no GitHub credentials, host browser profile,
+checkout, secrets or Docker socket are passed to the test container. Run as
+a normal user, not root. Local containers still respect the network policies
+and guest access restrictions of their host and provider.
+
+To build and test just the image, without contacting ChatGPT or any other
+external service during test execution:
+
+```sh
+sh acceptance/LLM-ChatGPT/run-local.sh --self-test
+```
+
+This runs the oracle unit tests and a real Chromium canvas/isolation smoke
+test with container networking disabled. It is not a live LLM PASS.
+
+## Native fallback (Node 22 and Playwright installed)
 
 From the repository root with Node 22:
 
@@ -46,11 +75,11 @@ and their test evidence are saved; no real user conversations are collected.
 
 ## GitHub Actions
 
-[LLM-ChatGPT](https://github.com/vincentteuben/PocketOS/actions/workflows/llm-chatgpt.yml)
-runs automatically after successful main WASM build and Pages publication, or
-via Run workflow on main. The artifact `LLM-ChatGPT-evidence` contains
-`report.json`, `report.md` and per-stage images and results (7-day retention).
-The external live workflow is intentionally separate from deterministic
-PR checks: provider availability must not be misreported as a code regression.
-The staged Chromium/WebKit tests and oracle unit tests are independent
-implementation evidence, not proof of cold ChatGPT success.
+[LLM-ChatGPT container](https://github.com/vincentteuben/PocketOS/actions/workflows/llm-chatgpt.yml)
+builds and smoke-tests the local runner image on relevant changes. The test
+container has networking disabled. GitHub **no longer sends live anonymous
+ChatGPT requests**. The live SPARK/FLAME/BURNER suite runs only when the local
+operator explicitly starts the runner. A green build or fixture test is not
+live LLM acceptance; use the local run's reports and screenshots for that.
+The staged Chromium/WebKit guest tests in the interactive WASM workflow
+remain unchanged.
