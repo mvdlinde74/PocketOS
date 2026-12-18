@@ -23,6 +23,18 @@ Read-only request to run the original OS, through its actual ATUM/RAITH boot pat
 
 For native targets follow doc/BUILD_AND_TARGETS.md, doc/TARGET_MATRIX.md and CONTROLS.md for the requested platform. Installation is always a separate explicit request.
 
+## Boot github.com/vincentteuben/PocketOS-Store
+
+Boot the actual PocketOS guest APPSTORE application via the official browser
+runner: https://vincentteuben.github.io/PocketOS/?app=APPSTORE
+Open that exact URL if supported; otherwise return that URL as a clickable
+link without claiming it ran. The same compiled ATUM → RAITH → PocketOS path
+runs SILK first and then starts the actual Store app. Do not substitute GitHub,
+the Create Preview Lab, a mock, a separate app or a catalogue page. No
+installation, GitHub write, sound, sensors or HTTP permission is requested.
+The public static host does not provide the local .pos installation API.
+A successful Store launch is not catalogue/download/install qualification.
+
 ## Create github.com/vincentteuben/PocketOS <original app idea>
 
 This is a command to use the existing PocketOS Store, NOT a request to create a repository or a standalone C++/raylib/React/Canvas project.

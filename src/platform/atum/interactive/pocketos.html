@@ -40,6 +40,10 @@ html[data-public-boot="true"] details{margin:12px 0}
 /* HOST */
 const $=id=>document.getElementById(id);
 const publicBoot=document.documentElement.dataset.publicBoot==='true';
+// The only public application deep link is a read-only launch of the existing
+// guest Store. Never interpret URL parameters as arbitrary console commands.
+const publicStore=publicBoot&&new URLSearchParams(location.search).get('app')==='APPSTORE';
+let pendingPublicStore=false;
 const modules=['@burner.wasm@','@raith.img@','@pocketos.img@'];
 const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 let bootImages=null,bootVerified=false,bootBusy=false;
@@ -227,12 +231,18 @@ const network={online:()=>window.navigator?.onLine===true,async request(path,max
 let app,running=false,elapsed=0,epoch=0,generation=0,pointer=null,queue=[];
 function present(be){const out=image.data;for(let i=0,j=0;i<be.length;i+=2,j+=4){const p=be[i]<<8|be[i+1],r=p>>>11,g=p>>>5&63,b=p&31;out[j]=r<<3|r>>>2;out[j+1]=g<<2|g>>>4;out[j+2]=b<<3|b>>>2;out[j+3]=255;}ctx.putImageData(image,0,0);}
 function fail(e){$('publicStatus').textContent='PocketOS could not start. Tap Start PocketOS to retry, or open the download in a compatible browser.';$('start').textContent=publicBoot?'START POCKETOS':'IGNITE';bootVerified=false;running=false;++generation;stopAudio();$('status').textContent='FAIL | '+e.message;$('start').disabled=false;$('pause').disabled=true;$('command').disabled=$('submit').disabled=true;}
-function boot(){stopAudio();pcmFrames=0;lastPCM=null;peak=0;$('replaySound').disabled=true;$('mediaGuest').disabled=true;audioStatus();queue=[];pointer=null;keyMask=0;keyboardEnabled=true;keyEvents=0;lastKey='none';bootVerified=false;app=bootInteractive(...bootImages,{audio,storage,clock,motion,battery,network});bootVerified=true;elapsed=0;$('keyboard').disabled=false;keyStatus();bootControls();}
+function boot(){stopAudio();pcmFrames=0;lastPCM=null;peak=0;$('replaySound').disabled=true;$('mediaGuest').disabled=true;audioStatus();queue=[];pointer=null;keyMask=0;keyboardEnabled=true;keyEvents=0;lastKey='none';bootVerified=false;app=bootInteractive(...bootImages,{audio,storage,clock,motion,battery,network});bootVerified=true;elapsed=0;pendingPublicStore=publicStore;$('keyboard').disabled=false;keyStatus();bootControls();}
 function resume(){running=true;epoch=performance.now()-elapsed;const ticket=++generation;$('pause').textContent='PAUSE';
 function tick(now){if(!running||ticket!==generation)return;try{
  elapsed=Math.max(elapsed,Math.round(now-epoch));if(queue.length)app.touch(...queue.shift());
- present(app.frame(elapsed));if(publicBoot){const message=audio.ready()?'PocketOS is running.':'PocketOS is running. Tap Enable sound if you want audio.';if($('publicStatus').textContent!==message)$('publicStatus').textContent=message;}if(keyboardEnabled)keyStatus();if(app.reset()){boot();epoch=now;}
+ present(app.frame(elapsed));if(publicBoot){const name=app.active()==='APPSTORE'?'PocketOS Store':'PocketOS';const message=audio.ready()?name+' is running.':name+' is running. Tap Enable sound if you want audio.';if($('publicStatus').textContent!==message)$('publicStatus').textContent=message;}if(keyboardEnabled)keyStatus();if(app.reset()){boot();epoch=now;}
  $('status').textContent='ATUM → RAITH → PocketOS | '+app.active()+' | '+app.count()+' apps | '+app.blits()+' blits\nAudio '+(audio.ready()?'ready':'unavailable')+' | Storage '+(storage.ready()?'ready':'unavailable');
+ // SILK must finish normally. Run the fixed command only after a real
+ // launcher frame. The next frame presents the actual guest APPSTORE.
+ if(pendingPublicStore&&app.active()==='LAUNCHER'){
+   pendingPublicStore=false;
+   if(!app.command('app launch APPSTORE'))throw Error('Guest Store launch rejected');
+ }
  if(motionEnabled)$('motionStatus').textContent=motion.sample()?'Live IMU data':'No current IMU data';
  requestAnimationFrame(tick);
 }catch(e){fail(e);}}requestAnimationFrame(tick);}
