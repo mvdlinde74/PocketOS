@@ -22,8 +22,10 @@ jobs:
       - run: sh build.sh atum interactive
       - name: Install pinned browser test runner
         run: |
-          npm install --prefix "$RUNNER_TEMP/pocketos-browser" --no-audit --no-fund --save-exact playwright@1.51.1
+          npm install --prefix "$RUNNER_TEMP/pocketos-browser" --no-audit --no-fund --save-exact playwright@1.51.1 pngjs@7.0.0
           "$RUNNER_TEMP/pocketos-browser/node_modules/.bin/playwright" install --with-deps chromium webkit
+      - name: LLM-ChatGPT deterministic runner tests (no provider call)
+        run: NODE_PATH="$RUNNER_TEMP/pocketos-browser/node_modules" node --test acceptance/LLM-ChatGPT/oracle.test.cjs
       - name: Real Chromium acceptance
         run: NODE_PATH="$RUNNER_TEMP/pocketos-browser/node_modules" node src/platform/atum/interactive/browser-test.cjs src/platform/atum/build/interactive/pocketos.html
       - name: Real WebKit touch acceptance (emulated tablet)
@@ -54,6 +56,13 @@ jobs:
         run: python3 src/platform/atum/interactive/stage-create-kit.py "$RUNNER_TEMP/pocketos-site" .preview-store .preview-raith
       - name: Public cold boot on Chromium
         run: NODE_PATH="$RUNNER_TEMP/pocketos-browser/node_modules" node src/platform/atum/interactive/public-browser-test.cjs "$RUNNER_TEMP/pocketos-site" chromium
+      - name: Preserve staged framebuffer evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PocketOS-staged-oracle
+          path: ${{ runner.temp }}/pocketos-staged-oracle
+          if-no-files-found: ignore
       - name: Public cold boot on WebKit mobile
         run: NODE_PATH="$RUNNER_TEMP/pocketos-browser/node_modules" node src/platform/atum/interactive/public-browser-test.cjs "$RUNNER_TEMP/pocketos-site" webkit
       - name: Test staged Preview Lab in Chromium

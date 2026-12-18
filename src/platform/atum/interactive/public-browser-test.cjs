@@ -5,6 +5,7 @@ const http=require('node:http');
 const path=require('node:path');
 const crypto=require('node:crypto');
 const {chromium,webkit}=require('playwright');
+const os=require('node:os');
 const site=process.argv[2], engine=process.argv[3]||'chromium';
 const manifest=JSON.parse(fs.readFileSync(path.join(site,'boot.json'),'utf8'));
 const html=fs.readFileSync(path.join(site,'index.html'));
@@ -47,9 +48,50 @@ const server=http.createServer((req,res)=>{
   assert.equal(await page.evaluate(()=>!!app),false);
   await page.locator('#start').click();await waitApp('LAUNCHER');
   assert.deepEqual(errors,[]);
+  // Exercise the same live-runner pixel/animation oracle on the compiled
+  // staged site, independently of any external LLM availability.
+  if(engine==='chromium'){
+    const {installSilkObserver,actualRuntime,compareAndSave}=require('../../../../acceptance/LLM-ChatGPT/run.cjs');
+    const {STAGES,CLOCK}=require('../../../../acceptance/LLM-ChatGPT/oracle.cjs');
+    const evidence=process.env.RUNNER_TEMP?path.join(process.env.RUNNER_TEMP,'pocketos-staged-oracle'):fs.mkdtempSync(path.join(os.tmpdir(),'pocketos-oracle-'));
+    fs.mkdirSync(evidence,{recursive:true});
+    try{
+      for(const stage of STAGES.slice(1)){
+        const a=await browser.newContext(options),b=await browser.newContext(options);
+        const dir=path.join(evidence,stage.id);fs.mkdirSync(dir);
+        try{
+          await installSilkObserver(a,new URL(url).origin);
+          const actual=await a.newPage(),reference=await b.newPage();
+          const target=url+(stage.id==='BURNER'?'?app=APPSTORE':'');
+          await actual.goto(target);
+          const first=await actualRuntime(actual,stage,dir,'actual',true);
+          await reference.goto(target);
+          const second=await actualRuntime(reference,stage,dir,'reference',false);
+          try{await compareAndSave(first.image,second.image,dir,CLOCK);}catch(e){throw Error(stage.id+': '+e.message);}
+          console.log(stage.id+' | deterministic staged guest pixel/animation oracle PASS (not live ChatGPT)');
+        }finally{await a.close();await b.close();}
+      }
+    }finally{if(!process.env.RUNNER_TEMP)fs.rmSync(evidence,{recursive:true,force:true});}
+  }
+  // New read-only public Store route: real guest, not a Preview Lab or mock.
+  const storePage=await browser.newPage(options);
+  const storeErrors=[];storePage.on('pageerror',e=>storeErrors.push(e.message));
+  await storePage.goto(url+'?app=APPSTORE');
+  await storePage.waitForFunction(()=>document.querySelector('#status').textContent.includes(' | APPSTORE | 31 apps'),null,{timeout:30000});
+  assert.match(await storePage.locator('#publicStatus').textContent(),/PocketOS Store is running/);
+  assert.equal(await storePage.evaluate(()=>audio.ready()),false);
+  assert.equal(await storePage.evaluate(()=>!!ac),false,'No audio before gesture');
+  assert.equal(await storePage.locator('#diagnostics').getAttribute('open'),null);
+  assert.ok(await storePage.evaluate(()=>{const d=screen.getContext('2d').getImageData(0,0,800,480).data;let color=0;for(let i=0;i<d.length;i+=4)if(d[i]||d[i+1]||d[i+2])color++;return color>1000;}));
+  assert.deepEqual(storeErrors,[]);
+  await storePage.goto(url+'?app=CONSOLE');
+  await storePage.waitForFunction(()=>document.querySelector('#status').textContent.includes(' | LAUNCHER | 31 apps'),null,{timeout:30000});
+  assert.ok(!requests.some(r=>r.includes('pocketos-api/')),'No implicit network API');
+  await storePage.close();
   // A restricted assistant may need a source attachment instead of fetching the repo.
   const protocol=await browser.newPage(options);
   await protocol.goto(url+'protocol.html');
+  assert.equal(await protocol.locator('a[href="./?app=APPSTORE"]').count(),1);
   // Separate minimal LLM BURNER: verify exact publication and negative URL.
   // HTTP proof alone is not vanilla LLM compliance.
   const burnerSource=fs.readFileSync(path.join(site,'llm-burner/llms.txt'));

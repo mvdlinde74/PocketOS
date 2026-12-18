@@ -52,3 +52,14 @@ public browser regression verifies byte-exact access and missing URL behavior.
 It does not boot a runtime, generate an app, disclose personal data or require
 GitHub credentials. Manual cold-chat PASS/FAIL/BLOCKED remains separate; see
 [poc/llm-burner/ACCEPTANCE.md](../poc/llm-burner/ACCEPTANCE.md).
+
+## Boot the real Store application
+
+`Boot github.com/vincentteuben/PocketOS-Store` routes to
+[the official runner with APPSTORE selected](https://vincentteuben.github.io/PocketOS/?app=APPSTORE).
+SILK runs normally before the guest launches the existing APPSTORE via a
+fixed allowlisted command. Other `app` values do not launch anything.
+The public static host has no local .pos installation service, and launching
+the guest Store does not grant network, storage-write or sound permission.
+The [LLM-ChatGPT acceptance runner](LLM-CHATGPT.md) independently checks this
+route after testing Info and Boot in separate cold sessions.

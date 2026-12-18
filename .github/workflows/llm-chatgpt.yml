@@ -1,0 +1,50 @@
+name: LLM-ChatGPT
+on:
+  workflow_run:
+    workflows: ["PocketOS interactive WASM candidate"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: llm-chatgpt-live
+  cancel-in-progress: false
+jobs:
+  qualification:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' || github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned qualification runner
+        run: |
+          npm install --prefix "$RUNNER_TEMP/llm-chatgpt" --no-audit --no-fund --save-exact playwright@1.51.1 pngjs@7.0.0
+          "$RUNNER_TEMP/llm-chatgpt/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Three fresh anonymous ChatGPT sessions
+        env:
+          NODE_PATH: ${{ runner.temp }}/llm-chatgpt/node_modules
+          POCKETOS_EXPECTED_COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: node acceptance/LLM-ChatGPT/run.cjs --output "$RUNNER_TEMP/llm-chatgpt-results"
+      - name: Publish observed evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: LLM-ChatGPT-evidence
+          path: ${{ runner.temp }}/llm-chatgpt-results
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Summarise results
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/llm-chatgpt-results/report.md" ]; then
+            cat "$RUNNER_TEMP/llm-chatgpt-results/report.md" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "BLOCKED — runner did not complete setup; no qualification evidence." >> "$GITHUB_STEP_SUMMARY"
+          fi

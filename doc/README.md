@@ -25,6 +25,7 @@
 - [Foundation API](foundation/PUBLIC_API.md) and [subsystems](foundation/SUBSYSTEMS.md).
 - [Qualification ledger](qualification-ledger-2026-12-13.md), [integration review](integration-review-2026-12-13.md), [Tab5 SD acceptance](TAB5_SD_ACCEPTANCE.md).
 - [Riddim](riddim.md), [Silk gestures](silk-gestures.md).
+- [LLM-ChatGPT runner](LLM-CHATGPT.md) — automatic SPARK, FLAME and BURNER.
 - [Actual CI jobs](https://github.com/vincentteuben/PocketOS/actions).
 
 Technical documentation should be added here, not in a second root-level documentation directory. Target-local READMEs remain next to their source; link to these shared contracts rather than duplicate them.
