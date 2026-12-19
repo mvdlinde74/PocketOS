@@ -7,11 +7,24 @@
 // for the lifetime of an accepted snapshot. External MIDI is not a provider.
 namespace riddim::v2 {
 namespace player_detail {
+#if defined(POCKETOS_WASM_AUDIO)
+inline uint32_t load(const uint32_t& x){return x;}
+inline void store(uint32_t& x,uint32_t v){x=v;}
+inline uint32_t exchange(uint32_t& x,uint32_t v){const auto previous=x;x=v;return previous;}
+inline bool claim(uint32_t& x,uint32_t old,uint32_t value){if(x!=old)return false;x=value;return true;}
+inline uint32_t seqLoad(const uint32_t& x){return x;}
+inline void seqStore(uint32_t& x,uint32_t v){x=v;}
+inline void seqIncrement(uint32_t& x){++x;}
+#else
 inline uint32_t load(const uint32_t& x){return __atomic_load_n(&x,__ATOMIC_ACQUIRE);}
 inline void store(uint32_t& x,uint32_t v){__atomic_store_n(&x,v,__ATOMIC_RELEASE);}
 inline uint32_t exchange(uint32_t& x,uint32_t v){return __atomic_exchange_n(&x,v,__ATOMIC_ACQ_REL);}
 inline bool claim(uint32_t& x,uint32_t old,uint32_t value){return __atomic_compare_exchange_n(&x,&old,value,false,__ATOMIC_ACQ_REL,__ATOMIC_ACQUIRE);}
 static_assert(__atomic_always_lock_free(sizeof(uint32_t),nullptr),"RIDDIM needs lock-free 32-bit atomics");
+inline uint32_t seqLoad(const uint32_t& x){return __atomic_load_n(&x,__ATOMIC_SEQ_CST);}
+inline void seqStore(uint32_t& x,uint32_t v){__atomic_store_n(&x,v,__ATOMIC_SEQ_CST);}
+inline void seqIncrement(uint32_t& x){__atomic_add_fetch(&x,1,__ATOMIC_SEQ_CST);}
+#endif
 template<class T,unsigned N> struct Queue {
     T items[N]{};uint32_t read=0,write=0;
     bool push(const T& t,unsigned capacity){
@@ -197,15 +210,15 @@ private:
         uint32_t words[status_words]{};__builtin_memcpy(words,&s,sizeof s);
         // Sequential consistency across status words is intentional; a read
         // cannot observe words from a different completed sequence.
-        __atomic_add_fetch(&status_seq_,1,__ATOMIC_SEQ_CST);
-        for(unsigned i=0;i<status_words;++i)__atomic_store_n(&status_data_[i],words[i],__ATOMIC_SEQ_CST);
-        __atomic_add_fetch(&status_seq_,1,__ATOMIC_SEQ_CST);
+        player_detail::seqIncrement(status_seq_);
+        for(unsigned i=0;i<status_words;++i)player_detail::seqStore(status_data_[i],words[i]);
+        player_detail::seqIncrement(status_seq_);
     }
     Status readStatus()const{
         uint32_t words[status_words],seq;
-        do{seq=__atomic_load_n(&status_seq_,__ATOMIC_SEQ_CST);
-            for(unsigned i=0;i<status_words;++i)words[i]=__atomic_load_n(&status_data_[i],__ATOMIC_SEQ_CST);
-        }while((seq&1u)||seq!=__atomic_load_n(&status_seq_,__ATOMIC_SEQ_CST));
+        do{seq=player_detail::seqLoad(status_seq_);
+            for(unsigned i=0;i<status_words;++i)words[i]=player_detail::seqLoad(status_data_[i]);
+        }while((seq&1u)||seq!=player_detail::seqLoad(status_seq_));
         Status s{};__builtin_memcpy(&s,words,sizeof s);return s;
     }
     bool sequencing()const{return pos_.mode==TransportMode::Song||pos_.mode==TransportMode::Pattern;}

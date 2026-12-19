@@ -579,7 +579,12 @@ static bool available(PocketOSAppContext& c){return c.width()>=800&&c.height()>=
 static bool open(PocketOSAppContext& c){
     if(!available(c))return false;
     if(!workspace){
-#ifdef SPECTACLE_TAB5
+#if defined(POCKETOS_WASM_AUDIO)
+        // The small general-purpose browser heap remains unchanged. This
+        // bounded singleton resides in zero-initialized WASM linear memory.
+        alignas(Workspace) static uint8_t arena[sizeof(Workspace)];
+        workspace=new(arena) Workspace;
+#elif defined(SPECTACLE_TAB5)
         void* p=heap_caps_malloc(sizeof(Workspace),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
         if(p)workspace=new(p) Workspace;
 #else
@@ -593,7 +598,7 @@ static void exit(PocketOSAppContext& c){
     if(workspace&&active){workspace->finishCapture(c,false);workspace->stop(c);workspace->keyboard.cancel();workspace->waveform.cancel();for(auto& k:workspace->knobs)k.cancel();}
     active=false;
 }
-#ifdef POCKETOS_NATIVE_TOUCH_UI
+#if defined(POCKETOS_NATIVE_TOUCH_UI) || defined(POCKETOS_WASM_AUDIO)
 static void reset(){
     if(workspace){workspace->capturing=false;workspace->playing=workspace->auditioning=workspace->streaming=workspace->recording=false;workspace->keyboard.cancel();workspace->waveform.cancel();for(auto& k:workspace->knobs)k.cancel();}
     active=false;

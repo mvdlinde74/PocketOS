@@ -212,7 +212,7 @@ static void riddim_exit(PocketOSAppContext& c){
     for(auto& k:riddim_sv_knobs)k.cancel();
     riddim_looping=false;riddim_song_playing=false;riddim_status="EDIT PADS / PREVIEW ONE BAR";
 }
-#if defined(POCKETOS_NATIVE_TOUCH_UI)
+#if defined(POCKETOS_NATIVE_TOUCH_UI) || defined(POCKETOS_WASM_AUDIO)
 // Android can destroy/recreate its surface without a normal app exit.
 static void riddim_reset_transport(){
     riddim_workspace::reset();

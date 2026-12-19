@@ -1,5 +1,6 @@
 #include "pocketos/internal.h"
 #include "pocketos/console.h"
+#include "audio_pump.h"
 
 extern "C" {
 __attribute__((import_module("pocket_host"), import_name("http_get"))) int host_http_get(const char*,char*,size_t);
@@ -16,9 +17,31 @@ __attribute__((import_module("pocket_host"), import_name("audio_ready"))) int ho
 __attribute__((import_module("pocket_host"), import_name("tone"))) void host_tone(int, int);
 __attribute__((import_module("pocket_host"), import_name("pcm"))) int host_pcm(const int16_t*, size_t, uint32_t, uint8_t);
 __attribute__((import_module("pocket_host"), import_name("volume"))) void host_volume(int);
+__attribute__((import_module("pocket_host"), import_name("stream_start"))) int host_stream_start(int);
+__attribute__((import_module("pocket_host"), import_name("stream_room"))) int host_stream_room();
+__attribute__((import_module("pocket_host"), import_name("stream_write"))) int host_stream_write(const int16_t*,size_t);
+__attribute__((import_module("pocket_host"), import_name("loop_pcm"))) int host_loop_pcm(const int16_t*,size_t,uint32_t,uint8_t,int);
+__attribute__((import_module("pocket_host"), import_name("capture_start"))) int host_capture_start(int);
+__attribute__((import_module("pocket_host"), import_name("capture_read"))) int host_capture_read(int16_t*,size_t);
+__attribute__((import_module("pocket_host"), import_name("math_pow"))) float host_pow(float,float);
+__attribute__((import_module("pocket_host"), import_name("math_exp"))) float host_exp(float);
+__attribute__((import_module("pocket_host"), import_name("math_log"))) float host_log(float);
+__attribute__((import_module("pocket_host"), import_name("math_log10"))) float host_log10(float);
+__attribute__((import_module("pocket_host"), import_name("math_tan"))) float host_tan(float);
+__attribute__((import_module("pocket_host"), import_name("math_fmod"))) float host_fmod(float,float);
 }
 
+// Module lifetime is the lifetime of static objects, and a reboot discards
+// the complete isolated instance. No process-exit handlers are run.
+extern "C" int atexit(void (*)()){return 0;}
 extern "C" float atan2f(float y,float x){return host_atan2(y,x);}
+extern "C" float powf(float x,float y){return host_pow(x,y);}
+extern "C" float expf(float x){return host_exp(x);}
+extern "C" float logf(float x){return host_log(x);}
+extern "C" float log10f(float x){return host_log10(x);}
+extern "C" float tanf(float x){return host_tan(x);}
+extern "C" float fmodf(float x,float y){return host_fmod(x,y);}
+void pocket_os_riddim_reset_transport();
 
 namespace {
 constexpr int W=800,H=480;
@@ -32,6 +55,25 @@ uint32_t jump=0,primary=0,secondary=0,reset_action=0,select_action=0;
 int8_t slot=-1;
 alignas(PocketOS) unsigned char storage[sizeof(PocketOS)];
 PocketOS* os=nullptr;
+pocketos_web::AudioPump audio_pump;
+bool looping=false;
+bool stream_pcm(void*,pocketos_web::Render render,void* user){
+    const bool ok=audio_pump.stream(render,user,[](bool start){return host_stream_start(start)==1;});
+    if(ok&&render)looping=false;
+    return ok;
+}
+bool capture_pcm(void*,pocketos_web::Receive receive,void* user){
+    return audio_pump.capture(receive,user,[](bool start){return host_capture_start(start)==1;});
+}
+bool loop_pcm(void*,const int16_t* p,size_t frames,uint32_t rate,uint8_t channels){
+    if(p&&audio_pump.render)return false;
+    const bool ok=host_loop_pcm(p,frames,rate,channels,p?1:0)==1;
+    if(ok)looping=p!=nullptr;
+    return ok;
+}
+bool queue_loop(void*,const int16_t* p,size_t frames,uint32_t rate,uint8_t channels){
+    return looping&&p&&host_loop_pcm(p,frames,rate,channels,2)==1;
+}
 
 void update(void*,PocketOSPlatformState* s) {
     s->video_ready=s->touch_ready=true;
@@ -43,6 +85,7 @@ void update(void*,PocketOSPlatformState* s) {
     s->jump_count=jump;s->primary_count=primary;s->secondary_count=secondary;
     s->reset_count=reset_action;s->select_count=select_action;s->selected_slot=slot;
     s->audio_ready=host_audio_ready()!=0;
+    audio_pump.pump(host_stream_room,[](const int16_t* p,size_t n){return host_stream_write(p,n)==1;},host_capture_read);
     s->storage_ready=host_storage_ready()!=0;
     s->network_ready=host_network_online()==1;
     const int battery=host_battery_read();
@@ -90,6 +133,8 @@ extern "C" int32_t kernel(){
     p.video_framebuffer=fb;p.video_blit_rgb565=blit;
     p.storage_read=read;p.storage_write=write;
     p.audio_tone=tone;p.audio_play_pcm_s16=pcm;p.audio_volume=volume;
+    p.audio_loop_pcm_s16=loop_pcm;p.audio_queue_loop_pcm_s16=queue_loop;
+    p.audio_stream_pcm_s16=stream_pcm;p.audio_capture_pcm_s16=capture_pcm;
     p.network_http=http;
     p.restart=restart;
     os=new(storage) PocketOS(p);
@@ -98,6 +143,13 @@ extern "C" int32_t kernel(){
 extern "C" int32_t pocket_frame(uint32_t ms){
     if(!os||ms<time_ms)return -1;
     time_ms=ms;os->loop();return 0;
+}
+extern "C" void pocket_suspend_audio(){
+    if(!os)return;
+    const bool active=audio_pump.render||audio_pump.receive||looping;
+    stream_pcm(nullptr,nullptr,nullptr);capture_pcm(nullptr,nullptr,nullptr);
+    loop_pcm(nullptr,nullptr,0,0,0);
+    if(active){pocket_os_riddim_reset_transport();os->invalidate();}
 }
 extern "C" void pocket_touch(int pressed,int px,int py){
     down=pressed!=0;

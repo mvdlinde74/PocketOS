@@ -386,3 +386,17 @@ capture length atomically, and creates a Sample/immutable asset only after
 detach. Existing asset keys and RV2P serialization remain compatible.
 Permission denial, no samples, occupied slot and unsupported hardware
 are handled without changing existing instruments.
+
+### Interactive browser provider
+
+WASM has one page-thread producer/consumer: sequential access to Player
+control and state words avoids requiring shared memory or WASM thread
+atomics. Native builds retain their original atomic semantics.
+The freestanding target uses a bounded aligned static workspace arena
+rather than the 64 KiB general allocator; only this profile adds RIDDIM.
+A host-reported room request permits four existing 256-frame callbacks
+per 1024-frame block; one pending block survives a rejected write. Host
+AudioBuffer scheduling, bounded lookahead and synchronous detach do not
+alter the guest track/song/patch model. Browser microphone permission is
+asynchronous and fenced by a generation counter; input is resampled into
+a bounded FIFO and delivered via the existing capture contract at 16 kHz.

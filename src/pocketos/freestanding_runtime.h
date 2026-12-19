@@ -26,4 +26,10 @@ float atan2f(float y, float x);
 float sqrtf(float value);
 float sinf(float value);
 float cosf(float value);
+float powf(float base,float exponent);
+float expf(float value);
+float logf(float value);
+float log10f(float value);
+float tanf(float value);
+float fmodf(float numerator,float denominator);
 }
