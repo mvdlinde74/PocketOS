@@ -1,18 +1,57 @@
 #pragma once
 
+#include <stdint.h>
+#include "core/silk_input.h"
+
 class PocketOS;
-struct PocketOSEvent;
 
 namespace pocketos {
 
-// Silk owns OS-level gestures, navigation, chrome, notifications and
-// transitions. Graphics remains the rasterizer and PocketGUI remains the
-// component library; Silk composes them into the interactive shell.
+// Internal, per-instance shell state. Read-only inspection is available to
+// the core's acceptance/diagnostic adapters; all writes belong to Silk.
+struct SilkState {
+    float app_transition = 1.0f;
+    float quick_actions_progress = 0.0f;
+    float control_feedback = 1.0f;
+    int feedback_x = 0, feedback_y = 0;
+    bool quick_actions_open = false;
+    int quick_actions_page = 0;
+    bool title_bar_on = true;
+    bool silk_enabled = true;
+    char alert_source[12] = {}, alert_title[32] = {}, alert_message[64] = {};
+    uint32_t alert_start = 0, alert_duration = 0;
+    uint16_t alert_accent = 0;
+    bool alert_active = false;
+};
+
+// One Silk per PocketOS. No allocation; animation properties remain at
+// stable addresses for the Core animation scheduler. The PocketOS reference
+// is still the host adapter; pure input policy has no Core dependency.
 class Silk final {
 public:
-    static void update(PocketOS& os);
-    static void dispatch(PocketOS& os, const PocketOSEvent& event);
-    static void render(PocketOS& os);
+    explicit Silk(bool title_bar_on = true, bool enabled = true) {
+        state_.title_bar_on = title_bar_on;
+        state_.silk_enabled = enabled;
+    }
+    Silk(const Silk&) = delete;
+    Silk& operator=(const Silk&) = delete;
+
+    void update(PocketOS& os);
+    void dispatch(PocketOS& os, const PocketOSEvent& event);
+    void render(PocketOS& os);
+    bool launch(PocketOS& os, const char* app_id);
+    bool escape(PocketOS& os);
+    void home(PocketOS& os);
+    void toggle_pulse(PocketOS& os);
+    void begin_transition(PocketOS& os);
+    void notify(PocketOS& os, const char* source, const char* title,
+                const char* message, uint32_t duration, uint16_t accent);
+    const SilkState& view() const { return state_; }
+
+private:
+    SilkState state_{};
+    SilkInput input_{};
+    uint32_t old_left_count_ = 0, old_right_count_ = 0;
 };
 
 } // namespace pocketos

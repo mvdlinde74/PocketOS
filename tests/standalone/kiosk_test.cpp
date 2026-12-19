@@ -7,7 +7,7 @@ int main(){
     if(!os.init())return 1;
     if(os.state_->app_count!=1)return 2;
     if(std::strcmp(os.state_->apps[0].id,"HELLO")!=0)return 3;
-    if(os.state_->silk_enabled||os.state_->title_bar_on)return 4;
+    if(os.state_->silk.view().silk_enabled||os.state_->silk.view().title_bar_on)return 4;
     os.loop();
     return 0;
 }

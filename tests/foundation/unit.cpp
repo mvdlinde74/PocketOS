@@ -1,5 +1,6 @@
 // First recovery batch from PocketOS V1.1 RC1; assertions retained.
 #include "test.h"
+#include "../silk_input_cases.h"
 #include "pocketos/internal.h"
 #include "pocketos/app_file.h"
 #include "abi/application.h"
@@ -524,11 +525,11 @@ TEST(CoreBeep_RoutesThroughAudioService){
 TEST(CoreAlert_IsSemanticShellState){
     TestPlatformState st;auto os=make_os(st);
     os->app_alert("AIR","WiFi","3 found",1500,0);
-    EXPECT_TRUE(os->state_->alert_active);
-    EXPECT_STREQ(os->state_->alert_source,"AIR");
-    EXPECT_STREQ(os->state_->alert_title,"WiFi");
-    EXPECT_STREQ(os->state_->alert_message,"3 found");
-    EXPECT_EQ(os->state_->alert_duration,1500u);
+    EXPECT_TRUE(os->state_->silk.view().alert_active);
+    EXPECT_STREQ(os->state_->silk.view().alert_source,"AIR");
+    EXPECT_STREQ(os->state_->silk.view().alert_title,"WiFi");
+    EXPECT_STREQ(os->state_->silk.view().alert_message,"3 found");
+    EXPECT_EQ(os->state_->silk.view().alert_duration,1500u);
     os->state_->graphics.begin_frame();pocketos::render_shell_overlay(*os);
     EXPECT_TRUE(os->state_->graphics.damage().valid);
 }
@@ -988,17 +989,65 @@ TEST(Shell_TouchSwipesKeepActiveAppAndOpenQuickActions) {
     touch_swipe(platform, *os, 180, 340, 180, 80);
     EXPECT_STREQ(state->apps[state->current_app].id, "LAUNCHER");
     touch_swipe(platform, *os, 180, 12, 180, 280);
-    EXPECT_TRUE(state->quick_actions_open);
+    EXPECT_TRUE(state->silk.view().quick_actions_open);
     touch_swipe(platform, *os, 180, 340, 180, 80);
-    EXPECT_FALSE(state->quick_actions_open);
+    EXPECT_FALSE(state->silk.view().quick_actions_open);
 }
 
+
+TEST(SilkInput_EventPolicyAndStress) { silk_test::run(); }
+
+TEST(Silk_InstancesOwnShellStateAndRouteRepeatedEvents) {
+    TestPlatformState first, second;
+    auto a = make_os(first);
+    auto b = make_os(second);
+    auto& silk_a = a->state_->silk;
+    auto& silk_b = b->state_->silk;
+    a->set_animations_enabled(false);
+    b->set_animations_enabled(false);
+    EXPECT_TRUE(silk_a.launch(*a,"CORE"));
+    EXPECT_TRUE(silk_b.launch(*b,"VIDEO"));
+    a->app_alert("A","title","instance A",100,0);
+    EXPECT_TRUE(silk_a.view().alert_active);
+    EXPECT_FALSE(silk_b.view().alert_active);
+    PocketOSEvent up{}; up.type=PocketOSEventType::SwipeUp;
+    PocketOSEvent down{}; down.type=PocketOSEventType::SwipeDown;
+    for (int i=0;i<2048;++i) {
+        silk_a.dispatch(*a,down);
+        EXPECT_TRUE(silk_a.view().quick_actions_open);
+        EXPECT_EQ(silk_a.view().quick_actions_page,0);
+        EXPECT_FALSE(silk_b.view().quick_actions_open);
+        silk_a.dispatch(*a,up);
+        EXPECT_FALSE(silk_a.view().quick_actions_open);
+    }
+    EXPECT_STREQ(a->state_->apps[a->state_->current_app].id,"CORE");
+    EXPECT_STREQ(b->state_->apps[b->state_->current_app].id,"VIDEO");
+    silk_a.dispatch(*a,up);
+    EXPECT_STREQ(a->state_->apps[a->state_->current_app].id,"LAUNCHER");
+    EXPECT_STREQ(b->state_->apps[b->state_->current_app].id,"VIDEO");
+    // Boot and no-app paths discard events without opening or closing PULSE.
+    b->state_->boot_active=true;
+    silk_b.dispatch(*b,down);
+    EXPECT_FALSE(silk_b.view().quick_actions_open);
+    b->state_->boot_active=false;
+    const size_t count=b->state_->app_count;
+    b->state_->app_count=0;
+    silk_b.dispatch(*b,down);
+    EXPECT_FALSE(silk_b.view().quick_actions_open);
+    b->state_->app_count=count;
+    silk_b.dispatch(*b,down);
+    EXPECT_TRUE(silk_b.view().quick_actions_open);
+    EXPECT_FALSE(silk_a.view().quick_actions_open);
+    first.ms+=101;
+    a->state_->graphics.begin_frame(); silk_a.render(*a);
+    EXPECT_FALSE(silk_a.view().alert_active);
+    EXPECT_FALSE(silk_b.view().alert_active);
+}
 
 TEST(Silk_TitlebarMatchesActiveThemeAndCanBeHidden) {
     TestPlatformState platform;
     auto os=make_os(platform);
     auto* state=os->state_;
-    state->app_transition=1.0f;
     const uint16_t underlying=pocketos::rgb565(220,210,200);
     const uint16_t original_light=state->light.color[pocketos::ThemeBackgroundLow];
     const uint16_t original_dark=state->dark.color[pocketos::ThemeBackgroundLow];
@@ -1032,13 +1081,12 @@ TEST(TimeApp_UsesMinutesAndThemeWithoutSilkChrome) {
     TestPlatformState platform;
     auto os=make_os(platform);
     auto* state=os->state_;
+    os->set_animations_enabled(false);
     EXPECT_TRUE(pocketos::shell_launch_app(*os,"TIME"));
     auto& app=state->apps[state->current_app];
     EXPECT_STREQ(app.id,"TIME");
     EXPECT_STREQ(app.manifest.display_name,"Time");
     EXPECT_TRUE(app.favourite && app.fullscreen);
-    state->app_transition=1.0f;
-    state->control_feedback=1.0f;
     PocketOSAppContext ctx(os.get(),"TIME");
     pocketos::ServiceContext dt(os.get(),"DATETIME");
     pocketos::ServiceContext theme(os.get(),"THEME");
@@ -1109,18 +1157,18 @@ TEST(Silk_ConfigurableSwipeActionsAndPulse) {
     e.type=PocketOSEventType::SwipeRight;
     os->app_service_set("SILK","swipe_right",PocketOSValue::integer(2));
     pocketos::dispatch_shell_event(*os,e);
-    EXPECT_TRUE(state->quick_actions_open);
+    EXPECT_TRUE(state->silk.view().quick_actions_open);
     e.type=PocketOSEventType::SwipeUp;
     pocketos::dispatch_shell_event(*os,e);
-    EXPECT_FALSE(state->quick_actions_open);
+    EXPECT_FALSE(state->silk.view().quick_actions_open);
     EXPECT_TRUE(pocketos::shell_launch_app(*os,"VIDEO"));
     e.type=PocketOSEventType::SwipeUp;
     pocketos::dispatch_shell_event(*os,e);
     EXPECT_EQ(state->current_app,0);
     e.type=PocketOSEventType::SwipeDown;
     pocketos::dispatch_shell_event(*os,e);
-    EXPECT_TRUE(state->quick_actions_open);
-    EXPECT_EQ(state->quick_actions_page,0);
+    EXPECT_TRUE(state->silk.view().quick_actions_open);
+    EXPECT_EQ(state->silk.view().quick_actions_page,0);
 }
 
 TEST(Launcher_UsesProfileSquareTilesAndLaunchesSelectedApplication) {
@@ -1200,16 +1248,16 @@ TEST(HelloButton_PostsFiveSecondNotificationBelowQuickActions) {
     tap.x = 184;
     tap.y = 274;
     pocketos::dispatch_shell_event(*os, tap);
-    EXPECT_TRUE(state->alert_active);
-    EXPECT_EQ(state->alert_duration, 5000u);
-    EXPECT_STREQ(state->alert_message, "Hello World!");
+    EXPECT_TRUE(state->silk.view().alert_active);
+    EXPECT_EQ(state->silk.view().alert_duration, 5000u);
+    EXPECT_STREQ(state->silk.view().alert_message, "Hello World!");
 
     PocketOSEvent down;
     down.type = PocketOSEventType::SwipeDown;
     down.y = 280;
     down.dy = 268;
     pocketos::dispatch_shell_event(*os, down);
-    EXPECT_TRUE(state->quick_actions_open);
+    EXPECT_TRUE(state->silk.view().quick_actions_open);
     state->graphics.begin_frame();
     pocketos::render_shell_overlay(*os);
     EXPECT_TRUE(state->graphics.damage().valid);
@@ -1217,7 +1265,7 @@ TEST(HelloButton_PostsFiveSecondNotificationBelowQuickActions) {
     platform.ms += 5001;
     state->graphics.begin_frame();
     pocketos::render_shell_overlay(*os);
-    EXPECT_FALSE(state->alert_active);
+    EXPECT_FALSE(state->silk.view().alert_active);
 }
 
 TEST(CoreQuickAction_RestartsThroughPlatform) {
@@ -1419,7 +1467,7 @@ TEST(VideoQuickActions_OpenRenderAndControlDriver) {
     event.y = 280;
     event.dy = 268;
     pocketos::dispatch_shell_event(*os, event);
-    EXPECT_TRUE(state->quick_actions_open);
+    EXPECT_TRUE(state->silk.view().quick_actions_open);
     state->graphics.begin_frame();
     pocketos::render_shell_overlay(*os);
     EXPECT_TRUE(state->graphics.damage().valid);
@@ -1445,7 +1493,7 @@ TEST(VideoQuickActions_OpenRenderAndControlDriver) {
     EXPECT_EQ(platform.brightness, 100);
     event.type = PocketOSEventType::SwipeUp;
     pocketos::dispatch_shell_event(*os, event);
-    EXPECT_FALSE(state->quick_actions_open);
+    EXPECT_FALSE(state->silk.view().quick_actions_open);
 }
 TEST(LevelQuickAction_RendersAndInvokesButtonCard) {
     TestPlatformState platform;
@@ -1458,7 +1506,7 @@ TEST(LevelQuickAction_RendersAndInvokesButtonCard) {
     event.y = 280;
     event.dy = 268;
     pocketos::dispatch_shell_event(*os, event);
-    EXPECT_TRUE(state->quick_actions_open);
+    EXPECT_TRUE(state->silk.view().quick_actions_open);
     state->graphics.begin_frame();
     pocketos::render_shell_overlay(*os);
     EXPECT_TRUE(state->graphics.damage().valid);
@@ -1469,7 +1517,7 @@ TEST(LevelQuickAction_RendersAndInvokesButtonCard) {
     EXPECT_EQ(state->service_registry.get_int("/AUDIO/command"), 1);
     event.type = PocketOSEventType::SwipeUp;
     pocketos::dispatch_shell_event(*os, event);
-    EXPECT_FALSE(state->quick_actions_open);
+    EXPECT_FALSE(state->silk.view().quick_actions_open);
 }
 TEST(OrientationQuickAction_TogglesServiceLock) {
     TestPlatformState platform;

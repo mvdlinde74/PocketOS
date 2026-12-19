@@ -37,7 +37,9 @@ bool PocketOS::app_capture_pcm(void (*receive)(void*,const int16_t*,size_t,uint3
     return platform_.audio_capture_pcm_s16&&platform_.audio_capture_pcm_s16(platform_.user,receive,user);
 }
 void PocketOS::app_beep(int hz,int ms){if(hz<0)hz=state_->ui_beep_hz;app_service_set("AUDIO","hz",PocketOSValue::integer(hz));app_service_set("AUDIO","ms",PocketOSValue::integer(ms));app_service_set("AUDIO","command",PocketOSValue::integer(1));}
-void PocketOS::app_alert(const char*source,const char*title,const char*message,uint32_t duration,uint16_t accent){pocketos::str_copy(state_->alert_source,sizeof(state_->alert_source),source);pocketos::str_copy(state_->alert_title,sizeof(state_->alert_title),title);pocketos::str_copy(state_->alert_message,sizeof(state_->alert_message),message);state_->alert_start=clock_millis();state_->alert_duration=duration?duration:1;state_->alert_accent=accent?accent:theme_color(pocketos::ThemeAccentHigh);state_->alert_active=true;invalidate();}
+void PocketOS::app_alert(const char* source,const char* title,const char* message,uint32_t duration,uint16_t accent){
+    state_->silk.notify(*this,source,title,message,duration,accent);
+}
 
 bool PocketOS::init(){if(!state_)return false;if(platform_.init&&!platform_.init(platform_.user,&state_->hw))return false;pocketos::init_console(*this);uint32_t now=clock_millis();state_->core_registry.set("/version",PocketOSValue::string(pocket_os_version()),now);state_->core_registry.set("/root/os_name",PocketOSValue::string("PocketOS"),now);state_->core_registry.set("/IDENTITY/address",PocketOSValue::string(POCKETOS_IDENTITY_ADDRESS),now);state_->core_registry.set("/IDENTITY/owner",PocketOSValue::string(POCKETOS_IDENTITY_OWNER),now);state_->core_registry.set("/architecture",PocketOSValue::string("core-drivers-services-apps-platform"),now);state_->core_registry.set("/target/capabilities",PocketOSValue::integer(static_cast<int32_t>(pocket_os_target_capabilities())),now);state_->service_registry.set("/SILK/swipe_down",PocketOSValue::integer(2),now);state_->service_registry.set("/SILK/swipe_up",PocketOSValue::integer(1),now);state_->service_registry.set("/SILK/swipe_left",PocketOSValue::integer(0),now);state_->service_registry.set("/SILK/swipe_right",PocketOSValue::integer(0),now);pocketos::register_drivers(*this);pocketos::register_services(*this);state_->apps=pocket_os_default_apps(state_->app_count);
 for(size_t i=0;i<state_->app_count;++i){const PocketOSAppCompatibility compatibility=pocket_os_app_compatibility(state_->apps[i].manifest);if(compatibility!=PocketOSAppCompatibility::Compatible){pocketos::core_log(*this,pocketos::LogLevel::Error,"BOOT","app %s incompatible (%d)",state_->apps[i].id,static_cast<int>(compatibility));return false;}}
@@ -65,12 +67,12 @@ void PocketOS::loop(){
 
     if(state_->graphics.ready()&&state_->apps&&state_->app_count){
         pocketos::update_boot(*this);
-        pocketos::Silk::update(*this);
+        state_->silk.update(*this);
         const uint32_t interval=1000u/(uint32_t)pocketos::clamp_int(state_->target_fps,10,60);
         if(state_->core_mode==PocketOSCoreMode::NoBrakes||state_->dirty||now-state_->last_frame_ms>=interval){
             const uint32_t draw_start=platform_.micros?platform_.micros(platform_.user):0;
             state_->graphics.begin_frame();
-            if(state_->boot_active){pocketos::render_boot(*this);}else{PocketOSAppContext c(this,state_->apps[state_->current_app].id);if(state_->apps[state_->current_app].update)state_->apps[state_->current_app].update(c);pocketos::Silk::render(*this);}
+            if(state_->boot_active){pocketos::render_boot(*this);}else{PocketOSAppContext c(this,state_->apps[state_->current_app].id);if(state_->apps[state_->current_app].update)state_->apps[state_->current_app].update(c);state_->silk.render(*this);}
             const uint32_t draw_end=platform_.micros?platform_.micros(platform_.user):draw_start;
             state_->draw_us=draw_end-draw_start;
 #if POCKET_OS_DRIVER_VIDEO
