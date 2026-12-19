@@ -93,7 +93,7 @@ the header entry-offset that failed FLAME's exploratory corruption test.
 This is a fixed-image guard, not a general ATUM header-integrity fix, and
 assumes exclusive trusted local storage. No arbitrary downloaded code.
 
-The BURNER profile uses 25 original desktop applications; network and
+The BURNER profile uses 26 desktop applications (including System); network and
 automatic orientation services and their dependent apps are disabled.
 It reuses the SDL adapter with configurable native dimensions. Default
 desktop dimensions stay 368x448. No Core, graphics, font or Silk changes.
@@ -105,7 +105,7 @@ processes. The actual original CONSOLE parser launches HELLO and returns to
 LAUNCHER after the boot animation. It checks all frame sizes, differing
 HELLO pixels, the unchanged persistent storage, missing-image rejection,
 entry-offset and payload corruption rejection, and explicit recovery.
-This does not test physical mouse, touch, speakers, all 25 apps, or long-run
+This does not test physical mouse, touch, speakers, every app, or long-run
 stability. No real network/Radio TX. The full OS is host-linked, not a
 self-contained relocatable ATUM kernel; browser and embedded targets remain open.
 

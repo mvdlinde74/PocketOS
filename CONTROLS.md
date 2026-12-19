@@ -36,6 +36,15 @@ its legacy and V2 editors), irrespective of the configured SILK action.
 Use V2 **V1**, then **HOME**; Escape remains an explicit system exit.
 Other apps, HOME and PULSE keep the normal mappings.
 
+System: horizontal swipes, Left/Right and page keys cycle diagnostic pages
+where SYSTEM is enabled. The footer has previous, details and next buttons;
+Enter opens the page's original diagnostic app when available. SILK's
+configurable horizontal actions still take precedence. CORE, RAM, STORAGE,
+POWER, REGISTRY, LOG and PERF remain individually callable by console, but
+are grouped under System in the launcher (on profiles with System enabled).
+TODO stays the first tile. Compact embedded profiles keep their current
+catalogue until native acceptance.
+
 Default SILK runtime registry values:
 
     service set SILK swipe_up 1

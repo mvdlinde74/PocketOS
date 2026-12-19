@@ -45,7 +45,11 @@ jobs:
             assert(p.x==2399 && p.y==1079);
             char dir[]="/tmp/pocketos-storage-XXXXXX";
             assert(mkdtemp(dir));
+            size_t probe=0;uint16_t out[6]{};
+            assert(pocketos_android::read_file_checked(dir,"apps/todo.dat",out,sizeof(out),&probe)==PocketOSStorageReadResult::Missing);
             assert(pocketos_android::write_file(dir,"apps/todo.dat",src,sizeof(src)));
+            assert(pocketos_android::read_file_checked(dir,"apps/todo.dat",out,2,&probe)==PocketOSStorageReadResult::BufferTooSmall);
+            assert(pocketos_android::read_file_checked(dir,"apps/todo.dat",out,sizeof(out),&probe)==PocketOSStorageReadResult::Ok);
             uint16_t loaded[6]{}; size_t bytes=0;
             assert(pocketos_android::read_file(dir,"apps/todo.dat",loaded,sizeof(loaded),&bytes));
             assert(bytes==sizeof(src) && std::memcmp(src,loaded,bytes)==0);
@@ -58,7 +62,7 @@ jobs:
             rmdir((std::string(dir)+"/apps").c_str());rmdir(dir);
           }
           CPP
-          g++ -std=c++17 -Wall -Wextra -Werror -fsanitize=address,undefined -I src/platform/android /tmp/android-test.cpp -o /tmp/android-test
+          g++ -std=c++17 -Wall -Wextra -Werror -fsanitize=address,undefined -I src -I src/platform/android /tmp/android-test.cpp -o /tmp/android-test
           /tmp/android-test
       - name: Test native-density launcher geometry and vector raster
         run: |

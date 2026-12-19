@@ -2,6 +2,10 @@
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 cd "$ROOT"
+if [ "${1:-}" = fast ]; then
+    shift
+    exec sh tests/fast/build.sh "$@"
+fi
 if [ "${1:-}" = raith-windows ]; then
     exec sh src/platform/raith_windows/build.sh "${2:-run}"
 fi

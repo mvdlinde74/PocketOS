@@ -4,6 +4,8 @@ static void value_text(const PocketOSValue&v,char*out,size_t n){switch(v.type){c
 static size_t total_registry(PocketOS::State*s){return s->core_registry.size()+s->driver_registry.size()+s->service_registry.size()+s->app_registry.size();}
 static const RegistryEntry* nth_registry(PocketOS::State*s,size_t i,const char*&group){if(i<s->core_registry.size()){group="CORE";return s->core_registry.nth(i);}i-=s->core_registry.size();if(i<s->driver_registry.size()){group="DRIVERS";return s->driver_registry.nth(i);}i-=s->driver_registry.size();if(i<s->service_registry.size()){group="SERVICES";return s->service_registry.nth(i);}i-=s->service_registry.size();group="APPS";return s->app_registry.nth(i);}
 void publish_core_bridge(PocketOS&os){auto*s=S(&os);uint32_t now=os.clock_millis();
+const uint64_t rejected=uint64_t(s->core_registry.rejected_writes())+s->driver_registry.rejected_writes()+s->service_registry.rejected_writes()+s->app_registry.rejected_writes();
+s->service_registry.set("/SYSINFO/registry_rejected",PocketOSValue::integer(static_cast<int32_t>(rejected>INT32_MAX?INT32_MAX:rejected)),now);
 s->service_registry.set("/SYSINFO/fps",PocketOSValue::real(s->fps),now);
 s->service_registry.set("/SYSINFO/draw_us",PocketOSValue::integer((int)s->draw_us),now);
 s->service_registry.set("/SYSINFO/loop_us",PocketOSValue::integer((int)s->loop_us),now);

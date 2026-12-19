@@ -21,5 +21,13 @@ mkdir -p "build/foundation/$MODE"
 "$CXX" -std=c++17 -O2 -g -Wall -Wextra -Werror -pedantic $FLAGS \
     -Isrc tests/time_display.cpp -o "build/foundation/$MODE/time_display"
 "build/foundation/$MODE/time_display"
+# The fast target intentionally excludes the actual SDL adapter.
+"$CXX" -std=c++17 -O0 -g -Wall -Wextra -Werror -pedantic $FLAGS \
+    -Isrc -Isrc/platform/linux_sdl src/platform/linux_sdl/platform_sdl.cpp \
+    tests/foundation/legacy_adapter.cpp -ldl -o "build/foundation/$MODE/legacy_adapter"
+ADAPTER_EXE="$PWD/build/foundation/$MODE/legacy_adapter"
+ADAPTER_DIR=$(mktemp -d)
+trap 'rm -rf "$ADAPTER_DIR"' EXIT HUP INT TERM
+(cd "$ADAPTER_DIR" && "$ADAPTER_EXE")
 CXX="$CXX" sh tests/pocketgui.sh "$MODE"
 

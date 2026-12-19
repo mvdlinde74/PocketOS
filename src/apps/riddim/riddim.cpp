@@ -1,4 +1,18 @@
+#include "apps/app_support.h"
+#include "apps/riddim/runtime.h"
+
 #if POCKET_OS_APP_RIDDIM
+#include "apps/riddim/song.h"
+#include "apps/riddim/v2/player.h"
+#include "apps/riddim/v2/project_codec.h"
+#ifdef SPECTACLE_TAB5
+#include <esp_heap_caps.h>
+#endif
+#include <new>
+
+namespace {
+using namespace pocketos_app;
+
 // Hosted repeating clip transport; not an independent realtime audio callback.
 static riddim::Bank riddim_bank;
 static riddim::Pattern& riddim_pattern(){return riddim_bank.active();}
@@ -916,5 +930,16 @@ static bool riddim_event(PocketOSAppContext& c,const PocketOSEvent& e){
     }
     return false;
 }
-#endif
 
+} // namespace
+
+PocketOSApp pocket_os_riddim_app() {
+    return pocketos_app::make_descriptor("RIDDIM", "Eight-track groovebox preview", pocket_os_app_icon("AUDIO"), nullptr,
+     riddim_update, riddim_exit, riddim_event, nullptr, 0, nullptr, 0, 0xFFE0, true, true,
+     PocketOSPermissionStorageRead | PocketOSPermissionStorageWrite);
+}
+
+#if defined(POCKETOS_NATIVE_TOUCH_UI) || defined(POCKETOS_WASM_AUDIO)
+void pocket_os_riddim_reset_transport() { riddim_reset_transport(); }
+#endif
+#endif

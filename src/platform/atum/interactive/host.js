@@ -52,13 +52,16 @@ function bootInteractive(burner, raithImage, pocketImage, devices) {
         imu_read(ptr){const a=devices.motion?.sample();if(!Array.isArray(a)||a.length!==6||!a.every(Number.isFinite))return 0;new Float32Array(pocket.memory.buffer,ptr>>>0,6).set(a);return 1;},
         clock_micros: () => Math.floor(performance.now()*1000)>>>0,
         clock_seconds: () => { const n=devices.clock.seconds(); return Number.isInteger(n)&&n>=0&&n<86400?n:-1; },
+        clock_date: () => { const n=devices.clock.date?.();return Number.isInteger(n)&&n>=19700101&&n<=99991231?n:-1; },
         storage_ready: () => devices.storage.ready() ? 1 : 0,
         read(ptr, dest, cap) {
             try {
                 const path = string(ptr);
                 if (!allowedPath(path) || !devices.storage.ready()) return -1;
                 const value = devices.storage.read(path);
-                if (!value || value.length > (cap >>> 0) || value.length > storageLimit(path)) return -1;
+                if (value==null)return -2;
+                if (!(value instanceof Uint8Array))return -1;
+                if (value.length > (cap >>> 0) || value.length > storageLimit(path))return -3;
                 bytes(dest, value.length).set(value); return value.length;
             } catch (_) { return -1; }
         },

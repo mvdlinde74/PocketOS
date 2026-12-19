@@ -31,7 +31,14 @@ providers; unknown IDs still return null if no extension resolves them.
 Resource.h and ResourceManager.h are exact snapshots from Contracts commit
 dfc745064b8c35850cfd7b109e4a51248aeea5d0, vendored under
 src/pocketos/contracts for offline/freestanding builds. Hosted NULL acceptance
-compares them byte for byte to the pinned upstream headers.
+compares them byte for byte to the pinned upstream headers. FAST now also checks
+the three snapshots against recorded upstream Git blob IDs without network access.
+On 2026-12-19, File, Resource and ResourceManager matched both the native
+pin and Contracts main 5fdc23a027acb16101d76d2e4ae0c22376bbabcb; Display and
+Touch were unchanged between the web and native pins and that same main.
+The differing upstream commit adds Store contracts; target pins remain
+unchanged until all provider adapters qualify the new Store contract.
+Keep offline snapshots for standalone/freestanding builds.
 
 Windows PlatformIO uses the same pinned RAITH and contract revisions as the
 hosted shell builds and checks the resource header snapshots (normalizing
