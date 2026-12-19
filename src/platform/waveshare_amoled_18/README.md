@@ -22,6 +22,15 @@ waiting for a connected monitor. SD is optional, mounted in 1-bit mode,
 never formatted, and only exposed via the RAITH read-only filesystem and
 resource provider; card removal/reinsertion requires reboot in this version.
 
+## Time test on hardware
+
+Time is available on the launcher; the PCF85063A is read through the shared
+I2C bus. A valid running RTC is preserved. If the oscillator-stop flag or STOP
+bit indicates a lost clock, initialize once to the local compilation timestamp;
+no network sync is performed. If the clock cannot be read or remains invalid,
+Time shows `--:--`. Check the first minute rollover and both themes, and power
+cycle the board to confirm the clock is retained. Physical qualification pending.
+
 ## Acceptance
 - ATUM-Ports and RAITH-Ports PRs must qualify before this port is accepted.
 - Compile firmware; flash without erasing NVS; verify actual first light.
@@ -30,8 +39,7 @@ resource provider; card removal/reinsertion requires reboot in this version.
 - Verify USB disconnect and reconnect, battery and USB-only power-cycle,
   and boot without card. Install a known card; check storage capacity and
   read-only external resource retrieval; confirm writes are rejected.
-- ES8311 speaker/microphone, AXP2101 battery/charging, PCF85063 RTC and
-  QMI8658 IMU are not enabled in the first-light candidate. No Wi-Fi
+- ES8311 speaker/microphone, AXP2101 battery/charging, QMI8658 IMU are not enabled in the first-light candidate. No Wi-Fi
   capability is exposed yet. Alarm/RIDDIM/TODO are not bundled until their
   required writable storage, time and/or audio capabilities qualify.
 - Physical results must be recorded separately from compile tests.

@@ -16,6 +16,10 @@
 #include <string.h>
 #endif
 
+#if POCKET_OS_APP_TIME
+#include "apps/time/display.h"
+#endif
+
 #if POCKET_OS_APP_ALARM
 #include "apps/alarm/model.h"
 #include "apps/alarm/switch_geometry.h"
@@ -71,7 +75,7 @@ namespace {
     if (app_id_is(app.id, "AUDIO") || app_id_is(app.id, "RIDDIM")) required |= PocketOSCapabilityAudioOut;
     if (app_id_is(app.id, "STORAGE")) required |= PocketOSCapabilityStorage;
     if (app_id_is(app.id, "ALARM")) { display_name = "Alarm"; required |= PocketOSCapabilityRTC | PocketOSCapabilityAudioOut | PocketOSCapabilityStorage; }
-    if (app_id_is(app.id, "TIME")) required |= PocketOSCapabilityRTC;
+    if (app_id_is(app.id, "TIME")) { display_name = "Time"; required |= PocketOSCapabilityRTC; }
     if (app_id_is(app.id, "LEVEL") || app_id_is(app.id, "GYROACCEL") ||
         app_id_is(app.id, "ORIENTATION")) required |= PocketOSCapabilityOrientation;
     if (app_id_is(app.id, "POWER")) required |= PocketOSCapabilityPower;

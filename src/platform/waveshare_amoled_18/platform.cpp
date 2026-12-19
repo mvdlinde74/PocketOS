@@ -7,6 +7,7 @@
 #include <cstdio>
 #include "waveshare_raith.h"
 #include "scanout_delta.h"
+#include "rtc.h"
 #include "pocketos/pocket_os.h"
 
 // Do not include contract File in the Arduino FS translation unit.
@@ -36,6 +37,58 @@ void print(void*,const char* text){
     Serial.write(reinterpret_cast<const uint8_t*>(text),len);
     Serial.write(reinterpret_cast<const uint8_t*>("\r\n"),2);
 }
+// Share the already initialized board I2C bus with the touch controller.
+bool rtc_read(uint8_t reg,uint8_t* data,uint8_t count){
+    Wire.beginTransmission(waveshare_rtc::address);Wire.write(reg);
+    if(Wire.endTransmission(false)!=0||Wire.requestFrom(waveshare_rtc::address,count)!=count)return false;
+    for(uint8_t i=0;i<count;++i)data[i]=uint8_t(Wire.read());
+    return true;
+}
+bool rtc_write(uint8_t reg,const uint8_t* data,uint8_t count){
+    Wire.beginTransmission(waveshare_rtc::address);Wire.write(reg);
+    for(uint8_t i=0;i<count;++i)Wire.write(data[i]);
+    return Wire.endTransmission()==0;
+}
+bool rtc_snapshot(uint8_t& ctrl,uint8_t (&values)[7]){
+    return rtc_read(waveshare_rtc::control1,&ctrl,1)&&rtc_read(waveshare_rtc::seconds,values,7);
+}
+// A new/lost RTC starts at the build machine's local time. Never overwrite
+// a valid running clock; never write if the chip is not responding.
+void rtc_init(){
+    using namespace waveshare_rtc;
+    uint8_t ctrl=0,values[7]={};
+    Clock clock;
+    if(!rtc_snapshot(ctrl,values)){print(nullptr,"RTC unavailable");return;}
+    if(decode(ctrl,values,clock)){print(nullptr,"RTC valid; preserved");return;}
+    if((ctrl&0x80)||(!(ctrl&stop)&&!(values[0]&oscillator_stopped))){
+        print(nullptr,"RTC invalid; not overwritten");return;
+    }
+    if(!build_clock(__DATE__,__TIME__,clock))return;
+    const uint8_t running=uint8_t(ctrl&~(stop|mode12|0x10));
+    const uint8_t paused=uint8_t(running|stop);
+    encode_clock(clock,values);
+    if(!rtc_write(control1,&paused,1))return;
+    const bool set=rtc_write(seconds,values,7);
+    const bool resumed=rtc_write(control1,&running,1);
+    print(nullptr,set&&resumed?"RTC initialized from build time":"RTC initialization FAIL");
+}
+void rtc_update(PocketOSPlatformState& s,uint32_t now){
+    using namespace waveshare_rtc;
+    static uint32_t previous=0;
+    static bool first=true,ready=false;
+    static Clock clock;
+    if(first||now-previous>=500){
+        first=false;previous=now;
+        uint8_t ctrl=0,values[7]={};
+        ready=rtc_snapshot(ctrl,values)&&decode(ctrl,values,clock);
+    }
+    s.rtc_ready=ready;
+    if(!ready)return;
+    s.rtc_hour=s.rtc_alarm_hour=clock.hour;
+    s.rtc_minute=s.rtc_alarm_minute=clock.minute;
+    s.rtc_second=s.rtc_alarm_second=clock.second;
+    s.rtc_year=uint16_t(clock.year);s.rtc_month=uint8_t(clock.month);s.rtc_day=uint8_t(clock.day);
+}
 void update(void*,PocketOSPlatformState* s){
     s->video_ready=display_ready;s->touch_ready=panel.touch_ready();
     s->serial_ready=bool(Serial);s->storage_ready=sd_ready;s->storage_mb=sd_mb;
@@ -45,6 +98,7 @@ void update(void*,PocketOSPlatformState* s){
     static Point raw{};
     static bool contact=false;
     const uint32_t now=::millis();
+    rtc_update(*s,now);
     if(now-previous>=10){previous=now;contact=panel.touch(raw);}
     const auto p=logical(raw.x,raw.y,rotation);
     s->touching=contact;s->touch_x=p.x;s->touch_y=p.y;
@@ -153,6 +207,7 @@ void setup(){
     if(!panel.begin()||!runtime.allocate()){fail("Panel or PSRAM FAIL");return;}
     print(nullptr,"PERF RAITH fused wire delta enabled");
     display_ready=true;
+    rtc_init();
     sd_ready=panel.enable_sd()&&SD_MMC.setPins(2,1,3)&&SD_MMC.begin("/sdcard",true,false);
     if(sd_ready)sd_mb=uint32_t(SD_MMC.cardSize()/1048576ULL);
     print(nullptr,sd_ready?"SD mounted (PocketOS read-only)":"SD unavailable; embedded resources active");
