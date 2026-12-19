@@ -188,6 +188,11 @@ struct ConsoleDrawOp {
 
 } // namespace pocketos
 
+struct PocketOSAbiAppHandle {
+    PocketOS* os;
+    const char* app_id;
+};
+
 struct PocketOS::State {
     PocketOSPlatformState hw={};
     pocketos::FixedRegistry<POCKETOS_CORE_REGISTRY_CAPACITY> core_registry;
@@ -224,6 +229,9 @@ struct PocketOS::State {
     pocketos::LogRecord logs[24]={};uint32_t log_write_seq=0,log_serial_seq=0;int log_min_level=1;bool log_serial=true;
     char alert_source[12]={},alert_title[32]={},alert_message[64]={};uint32_t alert_start=0,alert_duration=0;uint16_t alert_accent=0;bool alert_active=false;
     PocketOSIPCMessage ipc[POCKETOS_IPC_MESSAGE_CAPACITY]={};uint32_t ipc_sequence=0;
+    size_t ipc_count=0;
+    static constexpr size_t ABI_APP_CAPACITY=64;
+    PocketOSAbiAppHandle abi_handles[ABI_APP_CAPACITY + 1]={};
     uint8_t app_private_memory[POCKETOS_MAX_APPS][POCKETOS_PRIVATE_MEMORY_BYTES]={};
 
     // A complete generated `?` listing must fit without evicting Core commands.

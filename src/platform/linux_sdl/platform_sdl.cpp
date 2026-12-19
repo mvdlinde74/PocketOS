@@ -24,6 +24,7 @@
 #include <ctime>
 #include <filesystem>
 #include <thread>
+#include <string>
 #include <vector>
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
@@ -646,7 +647,7 @@ void platform_update(void*,PocketOSPlatformState*state){
                 break;
             case SDL_TEXTINPUT:
                 if(e.text.windowID==s.console_window_id||state->text_input_focus){
-                    for(size_t i=0;e.text.text[i]&&state->console_text_length+1<sizeof(state->console_text);++i){
+                    for(size_t i=0;e.text.text[i]&&static_cast<size_t>(state->console_text_length)+1<sizeof(state->console_text);++i){
                         state->console_text[state->console_text_length++]=e.text.text[i];
                     }
                     state->console_text[state->console_text_length]=0;
@@ -818,7 +819,43 @@ void network_scan(void*){
 
 bool safe_storage_path(const char*path){return path&&path[0]&&path[0]!='/'&&!std::strstr(path,"..");}
 bool storage_read(void*,const char*path,void*out,size_t capacity,size_t*size){if(size)*size=0;if(!safe_storage_path(path)||!out)return false;FILE*f=std::fopen(path,"rb");if(!f)return false;const size_t got=std::fread(out,1,capacity,f);const bool ok=!std::ferror(f);std::fclose(f);if(size)*size=got;return ok;}
-bool storage_write(void*,const char*path,const void*data,size_t size){if(!safe_storage_path(path)||(!data&&size))return false;std::error_code error;std::filesystem::create_directories("apps",error);FILE*f=std::fopen(path,"wb");if(!f)return false;const bool ok=std::fwrite(data,1,size,f)==size;std::fclose(f);return ok;}
+bool storage_write(void*,const char* path,const void* data,size_t size) {
+    if (!safe_storage_path(path) || (!data && size)) return false;
+    std::error_code error;
+    std::filesystem::create_directories("apps",error);
+    if (error) return false;
+    // Create a unique temp file in the same directory; the previous file
+    // remains intact until the complete new content has been closed.
+#if defined(_WIN32)
+    auto directory=std::filesystem::path(path).parent_path().string();
+    if (directory.empty()) directory=".";
+    char temporary[MAX_PATH]={};
+    if (!GetTempFileNameA(directory.c_str(),"pos",0,temporary)) return false;
+    FILE* f=std::fopen(temporary,"wb");
+#else
+    std::string pattern=std::string(path)+".tmp.XXXXXX";
+    char* temporary=pattern.data();
+    const int fd=mkstemp(temporary);
+    if (fd<0) return false;
+    FILE* f=fdopen(fd,"wb");
+    if (!f) close(fd);
+#endif
+    bool ok=false;
+    if (f) {
+        ok=(!size || std::fwrite(data,1,size,f)==size) && std::fflush(f)==0;
+#if !defined(_WIN32)
+        if (ok) ok=fsync(fileno(f))==0;
+#endif
+        if (std::fclose(f)!=0) ok=false;
+    }
+#if defined(_WIN32)
+    if (ok) ok=MoveFileExA(temporary,path,MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)!=0;
+#else
+    if (ok) ok=std::rename(temporary,path)==0;
+#endif
+    if (!ok) std::remove(temporary);
+    return ok;
+}
 
 void basic64(const char*input,char*out,size_t capacity){static const char t[]="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";size_t used=0;const size_t n=std::strlen(input);for(size_t i=0;i<n&&used+4<capacity;i+=3){const unsigned a=(unsigned char)input[i];const unsigned b=i+1<n?(unsigned char)input[i+1]:0;const unsigned c=i+2<n?(unsigned char)input[i+2]:0;const unsigned v=(a<<16)|(b<<8)|c;out[used++]=t[(v>>18)&63];out[used++]=t[(v>>12)&63];out[used++]=i+1<n?t[(v>>6)&63]:'=';out[used++]=i+2<n?t[v&63]:'=';}if(capacity)out[std::min(used,capacity-1)]=0;}
 int network_http(void*,const char*method,const char*url,const char*body,char*out,size_t capacity){
@@ -826,12 +863,17 @@ int network_http(void*,const char*method,const char*url,const char*body,char*out
     if(!method||!url||std::strncmp(url,"http://",7)!=0)return-2;
     char authority[128]={},path[512]="/",credentials[96]={};
     const char*start=url+7;const char*slash=std::strchr(start,'/');
-    const size_t authority_len=std::min(sizeof(authority)-1,slash?(size_t)(slash-start):std::strlen(start));
+    const size_t authority_len=slash?static_cast<size_t>(slash-start):std::strlen(start);
+    if(authority_len==0||authority_len>=sizeof(authority)||(slash&&std::strlen(slash)>=sizeof(path)))return-2;
     std::memcpy(authority,start,authority_len);if(slash)std::snprintf(path,sizeof(path),"%s",slash);
     char*at=std::strchr(authority,'@');char*host=authority;
-    if(at){*at=0;std::snprintf(credentials,sizeof(credentials),"%s",authority);host=at+1;}
+    if(at){*at=0;const size_t n=std::strlen(authority);if(n>=sizeof(credentials))return-2;std::memcpy(credentials,authority,n+1);host=at+1;}
     char port[8]="80";char*colon=std::strrchr(host,':');
-    if(colon){*colon=0;std::snprintf(port,sizeof(port),"%s",colon+1);}
+    if(colon){*colon=0;if(std::strlen(colon+1)>=sizeof(port))return-2;std::memcpy(port,colon+1,std::strlen(colon+1)+1);}
+    char auth[160]={};if(credentials[0]){char encoded[132];basic64(credentials,encoded,sizeof(encoded));std::snprintf(auth,sizeof(auth),"Authorization: Basic %s\r\n",encoded);}
+    char request[1024];const size_t body_size=body?std::strlen(body):0;
+    const int request_size=std::snprintf(request,sizeof(request),"%s %s HTTP/1.0\r\nHost: %s\r\n%sContent-Length: %zu\r\nConnection: close\r\n\r\n%s",method,path,host,auth,body_size,body?body:"");
+    if(request_size<=0||static_cast<size_t>(request_size)>=sizeof(request))return-5;
     addrinfo hints{};hints.ai_socktype=SOCK_STREAM;addrinfo*addresses=nullptr;
     if(getaddrinfo(host,port,&hints,&addresses)!=0)return-3;
 #if defined(_WIN32)
@@ -843,14 +885,13 @@ int network_http(void*,const char*method,const char*url,const char*body,char*out
 #endif
     freeaddrinfo(addresses);
 #if defined(_WIN32)
-    if(fd==INVALID_SOCKET)return-4;DWORD timeout=3000;setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,reinterpret_cast<const char*>(&timeout),sizeof(timeout));
+    if(fd==INVALID_SOCKET)return-4;
+    DWORD timeout=3000;setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,reinterpret_cast<const char*>(&timeout),sizeof(timeout));
 #else
-    if(fd<0)return-4;timeval timeout{3,0};setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,&timeout,sizeof(timeout));
+    if(fd<0)return-4;
+    timeval timeout{3,0};setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,&timeout,sizeof(timeout));
 #endif
-    char auth[160]={};if(credentials[0]){char encoded[132];basic64(credentials,encoded,sizeof(encoded));std::snprintf(auth,sizeof(auth),"Authorization: Basic %s\r\n",encoded);}
-    char request[1024];const size_t body_size=body?std::strlen(body):0;
-    const int request_size=std::snprintf(request,sizeof(request),"%s %s HTTP/1.0\r\nHost: %s\r\n%sContent-Length: %zu\r\nConnection: close\r\n\r\n%s",method,path,host,auth,body_size,body?body:"");
-    if(request_size<=0||send(fd,request,request_size,0)!=request_size){
+    if(send(fd,request,request_size,0)!=request_size){
 #if defined(_WIN32)
         closesocket(fd);
 #else

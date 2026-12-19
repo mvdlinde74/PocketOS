@@ -325,7 +325,7 @@ static void gg_begin_wave(PocketOSAppContext& c, uint32_t now) {
     GG_TO_SPAWN = 4 + GG_WAVE * 2;
     GG_WAVE_ACTIVE = true;
     GG_NEXT_SPAWN_MS = now;
-    char message[32];
+    char message[40];
     snprintf(message, sizeof(message), "WAVE %d  HOLD THE TRAIL", GG_WAVE);
     gg_message(message, now);
     c.beep(520 + GG_WAVE * 45, 45);

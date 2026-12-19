@@ -4,6 +4,7 @@
 #include "pocketos/app_file.h"
 #include "abi/application.h"
 #include "runtime/app_instance.h"
+#include "runtime/application_abi.h"
 #include "vm/vm.h"
 #include "pocketos/gui.h"
 #include "pocketos/display_profile.h"
@@ -1843,6 +1844,74 @@ TEST(Release_CoreModesIdentityAndIPC) {
     EXPECT_STREQ(message.payload,"HelloEvent");
     PocketOSAppContext untrusted(os.get(),"HELLO");
     EXPECT_FALSE(untrusted.publish("EVENTRX","hello","denied"));
+}
+
+TEST(ABI_HandlesKeepIdentityAndInstance) {
+    TestPlatformState first, second;
+    auto os=make_os(first);
+    auto other=make_os(second);
+    auto denied=pocket_os_application_abi(*os,"HELLO");
+    auto allowed=pocket_os_application_abi(*os,"EVENTTX");
+    for(int i=0;i<8;++i) {
+        auto unrelated=pocket_os_application_abi(*other,"APPSTORE");
+        EXPECT_TRUE(unrelated.handle!=allowed.handle);
+    }
+    EXPECT_TRUE(allowed.handle==pocket_os_application_abi(*os,"EVENTTX").handle);
+    EXPECT_EQ(denied.io->publish(denied.handle,"EVENTRX",7,"t",1,"p",1),POCKETOS_ABI_PERMISSION_DENIED);
+    EXPECT_EQ(allowed.io->publish(allowed.handle,"EVENTRX",7,"t",1,"p",1),POCKETOS_ABI_OK);
+    auto rx=pocket_os_application_abi(*os,"EVENTRX");
+    PocketOSAbiMessage message{}; message.struct_size=sizeof(message);
+    EXPECT_EQ(rx.io->read_message(rx.handle,0,&message),POCKETOS_ABI_OK);
+    EXPECT_STREQ(message.sender,"EVENTTX");
+    EXPECT_EQ(rx.system->millis(nullptr),0u);
+    EXPECT_EQ(rx.system->invalidate(nullptr),POCKETOS_ABI_INVALID_ARGUMENT);
+    auto unknown=pocket_os_application_abi(*os,"UNKNOWN");
+    EXPECT_EQ(unknown.io->publish(unknown.handle,"EVENTRX",7,"t",1,"p",1),POCKETOS_ABI_PERMISSION_DENIED);
+    char out[8]={};size_t size=0;int32_t status=0;
+    EXPECT_EQ(denied.io->http(denied.handle,"GET",3,"http://example.invalid",22,nullptr,0,out,sizeof(out),&size,&status),POCKETOS_ABI_PERMISSION_DENIED);
+}
+
+TEST(IPC_SequenceWrapIsBounded) {
+    TestPlatformState platform;
+    auto os=make_os(platform);
+    os->state_->ipc_sequence=UINT32_MAX-1;
+    EXPECT_TRUE(os->app_ipc_publish("EVENTTX","EVENTRX","wrap","before"));
+    EXPECT_TRUE(os->app_ipc_publish("EVENTTX","EVENTRX","wrap","zero"));
+    EXPECT_TRUE(os->app_ipc_publish("EVENTTX","EVENTRX","wrap","after"));
+    PocketOSIPCMessage message{};
+    EXPECT_TRUE(os->app_ipc_read("EVENTRX",UINT32_MAX-1,message));
+    EXPECT_EQ(message.sequence,UINT32_MAX);
+    EXPECT_TRUE(os->app_ipc_read("EVENTRX",UINT32_MAX,message));
+    EXPECT_EQ(message.sequence,0u);
+    EXPECT_TRUE(os->app_ipc_read("EVENTRX",0,message));
+    EXPECT_EQ(message.sequence,1u);
+    EXPECT_FALSE(os->app_ipc_read("EVENTRX",1,message));
+    EXPECT_FALSE(os->app_ipc_read("EVENTRX",2,message));
+}
+
+TEST(TODO_CorruptDatabaseIsNotOverwritten) {
+    TestPlatformState hooks;
+    PocketOSPlatform platform=make_platform(hooks);
+    platform.storage_read=[](void*,const char*,void* out,size_t cap,size_t* n) {
+        memset(out,0xCC,cap); *n=cap; return true;
+    };
+    platform.storage_write=[](void* u,const char*,const void*,size_t) {
+        ++fixture(u).restarts; return true;
+    };
+    PocketOS os(platform);
+    EXPECT_TRUE(os.init());
+    EXPECT_TRUE(os.app_launch("TODO"));
+    EXPECT_EQ(hooks.restarts,0);
+    auto& app=os.state_->apps[os.state_->current_app];
+    PocketOSAppContext todo(&os,"TODO");
+    const int w=todo.width(),h=todo.height(),pitch=(h-66)/5;
+    PocketOSEvent tap{};tap.type=PocketOSEventType::Tap;
+    auto press=[&](int x,int y){tap.x=x;tap.y=y;EXPECT_TRUE(app.event(todo,tap));};
+    app.update(todo);
+    press(w/2,h-30);app.update(todo);
+    press(w/20,h-4*pitch+pitch/2);  // Q
+    press(9*w/10,h-pitch/2);        // Done
+    EXPECT_EQ(hooks.restarts,0);
 }
 
 TEST(Release_ColorKeySpriteAndHomeGesture) {

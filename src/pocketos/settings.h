@@ -82,17 +82,18 @@
 #ifndef POCKETOS_IDENTITY_ADDRESS
 #define POCKETOS_IDENTITY_ADDRESS POCKET_OS_TARGET_NAME "-0001"
 #endif
+// Configure endpoints per deployment; do not commit credentials.
 #ifndef POCKETOS_DOMOTICA_OFF_URL
-#define POCKETOS_DOMOTICA_OFF_URL "http://admin:domoticz@domotica:8080/json.htm?type=command&param=switchscene&idx=2&switchcmd=On&passcode="
+#define POCKETOS_DOMOTICA_OFF_URL ""
 #endif
 #ifndef POCKETOS_DOMOTICA_FULL_URL
-#define POCKETOS_DOMOTICA_FULL_URL "http://admin:domoticz@domotica:8080/json.htm?type=command&param=switchscene&idx=1&switchcmd=On&passcode="
+#define POCKETOS_DOMOTICA_FULL_URL ""
 #endif
 #ifndef POCKETOS_DOMOTICA_COZY_URL
-#define POCKETOS_DOMOTICA_COZY_URL "http://admin:domoticz@domotica:8080/json.htm?type=command&param=switchscene&idx=3&switchcmd=On&passcode="
+#define POCKETOS_DOMOTICA_COZY_URL ""
 #endif
 #ifndef POCKETOS_DOMOTICA_PAUPER_URL
-#define POCKETOS_DOMOTICA_PAUPER_URL "http://admin:domoticz@domotica:8080/json.htm?type=command&param=switchscene&idx=5&switchcmd=On&passcode="
+#define POCKETOS_DOMOTICA_PAUPER_URL ""
 #endif
 
 // Drivers --------------------------------------------------------------------

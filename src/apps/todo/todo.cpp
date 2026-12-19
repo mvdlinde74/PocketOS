@@ -68,6 +68,7 @@ static int TODO_EDIT_LEN = 0;
 static bool TODO_SHIFT = true;
 static bool TODO_NUMBERS = false;
 static bool TODO_STORAGE_OK = true;
+static bool TODO_STORAGE_READ_ONLY = false;
 static bool TODO_DUE_ALERTED[TODO_MAX_ITEMS] = {};
 
 // Keep large database initialization out of the ESP32 loop-task stack.
@@ -95,6 +96,7 @@ static void todo_reset_database() {
 }
 
 static bool todo_save(PocketOSAppContext& c) {
+    if (TODO_STORAGE_READ_ONLY) return false;
     TODO_DB.checksum = todo_checksum(TODO_DB);
     TODO_STORAGE_OK = c.write_file(TODO_FILE, &TODO_DB, sizeof(TODO_DB));
     return TODO_STORAGE_OK;
@@ -103,9 +105,11 @@ static bool todo_save(PocketOSAppContext& c) {
 static void todo_load(PocketOSAppContext& c) {
     size_t size = 0;
     // Read directly into static storage instead of putting a full database on
-    // the loop-task stack. Invalid or absent data is replaced below.
+    // the loop-task stack. Never replace invalid or absent data on load.
     todo_zero_storage(&TODO_DB, sizeof(TODO_DB));
-    if (c.read_file(TODO_FILE, &TODO_DB, sizeof(TODO_DB), size) &&
+    const bool read = c.read_file(TODO_FILE, &TODO_DB, sizeof(TODO_DB), size);
+    TODO_STORAGE_READ_ONLY = false;
+    if (read &&
         size == sizeof(TODO_DB) && TODO_DB.magic == TODO_MAGIC &&
         TODO_DB.version == TODO_VERSION &&
         TODO_DB.checksum == todo_checksum(TODO_DB)) {
@@ -113,7 +117,10 @@ static void todo_load(PocketOSAppContext& c) {
         return;
     }
     todo_reset_database();
-    TODO_STORAGE_OK = todo_save(c);
+    // A readable but corrupt/unsupported file (or partial read) is preserved.
+    // Legacy bool read cannot distinguish a missing file from an I/O failure.
+    TODO_STORAGE_READ_ONLY = read || size != 0;
+    TODO_STORAGE_OK = false;
 }
 
 static int todo_bucket_index(TodoBucket bucket) {

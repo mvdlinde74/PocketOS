@@ -44,7 +44,9 @@ for(size_t i=0;i<state_->app_count;++i){const PocketOSAppCompatibility compatibi
 for(size_t i=0;i<state_->driver_count;++i){pocketos::DriverContext c(this,state_->drivers[i].id);bool ok=state_->drivers[i].init?state_->drivers[i].init(c):true;state_->driver_init_ok[i]=ok;pocketos::core_log(*this,ok?pocketos::LogLevel::Info:pocketos::LogLevel::Error,"BOOT","driver %s %s",state_->drivers[i].id,ok?"OK":"FAIL");}
 for(size_t i=0;i<state_->service_count;++i){pocketos::ServiceContext c(this,state_->services[i].id);bool ok=state_->services[i].init?state_->services[i].init(c):true;state_->service_init_ok[i]=ok;pocketos::core_log(*this,ok?pocketos::LogLevel::Info:pocketos::LogLevel::Error,"BOOT","service %s %s",state_->services[i].id,ok?"OK":"FAIL");}
 for(size_t i=0;i<state_->app_count;++i){char p[64];pocketos::make_path(p,sizeof(p),state_->apps[i].id,"description");state_->app_registry.set(p,PocketOSValue::string(state_->apps[i].description),now);}
-if(platform_.video_brightness)platform_.video_brightness(platform_.user,state_->display_brightness);if(platform_.audio_volume)platform_.audio_volume(platform_.user,state_->audio_volume);state_->fps_epoch_ms=now;state_->boot_started_ms=now;state_->boot_active=state_->graphics.ready()&&state_->app_count;state_->dirty=true;pocketos::publish_core_bridge(*this);if(state_->apps&&state_->app_count){PocketOSAppContext c(this,state_->apps[0].id);if(state_->apps[0].init)state_->apps[0].init(c);}pocketos::core_log(*this,pocketos::LogLevel::Info,"CORE","PocketOS ready");
+if(platform_.video_brightness)platform_.video_brightness(platform_.user,state_->display_brightness);
+if(platform_.audio_volume)platform_.audio_volume(platform_.user,state_->audio_volume);
+state_->fps_epoch_ms=now;state_->boot_started_ms=now;state_->boot_active=state_->graphics.ready()&&state_->app_count;state_->dirty=true;pocketos::publish_core_bridge(*this);if(state_->apps&&state_->app_count){PocketOSAppContext c(this,state_->apps[0].id);if(state_->apps[0].init)state_->apps[0].init(c);}pocketos::core_log(*this,pocketos::LogLevel::Info,"CORE","PocketOS ready");
 #if POCKET_OS_DRIVER_VIDEO
 return state_->graphics.ready();
 #else
@@ -99,11 +101,28 @@ void PocketOS::set_animations_enabled(bool enabled){state_->animations=enabled;i
 int PocketOS::target_fps()const{return state_?state_->target_fps:0;}
 bool PocketOS::animations_enabled()const{return state_&&state_->animations;}
 static bool app_has_permission(PocketOS::State*s,const char*id,uint16_t bit){if(!s||!id)return false;for(size_t i=0;i<s->app_count;++i){if(pocketos::str_eq(s->apps[i].id,id))return (s->apps[i].permissions&bit)!=0;}return false;}
-int PocketOS::app_http_request(const char*id,const char*method,const char*url,const char*body,char*out,size_t cap){if(out&&cap)out[0]=0;if(!app_has_permission(state_,id,PocketOSPermissionNetwork)||!platform_.network_http)return -1;const int status=platform_.network_http(platform_.user,method,url,body,out,cap);if(out&&cap)out[cap-1]=0;return status;}
+int PocketOS::app_http_request(const char*id,const char*method,const char*url,const char*body,char*out,size_t cap){if(out&&cap)out[0]=0;if(!app_has_permission(state_,id,PocketOSPermissionNetwork))return -403;if(!platform_.network_http)return -1;const int status=platform_.network_http(platform_.user,method,url,body,out,cap);if(out&&cap)out[cap-1]=0;return status;}
 bool PocketOS::app_storage_read(const char*id,const char*path,void*out,size_t cap,size_t*size){if(size)*size=0;return app_has_permission(state_,id,PocketOSPermissionStorageRead)&&platform_.storage_read&&platform_.storage_read(platform_.user,path,out,cap,size);}
 bool PocketOS::app_storage_write(const char*id,const char*path,const void*data,size_t size){return app_has_permission(state_,id,PocketOSPermissionStorageWrite)&&platform_.storage_write&&platform_.storage_write(platform_.user,path,data,size);}
-bool PocketOS::app_ipc_publish(const char*id,const char*target,const char*topic,const char*payload){if(!app_has_permission(state_,id,PocketOSPermissionSharedMemory)||!target||!topic)return false;PocketOSIPCMessage&m=state_->ipc[state_->ipc_sequence%POCKETOS_IPC_MESSAGE_CAPACITY];m={};m.sequence=++state_->ipc_sequence;pocketos::str_copy(m.sender,sizeof(m.sender),id);pocketos::str_copy(m.target,sizeof(m.target),target);pocketos::str_copy(m.topic,sizeof(m.topic),topic);pocketos::str_copy(m.payload,sizeof(m.payload),payload);return true;}
-bool PocketOS::app_ipc_read(const char*id,uint32_t after,PocketOSIPCMessage&out)const{if(!app_has_permission(state_,id,PocketOSPermissionSharedMemory))return false;for(uint32_t seq=after+1;seq<=state_->ipc_sequence;++seq){const PocketOSIPCMessage&m=state_->ipc[(seq-1)%POCKETOS_IPC_MESSAGE_CAPACITY];if(m.sequence==seq&&(pocketos::str_eq(m.target,id)||pocketos::str_eq(m.target,"*"))){out=m;return true;}}return false;}
+bool PocketOS::app_ipc_publish(const char*id,const char*target,const char*topic,const char*payload){if(!app_has_permission(state_,id,PocketOSPermissionSharedMemory)||!target||!topic)return false;PocketOSIPCMessage&m=state_->ipc[state_->ipc_sequence%POCKETOS_IPC_MESSAGE_CAPACITY];m={};m.sequence=++state_->ipc_sequence;if(state_->ipc_count<POCKETOS_IPC_MESSAGE_CAPACITY)++state_->ipc_count;pocketos::str_copy(m.sender,sizeof(m.sender),id);pocketos::str_copy(m.target,sizeof(m.target),target);pocketos::str_copy(m.topic,sizeof(m.topic),topic);pocketos::str_copy(m.payload,sizeof(m.payload),payload);return true;}
+bool PocketOS::app_ipc_read(const char* id,uint32_t after,PocketOSIPCMessage& out) const {
+    if (!app_has_permission(state_,id,PocketOSPermissionSharedMemory)) return false;
+    const uint32_t newest = state_->ipc_sequence;
+    const uint32_t distance = newest - after;
+    // Serial-number arithmetic: a cursor more than half the range ahead is
+    // invalid/ambiguous. Never scan more than the retained message count.
+    if (distance > UINT32_MAX / 2u) return false;
+    const size_t count = distance < state_->ipc_count ? distance : state_->ipc_count;
+    for (size_t i = count; i > 0; --i) {
+        const uint32_t seq = newest - static_cast<uint32_t>(i - 1);
+        const PocketOSIPCMessage& m = state_->ipc[(seq - 1u) % POCKETOS_IPC_MESSAGE_CAPACITY];
+        if (m.sequence == seq && (pocketos::str_eq(m.target,id) || pocketos::str_eq(m.target,"*"))) {
+            out = m;
+            return true;
+        }
+    }
+    return false;
+}
 void*PocketOS::app_private_memory(const char*id,size_t requested){if(!state_||!id||requested>POCKETOS_PRIVATE_MEMORY_BYTES)return nullptr;for(size_t i=0;i<state_->app_count&&i<POCKETOS_MAX_APPS;++i)if(pocketos::str_eq(state_->apps[i].id,id))return state_->app_private_memory[i];return nullptr;}
 
 namespace {
