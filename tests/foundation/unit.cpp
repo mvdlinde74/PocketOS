@@ -1,6 +1,7 @@
 // First recovery batch from PocketOS V1.1 RC1; assertions retained.
 #include "test.h"
 #include "../silk_input_cases.h"
+#include "apps/list_state.h"
 #include "pocketos/internal.h"
 #include "pocketos/app_file.h"
 #include "abi/application.h"
@@ -1279,6 +1280,69 @@ TEST(Launcher_UsesProfileSquareTilesAndLaunchesSelectedApplication) {
     tap.x = 184;
     pocketos::dispatch_shell_event(*os, tap);
     EXPECT_STREQ(state->apps[state->current_app].id, "GROVEGUARD");
+}
+
+TEST(LauncherAndDiagnosticLists_KeepPerInstanceState) {
+    TestPlatformState pa,pb;
+    auto a=make_os(pa), b=make_os(pb);
+    PocketOSAppContext la(a.get(),"LAUNCHER"),lb(b.get(),"LAUNCHER");
+    auto* sa=static_cast<uint8_t*>(la.private_memory(3));
+    auto* sb=static_cast<uint8_t*>(lb.private_memory(3));
+    EXPECT_TRUE(sa && sb && sa!=sb);
+    EXPECT_EQ(la.private_memory_capacity(),POCKETOS_PRIVATE_MEMORY_BYTES);
+    EXPECT_EQ(sa[0],0u); EXPECT_EQ(sb[0],0u);
+    PocketOSEvent e{};e.type=PocketOSEventType::KeyNextPage;
+    const auto& launcher=a->state_->apps[a->state_->current_app];
+    EXPECT_TRUE(launcher.event(la,e)); EXPECT_EQ(sa[0],1u); EXPECT_EQ(sb[0],0u);
+    e.type=PocketOSEventType::KeyRight;
+    EXPECT_TRUE(launcher.event(lb,e)); EXPECT_EQ(sb[1],1u); EXPECT_EQ(sa[1],0u);
+    EXPECT_EQ(sa[0],1u);
+    launcher.init(lb);
+    EXPECT_EQ(sb[0],0u); EXPECT_EQ(sb[1],0u); EXPECT_EQ(sa[0],1u);
+
+    for(const char* id:{"APPMGR","REGISTRY","LOG"}) {
+        EXPECT_TRUE(a->app_launch(id)); EXPECT_TRUE(b->app_launch(id));
+        PocketOSAppContext ca(a.get(),id),cb(b.get(),id);
+        const auto& app=a->state_->apps[a->state_->current_app];
+        // APPS and REGISTRY always have rows; logging receives explicit entries.
+        if(strcmp(id,"LOG")==0) {
+            pocketos::core_log(*a,pocketos::LogLevel::Info,"TEST","list state");
+            pocketos::ServiceContext logging(a.get(),"LOG");
+            pocketos::service_logging_update(logging);
+        }
+        { pocketos_app::ScopedListState l(ca); l.value.selected=3; l.value.scroll=12.5f; }
+        { pocketos_app::ScopedListState l(cb); EXPECT_EQ(l.value.selected,0); EXPECT_EQ(l.value.scroll,0.0f); }
+        { pocketos_app::ScopedListState l(ca); EXPECT_EQ(l.value.selected,3); EXPECT_EQ(l.value.scroll,12.5f); }
+        e.type=PocketOSEventType::DragStart; e.y=140;
+        const bool consumed=app.event(ca,e);
+        EXPECT_TRUE(consumed);
+        if(consumed) {
+            { pocketos_app::ScopedListState l(ca); EXPECT_TRUE(l.value.dragging); }
+            { pocketos_app::ScopedListState l(cb); EXPECT_FALSE(l.value.dragging); }
+        }
+    }
+}
+
+TEST(AppContext_ListCallsAndEmptySelectionAreBounded) {
+    TestPlatformState platform;auto os=make_os(platform);
+    PocketOSAppContext c(os.get(),"APPMGR");
+    PocketOSListViewState state{};
+    os->state_->graphics.begin_frame();
+    auto view=c.gui_list_begin(state,"APPS","TEST",12,76);
+    EXPECT_EQ(view.item_count,12);
+    EXPECT_TRUE(view.first>=0 && view.last<12 && view.first<=view.last);
+    for(int i=view.first;i<=view.last;++i) c.gui_list_item(view,i,"ROW","text",nullptr,false);
+    c.gui_list_end(view,state);
+    EXPECT_TRUE(os->state_->graphics.damage().valid);
+    PocketOSEvent event{};event.type=PocketOSEventType::SwipeUp;
+    EXPECT_TRUE(c.gui_list_event(state,event,12));
+    EXPECT_EQ(state.selected,1);
+    view=c.gui_list_begin(state,"EMPTY","TEST",0,76);
+    EXPECT_EQ(view.item_count,0);
+    EXPECT_EQ(state.selected,0);
+    EXPECT_EQ(state.scroll,0.0f);
+    c.gui_list_end(view,state);
+    EXPECT_FALSE(c.gui_list_event(state,event,0));
 }
 
 TEST(System_VisibleCatalogueResponsiveNavigationAndLegacyIds) {

@@ -1,4 +1,11 @@
+#include "apps/app_support.h"
+#include "apps/pocket_cube/runtime.h"
+
 #if POCKET_OS_APP_POCKETCUBE
+
+namespace {
+using namespace pocketos_app;
+
 
 #include "settings.h"
 
@@ -955,4 +962,10 @@ static bool pocketcube_event(PocketOSAppContext& c,
     return false;
 }
 
+
+} // namespace
+
+PocketOSApp pocket_os_pocket_cube_app() {
+    return POCKET_OS_POCKET_CUBE_CATALOGUE_ENTRY;
+}
 #endif

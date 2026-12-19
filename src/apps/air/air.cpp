@@ -1,7 +1,13 @@
+#include "apps/app_support.h"
+#include "apps/air/runtime.h"
+
 // ----------------------------------------------------------------------------
 // AIR
 // ----------------------------------------------------------------------------
 #if POCKET_OS_APP_AIR
+namespace {
+using namespace pocketos_app;
+
 constexpr uint16_t AIR_ACCENT = 0x55BF;
 static bool AIR_WAS_SCANNING = false;
 
@@ -62,5 +68,12 @@ static bool air_event(PocketOSAppContext& c, const PocketOSEvent& event) {
     if (event.type != PocketOSEventType::Tap || event.y < 200) return false;
     air_scan(c);
     return true;
+}
+
+} // namespace
+
+PocketOSApp pocket_os_air_app() {
+    return {"AIR", "Wireless scanner", pocket_os_app_icon("AIR"), nullptr, air_update, nullptr,
+     air_event, AIR_Q, 1, nullptr, 0, AIR_ACCENT, true};
 }
 #endif

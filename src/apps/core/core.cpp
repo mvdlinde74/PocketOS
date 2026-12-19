@@ -1,7 +1,13 @@
+#include "apps/app_support.h"
+#include "apps/core/runtime.h"
+
 // ----------------------------------------------------------------------------
 // CORE
 // ----------------------------------------------------------------------------
 #if POCKET_OS_APP_CORE
+namespace {
+using namespace pocketos_app;
+
 constexpr uint16_t CORE_ACCENT = 0x36D1;
 
 static void core_restart(PocketOSAppContext& c) {
@@ -80,5 +86,12 @@ static void core_update(PocketOSAppContext& c) {
     c.gui_list_row(18, 330, c.width() - 36, "STATE", state_text, false);
     c.gui_list_row(18, 386, c.width() - 36,
                    "FRAMEBUFFER", framebuffer_text, false);
+}
+
+} // namespace
+
+PocketOSApp pocket_os_core_app() {
+    return {"CORE", "Kernel monitor and controls", pocket_os_app_icon("CORE"), nullptr,
+     core_update, nullptr, nullptr, CORE_Q, 3, nullptr, 0, CORE_ACCENT, true};
 }
 #endif

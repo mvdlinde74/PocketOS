@@ -1,4 +1,11 @@
+#include "apps/app_support.h"
+#include "apps/groveguard/runtime.h"
+
 #if POCKET_OS_APP_GROVEGUARD
+
+namespace {
+using namespace pocketos_app;
+
 #include "apps/groveguard/assets/groveguard_key_art_rgb565.h"
 #include "apps/groveguard/assets/groveguard_visuals_rgb565.h"
 
@@ -996,5 +1003,13 @@ static bool gg_event(PocketOSAppContext& c, const PocketOSEvent& event) {
     }
     GG_SELECTED_TOWER = -1;
     return gg_place_tower(c, event.x, event.y, now);
+}
+
+} // namespace
+
+PocketOSApp pocket_os_groveguard_app() {
+    return {"GROVEGUARD", "Touch-first botanical tower defense", GG_ICON,
+     gg_init, gg_update, gg_exit, gg_event, nullptr, 0, nullptr, 0,
+     GROVEGUARD_ACCENT, true, true};
 }
 #endif

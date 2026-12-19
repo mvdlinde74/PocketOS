@@ -1,4 +1,10 @@
+#include "apps/app_support.h"
+#include "apps/ram/runtime.h"
+
 #if POCKET_OS_APP_RAM
+namespace {
+using namespace pocketos_app;
+
 constexpr uint16_t RAM_ACCENT = 0x55BF;
 static void ram_update(PocketOSAppContext& c) {
     if (pocketos::display_profile(c.width(),c.height()) == pocketos::DisplayProfile::XS) {
@@ -39,5 +45,12 @@ static void ram_update(PocketOSAppContext& c) {
     c.fill_rect(x + 18, y + 218 - fill, 148, fill, 12, RAM_ACCENT);
     c.center_text(percentage, y + 100, PocketOSTextSize::Normal,
                   c.rgb565(255, 255, 255));
+}
+
+} // namespace
+
+PocketOSApp pocket_os_ram_app() {
+    return {"RAM", "Live memory chip", pocket_os_app_icon("RAM"), nullptr,
+     ram_update, nullptr, nullptr, nullptr, 0, nullptr, 0, RAM_ACCENT, false};
 }
 #endif

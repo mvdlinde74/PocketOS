@@ -1,4 +1,11 @@
+#include "apps/app_support.h"
+#include "apps/domotica/runtime.h"
+
 #if POCKET_OS_APP_DOMOTICA
+
+namespace {
+using namespace pocketos_app;
+
 constexpr uint16_t DOMOTICA_ACCENT = 0xFD20;
 static const char* DOMOTICA_LABELS[] = {"Uit", "Alles Aan", "Gezellig", "Pauper"};
 static const char* DOMOTICA_URLS[] = {POCKETOS_DOMOTICA_OFF_URL,
@@ -55,5 +62,13 @@ static bool domotica_event(PocketOSAppContext& c,const PocketOSEvent&e) {
         ? DOMOTICA_ACCENT : c.rgb565(220,60,55));
     c.invalidate();
     return true;
+}
+
+} // namespace
+
+PocketOSApp pocket_os_domotica_app() {
+    return {"DOMOTICA", "Four-scene home lighting", pocket_os_app_icon("DOMOTICA"),
+     nullptr, domotica_update, nullptr, domotica_event, nullptr, 0, nullptr, 0,
+     DOMOTICA_ACCENT, false, false, PocketOSPermissionNetwork};
 }
 #endif

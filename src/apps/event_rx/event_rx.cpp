@@ -1,4 +1,10 @@
+#include "apps/app_support.h"
+#include "apps/event_rx/runtime.h"
+
 #if POCKET_OS_APP_EVENTRX
+namespace {
+using namespace pocketos_app;
+
 constexpr uint16_t EVENTRX_ACCENT = 0x07E0;
 static uint32_t EVENTRX_SEQUENCE = 0;
 static char EVENTRX_MESSAGE[48] = "Waiting for HelloEvent";
@@ -15,5 +21,13 @@ static void eventrx_update(PocketOSAppContext& c) {
     char sequence[32];snprintf(sequence,sizeof(sequence),"sequence %u",
         (unsigned)EVENTRX_SEQUENCE);
     c.center_text(sequence, 330, PocketOSTextSize::Small,c.theme_color(STD0));
+}
+
+} // namespace
+
+PocketOSApp pocket_os_event_rx_app() {
+    return {"EVENTRX", "HelloEvent IPC consumer", pocket_os_app_icon("EVENTRX"),
+     nullptr, eventrx_update, nullptr, nullptr, nullptr, 0, nullptr, 0,
+     EVENTRX_ACCENT, false, false, PocketOSPermissionSharedMemory};
 }
 #endif

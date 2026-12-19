@@ -1,7 +1,13 @@
+#include "apps/app_support.h"
+#include "apps/video/runtime.h"
+
 // ----------------------------------------------------------------------------
 // VIDEO
 // ----------------------------------------------------------------------------
 #if POCKET_OS_APP_VIDEO
+namespace {
+using namespace pocketos_app;
+
 constexpr uint16_t VIDEO_ACCENT = 0x07E0;
 constexpr int VIDEO_HISTORY_SIZE = 48;
 constexpr float VIDEO_GRAPH_MAX_MS = 40.0f;
@@ -105,5 +111,12 @@ static void video_update(PocketOSAppContext& c) {
     captions.render(c);
     c.gui_line_graph(18, 194, c.width() - 36, c.height() - 214,
                     graph, VIDEO_HISTORY_SIZE, VIDEO_ACCENT);
+}
+
+} // namespace
+
+PocketOSApp pocket_os_video_app() {
+    return {"VIDEO", "Video driver telemetry", pocket_os_app_icon("VIDEO"), video_init, video_update,
+     nullptr, nullptr, VIDEO_Q, 2, nullptr, 0, VIDEO_ACCENT, true};
 }
 #endif

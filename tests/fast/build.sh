@@ -9,6 +9,18 @@ case "${1:-}" in
 esac
 ROOT=.
 . ./src/sources.sh
+# Guard the app composition boundary: new built-ins must register as a
+# separate source, not reintroduce a unity build or become unlinked.
+for app_source in src/apps/*/*.cpp; do
+    case " $POCKETOS_APP_SOURCES " in
+        *" ./$app_source "*) ;;
+        *) printf 'FAST: missing app source %s in src/sources.sh\n' "$app_source" >&2; exit 1 ;;
+    esac
+done
+if grep -nE '^[[:space:]]*#[[:space:]]*include[[:space:]]+["<][^">]*\.cpp[">]' src/apps/pocket_os_apps.cpp src/apps/*/*.cpp; then
+    echo 'FAST: do not include application implementation .cpp files' >&2
+    exit 1
+fi
 CXX=${CXX:-c++}
 JOBS=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)}
 # Cap default parallelism on unusually large or memory-constrained CI hosts.

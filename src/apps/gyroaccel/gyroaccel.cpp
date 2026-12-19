@@ -1,7 +1,13 @@
+#include "apps/app_support.h"
+#include "apps/gyroaccel/runtime.h"
+
 // ----------------------------------------------------------------------------
 // GYROACCEL
 // ----------------------------------------------------------------------------
 #if POCKET_OS_APP_GYROACCEL
+namespace {
+using namespace pocketos_app;
+
 constexpr uint16_t GYROACCEL_ACCENT = 0x1C9F;
 
 static void motion_bar(PocketOSAppContext& c, int x, const char* axis,
@@ -59,5 +65,13 @@ static void gyroaccel_update(PocketOSAppContext& c) {
            c.theme_color(STD0), "DEG/S");
     c.text(268, 414, PocketOSTextSize::Small,
            c.theme_color(STD0), "G");
+}
+
+} // namespace
+
+PocketOSApp pocket_os_gyroaccel_app() {
+    return {"GYROACCEL", "Raw gyroscope and accelerometer", pocket_os_app_icon("GYROACCEL"),
+     nullptr, gyroaccel_update, nullptr, nullptr, nullptr, 0, nullptr, 0,
+     GYROACCEL_ACCENT, true};
 }
 #endif

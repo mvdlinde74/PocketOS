@@ -51,10 +51,10 @@ Rows without direct evidence remain UNMAPPED. Selected mapped cases link exact r
 | API-043 (C12) | `PocketOSAppContext::gui_sparkline` | [header](../../src/pocketos/app.h) | Golden render, clipping, limits and events. | UNMAPPED |
 | API-044 (C12) | `PocketOSAppContext::gui_line_graph` | [header](../../src/pocketos/app.h) | Golden render, clipping, limits and events. | UNMAPPED |
 | API-045 (C12) | `PocketOSAppContext::gui_gauge` | [header](../../src/pocketos/app.h) | Golden render, clipping, limits and events. | UNMAPPED |
-| API-046 (C12) | `PocketOSAppContext::gui_list_begin` | [header](../../src/pocketos/app.h) | Golden render, clipping, limits and events. | UNMAPPED |
-| API-047 (C12) | `PocketOSAppContext::gui_list_item` | [header](../../src/pocketos/app.h) | Golden render, clipping, limits and events. | UNMAPPED |
-| API-048 (C12) | `PocketOSAppContext::gui_list_end` | [header](../../src/pocketos/app.h) | Golden render, clipping, limits and events. | UNMAPPED |
-| API-049 (C12) | `PocketOSAppContext::gui_list_event` | [header](../../src/pocketos/app.h) | Golden render, clipping, limits and events. | UNMAPPED |
+| API-046 (C12) | `PocketOSAppContext::gui_list_begin` | [header](../../src/pocketos/app.h) | Golden render, clipping, limits and events. | MAPPED: AppContext_ListCallsAndEmptySelectionAreBounded ([suite](../../tests/foundation/unit.cpp)) |
+| API-047 (C12) | `PocketOSAppContext::gui_list_item` | [header](../../src/pocketos/app.h) | Golden render, clipping, limits and events. | MAPPED: AppContext_ListCallsAndEmptySelectionAreBounded ([suite](../../tests/foundation/unit.cpp)) |
+| API-048 (C12) | `PocketOSAppContext::gui_list_end` | [header](../../src/pocketos/app.h) | Golden render, clipping, limits and events. | MAPPED: AppContext_ListCallsAndEmptySelectionAreBounded ([suite](../../tests/foundation/unit.cpp)) |
+| API-049 (C12) | `PocketOSAppContext::gui_list_event` | [header](../../src/pocketos/app.h) | Golden render, clipping, limits and events. | MAPPED: AppContext_ListCallsAndEmptySelectionAreBounded; LauncherAndDiagnosticLists_KeepPerInstanceState ([suite](../../tests/foundation/unit.cpp)) |
 | API-050 (C11) | `PocketOSAppContext::clear` | [header](../../src/pocketos/app.h) | Exact pixels, clipping, invalid dimensions, borrowed pointer lifetime and failed renderer. | UNMAPPED |
 | API-051 (C11) | `PocketOSAppContext::pixel` | [header](../../src/pocketos/app.h) | Exact pixels, clipping, invalid dimensions, borrowed pointer lifetime and failed renderer. | UNMAPPED |
 | API-052 (C11) | `PocketOSAppContext::line` | [header](../../src/pocketos/app.h) | Exact pixels, clipping, invalid dimensions, borrowed pointer lifetime and failed renderer. | UNMAPPED |
@@ -91,8 +91,8 @@ Rows without direct evidence remain UNMAPPED. Selected mapped cases link exact r
 | API-083 (C08) | `PocketOSAppContext::write_file` | [header](../../src/pocketos/app.h) | Permissions, buffer limits, unsupported backend, IPC ordering and private memory. | UNMAPPED |
 | API-084 (C08) | `PocketOSAppContext::publish` | [header](../../src/pocketos/app.h) | Permissions, buffer limits, unsupported backend, IPC ordering and private memory. | MAPPED: Bounds_IPCPrivateMemoryStringsAndRingWrap ([suite](../../tests/foundation/unit.cpp)) |
 | API-085 (C08) | `PocketOSAppContext::read_message` | [header](../../src/pocketos/app.h) | Permissions, buffer limits, unsupported backend, IPC ordering and private memory. | MAPPED: Bounds_IPCPrivateMemoryStringsAndRingWrap; IPC_SequenceWrapIsBounded (Core) ([suite](../../tests/foundation/unit.cpp)) |
-| API-086 (C08) | `PocketOSAppContext::private_memory` | [header](../../src/pocketos/app.h) | Permissions, buffer limits, unsupported backend, IPC ordering and private memory. | UNMAPPED |
-| API-087 (C08) | `PocketOSAppContext::private_memory_capacity` | [header](../../src/pocketos/app.h) | Permissions, buffer limits, unsupported backend, IPC ordering and private memory. | UNMAPPED |
+| API-086 (C08) | `PocketOSAppContext::private_memory` | [header](../../src/pocketos/app.h) | Permissions, buffer limits, unsupported backend, IPC ordering and private memory. | MAPPED: Bounds_IPCPrivateMemoryStringsAndRingWrap; LauncherAndDiagnosticLists_KeepPerInstanceState ([suite](../../tests/foundation/unit.cpp)) |
+| API-087 (C08) | `PocketOSAppContext::private_memory_capacity` | [header](../../src/pocketos/app.h) | Permissions, buffer limits, unsupported backend, IPC ordering and private memory. | MAPPED: LauncherAndDiagnosticLists_KeepPerInstanceState ([suite](../../tests/foundation/unit.cpp)) |
 | API-088 (C09) | `PocketOSAppContext::console_execute` | [header](../../src/pocketos/app.h) | Grammar, malformed input, bounded history, restricted package. | UNMAPPED |
 | API-089 (C09) | `PocketOSAppContext::console_execute_script` | [header](../../src/pocketos/app.h) | Grammar, malformed input, bounded history, restricted package. | UNMAPPED |
 | API-090 (C09) | `PocketOSAppContext::run_package` | [header](../../src/pocketos/app.h) | Grammar, malformed input, bounded history, restricted package. | UNMAPPED |

@@ -1,7 +1,13 @@
+#include "apps/app_support.h"
+#include "apps/audio/runtime.h"
+
 // ----------------------------------------------------------------------------
 // AUDIO
 // ----------------------------------------------------------------------------
 #if POCKET_OS_APP_AUDIO
+namespace {
+using namespace pocketos_app;
+
 constexpr uint16_t AUDIO_ACCENT = 0x55BF;
 
 static float audio_mute_value(PocketOSAppContext& c) {
@@ -68,5 +74,13 @@ static bool audio_event(PocketOSAppContext& c, const PocketOSEvent& event) {
     c.service_set_int("AUDIO", "volume", value);
     c.invalidate();
     return true;
+}
+
+} // namespace
+
+PocketOSApp pocket_os_audio_app() {
+    return {"AUDIO", "Audio input and output", pocket_os_app_icon("AUDIO"), nullptr,
+     audio_update, nullptr, audio_event, AUDIO_Q, 3, nullptr, 0,
+     AUDIO_ACCENT, true};
 }
 #endif

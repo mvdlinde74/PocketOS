@@ -12,7 +12,7 @@ Purpose: know what exists, define every public contract and prove each supported
 | C02 | Context, bridge, state | src/core/context.cpp, contexts.cpp, bridge.cpp; src/pocketos/internal.h | CP | Lifetime/bounds audit |
 | C03 | Registry / typed values | src/core/registry.cpp, src/pocketos/app.h | Bob | Restore registry tests |
 | C04 | Scheduling / timing / performance | src/core/performance.cpp; src/pocketos/performance.h, platform.h | Bob/Robert | Browser PERF; wrap, jitter and native timing |
-| C05 | App catalogue, manifests, lifecycle | src/apps/catalogue.cpp, pocket_os_apps.cpp; src/pocketos/app.h | CP/Jan | 31 original web apps, two Cardputer apps; behavior beyond launch |
+| C05 | App catalogue, manifests, lifecycle | src/apps/pocket_os_apps.cpp, per-app runtime.h and .cpp; src/pocketos/app.h | CP/Jan | 31 original web apps, two Cardputer apps; behavior beyond launch |
 | C06 | Application ABI/runtime | src/abi/application.h, src/runtime/ | CP/Kevin | Package fixture; compatibility and negative cases |
 | C07 | VM/POS packages | src/vm/, packages/ | CP/Kevin | Restore VM tests and malformed package cases |
 | C08 | IPC, permissions, app memory | src/pocketos/app.h, pocket_os.h; src/runtime/ | Kevin/Bob | IPC fixture; bounds and permission tests; no native process isolation |

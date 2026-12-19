@@ -1,4 +1,10 @@
+#include "apps/app_support.h"
+#include "apps/event_tx/runtime.h"
+
 #if POCKET_OS_APP_EVENTTX
+namespace {
+using namespace pocketos_app;
+
 constexpr uint16_t EVENTTX_ACCENT = 0xFFE0;
 static uint32_t EVENTTX_COUNT = 0;
 static void eventtx_update(PocketOSAppContext& c) {
@@ -16,5 +22,13 @@ static bool eventtx_event(PocketOSAppContext& c,const PocketOSEvent&e) {
     const bool sent=c.publish("EVENTRX","hello",payload);
     c.alert("IPC",sent?"HelloEvent sent":"Permission denied",1800,EVENTTX_ACCENT);
     c.invalidate();return true;
+}
+
+} // namespace
+
+PocketOSApp pocket_os_event_tx_app() {
+    return {"EVENTTX", "HelloEvent IPC producer", pocket_os_app_icon("EVENTTX"),
+     nullptr, eventtx_update, nullptr, eventtx_event, nullptr, 0, nullptr, 0,
+     EVENTTX_ACCENT, false, false, PocketOSPermissionSharedMemory};
 }
 #endif

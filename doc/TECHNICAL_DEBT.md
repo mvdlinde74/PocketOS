@@ -11,13 +11,13 @@ Use the protected maintainer PR and full CI. Physical device acceptance is separ
 | TD-03 ABI handle identity | Fixed handle reuse | Per-instance registered identity, null guards, bounded ABI service strings, HTTP denial status; precise read/write storage status mapping; complete service permission policy still needs review. |
 | TD-04 TODO reminders | Implemented, hardware pending | Civil-day deadlines persisted; background DATETIME tick; no firing without real calendar. V1 and clock-unavailable entries start their requested interval when valid time first arrives. RTC and migration regression tests. |
 | TD-05 IPC and registry | Implemented | Bounded IPC wrap, rejected overlong paths, saturation count reported by SYSINFO and Core console; ABI and console reject failed service writes. |
-| TD-06 App translation units | Partial | TIME and TODO compile independently; SYSTEM is a separate module with per-instance page state. Remaining legacy apps and mutable globals still need migration. |
+| TD-06 App translation units | Implemented; app-state migration partial | All 35 built-in apps compile independently; central catalogue composes descriptors only. FAST rejects missing sources and .cpp inclusion. Launcher navigation and REGISTRY/LOG/APPMGR list state are per instance; remaining app globals still need migration. |
 | TD-07 Contracts | Open | Keep canonical pins and validate all target adapters before eliminating offline copies. |
 | TD-08 Native Store | Open | Verify package schema, trust and scoped installation; existing Store web path remains independent. |
 | TD-09 DOMOTICA | Partial | Empty default endpoints; opt-in deployment configuration, unsuccessful native requests do not select a scene. Async and HTTPS remain. |
 | TD-10 Responsive UI | Partial | System uses shared display tokens and one render/hit-test layout; launcher uses one filtered catalogue for navigation and painting. Remaining legacy layouts not converted. |
 | TD-11 RIDDIM | Open | Preserve V1/V2 and device capability compatibility until real audio regression tests pass. |
-| TD-12 Warnings and test traceability | Partial | Strict GCC fast/legacy builds. Selected regression cases linked in PUBLIC_API; unmapped rows remain. |
+| TD-12 Warnings and test traceability | Partial | Strict GCC fast/legacy builds. Selected regression cases linked in PUBLIC_API, including app-private memory and public GUI list calls; unmapped rows remain. |
 | TD-13 Archive | Partial | Ignore generated build directories; remove only identical duplicate design blobs, keeping originals and alternate distinct artwork; historical documentation cleanup remains. Git history retains old objects. |
 | TD-14 System app | Implemented, target CI pending | System overview, memory, storage, power, registry, log and performance pages on hosted profiles with relevant capabilities; legacy detailed diagnostics remain available from Details and console. Compact embedded profiles unchanged pending qualification. |
 

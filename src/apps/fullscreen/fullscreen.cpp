@@ -1,4 +1,10 @@
+#include "apps/app_support.h"
+#include "apps/fullscreen/runtime.h"
+
 #if POCKET_OS_APP_FULLSCREEN
+namespace {
+using namespace pocketos_app;
+
 constexpr uint16_t FULLSCREEN_ACCENT = 0x07FF;
 static void fullscreen_update(PocketOSAppContext& c) {
     c.clear(c.rgb565(3, 12, 28));
@@ -12,5 +18,13 @@ static void fullscreen_update(PocketOSAppContext& c) {
                         (c.height()-side)/2, side, side);
     c.center_text("FULL SCREEN FRAME", c.height()-42,
                   PocketOSTextSize::Small, c.rgb565(255,255,255));
+}
+
+} // namespace
+
+PocketOSApp pocket_os_fullscreen_app() {
+    return {"FULLSCREEN", "Chrome-free full-screen frame", pocket_os_app_icon("FULLSCREEN"),
+     nullptr, fullscreen_update, nullptr, nullptr, nullptr, 0, nullptr, 0,
+     FULLSCREEN_ACCENT, false, true};
 }
 #endif
