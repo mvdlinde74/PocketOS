@@ -172,3 +172,14 @@ the asset is trimmed, pitched, auditioned and saved through the existing
 PCM/project path. The current one-user-asset profile avoids overwriting
 an imported or recorded sample still referenced by a channel. It does not
 yet support multiple takes, longer live recording, or file export.
+
+## Interactive WASM milestone
+
+The 800×480 interactive guest profile now includes RIDDIM (V1 and V2); the
+browser host supplies bounded Web Audio output and optional explicit
+microphone input. This is the same player, bank and sampler code, not a
+JavaScript remake. One raw capture is limited to 32,768 mono samples,
+recorded at 16 kHz. A bounded browser project may save/reload on the
+same origin. The previous native-only provider limitations are superseded
+for this candidate; actual mobile/Safari speaker and microphone
+qualification, jitter and underruns remain manual tests.

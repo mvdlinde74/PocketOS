@@ -25,7 +25,7 @@ const server=createServer({html,pkg,onRequest:url=>calls.push(url)});
  assert.equal((await page.request.post(url)).status(),405);
  assert.equal((await page.request.get(url.replace('/pocketos.html','/unknown'))).status(),404);
  calls.length=0;
- const waitApp=id=>page.waitForFunction(id=>document.querySelector('#status').textContent.includes(' | '+id+' | 31 apps'),id,{timeout:30000});
+ const waitApp=id=>page.waitForFunction(id=>document.querySelector('#status').textContent.includes(' | '+id+' | 32 apps'),id,{timeout:30000});
  const launch=async id=>{await page.locator('#command').fill('app launch '+id);await page.locator('#submit').click();await waitApp(id);};
  const click=async(x,y)=>{const canvas=page.locator('#screen');await canvas.scrollIntoViewIfNeeded();const b=await canvas.boundingBox();const px=b.x+x*b.width/800,py=b.y+y*b.height/480;if(mobile)await page.touchscreen.tap(px,py);else await page.mouse.click(px,py,{delay:100});};
  const read=key=>page.evaluate(k=>localStorage.getItem('pocketos.interactive.v1:apps/'+k),key);
@@ -47,6 +47,14 @@ const server=createServer({html,pkg,onRequest:url=>calls.push(url)});
  await click(76,92);await waitApp('TODO');
  await launch('LAUNCHER');await click(184,92);await waitApp('GROVEGUARD');
  await launch('LAUNCHER');await click(292,92);await waitApp('CORE');
+ // Real compiled guest, real Web Audio timeline. No speaker claim.
+ await launch('RIDDIM');await click(290,16);await click(716,25);
+ await page.waitForFunction(()=>streamFrames>44100,null,{timeout:20000});
+ assert.ok(await page.evaluate(()=>pcmTransport.mode==='stream'&&pcmTransport.sources.size<=6&&streamNonSilent));
+ await click(716,25);await page.waitForFunction(()=>pcmTransport.mode==='idle');
+ const stoppedFrames=await page.evaluate(()=>streamFrames);
+ await page.waitForTimeout(250);assert.equal(await page.evaluate(()=>streamFrames),stoppedFrames);
+ await launch('LAUNCHER');
  // Real browser key events must cross the original guest INPUT service.
  await launch('INPUT');
  await page.locator('#keyboard').click();

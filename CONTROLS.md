@@ -369,3 +369,17 @@ bounded clip loop. A physical listening/latency test is required per target.
 - Physical playback/capture tests remain required; unavailable backends
   do not offer recording. Android foreground loss detaches active capture
   and continuous playback; returning to RIDDIM can reopen V2.
+
+## RIDDIM V2 — interactive browser WASM
+
+- From the original interactive PocketOS browser launcher, launch RIDDIM,
+  then tap **RIDDIM V2**. If the context is blocked, use the existing
+  **Enable sound** browser button. Play/Stop and instrument audition operate
+  on the bounded Web Audio provider; no sound is requested on public cold boot.
+- Sampler **Record** is an explicit browser microphone request (secure
+  origin, enabled sound, supported capture API). The diagnostics show
+  permission pending, recording or error; Stop records only delivered
+  samples. Late grants after Stop are released. No live monitoring.
+- Pause, page hide, leaving RIDDIM and reboot detach active audio; an
+  interrupted take is discarded. Reopen V2 after a host interruption.
+  The original guest controls, bank keys and note/project formats are unchanged.

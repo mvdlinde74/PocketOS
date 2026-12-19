@@ -1,6 +1,10 @@
 #pragma once
 #include "validation.h"
+#if defined(POCKET_OS_FREESTANDING)
+#include "pocketos/freestanding_runtime.h"
+#else
 #include <math.h>
+#endif
 
 // DSP adapted from Team Dushi (Michel / mvdlinde74), SYNTH V1,
 // PocketOS PR #23, 2751b42837f8a23e652af2b822481953a48949a6, MIT.
