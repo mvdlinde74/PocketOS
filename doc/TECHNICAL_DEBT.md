@@ -17,7 +17,7 @@ Use the protected maintainer PR and full CI. Physical device acceptance is separ
 | TD-09 DOMOTICA | Partial | Empty default endpoints; opt-in deployment configuration, unsuccessful native requests do not select a scene. Async and HTTPS remain. |
 | TD-10 Responsive UI | Partial | System uses shared display tokens and one render/hit-test layout; launcher uses one filtered catalogue for navigation and painting. Remaining legacy layouts not converted. |
 | TD-11 RIDDIM | Open | Preserve V1/V2 and device capability compatibility until real audio regression tests pass. |
-| TD-12 Warnings and test traceability | Partial | Strict GCC fast/legacy builds. Selected regression cases linked in PUBLIC_API, including app-private memory and public GUI list calls; unmapped rows remain. |
+| TD-12 Warnings and test traceability | Partial | Strict GCC fast/legacy builds. FAST also compiles and renders Alarm instead of compiling it out. Selected regression cases linked in PUBLIC_API, including app-private memory and public GUI list calls; unmapped rows remain. Browser acceptance uses the real canvas actionability checks and waits for guest input delivery, preserving the exact package RGB565 oracle. |
 | TD-13 Archive | Partial | Ignore generated build directories; remove only identical duplicate design blobs, keeping originals and alternate distinct artwork; historical documentation cleanup remains. Git history retains old objects. |
 | TD-14 System app | Implemented, target CI pending | System overview, memory, storage, power, registry, log and performance pages on hosted profiles with relevant capabilities; legacy detailed diagnostics remain available from Details and console. Compact embedded profiles unchanged pending qualification. |
 
