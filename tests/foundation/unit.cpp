@@ -1082,6 +1082,201 @@ TEST(Silk_RiddimKeepsVerticalGesturesAndExplicitHome) {
     state->apps=original_apps;state->app_count=original_count;
 }
 
+namespace {
+// An instrumented catalogue exercises Silk itself, not individual app widgets.
+struct SilkDispatchFixture {
+    TestPlatformState platform;
+    PocketOSApp apps[2]{};
+    std::unique_ptr<PocketOS> os = make_os(platform);
+    PocketOSApp* original_apps = os->state_->apps;
+    size_t original_count = os->state_->app_count;
+    int original_app = os->state_->current_app;
+    std::vector<PocketOSEvent> events;
+    int home_inits = 0, app_exits = 0;
+    bool consumes = true;
+    static inline SilkDispatchFixture* active = nullptr;
+
+    SilkDispatchFixture() {
+        active = this;
+        strcpy(apps[0].id, "LAUNCHER");
+        strcpy(apps[1].id, "SAMPLE");
+        apps[0].init = [](PocketOSAppContext&) { ++active->home_inits; };
+        apps[1].exit = [](PocketOSAppContext&) { ++active->app_exits; };
+        for (auto& app : apps) {
+            app.event = [](PocketOSAppContext&, const PocketOSEvent& event) {
+                active->events.push_back(event);
+                return active->consumes;
+            };
+        }
+        os->state_->apps = apps;
+        os->state_->app_count = 2;
+        os->state_->current_app = 0;
+        os->set_animations_enabled(false);
+        for (const char* key : {"swipe_up", "swipe_down", "swipe_left", "swipe_right"})
+            os->app_service_set("SILK", key, PocketOSValue::integer(0));
+        EXPECT_TRUE(os->state_->silk.launch(*os, "SAMPLE"));
+    }
+    ~SilkDispatchFixture() {
+        os->state_->apps = original_apps;
+        os->state_->app_count = original_count;
+        os->state_->current_app = original_app;
+        active = nullptr;
+    }
+    void queue(PocketOSEventType type) {
+        auto& hw = os->state_->hw;
+        if (hw.navigation_count < sizeof(hw.navigation_keys))
+            hw.navigation_keys[hw.navigation_count++] = static_cast<uint8_t>(type);
+    }
+    void expect_event(size_t index, const PocketOSEvent& expected) {
+        EXPECT_TRUE(index < events.size());
+        if (index >= events.size()) return;
+        const auto& actual = events[index];
+        EXPECT_EQ(actual.type, expected.type);
+        EXPECT_EQ(actual.x, expected.x);
+        EXPECT_EQ(actual.y, expected.y);
+        EXPECT_EQ(actual.dx, expected.dx);
+        EXPECT_EQ(actual.dy, expected.dy);
+        EXPECT_EQ(actual.duration_ms, expected.duration_ms);
+    }
+};
+}
+
+TEST(Silk_DispatchAllEventTypesAndResults) {
+    using Result = pocketos::SilkDispatchResult;
+    using Type = PocketOSEventType;
+    SilkDispatchFixture f;
+    auto* state = f.os->state_;
+    auto& silk = state->silk;
+    // Every non-system event arrives exactly once, with its complete payload.
+    for (unsigned i = 0; i < static_cast<unsigned>(Type::KeyEscape); ++i) {
+        PocketOSEvent event{static_cast<Type>(i), 41, 98, -17, 26, 1234};
+        state->dirty = false;
+        EXPECT_EQ(pocketos::dispatch_shell_event(*f.os, event), Result::Handled);
+        EXPECT_EQ(f.events.size(), i + 1u);
+        f.expect_event(i, event);
+        EXPECT_TRUE(state->dirty);
+    }
+    const size_t count = f.events.size();
+    PocketOSEvent invalid{static_cast<Type>(255)};
+    EXPECT_EQ(silk.dispatch(*f.os, invalid), Result::Ignored);
+    EXPECT_EQ(f.events.size(), count);
+    PocketOSEvent tap{Type::Tap};
+    f.consumes = false;
+    state->dirty = false;
+    EXPECT_EQ(silk.dispatch(*f.os, tap), Result::Ignored);
+    EXPECT_FALSE(state->dirty);
+    EXPECT_EQ(f.events.size(), count + 1);
+    f.apps[1].event = nullptr;
+    EXPECT_EQ(silk.dispatch(*f.os, tap), Result::Ignored);
+    EXPECT_EQ(f.events.size(), count + 1);
+    PocketOSEvent escape{Type::KeyEscape};
+    EXPECT_EQ(silk.dispatch(*f.os, escape), Result::Handled);
+    EXPECT_STREQ(state->apps[state->current_app].id, "LAUNCHER");
+    EXPECT_EQ(f.app_exits, 1);
+    EXPECT_EQ(f.home_inits, 1);
+    EXPECT_EQ(f.events.size(), count + 1);
+    EXPECT_EQ(silk.dispatch(*f.os, escape), Result::ExitHost);
+    EXPECT_TRUE(pocketos::shell_escape(*f.os));
+    EXPECT_EQ(f.app_exits, 1);
+    EXPECT_EQ(f.home_inits, 1);
+    EXPECT_EQ(f.events.size(), count + 1);
+}
+
+TEST(Silk_DispatchEscapeModalBootAndDeviceQueue) {
+    using Result = pocketos::SilkDispatchResult;
+    using Type = PocketOSEventType;
+    SilkDispatchFixture f;
+    auto* state = f.os->state_;
+    auto& silk = state->silk;
+    PocketOSEvent escape{Type::KeyEscape};
+    silk.toggle_pulse(*f.os);
+    EXPECT_TRUE(silk.view().quick_actions_open);
+    // Modal input must never leak to the app, even if it is unrecognized.
+    EXPECT_EQ(silk.dispatch(*f.os, PocketOSEvent{Type::KeyActivate}), Result::Handled);
+    EXPECT_TRUE(f.events.empty());
+    EXPECT_EQ(silk.dispatch(*f.os, escape), Result::Handled);
+    EXPECT_FALSE(silk.view().quick_actions_open);
+    EXPECT_STREQ(state->apps[state->current_app].id, "LAUNCHER");
+    EXPECT_EQ(f.app_exits, 1);
+    EXPECT_EQ(f.home_inits, 1);
+    silk.toggle_pulse(*f.os);
+    EXPECT_FALSE(pocketos::shell_escape(*f.os));
+    EXPECT_FALSE(silk.view().quick_actions_open);
+    EXPECT_TRUE(pocketos::shell_escape(*f.os));
+    EXPECT_TRUE(silk.launch(*f.os, "SAMPLE"));
+    // The full navigation queue includes all eight key types in order.
+    for (unsigned i = static_cast<unsigned>(Type::KeyLeft);
+         i <= static_cast<unsigned>(Type::KeyEscape); ++i)
+        f.queue(static_cast<Type>(i));
+    f.queue(static_cast<Type>(255));
+    f.queue(Type::Drag); // not a navigation key
+    silk.update(*f.os);
+    EXPECT_EQ(state->hw.navigation_count, 0);
+    EXPECT_EQ(f.events.size(), 7u);
+    for (size_t i = 0; i < 7; ++i)
+        f.expect_event(i, PocketOSEvent{static_cast<Type>(static_cast<unsigned>(Type::KeyLeft) + i)});
+    EXPECT_STREQ(state->apps[state->current_app].id, "LAUNCHER");
+    EXPECT_EQ(f.app_exits, 2);
+    EXPECT_EQ(f.home_inits, 2);
+    silk.update(*f.os);
+    EXPECT_EQ(f.events.size(), 7u);
+    silk.toggle_pulse(*f.os);
+    f.queue(Type::KeyEscape);
+    silk.update(*f.os);
+    EXPECT_FALSE(silk.view().quick_actions_open);
+    f.queue(Type::KeyEscape); // ExitHost is not acted on by device input.
+    silk.update(*f.os);
+    EXPECT_STREQ(state->apps[state->current_app].id, "LAUNCHER");
+    EXPECT_EQ(f.platform.restarts, 0);
+    EXPECT_TRUE(silk.launch(*f.os, "SAMPLE"));
+    state->boot_active = true;
+    f.queue(Type::KeyActivate);
+    f.queue(Type::KeyEscape);
+    silk.update(*f.os);
+    EXPECT_EQ(state->hw.navigation_count, 0);
+    EXPECT_EQ(silk.dispatch(*f.os, PocketOSEvent{Type::Tap}), Result::Ignored);
+    EXPECT_EQ(silk.dispatch(*f.os, escape), Result::ExitHost);
+    EXPECT_STREQ(state->apps[state->current_app].id, "SAMPLE");
+    EXPECT_EQ(f.app_exits, 2);
+    state->boot_active = false;
+    state->app_count = 0;
+    EXPECT_EQ(silk.dispatch(*f.os, PocketOSEvent{Type::Tap}), Result::Ignored);
+    EXPECT_EQ(silk.dispatch(*f.os, escape), Result::ExitHost);
+    EXPECT_EQ(f.events.size(), 7u);
+    state->app_count = 2;
+}
+
+TEST(Silk_DispatchTouchSamplesPreserveOrderAndPayload) {
+    using Type = PocketOSEventType;
+    SilkDispatchFixture f;
+    auto* state = f.os->state_;
+    auto& silk = state->silk;
+    auto sample = [&](bool down, uint16_t x, uint16_t y, uint32_t step) {
+        f.platform.ms += step;
+        state->hw.touching = down;
+        state->hw.touch_x = x;
+        state->hw.touch_y = y;
+        silk.update(*f.os);
+    };
+    sample(true, 20, 40, 0);
+    sample(true, 20, 40, 5); // stationary: no duplicate event
+    sample(true, 100, 42, 15);
+    sample(false, 0, 0, 10); // stale release coordinates are ignored
+    sample(false, 0, 0, 10);
+    EXPECT_EQ(f.events.size(), 4u);
+    f.expect_event(0, PocketOSEvent{Type::DragStart, 20, 40, 0, 0, 0});
+    f.expect_event(1, PocketOSEvent{Type::Drag, 100, 42, 80, 2, 0});
+    f.expect_event(2, PocketOSEvent{Type::SwipeRight, 100, 42, 80, 2, 30});
+    f.expect_event(3, PocketOSEvent{Type::DragEnd, 100, 42, 80, 2, 30});
+    sample(true, 11, 12, 10);
+    sample(false, 0, 0, 15);
+    EXPECT_EQ(f.events.size(), 7u);
+    f.expect_event(4, PocketOSEvent{Type::DragStart, 11, 12, 0, 0, 0});
+    f.expect_event(5, PocketOSEvent{Type::Tap, 11, 12, 0, 0, 15});
+    f.expect_event(6, PocketOSEvent{Type::DragEnd, 11, 12, 0, 0, 15});
+    EXPECT_STREQ(state->apps[state->current_app].id, "SAMPLE");
+}
+
 TEST(Silk_TitlebarMatchesActiveThemeAndCanBeHidden) {
     TestPlatformState platform;
     auto os=make_os(platform);

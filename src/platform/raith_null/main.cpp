@@ -792,8 +792,7 @@ int32_t run(void* opaque){
 #if POCKET_OS_APP_ALARM
         if(id=="ALARM"){
             PocketOSAppContext app(os.get(),"ALARM");
-            auto& current=s->apps[s->current_app];
-            auto tap=[&](int x,int y){PocketOSEvent e{};e.type=PocketOSEventType::Tap;e.x=static_cast<int16_t>(x);e.y=static_cast<int16_t>(y);return current.event&&current.event(app,e);};
+            auto tap=[&](int x,int y){PocketOSEvent e{};e.type=PocketOSEventType::Tap;e.x=static_cast<int16_t>(x);e.y=static_cast<int16_t>(y);return pocketos::dispatch_shell_event(*os,e)==pocketos::SilkDispatchResult::Handled;};
             const int w=app.width(),h=app.height(),top=pocketos::display_tokens(w,h).titlebar;
             const int pad=std::max(8,std::min(w,h)/36),footer=h-std::max(36,h/10),body=footer-top;
             const int action_h=std::max(30,body/10),action_y=footer-pad-action_h;
@@ -881,7 +880,7 @@ int32_t run(void* opaque){
             PocketOSEvent preview{};
             preview.type=PocketOSEventType::Tap;
             preview.x=50;preview.y=52;
-            if(!current.event || !current.event(app,preview) || !t->pcm || t->pcm_count!=25600 || t->pcm_rate!=16000 || t->pcm_channels!=1){
+            if(pocketos::dispatch_shell_event(*os,preview)!=pocketos::SilkDispatchResult::Handled || !t->pcm || t->pcm_count!=25600 || t->pcm_rate!=16000 || t->pcm_channels!=1){
                 std::fprintf(stderr,"RIDDIM preview PCM submission failed\n");return -13;
             }
             if(!tick(*os,*t,8) || !t->pcm_cursor){
@@ -891,7 +890,7 @@ int32_t run(void* opaque){
             auto tap=[&](int x,int y){
                 PocketOSEvent e{};e.type=PocketOSEventType::Tap;
                 e.x=static_cast<int16_t>(x);e.y=static_cast<int16_t>(y);
-                return current.event(app,e);
+                return pocketos::dispatch_shell_event(*os,e)==pocketos::SilkDispatchResult::Handled;
             };
             const int row=(int(app.height())-152)/8;
             const int tab=int(app.width())-98, mute=int(app.width())-114;
