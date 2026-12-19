@@ -26,7 +26,7 @@ bool active(PocketOS& os, const char* app) {
     auto* s = pocketos::S(&os);
     return !s->boot_active && s->apps && s->current_app >= 0 &&
         static_cast<size_t>(s->current_app) < s->app_count &&
-        std::strcmp(s->apps[s->current_app].id, app) == 0 && s->app_transition >= 0.999f;
+        std::strcmp(s->apps[s->current_app].id, app) == 0 && s->silk.view().app_transition >= 0.999f;
 }
 
 bool capture(PocketOS& os, const char* path) {

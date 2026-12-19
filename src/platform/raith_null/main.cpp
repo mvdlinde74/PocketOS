@@ -551,7 +551,7 @@ bool command(Computer& vm,const std::string& line){
 bool active(PocketOS& os,const char* id){
     auto* s=pocketos::S(&os);
     return !s->boot_active&&s->app_count&&s->current_app>=0&&
-        size_t(s->current_app)<s->app_count&&!std::strcmp(s->apps[s->current_app].id,id)&&s->app_transition>=0.999f;
+        size_t(s->current_app)<s->app_count&&!std::strcmp(s->apps[s->current_app].id,id)&&s->silk.view().app_transition>=0.999f;
 }
 #ifdef POCKETOS_RAITH_LINUX
 void write_be32(std::ostream& out,uint32_t v){
@@ -828,7 +828,7 @@ int32_t run(void* opaque){
             Clock::DateTime previous{};
             if(!vm->clock.get(previous)||!vm->clock.set({{2026,12,16},{6,29,55}}))return -31;
             if(!command(*vm,"app launch TIME\n")||!tick(*os,*t,18)||!active(*os,"TIME"))return -31;
-            if(!vm->clock.set({{2026,12,16},{6,30,0}})||!tick(*os,*t,18)||!active(*os,"TIME")||std::strcmp(s->alert_source,"ALARM"))return -31;
+            if(!vm->clock.set({{2026,12,16},{6,30,0}})||!tick(*os,*t,18)||!active(*os,"TIME")||std::strcmp(s->silk.view().alert_source,"ALARM"))return -31;
             if(!command(*vm,"app launch ALARM\n")||!tick(*os,*t,18)||!active(*os,"ALARM"))return -31;
             if(!tap(3*w/4,top+body/2+body/8)||!vm->clock.set(previous))return -31;
             std::puts("Alarm scheduled alert while another app is active PASS");
@@ -1093,13 +1093,13 @@ int32_t run(void* opaque){
     vm->touch.update(1,W/2,270,true);
     if(!tick(*os,*t,3))return -8;
     vm->touch.update(1,W/2,270,false);
-    if(!tick(*os,*t,4)||!s->alert_active)return -9;
+    if(!tick(*os,*t,4)||!s->silk.view().alert_active)return -9;
     if(!command(*vm,"app launch LAUNCHER\n")||!tick(*os,*t,18)||!active(*os,"LAUNCHER"))return -10;
 #ifdef POCKETOS_RAITH_LINUX
     // Exercise the real host keyboard queue, including the app exit lifecycle.
     if(!command(*vm,"app launch HELLO\n")||!tick(*os,*t,18)||!active(*os,"HELLO"))return -22;
     vm->keyboard.inject(41,true);vm->keyboard.inject(41,false);
-    if(!tick(*os,*t,18)||!active(*os,"LAUNCHER")||s->quick_actions_open||s->quick_actions_progress>0.01f)return -22;
+    if(!tick(*os,*t,18)||!active(*os,"LAUNCHER")||s->silk.view().quick_actions_open||s->silk.view().quick_actions_progress>0.01f)return -22;
     vm->keyboard.inject(41,true);vm->keyboard.inject(41,false);
     os->loop();
     if(!host_escape(*os,*t))return -22;
@@ -1107,9 +1107,9 @@ int32_t run(void* opaque){
     PocketOSEvent pulse{};
     pulse.type=PocketOSEventType::SwipeDown;
     pocketos::dispatch_shell_event(*os,pulse);
-    if(!s->quick_actions_open)return -22;
+    if(!s->silk.view().quick_actions_open)return -22;
     vm->keyboard.inject(41,true);vm->keyboard.inject(41,false);
-    if(!tick(*os,*t,18)||s->quick_actions_open||!active(*os,"LAUNCHER"))return -22;
+    if(!tick(*os,*t,18)||s->silk.view().quick_actions_open||!active(*os,"LAUNCHER"))return -22;
     std::puts("Hosted Escape: app to HOME directly, next Escape exits; explicit PULSE dismisses PASS");
     auto fn=[&](uint16_t n,unsigned frames=18){
         std::fprintf(stderr,"F%u | inject | app=%s | registry=%zu/%u\n",unsigned(n),
@@ -1119,7 +1119,7 @@ int32_t run(void* opaque){
         vm->keyboard.inject(static_cast<uint16_t>(57+n),false);
         const bool ok=tick(*os,*t,frames);
         std::fprintf(stderr,"F%u | tick=%u app=%s pulse=%u dark=%u orient=%d mute=%u perf=%u\n",
-            unsigned(n),unsigned(ok),s->apps[s->current_app].id,unsigned(s->quick_actions_open),
+            unsigned(n),unsigned(ok),s->apps[s->current_app].id,unsigned(s->silk.view().quick_actions_open),
             unsigned(s->theme_dark),s->display_orientation,unsigned(t->host_muted),
             unsigned(s->host_perf_visible));
         return ok;
@@ -1130,7 +1130,7 @@ int32_t run(void* opaque){
         return -23;
     }
     if(!command(*vm,"app launch HELLO\n")||!tick(*os,*t,18)||!fn(2)||!active(*os,"LAUNCHER"))return key_fail(2);
-    if(!fn(3)||!s->quick_actions_open||!fn(3)||s->quick_actions_open)return key_fail(3);
+    if(!fn(3)||!s->silk.view().quick_actions_open||!fn(3)||s->silk.view().quick_actions_open)return key_fail(3);
     const bool dark=s->theme_dark;
     if(!fn(4)||s->theme_dark==dark||!fn(4)||s->theme_dark!=dark)return key_fail(4);
     if(!fn(5)||!active(*os,"CONSOLE")||!fn(5)||!active(*os,"LAUNCHER"))return key_fail(5);
