@@ -338,7 +338,7 @@ void build_quick_action_view(PocketOSAppContext& context,
                              PocketOS& os, ShellQuickAction* actions, int count,
                              PocketGUIContainer& root,
                              QuickActionIcon* icons,
-                             PocketOS::State& state) {
+                             SilkState& silk) {
     const int cell_width = (context.width() - 52) / QUICK_COLUMNS;
     for (int i = 0; i < count; ++i) {
         const int column = i % QUICK_COLUMNS;
@@ -347,36 +347,34 @@ void build_quick_action_view(PocketOSAppContext& context,
         const int y = 72 + row * 122;
         icons[i].configure({0, 0, cell_width, 108}, os,
                            actions[i], context.width(), context.height(),
-                           &state.control_feedback,
-                           &state.feedback_x, &state.feedback_y);
+                           &silk.control_feedback,
+                           &silk.feedback_x, &silk.feedback_y);
         root.add_child(icons[i], x, y, PocketGUIAlign::NorthWest);
     }
 }
 
-void set_quick_actions_open(PocketOS& os, bool open) {
-    auto* state = S(&os);
-    if (state->quick_actions_open == open) return;
+void set_quick_actions_open(PocketOS& os, SilkState& silk, bool open) {
+    if (silk.quick_actions_open == open) return;
     if (open) {
-        state->quick_actions_page = 0;
+        silk.quick_actions_page = 0;
     }
-    state->quick_actions_open = open;
-    animate(os, &state->quick_actions_progress, open ? 1.0f : 0.0f, 190);
+    silk.quick_actions_open = open;
+    animate(os, &silk.quick_actions_progress, open ? 1.0f : 0.0f, 190);
     os.invalidate();
     os.app_beep(open ? 900 : 680, 18);
 }
 
-void move_quick_action_page(PocketOS& os, int delta) {
-    auto* state = S(&os);
+void move_quick_action_page(PocketOS& os, SilkState& silk, int delta) {
     const int last_page = quick_action_page_count(os) - 1;
-    const int next = clamp_int(state->quick_actions_page + delta,
+    const int next = clamp_int(silk.quick_actions_page + delta,
                                0, last_page);
-    if (next == state->quick_actions_page) return;
-    state->quick_actions_page = next;
+    if (next == silk.quick_actions_page) return;
+    silk.quick_actions_page = next;
     os.invalidate();
     os.app_beep(delta > 0 ? 820 : 720, 14);
 }
 
-void switch_app(PocketOS& os, int next) {
+void switch_app(PocketOS& os, SilkState& silk, int next) {
     auto* state = S(&os);
     if (!state->app_count) return;
     if (next < 0) next = static_cast<int>(state->app_count) - 1;
@@ -387,21 +385,21 @@ void switch_app(PocketOS& os, int next) {
         state->apps[state->current_app].exit(old_context);
     }
     os.app_service_set("INPUT", "text_focus", PocketOSValue::boolean(false));
-    state->quick_actions_open = false;
-    state->quick_actions_progress = 0.0f;
+    silk.quick_actions_open = false;
+    silk.quick_actions_progress = 0.0f;
     state->current_app = next;
     PocketOSAppContext new_context(&os, state->apps[next].id);
     if (state->apps[next].init) state->apps[next].init(new_context);
-    state->app_transition = 0.0f;
-    animate(os, &state->app_transition, 1.0f, 220);
+    silk.app_transition = 0.0f;
+    animate(os, &silk.app_transition, 1.0f, 220);
     os.invalidate();
     os.app_beep(820, 16);
 }
 
-void shell_button(PocketOS& os, bool right) {
+void shell_button(PocketOS& os, Silk& owner, SilkState& silk, bool right) {
     auto* state = S(&os);
-    if (state->quick_actions_open) {
-        set_quick_actions_open(os, false);
+    if (silk.quick_actions_open) {
+        set_quick_actions_open(os, silk, false);
         return;
     }
     // Desktop arrow keys are delivered as physical button counters, not
@@ -410,10 +408,10 @@ void shell_button(PocketOS& os, bool right) {
     if (state->app_count > 2 && str_eq(state->apps[state->current_app].id, "LAUNCHER")) {
         PocketOSEvent event{};
         event.type = right ? PocketOSEventType::SwipeLeft : PocketOSEventType::SwipeRight;
-        dispatch_shell_event(os, event);
+        owner.dispatch(os, event);
         return;
     }
-    switch_app(os, state->current_app + (right ? 1 : -1));
+    switch_app(os, silk, state->current_app + (right ? 1 : -1));
 }
 
 // PULSE system dashboard: shared theme, original icons, proportional layout.
@@ -466,7 +464,7 @@ void render_pulse_system(PocketOS& os,PocketOSAppContext& c) {
         pulse_label(c,r,labels[i],active?c.rgb565(255,255,255):fg);
     }
 }
-bool event_pulse_system(PocketOS& os,PocketOSAppContext& c,const PocketOSEvent& e) {
+bool event_pulse_system(PocketOS& os,SilkState& silk,PocketOSAppContext& c,const PocketOSEvent& e) {
     auto* s=S(&os);PulseLayout l(c);
     if(e.type==PocketOSEventType::Tap||e.type==PocketOSEventType::DragStart||e.type==PocketOSEventType::Drag) {
         for(int i=0;i<2;++i) {
@@ -484,67 +482,67 @@ bool event_pulse_system(PocketOS& os,PocketOSAppContext& c,const PocketOSEvent& 
             case 0:c.service_set_bool("AUDIO","muted",!s->service_registry.get_bool("/AUDIO/muted",false));break;
             case 1:c.service_set_bool("THEME","toggle",true);break;
             case 2:break; // Read-only connectivity status; no implied radio control.
-            case 3:set_quick_actions_open(os,false);c.launch_app("LAUNCHER");break;
+            case 3:set_quick_actions_open(os,silk,false);c.launch_app("LAUNCHER");break;
             case 4:c.restart();break;
-            case 5:set_quick_actions_open(os,false);break;
+            case 5:set_quick_actions_open(os,silk,false);break;
         }
         c.invalidate();return true;
     }
     return false;
 }
 
-void render_quick_actions(PocketOS& os) {
+void render_quick_actions(PocketOS& os, SilkState& silk) {
     auto* state = S(&os);
     PocketOSApp& app = state->apps[state->current_app];
     PocketOSAppContext context(&os, app.id);
     const int pages = quick_action_page_count(os);
-    state->quick_actions_page = clamp_int(state->quick_actions_page, 0,
+    silk.quick_actions_page = clamp_int(silk.quick_actions_page, 0,
                                           pages - 1);
-    if (state->quick_actions_page == 0) { render_pulse_system(os, context); return; }
+    if (silk.quick_actions_page == 0) { render_pulse_system(os, context); return; }
     ShellQuickAction actions[MAX_VISIBLE_QUICK_ACTIONS] = {};
     const char* page_title = "SYSTEM";
     const int count = build_quick_action_page(
-        os, state->quick_actions_page, actions, page_title);
+        os, silk.quick_actions_page, actions, page_title);
     char subtitle[32];
     snprintf(subtitle, sizeof(subtitle), "%s %d/%d", page_title,
-             state->quick_actions_page + 1, pages);
+             silk.quick_actions_page + 1, pages);
     context.gui_page("PULSE", subtitle);
     PocketGUIContainer root({0, 0, context.width(), context.height()});
     QuickActionIcon icons[MAX_VISIBLE_QUICK_ACTIONS];
-    build_quick_action_view(context, os, actions, count, root, icons, *state);
+    build_quick_action_view(context, os, actions, count, root, icons, silk);
     root.render(context);
 }
 
-bool dispatch_quick_action_event(PocketOS& os, const PocketOSEvent& event) {
+bool dispatch_quick_action_event(PocketOS& os, SilkState& silk, const PocketOSEvent& event) {
     auto* state = S(&os);
     PocketOSApp& app = state->apps[state->current_app];
     PocketOSAppContext context(&os, app.id);
     const int pages = quick_action_page_count(os);
-    state->quick_actions_page = clamp_int(state->quick_actions_page, 0,
+    silk.quick_actions_page = clamp_int(silk.quick_actions_page, 0,
                                           pages - 1);
-    if (state->quick_actions_page == 0) return event_pulse_system(os, context, event);
+    if (silk.quick_actions_page == 0) return event_pulse_system(os, silk, context, event);
     ShellQuickAction actions[MAX_VISIBLE_QUICK_ACTIONS] = {};
     const char* page_title = nullptr;
     const int count = build_quick_action_page(
-        os, state->quick_actions_page, actions, page_title);
+        os, silk.quick_actions_page, actions, page_title);
     PocketGUIContainer root({0, 0, context.width(), context.height()});
     QuickActionIcon icons[MAX_VISIBLE_QUICK_ACTIONS];
-    build_quick_action_view(context, os, actions, count, root, icons, *state);
+    build_quick_action_view(context, os, actions, count, root, icons, silk);
     return root.event(context, event);
 }
 
-void render_notification(PocketOS& os, bool below_actions) {
+void render_notification(PocketOS& os, SilkState& silk, bool below_actions) {
     auto* state = S(&os);
-    if (!state->alert_active) return;
-    const uint32_t age = os.clock_millis() - state->alert_start;
-    if (age >= state->alert_duration) {
-        state->alert_active = false;
+    if (!silk.alert_active) return;
+    const uint32_t age = os.clock_millis() - silk.alert_start;
+    if (age >= silk.alert_duration) {
+        silk.alert_active = false;
         return;
     }
 
-    const uint32_t fade_length = state->alert_duration < 1000
-        ? state->alert_duration : 1000;
-    const uint32_t fade_start = state->alert_duration - fade_length;
+    const uint32_t fade_length = silk.alert_duration < 1000
+        ? silk.alert_duration : 1000;
+    const uint32_t fade_start = silk.alert_duration - fade_length;
     float opacity = 1.0f;
     if (age > fade_start && fade_length) {
         opacity = 1.0f - (age - fade_start) / static_cast<float>(fade_length);
@@ -554,14 +552,14 @@ void render_notification(PocketOS& os, bool below_actions) {
     const int y = below_actions ? graphics.height() - height - 8
                                 : (graphics.height() - height) / 2;
     const uint16_t base = os.theme_color(ThemeBackgroundHigh);
-    const uint16_t accent = state->alert_accent
-        ? state->alert_accent : os.theme_color(ThemeAccentHigh);
+    const uint16_t accent = silk.alert_accent
+        ? silk.alert_accent : os.theme_color(ThemeAccentHigh);
     const uint8_t strength = static_cast<uint8_t>(
         clamp_float(opacity, 0.0f, 1.0f) * 150.0f);
     graphics.round_rect(18, y, graphics.width() - 36, height, height / 2,
                         mix565(base, accent, strength), true);
     char message[64];
-    fit_shell_text(graphics, state->alert_message, graphics.width() - 76,
+    fit_shell_text(graphics, silk.alert_message, graphics.width() - 76,
                    message, sizeof(message));
     const uint16_t text_color = mix565(base,
         os.theme_color(ThemeStandardHigh),
@@ -612,10 +610,10 @@ bool title_crown(Graphics& g,int x,int y,int size,uint16_t gold) {
     return false;
 #endif
 }
-void render_title_bar(PocketOS& os) {
+void render_title_bar(PocketOS& os, const SilkState& silk) {
     auto* state = S(&os);
     if (!state->service_registry.get_bool("/SILK/titlebar",
-                                          state->title_bar_on) ||
+                                          silk.title_bar_on) ||
         !state->app_count ||
         state->apps[state->current_app].fullscreen) return;
     Graphics& graphics = state->graphics;
@@ -698,84 +696,71 @@ void render_title_bar(PocketOS& os) {
 
 } // namespace
 
-bool shell_launch_app(PocketOS& os, const char* app_id) {
+bool Silk::launch(PocketOS& os, const char* app_id) {
+    auto& silk = state_;
     auto* state = S(&os);
     for (size_t i = 0; i < state->app_count; ++i) {
         if (str_eq(state->apps[i].id, app_id)) {
-            switch_app(os, static_cast<int>(i));
+            switch_app(os, silk, static_cast<int>(i));
             return true;
         }
     }
     return false;
 }
 
-void shell_host_home(PocketOS& os) {
+void Silk::home(PocketOS& os) {
+    auto& silk = state_;
     auto* state = S(&os);
     if (!state->app_count || state->boot_active) return;
-    if (state->quick_actions_open) set_quick_actions_open(os, false);
-    shell_launch_app(os, "LAUNCHER");
+    if (silk.quick_actions_open) set_quick_actions_open(os, silk, false);
+    launch(os, "LAUNCHER");
 }
-void shell_toggle_pulse(PocketOS& os) {
+void Silk::toggle_pulse(PocketOS& os) {
+    auto& silk = state_;
     auto* state = S(&os);
     if (state->app_count && !state->boot_active)
-        set_quick_actions_open(os, !state->quick_actions_open);
+        set_quick_actions_open(os, silk, !silk.quick_actions_open);
 }
 
-bool shell_escape(PocketOS& os) {
+bool Silk::escape(PocketOS& os) {
+    auto& silk = state_;
     auto* state = S(&os);
     if (!state->app_count || state->boot_active) return true;
     if (str_eq(state->apps[state->current_app].id, "LAUNCHER")) {
-        if (state->quick_actions_open) {
-            set_quick_actions_open(os, false);
+        if (silk.quick_actions_open) {
+            set_quick_actions_open(os, silk, false);
             return false;
         }
         return true;
     }
     // Normal app lifecycle: exit callback, release app state, then HOME.
     // Escape must not open PULSE as a side effect of leaving an app.
-    shell_launch_app(os, "LAUNCHER");
+    launch(os, "LAUNCHER");
     return false;
 }
 
-void dispatch_shell_event(PocketOS& os, const PocketOSEvent& event) {
+void Silk::dispatch(PocketOS& os, const PocketOSEvent& event) {
+    auto& silk = state_;
     auto* state = S(&os);
     if (!state->app_count || state->boot_active) return;
-    if (state->quick_actions_open) {
+    if (silk.quick_actions_open) {
         if (event.type == PocketOSEventType::SwipeUp) {
-            set_quick_actions_open(os, false);
+            set_quick_actions_open(os, silk, false);
         } else if (event.type == PocketOSEventType::SwipeLeft ||
                    event.type == PocketOSEventType::SwipeRight) {
-            if (state->quick_actions_page == 0) {
+            if (silk.quick_actions_page == 0) {
                 PocketOSAppContext c(&os,state->apps[state->current_app].id);
                 PulseLayout l(c);
                 if (l.slider(0).contains(event.x-event.dx,event.y-event.dy) ||
                     l.slider(1).contains(event.x-event.dx,event.y-event.dy)) return;
             }
-            if (!dispatch_quick_action_event(os, event)) {
+            if (!dispatch_quick_action_event(os, silk, event)) {
                 move_quick_action_page(
-                    os, event.type == PocketOSEventType::SwipeLeft ? 1 : -1);
+                    os, silk, event.type == PocketOSEventType::SwipeLeft ? 1 : -1);
             }
         } else {
-            dispatch_quick_action_event(os, event);
+            dispatch_quick_action_event(os, silk, event);
         }
-        return;
-    }
-    // Horizontal gestures in HOME are page navigation, not app switching.
-    if (str_eq(state->apps[state->current_app].id, "LAUNCHER") &&
-        (event.type == PocketOSEventType::SwipeLeft || event.type == PocketOSEventType::SwipeRight)) {
-        PocketOSApp& launcher = state->apps[state->current_app];
-        PocketOSAppContext context(&os, launcher.id);
-        if (launcher.event && launcher.event(context, event)) os.invalidate();
-        return;
-    }
-    // RIDDIM is a full-screen instrument. A vertical gesture belongs to the
-    // workstation (knob/grid/waveform), not HOME or PULSE. Keep physical
-    // HOME/Escape and the existing explicit app navigation unchanged.
-    if (str_eq(state->apps[state->current_app].id, "RIDDIM") &&
-        (event.type == PocketOSEventType::SwipeUp || event.type == PocketOSEventType::SwipeDown)) {
-        PocketOSApp& app = state->apps[state->current_app];
-        PocketOSAppContext context(&os, app.id);
-        if (app.event && app.event(context, event)) os.invalidate();
         return;
     }
     // Configuration is independent of gesture recognition and physical buttons.
@@ -788,15 +773,16 @@ void dispatch_shell_event(PocketOS& os, const PocketOSEvent& event) {
         case PocketOSEventType::SwipeRight: key = "/SILK/swipe_right"; fallback = 0; break;
         default: break;
     }
-    if (key) {
-        const int action = state->service_registry.get_int(key, fallback);
-        switch (action) {
-            case 1: shell_launch_app(os, "LAUNCHER"); return;
-            case 2: set_quick_actions_open(os, true); return;
-            // Former previous/next actions (3/4) are retired even for
-            // existing configurations. Let the active app handle the gesture.
-            default: break; // Disabled, retired or invalid: forward to the app.
-        }
+    const char* app_id = state->apps[state->current_app].id;
+    const bool at_home = str_eq(app_id, "LAUNCHER");
+    // RIDDIM owns vertical swipes for the workstation. PULSE and explicit
+    // HOME/Escape have already taken precedence or use separate entry points.
+    const bool app_owns_vertical = str_eq(app_id, "RIDDIM");
+    const int action = key ? state->service_registry.get_int(key, fallback) : 0;
+    switch (silk_route(event.type, at_home, action, app_owns_vertical)) {
+        case SilkRoute::Home: launch(os, "LAUNCHER"); return;
+        case SilkRoute::Pulse: set_quick_actions_open(os, silk, true); return;
+        case SilkRoute::ActiveApp: break;
     }
 
     PocketOSApp& app = state->apps[state->current_app];
@@ -807,116 +793,67 @@ void dispatch_shell_event(PocketOS& os, const PocketOSEvent& event) {
     }
 }
 
-void update_shell(PocketOS& os) {
+void Silk::update(PocketOS& os) {
     auto* state = S(&os);
-    const uint32_t now = os.clock_millis();
-    const bool down = state->hw.touching;
-    if (down) {
-        state->last_x = state->hw.touch_x;
-        state->last_y = state->hw.touch_y;
-    }
-    if (down && !state->previous_touch) {
-        state->start_x = state->last_x;
-        state->start_y = state->last_y;
-        state->gesture_started_ms = now;
-        state->drag_dispatch_x = state->last_x;
-        state->drag_dispatch_y = state->last_y;
-        PocketOSEvent drag;
-        drag.type = PocketOSEventType::DragStart;
-        drag.x = static_cast<int16_t>(state->last_x);
-        drag.y = static_cast<int16_t>(state->last_y);
-        dispatch_shell_event(os, drag);
-    } else if (down && state->previous_touch &&
-               (abs(state->last_x - state->drag_dispatch_x) >= 2 ||
-                abs(state->last_y - state->drag_dispatch_y) >= 2)) {
-        PocketOSEvent drag;
-        drag.type = PocketOSEventType::Drag;
-        drag.x = static_cast<int16_t>(state->last_x);
-        drag.y = static_cast<int16_t>(state->last_y);
-        drag.dx = static_cast<int16_t>(state->last_x - state->drag_dispatch_x);
-        drag.dy = static_cast<int16_t>(state->last_y - state->drag_dispatch_y);
-        state->drag_dispatch_x = state->last_x;
-        state->drag_dispatch_y = state->last_y;
-        dispatch_shell_event(os, drag);
-    }
-    if (!down && state->previous_touch && !state->boot_active) {
-        const int dx = state->last_x - state->start_x;
-        const int dy = state->last_y - state->start_y;
-        PocketOSEvent event;
-        event.x = static_cast<int16_t>(state->last_x);
-        event.y = static_cast<int16_t>(state->last_y);
-        event.dx = static_cast<int16_t>(dx);
-        event.dy = static_cast<int16_t>(dy);
-        event.duration_ms = now - state->gesture_started_ms;
-        if (abs(dx) < 35 && abs(dy) < 35) {
-            event.type = PocketOSEventType::Tap;
-        } else if (abs(dx) > abs(dy)) {
-            event.type = dx < 0 ? PocketOSEventType::SwipeLeft
-                                : PocketOSEventType::SwipeRight;
-        } else {
-            event.type = dy < 0 ? PocketOSEventType::SwipeUp
-                                : PocketOSEventType::SwipeDown;
-        }
-        dispatch_shell_event(os, event);
-        PocketOSEvent drag_end = event;
-        drag_end.type = PocketOSEventType::DragEnd;
-        dispatch_shell_event(os, drag_end);
-    }
-    state->previous_touch = down;
+    const auto batch = input_.sample(state->hw.touching, state->hw.touch_x,
+                                     state->hw.touch_y, os.clock_millis(),
+                                     state->boot_active);
+    for (size_t i = 0; i < batch.count; ++i) dispatch(os, batch.events[i]);
 
     const unsigned key_count = state->hw.navigation_count < sizeof(state->hw.navigation_keys)
         ? state->hw.navigation_count : sizeof(state->hw.navigation_keys);
     state->hw.navigation_count = 0;
     if (!state->boot_active) for (unsigned i=0;i<key_count;++i) {
         const auto type=static_cast<PocketOSEventType>(state->hw.navigation_keys[i]);
-        if(type==PocketOSEventType::KeyEscape) { shell_escape(os); continue; }
+        if(type==PocketOSEventType::KeyEscape) { escape(os); continue; }
         if(type<PocketOSEventType::KeyLeft || type>PocketOSEventType::KeyPreviousPage) continue;
         PocketOSEvent event{}; event.type=type;
-        dispatch_shell_event(os,event);
+        dispatch(os,event);
     }
     if (state->boot_active) {
-        state->old_left_count = state->hw.button_left_count;
-        state->old_right_count = state->hw.button_right_count;
+        old_left_count_ = state->hw.button_left_count;
+        old_right_count_ = state->hw.button_right_count;
         return;
     }
-    if (state->hw.button_left_count != state->old_left_count) {
-        state->old_left_count = state->hw.button_left_count;
-        shell_button(os, false);
+    if (state->hw.button_left_count != old_left_count_) {
+        old_left_count_ = state->hw.button_left_count;
+        shell_button(os, *this, state_, false);
     }
-    if (state->hw.button_right_count != state->old_right_count) {
-        state->old_right_count = state->hw.button_right_count;
-        shell_button(os, true);
+    if (state->hw.button_right_count != old_right_count_) {
+        old_right_count_ = state->hw.button_right_count;
+        shell_button(os, *this, state_, true);
     }
 }
 
-void render_shell_overlay(PocketOS& os) {
+void Silk::render(PocketOS& os) {
+    auto& silk = state_;
     auto* state = S(&os);
-    render_title_bar(os);
+    render_title_bar(os, silk);
     render_console_overlay(os);
-    const bool controls_visible = state->quick_actions_open ||
-                                  state->quick_actions_progress > 0.01f;
-    if (state->app_transition < 0.999f && !controls_visible) {
+    const bool controls_visible = silk.quick_actions_open ||
+                                  silk.quick_actions_progress > 0.01f;
+    if (silk.app_transition < 0.999f && !controls_visible) {
         state->graphics.fade_to(os.theme_color(ThemeBackgroundLow),
-            static_cast<uint8_t>((1.0f - state->app_transition) * 255.0f));
+            static_cast<uint8_t>((1.0f - silk.app_transition) * 255.0f));
     }
     if (controls_visible) {
-        render_quick_actions(os);
-        if (state->quick_actions_progress < 0.999f) {
+        render_quick_actions(os, silk);
+        if (silk.quick_actions_progress < 0.999f) {
             state->graphics.fade_to(os.theme_color(ThemeBackgroundLow),
-                static_cast<uint8_t>((1.0f - state->quick_actions_progress) *
+                static_cast<uint8_t>((1.0f - silk.quick_actions_progress) *
                                      255.0f));
         }
     }
-    if (state->control_feedback < 0.999f) {
-        const int radius = 10 + static_cast<int>(state->control_feedback * 28.0f);
+    if (silk.control_feedback < 0.999f) {
+        const int radius = 10 + static_cast<int>(silk.control_feedback * 28.0f);
         const uint16_t feedback = mix565(
             os.theme_color(ThemeAccentHigh),
             os.theme_color(ThemeBackgroundLow),
-            static_cast<uint8_t>(state->control_feedback * 255.0f));
-        state->graphics.circle(state->feedback_x, state->feedback_y,
+            static_cast<uint8_t>(silk.control_feedback * 255.0f));
+        state->graphics.circle(silk.feedback_x, silk.feedback_y,
                                radius, feedback);
     }
-    render_notification(os, controls_visible);
+    render_notification(os, silk, controls_visible);
 #ifdef POCKETOS_RAITH_LINUX
     if (state->host_perf_visible) {
         auto& g=state->graphics;
@@ -937,10 +874,30 @@ void render_shell_overlay(PocketOS& os) {
 #endif
 }
 
-void Silk::update(PocketOS& os) { update_shell(os); }
-void Silk::dispatch(PocketOS& os, const PocketOSEvent& event) {
-    dispatch_shell_event(os, event);
+void Silk::begin_transition(PocketOS& os) {
+    state_.app_transition = 0.0f;
+    animate(os, &state_.app_transition, 1.0f, 220);
 }
-void Silk::render(PocketOS& os) { render_shell_overlay(os); }
+
+void Silk::notify(PocketOS& os, const char* source, const char* title,
+                  const char* message, uint32_t duration, uint16_t accent) {
+    str_copy(state_.alert_source, sizeof(state_.alert_source), source);
+    str_copy(state_.alert_title, sizeof(state_.alert_title), title);
+    str_copy(state_.alert_message, sizeof(state_.alert_message), message);
+    state_.alert_start = os.clock_millis();
+    state_.alert_duration = duration ? duration : 1;
+    state_.alert_accent = accent ? accent : os.theme_color(ThemeAccentHigh);
+    state_.alert_active = true;
+    os.invalidate();
+}
+
+// Existing internal platform/acceptance entry points use the same instance.
+void update_shell(PocketOS& os) { S(&os)->silk.update(os); }
+void dispatch_shell_event(PocketOS& os, const PocketOSEvent& event) { S(&os)->silk.dispatch(os, event); }
+void render_shell_overlay(PocketOS& os) { S(&os)->silk.render(os); }
+bool shell_launch_app(PocketOS& os, const char* id) { return S(&os)->silk.launch(os, id); }
+bool shell_escape(PocketOS& os) { return S(&os)->silk.escape(os); }
+void shell_host_home(PocketOS& os) { S(&os)->silk.home(os); }
+void shell_toggle_pulse(PocketOS& os) { S(&os)->silk.toggle_pulse(os); }
 
 } // namespace pocketos

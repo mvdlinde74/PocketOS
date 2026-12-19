@@ -164,7 +164,7 @@ bool launcher_probe(Harness& a,PocketOS& os,const std::string& directory){
         s->graphics.begin_frame();
         app.update(c);
         // Include the real title bar and normal shell chrome in the artifact.
-        pocketos::Silk::render(os);
+        pocketos::render_shell_overlay(os);
         return pocketos::driver_video_present(os);
     };
     s->theme_dark=false;
@@ -236,10 +236,10 @@ bool launcher_probe(Harness& a,PocketOS& os,const std::string& directory){
     if(direct){
         event.y=static_cast<int16_t>(bottom);
         event.x=static_cast<int16_t>(right-1);
-        pocketos::Silk::dispatch(os,event);
+        pocketos::dispatch_shell_event(os,event);
         ok&=check(s->current_app==0&&render()&&first!=a.fb,"rightmost footer pixel selects final page");
         event.x=static_cast<int16_t>(left);
-        pocketos::Silk::dispatch(os,event);
+        pocketos::dispatch_shell_event(os,event);
         ok&=check(s->current_app==0&&render()&&first==a.fb,"leftmost footer pixel selects first page");
     }
     std::vector<std::vector<uint16_t>> page_frames;
@@ -247,23 +247,23 @@ bool launcher_probe(Harness& a,PocketOS& os,const std::string& directory){
     if(!direct)page_frames.push_back(first);
     for(int page=direct?0:1;page<pages;++page){
         event.x=static_cast<int16_t>(left+(direct?page:2)*pitch+pitch/2);
-        pocketos::Silk::dispatch(os,event);
+        pocketos::dispatch_shell_event(os,event);
         ok&=check(s->current_app==0&&render(),"footer tap stays in launcher");
         for(const auto& prior:page_frames)
             ok&=check(prior!=a.fb,"distinct footer page frame");
         page_frames.push_back(a.fb);
     }
     event.x=static_cast<int16_t>(left+(direct?0:2)*pitch+pitch/2);
-    pocketos::Silk::dispatch(os,event);
+    pocketos::dispatch_shell_event(os,event);
     ok&=check(render()&&first==a.fb,"footer first page restores original");
     if(!direct){
         event.x=static_cast<int16_t>(left+pitch/2);
-        pocketos::Silk::dispatch(os,event);
+        pocketos::dispatch_shell_event(os,event);
         ok&=check(render()&&a.fb==page_frames.back(),"previous arrow wraps to final page");
         event.x=static_cast<int16_t>(left+pitch+pitch/2);
         ok&=check(!app.event(c,event),"counter is not a page control");
         event.x=static_cast<int16_t>(left+2*pitch+pitch/2);
-        pocketos::Silk::dispatch(os,event);
+        pocketos::dispatch_shell_event(os,event);
         ok&=check(render()&&first==a.fb,"next arrow wraps to first page");
     }
     // The RAITH desktop arrows use these hardware counters. Compare every
@@ -284,10 +284,10 @@ bool launcher_probe(Harness& a,PocketOS& os,const std::string& directory){
                   "left button selects previous launcher page");
     }
     event.type=PocketOSEventType::SwipeLeft;
-    pocketos::Silk::dispatch(os,event);
+    pocketos::dispatch_shell_event(os,event);
     ok&=check(s->current_app==0&&render()&&first!=a.fb,"next launcher page through Silk");
     for(int page=2;page<pages;++page){
-        pocketos::Silk::dispatch(os,event);
+        pocketos::dispatch_shell_event(os,event);
         ok&=check(s->current_app==0,"advance launcher page without launching an app");
     }
     ok&=check(render(),"last launcher page");
@@ -300,10 +300,10 @@ bool launcher_probe(Harness& a,PocketOS& os,const std::string& directory){
         ok&=check(!app.event(c,event),"empty last-page slot does not launch");
     }
     event.type=PocketOSEventType::SwipeLeft;
-    pocketos::Silk::dispatch(os,event);
+    pocketos::dispatch_shell_event(os,event);
     ok&=check(s->current_app==0&&render()&&first==a.fb,"page wrap restores first page");
     event.type=PocketOSEventType::SwipeRight;
-    pocketos::Silk::dispatch(os,event);
+    pocketos::dispatch_shell_event(os,event);
     ok&=check(s->current_app==0&&render()&&first!=a.fb,"reverse page wrap");
     }
     app.init(c);
