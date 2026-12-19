@@ -573,8 +573,7 @@ void update_boot(PocketOS& os) {
     }
     if (state->boot_fade >= 0.999f) {
         state->boot_active = false;
-        state->app_transition = 0.0f;
-        animate(os, &state->app_transition, 1.0f, 220);
+        state->silk.begin_transition(os);
     }
 }
 

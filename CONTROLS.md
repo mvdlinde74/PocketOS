@@ -17,6 +17,8 @@ A swipe may start anywhere on the guest display. On release, movement below
 35 logical pixels on both axes is a tap; otherwise the dominant axis
 determines the swipe direction (ties are vertical). Apps may receive drag
 events before release.
+The recognizer and route policy have hardware-independent unit and stress tests;
+see [Silk gestures](doc/silk-gestures.md). These tests preserve the mappings below.
 
 | Input | HOME (LAUNCHER) | Active app | PULSE open |
 | --- | --- | --- | --- |
