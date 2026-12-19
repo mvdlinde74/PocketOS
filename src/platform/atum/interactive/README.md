@@ -31,7 +31,11 @@ Record device/OS/browser, commit and results:
 - Save a TODO item; reboot and reload on the same origin; verify the item.
 - Enable motion if offered; tilt and check axes and unavailable handling after disabling.
 - POWER may legitimately report unavailable; AIR cannot scan WiFi in Safari.
-- APPSTORE requires the configured same-origin package server; DOMOTICA is deliberately not configured.
+- Open Store and Chronicles offline; check Create is disabled, chapter paging
+  and return to catalogue. Accepted web-format entries expose launch
+  availability rather than running unsupported native code. Explicit legacy
+  package diagnostics require the configured same-origin package server;
+  DOMOTICA is deliberately not configured.
 - Record native ChatGPT cold boot separately from standalone Safari.
 
 Protect the pixels.

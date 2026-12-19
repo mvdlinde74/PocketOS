@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstring>
 #include <vector>
+#include <string>
 
 // Real PocketGUI component code, linked against a deterministic drawing/input
 // recorder rather than a device or audio backend. All draw primitives must
@@ -11,7 +12,9 @@ namespace {
 int sw=0,sh=0,draws=0,invalidations=0;
 uint32_t clock_ms=0;
 bool animations=true;
+uint32_t measurements=0;
 std::vector<uint16_t> pixels;
+std::vector<std::string> labels;
 void point(int x,int y,uint16_t color){
     assert(x>=0&&y>=0&&x<sw&&y<sh);pixels[size_t(y)*sw+x]=color;
 }
@@ -22,16 +25,16 @@ void box(int x,int y,int w,int h,uint16_t color){
     ++draws;
     for(int j=y;j<y+h;++j)for(int i=x;i<x+w;++i)point(i,j,color);
 }
-void screen(int w,int h){sw=w;sh=h;pixels.assign(size_t(w)*h,0);draws=0;}
+void screen(int w,int h){sw=w;sh=h;pixels.assign(size_t(w)*h,0);draws=0;labels.clear();}
 }
 PocketOSAppContext::PocketOSAppContext(PocketOS* os,const char* id):os_(os),app_id_(id){}
 uint16_t PocketOSAppContext::rgb565(uint8_t r,uint8_t g,uint8_t b)const{return uint16_t(((r&248)<<8)|((g&252)<<3)|(b>>3));}
 uint16_t PocketOSAppContext::theme_color(PocketOSThemeColor slot)const{
     const uint16_t colors[]={0xffff,0xdefb,0x7bef,0x18e3,0x041f,0x051f};return colors[unsigned(slot)];
 }
-int PocketOSAppContext::text_width(const char* s,PocketOSTextSize)const{return s?int(std::strlen(s))*6:0;}
-int PocketOSAppContext::text_height(PocketOSTextSize)const{return 8;}
-void PocketOSAppContext::text(int x,int y,PocketOSTextSize z,uint16_t ink,const char* s){box(x,y,text_width(s,z),text_height(z),ink);}
+int PocketOSAppContext::text_width(const char* s,PocketOSTextSize z)const{++measurements;return s?int(std::strlen(s))*(z==PocketOSTextSize::Big?9:6):0;}
+int PocketOSAppContext::text_height(PocketOSTextSize z)const{return z==PocketOSTextSize::Big?12:8;}
+void PocketOSAppContext::text(int x,int y,PocketOSTextSize z,uint16_t ink,const char* s){labels.emplace_back(s?s:"");box(x,y,text_width(s,z),text_height(z),ink);}
 void PocketOSAppContext::fill_rect(int x,int y,int w,int h,int,uint16_t ink){box(x,y,w,h,ink);}
 void PocketOSAppContext::rect(int x,int y,int w,int h,uint16_t ink){if(w&&h){box(x,y,w,1,ink);box(x,y+h-1,w,1,ink);box(x,y,1,h,ink);box(x+w-1,y,1,h,ink);}}
 void PocketOSAppContext::line(int x,int y,int x1,int y1,uint16_t color){++draws;point(x,y,color);point(x1,y1,color);}
@@ -193,6 +196,127 @@ static void test_grid(PocketOSAppContext& c){
     }
     screen(1,1);PocketGUIDataGrid tiny({0,0,1,1});tiny.model().dimensions(5,5);tiny.render(c);
 }
+static int measure_unit(void*,char ch){return ch=='W'?2:1;}
+static void test_text_model(){
+    TextViewModel m;
+    char line[TextViewModel::line_capacity];
+    const char raw[]={'O','K','X'};
+    assert(m.set_text(raw,2));assert(!m.set_text(nullptr,1));
+    assert(!m.set_text(raw,TextViewModel::max_document_bytes+1));
+    assert(m.next_line(0,100,measure_unit,nullptr,line)==2&&std::strcmp(line,"OK")==0);
+    assert(m.next_line(2,100,measure_unit,nullptr,line)==2&&line[0]==0);
+    assert(m.next_line(0,0,measure_unit,nullptr,line)==0&&line[0]==0);
+    const char words[]="alpha beta gamma\r\n\r\nlongword";
+    assert(m.set_text(words,sizeof words-1));
+    auto p=m.next_line(0,10,measure_unit,nullptr,line);
+    assert(p==11&&std::strcmp(line,"alpha beta")==0);
+    auto q=m.next_line(p,10,measure_unit,nullptr,line);
+    assert(q==18&&std::strcmp(line,"gamma")==0);
+    assert(m.previous_line(q,10,measure_unit,nullptr)==p);
+    p=m.next_line(q,10,measure_unit,nullptr,line);
+    assert(p==20&&line[0]==0&&m.previous_line(p,10,measure_unit,nullptr)==q);
+    q=m.next_line(p,4,measure_unit,nullptr,line);
+    assert(q==24&&std::strcmp(line,"long")==0);
+    assert(m.next_line(q,4,measure_unit,nullptr,line)==28&&std::strcmp(line,"word")==0);
+    assert(m.previous_line(q,4,measure_unit,nullptr)==p);
+    assert(m.line_start(q,6,measure_unit,nullptr)==p);
+    const char proportional[]="WWa bb";
+    assert(m.set_text(proportional,sizeof proportional-1));
+    assert(m.next_line(0,5,measure_unit,nullptr,line)==4&&std::strcmp(line,"WWa")==0);
+    // Newline styles, leading/trailing whitespace and tabs.
+    const char whites[]="a  b\r\t c\n";
+    assert(m.set_text(whites,sizeof whites-1));p=m.next_line(0,2,measure_unit,nullptr,line);
+    assert(p==3&&std::strcmp(line,"a")==0);
+    p=m.next_line(p,10,measure_unit,nullptr,line);assert(p==5&&std::strcmp(line,"b")==0);
+    assert(m.next_line(p,10,measure_unit,nullptr,line)==sizeof whites-1&&std::strcmp(line,"  c")==0);
+    // Source is UTF-8 but the native bitmap font is ASCII. Accent and smart
+    // punctuation conversion does not mutate or split valid source glyphs.
+    const char utf8[]="\xc3\xa9" "en\xe2\x80\x94" "\xe2\x80\x9c" "a\xe2\x80\x9d" "\xf0\x9f\x8c\x8d";
+    assert(m.set_text(utf8,sizeof utf8-1));
+    assert(m.next_line(0,1,measure_unit,nullptr,line)==2&&std::strcmp(line,"e")==0);
+    assert(m.next_line(0,100,measure_unit,nullptr,line)==sizeof utf8-1&&std::strcmp(line,"een-\"a\"?")==0);
+    const char malformed[]={char(0xf0),'A',char(0xc0),0,char(0xe2),char(0x82)};
+    assert(m.set_text(malformed,sizeof malformed));
+    assert(m.next_line(0,100,measure_unit,nullptr,line)==sizeof malformed&&std::strcmp(line,"?A????")==0);
+    // Fixed buffer on a huge unbroken line; all bytes are covered and
+    // navigation cannot run beyond the source, even with no trailing NUL.
+    std::vector<char> longline(TextViewModel::max_document_bytes,'x');
+    assert(m.set_text(longline.data(),longline.size()));size_t bytes=0;
+    for(p=0;p<longline.size();){
+        q=m.next_line(p,100000,measure_unit,nullptr,line);
+        assert(q>p&&q<=longline.size());
+        bytes+=std::strlen(line);p=q;
+    }
+    assert(bytes==longline.size());
+    assert(m.previous_line(255,100000,measure_unit,nullptr)==0);
+    m.clear();assert(m.length()==0&&m.next_line(0,1,measure_unit,nullptr,line)==0);
+}
+static void test_text_view(PocketOSAppContext& c){
+    // Multi-page, long source and regular/blank paragraphs.
+    std::string source;
+    for(unsigned i=0;i<350;++i)source+="Paragraph of words for wrapping and preserved spaces.\r\n\r\n";
+    static_assert(sizeof(PocketGUITextView)<1024,"bounded reader state");
+    for(const int width:{240,800,1280}){
+        screen(width,135);
+        PocketGUITextView view({5,5,width-10,125});
+        assert(view.set_text(source.data(),source.size()));
+        assert(view.at_start()&&!view.at_end(c));view.render(c);
+        assert(draws>0&&!labels.empty()&&labels[0].find("Paragraph")==0);
+        const auto first=labels[0];
+        assert(view.page(c,1)&&view.position()>0);
+        const size_t page=view.position();
+        assert(view.page(c,-1)&&view.at_start());view.render(c);
+        assert(labels.back().size()<=TextViewModel::line_capacity-1);
+        assert(!view.event(c,input(PocketOSEventType::KeyDown)));
+        assert(view.event(c,input(PocketOSEventType::Tap,10,10)));
+        assert(view.event(c,input(PocketOSEventType::KeyNextPage))&&view.position()==page);
+        assert(view.event(c,input(PocketOSEventType::KeyPreviousPage))&&view.at_start());
+        assert(view.event(c,input(PocketOSEventType::KeyDown))&&view.position()>0);
+        assert(view.event(c,input(PocketOSEventType::KeyUp))&&view.at_start());
+        assert(view.event(c,input(PocketOSEventType::DragStart,20,90)));
+        assert(view.event(c,input(PocketOSEventType::Drag,20,60))&&view.position()>0);
+        const auto after_drag=view.position();
+        assert(view.event(c,input(PocketOSEventType::Tap,20,60)));
+        assert(view.event(c,input(PocketOSEventType::DragEnd,20,60))&&view.position()==after_drag);
+        assert(view.scroll_lines(c,INT32_MIN)&&view.at_start());
+        auto swipe=input(PocketOSEventType::SwipeLeft,20,50);swipe.dx=-60;
+        assert(view.event(c,swipe)&&view.position()==page);
+        swipe=input(PocketOSEventType::SwipeRight,80,50);swipe.dx=60;
+        assert(view.event(c,swipe)&&view.at_start());
+        assert(view.scroll_lines(c,100)&&view.scroll_lines(c,-100)&&view.at_start());
+        view.page(c,1);const auto before=view.position();
+        view.set_bounds({5,5,width/2-5,125});view.set_text_size(PocketOSTextSize::Big);
+        screen(width,135);view.render(c);
+        assert(view.position()<=before&&!view.at_start());
+        assert(view.scroll_lines(c,INT32_MAX)&&view.at_end(c));
+        const auto last=view.position();assert(!view.page(c,1)&&view.position()==last);
+        view.render(c);
+        view.scroll_lines(c,INT32_MIN);assert(view.at_start());
+        view.set_enabled(false);assert(!view.event(c,input(PocketOSEventType::KeyDown)));view.render(c);
+        view.set_enabled(true);view.set_background(0x0000);view.render(c);
+        assert(pixels[size_t(129)*width+width/2-1]==0x0000);
+        view.use_theme_background();view.render(c);
+        assert(pixels[size_t(129)*width+width/2-1]==0xffff);
+        view.set_visible(false);const auto count=draws;view.render(c);assert(draws==count);
+        assert(!view.event(c,input(PocketOSEventType::KeyDown)));
+        view.set_visible(true);view.clear();assert(view.at_start()&&view.at_end(c));
+        assert(view.set_text(first.c_str(),first.size()));view.render(c);
+    }
+    // Pathological unbroken maximum-size paragraph. Walk to the tail and
+    // all the way back past the recent-history ring. Sparse checkpoints
+    // must keep backward wrapping bounded rather than rescanning the whole
+    // document on every line. Count actual glyph measurement calls.
+    screen(240,135);
+    PocketGUITextView huge({0,0,240,135});
+    const std::string longest(TextViewModel::max_document_bytes,'x');
+    assert(huge.set_text(longest.data(),longest.size()));
+    measurements=0;
+    assert(huge.scroll_lines(c,INT32_MAX)&&huge.at_end(c));
+    assert(huge.scroll_lines(c,INT32_MIN)&&huge.at_start());
+    assert(measurements<5u*TextViewModel::max_document_bytes);
+    screen(1,1);PocketGUITextView tiny({0,0,1,1});assert(tiny.set_text("wide",4));
+    tiny.render(c);assert(draws==0&&tiny.at_end(c));assert(!tiny.scroll_lines(c,1));
+}
 static void test_existing_knob(PocketOSAppContext& c){
     screen(240,135);PocketGUIKnob k({0,0,100,100});k.set_label("GAIN","50%");k.set_value(0.5f);k.render(c);
     assert(k.event(c,input(PocketOSEventType::DragStart,20,20)));
@@ -224,8 +348,8 @@ static void toggle_contract(PocketOSAppContext& c) {
 
 int main(){
     PocketOSAppContext c(nullptr,"TEST");
-    test_existing_knob(c);test_waveform(c);test_piano(c);test_meters(c);test_grid(c);
+    test_existing_knob(c);test_waveform(c);test_piano(c);test_meters(c);test_grid(c);test_text_model();test_text_view(c);
     assert(invalidations>0);
     toggle_contract(c);
-    std::puts("POCKETGUI Toggle, WaveformView, PianoKeyboard, LevelMeter, DataGrid PASS");
+    std::puts("POCKETGUI Toggle, WaveformView, PianoKeyboard, LevelMeter, DataGrid, TextView PASS");
 }

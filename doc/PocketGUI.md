@@ -6,7 +6,7 @@ primitives/theme tokens. Pure bounded state/geometry is in
 [gui_models.h](../src/pocketos/gui_models.h) and
 [knob_model.h](../src/pocketos/knob_model.h). No dependency on RIDDIM,
 audio drivers, Song/Player, filesystem, heap allocation or hardware clocks
-inside the four new widgets. Application controllers own state persistence,
+inside these widgets. Application controllers own state persistence,
 focus, input routing, invalidation of external changes, and actual actions.
 Use nonnegative bounds inside the display; widget coordinates are logical pixels.
 
@@ -19,6 +19,7 @@ Use nonnegative bounds inside the display; widget coordinates are logical pixels
 | PocketGUIPianoKeyboard | MIDI range 0..127, up to 8 distinct held tokens | Press/release, glissando, focus navigation, cancel |
 | PocketGUILevelMeter | 1 or 2 independent measured integer channels, caller clock | Horizontal/vertical, segmented or solid, peak and clip display |
 | PocketGUIDataGrid | Virtual rows/columns, callbacks with stable row/column coordinates | Selection, focus, scroll, edit request/read-only, styles |
+| PocketGUITextView | Borrowed bounded plain-text bytes, measured line wrapping | Line scroll, page navigation, focus, font size and theme |
 
 ### Toggle
 
@@ -151,6 +152,57 @@ external content changes. Callback work must be bounded and must not
 reenter the object. App scroll buttons may call model().scroll/scroll_by
 to avoid globally reserved vertical SILK swipes.
 
+### TextView (read-only reader)
+
+```cpp
+PocketGUITextView reader({12, 72, 776, 320});
+// Document source must outlive the reader attachment.
+reader.set_text(document, document_bytes);
+reader.set_text_size(PocketOSTextSize::Normal);
+reader.set_focused(true);
+reader.render(context);
+// Controller's on-screen next-page button:
+reader.page(context, +1);
+```
+
+Source bytes are borrowed and immutable while attached, with an explicit length
+(not necessarily NUL-terminated) up to 128 KiB. Invalid source requests fail
+without replacing the existing document; clear detaches it. Replacing the
+document resets reading position. Width/font changes reflow around the current
+source byte; height changes alter the visible page. Blank lines and CR/LF/CRLF
+are preserved. Words wrap at measured glyph widths, with long words and extremely
+wide lines split as needed to fit the 255-glyph display buffer. The native
+bitmap font is ASCII, so common Latin accents, smart quotes and dashes are
+transliterated for display and unsupported Unicode becomes one '?' per valid
+codepoint (one per invalid byte). Source bytes are never rewritten. This is
+plain text, not a Markdown/HTML interpreter or text editor.
+
+Default colors use the active Background/Text/TextMuted theme slots. The
+controller may override the background with set_background(rgb565) and restore
+the theme background with use_theme_background(). The full glyph raster is
+allowed for at the right edge, and only complete visible lines are rendered.
+A zero/undersized viewport draws nothing. Scroll position is clamped so no
+extra blank page follows the document end. at_start()/at_end(context) support
+controller-owned page controls; position() is the top source-byte offset.
+
+No allocation, filesystem access, global bindings or document-sized index.
+Each line uses 256 stack bytes. The view's fixed-size recent-history ring has
+64 offsets, with an additional 64 sparse checkpoints (one per 2 KiB of source).
+Rendering measures only visible lines. Backward traversal reuses history or
+refills it from a preceding known checkpoint or paragraph boundary; reflow
+invalidates cached offsets and may scan the paragraph up to the reading position.
+This bounds RAM and avoids repeated full-document scans in normal sequential
+reading even for a long undivided paragraph.
+
+Tap/drag begins focus; keyboard Up/Down scroll a line and Left/Right or
+Previous/NextPage navigate by viewport. KeyEscape relinquishes focus. Horizontal
+swipes beginning inside the reader page left/right; vertical drag scrolls while
+delivered, but default SILK owns SwipeUp/SwipeDown at release. Apps should supply
+explicit previous/next controls or reserve vertical gestures in their own
+controller if needed, rather than silently changing the shared gesture mapping.
+The controller owns source lifetime, event routing, and invalidation on document
+or UI changes. No device-specific input adapter or physical acceptance is claimed.
+
 ## Acceptance
 
 Run `sh tests/pocketgui.sh normal` and `sh tests/pocketgui.sh sanitize`.
@@ -160,6 +212,8 @@ PocketOSEvent sequences against a deterministic drawing recorder at 240,
 peak aggregation, selection limits, same-pitch token release, range
 changes, actual SILK Tap-before-DragEnd order (including the existing
 Knob regression), level clipping/hold/wrap, grid virtualization, focus,
-read-only and drag versus edit. It is not a full native renderer,
+read-only and drag versus edit, TextView Unicode fallback, wrap boundaries,
+source-length limits, resize, both theme backgrounds, drag/keyboard/page navigation
+and full forward/back traversal of a 128 KiB unbroken paragraph. It is not a full native renderer,
 physical hardware, visual approval, audio/latency test or RIDDIM screen.
 The Foundation CI script runs both test modes.

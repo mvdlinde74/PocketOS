@@ -204,6 +204,56 @@ private:
     const char* display_=nullptr;
 };
 
+// Read-only multiline document view. The controller retains the text storage
+// and calls set_text only when replacing the document. Font size/geometry
+// changes reflow around the current reading position. No file/network I/O.
+class PocketGUITextView final : public PocketGUIObject {
+public:
+    explicit PocketGUITextView(PocketGUIRect bounds={}):PocketGUIObject(bounds){}
+    bool set_text(const char* bytes, size_t length);
+    void clear();
+    void set_text_size(PocketOSTextSize size) { if(size_!=size){size_=size;cancel();} }
+    void set_background(uint16_t color) { background_=color; custom_background_=true; }
+    void use_theme_background() { custom_background_=false; }
+    void set_enabled(bool enabled) { if(enabled_!=enabled){enabled_=enabled;cancel();} }
+    void set_focused(bool focused) { if(focused_!=focused){focused_=focused;cancel();} }
+    void set_visible(bool visible) { if(!visible)cancel(); PocketGUIObject::set_visible(visible); }
+    void cancel() { dragging_=false; }
+    bool at_start() const { return top_==0; }
+    bool at_end(PocketOSAppContext&);
+    size_t position() const { return top_; }
+    bool scroll_lines(PocketOSAppContext&, int lines);
+    bool page(PocketOSAppContext&, int direction);
+    void render(PocketOSAppContext&) override;
+    bool event(PocketOSAppContext&,const PocketOSEvent&) override;
+private:
+    struct Measure { PocketOSAppContext* context; PocketOSTextSize size; };
+    static int measure(void* user, char glyph);
+    bool layout(PocketOSAppContext&);
+    size_t next(Measure&,size_t) const;
+    size_t end(Measure&) const;
+    void clear_history();
+    void remember(size_t);
+    size_t previous(Measure&);
+    TextViewModel model_{};
+    size_t top_=0;
+    // 64 recent offsets + one sparse checkpoint per 2 KiB of source.
+    // On a cache miss the view refills the recent offsets from the nearest
+    // valid checkpoint or hard paragraph boundary, not the whole document.
+    static constexpr unsigned history_capacity=64;
+    static constexpr unsigned checkpoint_span=2048;
+    static constexpr unsigned checkpoint_count=TextViewModel::max_document_bytes/checkpoint_span;
+    uint32_t history_[history_capacity]={};
+    uint32_t checkpoints_[checkpoint_count]={};
+    unsigned history_first_=0, history_count_=0;
+    PocketOSTextSize size_=PocketOSTextSize::Small;
+    PocketOSTextSize laid_out_size_=PocketOSTextSize::Small;
+    int width_=0, font_height_=0, line_height_=0, rows_=0;
+    int drag_x_=0, drag_y_=0, drag_applied_=0;
+    uint16_t background_=0;
+    bool custom_background_=false, enabled_=true, focused_=false, dragging_=false;
+};
+
 // Generic waveform UI; model data remains caller-owned and immutable while
 // attached. The selection callback reports exact source frames [start,end).
 using WaveformTrimFn=void (*)(void* user,WaveformRange range);

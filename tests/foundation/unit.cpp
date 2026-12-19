@@ -2908,3 +2908,62 @@ TEST(StorageStreams_PolicyAndUnsupportedBackend) {
     }
     EXPECT_TRUE(pocket_os_open_file(store,"x",static_cast<M>(255),file)==R::InvalidArgument);
 }
+
+#include "apps/app_store/layout.h"
+#include "apps/app_store/catalog_snapshot.h"
+TEST(Store_SnapshotAndResponsiveGeometry) {
+    using namespace pocketos_store;
+    namespace data=pocketos_store_snapshot;
+    EXPECT_TRUE(data::app_count>=1u);EXPECT_TRUE(data::chapter_count>=1u);
+    EXPECT_EQ(strlen(data::revision),40u);
+    EXPECT_STREQ(data::apps[0].format,"raith-web-v1");
+    EXPECT_TRUE(data::chapters[0].length>1000u);
+    EXPECT_TRUE(strstr(data::chapters[0].body,"Vincent Teuben.")!=nullptr);
+    const int widths[]={128,240,320,368,448,480,800,1280,1920};
+    const int heights[]={64,135,240,448,368,800,480,720,1080};
+    for(size_t i=0;i<sizeof(widths)/sizeof(widths[0]);++i) {
+        Layout l(widths[i],heights[i]);
+        const Rect boxes[]={l.hero(),l.section(),l.card(),l.open(),l.create(),l.chronicles(),
+           l.footer(),l.back(),l.screen_title(),l.chapter_title(),l.chapter_meta(),l.text(),
+           l.prev(),l.next(),l.position(),l.details_text(),l.diagnostics(),l.diagnostics_status(),l.fetch(),l.run()};
+        for(const auto r:boxes){
+            EXPECT_TRUE(r.x>=0&&r.y>=l.top&&r.w>0&&r.h>0);
+            EXPECT_TRUE(r.x+r.w<=l.w&&r.y+r.h<=l.h);
+        }
+        EXPECT_FALSE(l.create().contains(l.chronicles().x,l.chronicles().y));
+        EXPECT_FALSE(l.text().contains(l.next().x,l.next().y));
+        EXPECT_TRUE(l.card().contains(l.open().x,l.open().y));
+    }
+}
+TEST(Store_DisabledCreateAndReadOnlyNativeChronicles) {
+    TestPlatformState st;auto os=make_os(st);
+    EXPECT_TRUE(pocketos::shell_launch_app(*os,"APPSTORE"));
+    PocketOSApp& app=os->state_->apps[os->state_->current_app];
+    PocketOSAppContext context(os.get(),app.id);
+    EXPECT_STREQ(app.manifest.display_name,"Store");
+    const pocketos_store::Layout l(context.width(),context.height());
+    const auto render=[&](){os->state_->graphics.begin_frame();app.update(context);return st.fb;};
+    const auto tap=[&](pocketos_store::Rect r,int16_t dy=0){
+        PocketOSEvent e{};e.type=PocketOSEventType::Tap;e.x=static_cast<int16_t>(r.x+r.w/2);
+        e.y=static_cast<int16_t>(r.y+r.h/2);e.dy=dy;return app.event(context,e);};
+    const auto home=render();
+    EXPECT_FALSE(tap(l.create()));EXPECT_TRUE(home==render());
+    EXPECT_TRUE(tap(l.chronicles()));const auto first=render();EXPECT_TRUE(first!=home);
+    EXPECT_TRUE(tap(l.next()));const auto next=render();EXPECT_TRUE(next!=first);
+    EXPECT_TRUE(tap(l.prev()));EXPECT_TRUE(first==render());
+    // Dragging/releasing across a page button cannot activate it.
+    EXPECT_FALSE(tap(l.next(),static_cast<int16_t>(l.next().h+1)));
+    EXPECT_TRUE(first==render());
+    EXPECT_TRUE(tap(l.back()));EXPECT_TRUE(home==render());
+    EXPECT_TRUE(tap(l.open()));const auto details=render();EXPECT_TRUE(details!=home);
+    EXPECT_STREQ(os->state_->apps[os->state_->current_app].id,"APPSTORE");
+    EXPECT_TRUE(tap(l.diagnostics()));EXPECT_TRUE(render()!=details);
+    EXPECT_TRUE(tap(l.back()));EXPECT_TRUE(details==render());
+    EXPECT_TRUE(tap(l.back()));EXPECT_TRUE(home==render());
+    os->state_->theme_dark=true;
+    auto black=render();EXPECT_TRUE(black!=home);
+    // Sample app content outside cards; stock dark Store body is pure black.
+    EXPECT_EQ(black[0],0u);
+    os->state_->dark.color[pocketos::ThemeBackgroundLow]=0x1234;
+    const auto custom=render();EXPECT_EQ(custom[0],0x1234u);
+}

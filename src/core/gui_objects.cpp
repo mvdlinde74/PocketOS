@@ -36,6 +36,291 @@ void fit_label(PocketOSAppContext& context, const char* text,
 
 } // namespace
 
+char TextViewModel::display_glyph(uint32_t cp) {
+    if(cp>=32&&cp<=126)return static_cast<char>(cp);
+    if(cp=='\t'||cp==0x00a0)return ' ';
+    switch(cp){
+    case 0x2018:case 0x2019:case 0x201a:return '\'';
+    case 0x201c:case 0x201d:case 0x201e:return '"';
+    case 0x2010:case 0x2011:case 0x2012:case 0x2013:case 0x2014:case 0x2212:return '-';
+    case 0x2026:return '.';
+    case 0x2022:return '*';
+    case 0x00c7:return 'C';case 0x00e7:return 'c';
+    case 0x00d1:return 'N';case 0x00f1:return 'n';
+    case 0x00d8:return 'O';case 0x00f8:return 'o';
+    default:break;
+    }
+    if(cp>=0x00c0&&cp<=0x00c5)return 'A';
+    if(cp>=0x00e0&&cp<=0x00e5)return 'a';
+    if(cp>=0x00c8&&cp<=0x00cb)return 'E';
+    if(cp>=0x00e8&&cp<=0x00eb)return 'e';
+    if(cp>=0x00cc&&cp<=0x00cf)return 'I';
+    if(cp>=0x00ec&&cp<=0x00ef)return 'i';
+    if(cp>=0x00d2&&cp<=0x00d6)return 'O';
+    if(cp>=0x00f2&&cp<=0x00f6)return 'o';
+    if(cp>=0x00d9&&cp<=0x00dc)return 'U';
+    if(cp>=0x00f9&&cp<=0x00fc)return 'u';
+    if(cp==0x00dd)return 'Y';
+    if(cp==0x00fd||cp==0x00ff)return 'y';
+    return '?';
+}
+TextViewModel::Glyph TextViewModel::glyph_at(size_t offset) const {
+    // All reads are restricted to the supplied length. Malformed UTF-8
+    // consumes one byte, valid sequences consume one complete codepoint.
+    const auto first=static_cast<uint8_t>(bytes_[offset]);
+    size_t next=offset+1;
+    if(first=='\r'||first=='\n'){
+        if(first=='\r'&&next<length_&&bytes_[next]=='\n')++next;
+        return {0,next,true};
+    }
+    if(first<0x80)return {display_glyph(first),next,false};
+    const unsigned count=first>=0xc2&&first<=0xdf?2:
+                         first>=0xe0&&first<=0xef?3:
+                         first>=0xf0&&first<=0xf4?4:0;
+    if(!count||count>length_-offset)return {'?',next,false};
+    uint32_t cp=first&((1u<<(7-count))-1u);
+    for(unsigned i=1;i<count;++i){
+        const auto v=static_cast<uint8_t>(bytes_[offset+i]);
+        if((v&0xc0)!=0x80)return {'?',next,false};
+        cp=(cp<<6)|(v&0x3f);
+    }
+    if((count==3&&cp<0x800)||(count==4&&cp<0x10000)||
+       (cp>=0xd800&&cp<=0xdfff)||cp>0x10ffff)return {'?',next,false};
+    return {display_glyph(cp),offset+count,false};
+}
+size_t TextViewModel::next_line(size_t offset,int width,TextViewMeasureFn measure,
+                                void* user,char (&line)[line_capacity])const{
+    line[0]=0;
+    if(offset>=length_||!measure||width<=0)return offset<length_?offset:length_;
+    size_t pos=offset, len=0, break_at=0, break_next=0;
+    int used=0;
+    auto finish=[&](size_t end,size_t next){
+        while(end&&line[end-1]==' ')--end;
+        line[end]=0;
+        return next;
+    };
+    auto skip_wrap_spaces=[&](size_t p){
+        while(p<length_){
+            const auto v=glyph_at(p);
+            if(v.newline)return v.next;
+            if(v.value!=' ')break;
+            p=v.next;
+        }
+        return p;
+    };
+    while(pos<length_){
+        const auto g=glyph_at(pos);
+        if(g.newline)return finish(len,g.next);
+        const int glyph_width=measure(user,g.value);
+        if(glyph_width<0||glyph_width>width-used||len==line_capacity-1){
+            if(g.value==' '&&len)return finish(len,skip_wrap_spaces(pos));
+            if(break_next>offset&&break_at)return finish(break_at,skip_wrap_spaces(break_next));
+            // Even a too-wide glyph makes progress without exceeding the
+            // viewport. In normal layouts the view reserves a glyph width.
+            return finish(len,len?pos:g.next);
+        }
+        if(g.value==' '){
+            if(len&&line[len-1]!=' '){break_at=len;break_next=g.next;}
+            else if(break_next>offset)break_next=g.next;
+        }
+        line[len++]=g.value;
+        used+=glyph_width;
+        pos=g.next;
+    }
+    return finish(len,pos);
+}
+size_t TextViewModel::paragraph_start(size_t offset)const{
+    if(offset>length_)offset=length_;
+    while(offset&&bytes_[offset-1]!='\n'&&bytes_[offset-1]!='\r')--offset;
+    return offset;
+}
+size_t TextViewModel::line_start(size_t offset,int width,TextViewMeasureFn measure,void* user)const{
+    if(offset>=length_)offset=length_;
+    if(!offset||width<=0||!measure)return 0;
+    size_t start=paragraph_start(offset);
+    char line[line_capacity];
+    while(start<offset){
+        const auto next=next_line(start,width,measure,user,line);
+        if(next<=start||next>offset)break;
+        start=next;
+    }
+    return start;
+}
+size_t TextViewModel::previous_search_start(size_t offset)const{
+    if(offset>length_)offset=length_;
+    if(!offset)return 0;
+    // If already at a paragraph boundary, start at the preceding one.
+    if(bytes_[offset-1]=='\n'){--offset;if(offset&&bytes_[offset-1]=='\r')--offset;}
+    else if(bytes_[offset-1]=='\r')--offset;
+    return paragraph_start(offset);
+}
+size_t TextViewModel::previous_line(size_t offset,int width,TextViewMeasureFn measure,void* user)const{
+    if(offset>length_)offset=length_;
+    if(!offset||width<=0||!measure)return 0;
+    size_t p=previous_search_start(offset);
+    char line[line_capacity];
+    while(p<offset){
+        const auto next=next_line(p,width,measure,user,line);
+        if(next<=p||next>=offset)break;
+        p=next;
+    }
+    return p;
+}
+
+bool PocketGUITextView::set_text(const char* bytes,size_t length){
+    if(!model_.set_text(bytes,length))return false;
+    top_=0;clear_history();cancel();return true;
+}
+void PocketGUITextView::clear(){model_.clear();top_=0;clear_history();cancel();}
+int PocketGUITextView::measure(void* user,char glyph){
+    const auto& m=*static_cast<Measure*>(user);
+    const char text[]={glyph,0};
+    return m.context->text_width(text,m.size);
+}
+bool PocketGUITextView::layout(PocketOSAppContext& c){
+    // Leave room for the full glyph raster, which may extend beyond the
+    // final glyph's proportional advance. No partial lines are drawn.
+    const int font=c.text_height(size_);
+    if(bounds_.x<0||bounds_.y<0||bounds_.w<=0||bounds_.h<=0||
+       bounds_.x>INT32_MAX-bounds_.w||bounds_.y>INT32_MAX-bounds_.h||
+       font<=0||font>bounds_.w/2||font>bounds_.h)return false;
+    const int width=bounds_.w-font;
+    const int height=font+font/4;
+    const int rows=1+(bounds_.h-font)/height;
+    if(width!=width_||font!=font_height_||size_!=laid_out_size_){
+        Measure m{&c,size_};
+        top_=model_.line_start(top_,width,measure,&m);
+        clear_history();
+        cancel();
+    }
+    width_=width;font_height_=font;line_height_=height;rows_=rows;laid_out_size_=size_;
+    return true;
+}
+size_t PocketGUITextView::next(Measure& m,size_t from)const{
+    char line[TextViewModel::line_capacity];
+    return model_.next_line(from,width_,measure,&m,line);
+}
+size_t PocketGUITextView::end(Measure& m)const{
+    size_t p=top_;
+    for(int row=0;row<rows_&&p<model_.length();++row){
+        const auto n=next(m,p);if(n<=p)break;p=n;
+    }
+    return p;
+}
+bool PocketGUITextView::at_end(PocketOSAppContext& c){
+    if(!layout(c))return true;
+    Measure m{&c,size_};return end(m)>=model_.length();
+}
+void PocketGUITextView::clear_history(){
+    history_first_=history_count_=0;
+    for(auto& checkpoint:checkpoints_)checkpoint=0;
+}
+void PocketGUITextView::remember(size_t p){
+    const auto bucket=p/checkpoint_span;
+    if(p&&bucket<checkpoint_count&&(!checkpoints_[bucket]||p<checkpoints_[bucket]))
+        checkpoints_[bucket]=static_cast<uint32_t>(p);
+    if(history_count_==history_capacity){
+        history_first_=(history_first_+1)%history_capacity;
+        --history_count_;
+    }
+    history_[(history_first_+history_count_)%history_capacity]=static_cast<uint32_t>(p);
+    ++history_count_;
+}
+size_t PocketGUITextView::previous(Measure& m){
+    if(!history_count_&&top_){
+        // Rebuild a contiguous bounded suffix of preceding lines. The
+        // nearest checkpoint is at most ~2 KiB behind during normal
+        // sequential reading. A new layout may need one paragraph scan.
+        size_t p=0;
+        for(int bucket=int((top_-1)/checkpoint_span);bucket>=0;--bucket){
+            const auto v=checkpoints_[bucket];
+            if(v&&v<top_){p=v;break;}
+        }
+        // A nearby hard paragraph boundary can be even faster. Avoid
+        // searching backwards across the entire document if a checkpoint
+        // is already available.
+        if(!p)p=model_.previous_search_start(top_);
+        while(p<top_){
+            remember(p);
+            const auto n=next(m,p);
+            if(n<=p||n>=top_)break;
+            p=n;
+        }
+    }
+    if(!history_count_)return top_;
+    const auto p=history_[(history_first_+history_count_-1)%history_capacity];
+    --history_count_;return p;
+}
+bool PocketGUITextView::scroll_lines(PocketOSAppContext& c,int lines){
+    if(!visible_||!enabled_||!layout(c)||!lines)return false;
+    Measure m{&c,size_};const auto old=top_;
+    if(lines>0){
+        size_t tail=end(m);
+        while(lines>0&&tail<model_.length()){
+            const auto p=next(m,top_), n=next(m,tail);
+            if(p<=top_||n<=tail)break;
+            remember(top_);top_=p;tail=n;--lines;
+        }
+    }else{
+        while(lines<0&&top_){
+            const auto p=previous(m);if(p>=top_)break;top_=p;++lines;
+        }
+    }
+    if(old!=top_)c.invalidate();
+    return old!=top_;
+}
+bool PocketGUITextView::page(PocketOSAppContext& c,int direction){
+    if(!layout(c)||!direction)return false;
+    return scroll_lines(c,direction>0?rows_:-rows_);
+}
+void PocketGUITextView::render(PocketOSAppContext& c){
+    if(!visible_||!layout(c))return;
+    c.fill_rect(bounds_.x,bounds_.y,bounds_.w,bounds_.h,0,
+                custom_background_?background_:c.theme_color(PocketOSThemeColor::Background));
+    const auto ink=c.theme_color(enabled_?PocketOSThemeColor::Text:PocketOSThemeColor::TextMuted);
+    Measure m{&c,size_};
+    char line[TextViewModel::line_capacity];
+    size_t pos=top_;
+    for(int row=0;row<rows_&&pos<model_.length();++row){
+        const auto n=model_.next_line(pos,width_,measure,&m,line);
+        if(n<=pos)break;
+        if(line[0])c.text(bounds_.x,bounds_.y+row*line_height_,size_,ink,line);
+        pos=n;
+    }
+}
+bool PocketGUITextView::event(PocketOSAppContext& c,const PocketOSEvent& e){
+    if(!visible_||!enabled_||!layout(c))return false;
+    if(e.type==PocketOSEventType::DragStart&&bounds_.contains(e.x,e.y)){
+        focused_=true;dragging_=true;drag_applied_=0;drag_x_=e.x;drag_y_=e.y;return true;
+    }
+    if(dragging_&&(e.type==PocketOSEventType::Drag||e.type==PocketOSEventType::DragEnd)){
+        const int rx=drag_x_-int(e.x), ry=drag_y_-int(e.y);
+        if(abs(ry)>=abs(rx)){
+            const int lines=ry/line_height_;
+            scroll_lines(c,lines-drag_applied_);drag_applied_=lines;
+        }
+        if(e.type==PocketOSEventType::DragEnd)cancel();
+        return true;
+    }
+    if(e.type==PocketOSEventType::Tap&&bounds_.contains(e.x,e.y)){
+        focused_=true;return true;
+    }
+    if((e.type==PocketOSEventType::SwipeLeft||e.type==PocketOSEventType::SwipeRight)&&
+       bounds_.contains(int(e.x)-e.dx,int(e.y)-e.dy)){
+        // Horizontal swipes do not compete with default SILK HOME/PULSE.
+        cancel();page(c,e.type==PocketOSEventType::SwipeLeft?1:-1);return true;
+    }
+    if(!focused_)return false;
+    switch(e.type){
+    case PocketOSEventType::KeyUp:scroll_lines(c,-1);return true;
+    case PocketOSEventType::KeyDown:scroll_lines(c,1);return true;
+    case PocketOSEventType::KeyLeft:case PocketOSEventType::KeyPreviousPage:page(c,-1);return true;
+    case PocketOSEventType::KeyRight:case PocketOSEventType::KeyNextPage:page(c,1);return true;
+    case PocketOSEventType::KeyEscape:set_focused(false);return true;
+    default:return false;
+    }
+}
+
 bool PocketGUIContainer::add_child(PocketGUIObject& object, int x_padding,
                                    int y_padding, PocketGUIAlign align) {
     if (child_count_ >= MAX_CHILDREN) return false;
