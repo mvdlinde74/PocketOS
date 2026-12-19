@@ -2,7 +2,7 @@
 // Reconstructed from RC1 acceptance/display_acceptance.cpp.
 // Current source manifest and CONSOLE, with an explicit native-byte oracle.
 #include "pocketos/internal.h"
-#include "core/silk.h"
+#include "silk/silk.h"
 #include "apps/launcher/vector_icons.h"
 #include <cstdio>
 #include <cstring>

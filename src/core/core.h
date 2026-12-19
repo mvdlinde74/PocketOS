@@ -3,7 +3,7 @@
 #include <stdint.h>
 
 #include "pocketos/pocket_os.h"
-#include "core/silk.h"
+#include "silk/silk.h"
 
 // ============================================================================
 // PocketOS Core internal contract
@@ -31,16 +31,6 @@ enum class LogLevel : uint8_t;
 // Register the target-selected lower layers before their init callbacks run.
 void register_drivers(PocketOS& os);
 void register_services(PocketOS& os);
-
-// Translate raw platform input into shell/app events and draw shell overlays.
-void update_shell(PocketOS& os);
-void dispatch_shell_event(PocketOS& os, const PocketOSEvent& event);
-void render_shell_overlay(PocketOS& os);
-bool shell_launch_app(PocketOS& os, const char* app_id);
-// Host Escape: true requests a normal simulator exit.
-bool shell_escape(PocketOS& os);
-void shell_host_home(PocketOS& os);
-void shell_toggle_pulse(PocketOS& os);
 
 // Advance fixed-capacity property animations without heap allocation.
 void update_animations(PocketOS& os);

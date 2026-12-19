@@ -5,7 +5,7 @@ POCKETOS_CORE_SOURCES="\
 $ROOT/src/core/registry.cpp $ROOT/src/core/graphics.cpp $ROOT/src/core/performance.cpp \
 $ROOT/src/core/logging.cpp $ROOT/src/core/contexts.cpp $ROOT/src/core/context.cpp \
 $ROOT/src/core/animation.cpp $ROOT/src/core/boot.cpp $ROOT/src/core/gui.cpp \
-$ROOT/src/core/gui_objects.cpp $ROOT/src/core/shell.cpp $ROOT/src/core/console.cpp \
+$ROOT/src/core/gui_objects.cpp $ROOT/src/silk/silk.cpp $ROOT/src/core/console.cpp \
 $ROOT/src/core/bridge.cpp $ROOT/src/core/pocket_os.cpp"
 
 POCKETOS_RESOURCE_SOURCES="$ROOT/src/resources/resources.cpp"

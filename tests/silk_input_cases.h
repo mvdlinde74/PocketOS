@@ -1,6 +1,6 @@
 #pragma once
 
-#include "core/silk_input.h"
+#include "silk/silk_input.h"
 
 #include <cstdio>
 #include <cstdlib>
