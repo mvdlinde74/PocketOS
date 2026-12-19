@@ -97,7 +97,20 @@ console.log('RIDDIM V2 live synth audition and local vertical gesture ownership 
 
 tap(370,83);tap(710,25);assert.ok(looping,'Bank audition did not reach loop provider');tap(710,25);
 assert.equal(looping,false);tap(400,423);
-tap(530,83);tap(705,75);tick(10);assert.equal(capturing,false,'full capture must auto-stop');
+tap(530,83);tap(710,25);assert.ok(looping&&loopPcm.some(v=>v!==0));
+const initialSample=loopPcm.slice(),sampleQueues=loopQueues;
+swipe(140,350,205,350);
+assert.ok(looping&&loopQueues>sampleQueues&&queuedPcm.some((v,i)=>v!==initialSample[i]),'Live sampler pitch drag must queue different PCM');
+const pitchedSample=queuedPcm.slice();
+tap(400,350);
+assert.ok(looping&&queuedPcm.some((v,i)=>v!==pitchedSample[i]),'Live sampler gain edit must queue different PCM');
+tap(400,280);const beforeSampleRelease=loopQueues;
+tap(660,350);assert.ok(looping&&loopQueues>beforeSampleRelease,'Live sampler release must queue PCM');
+const beforeSampleTrim=loopQueues;
+tap(80,170);assert.ok(looping&&loopQueues>beforeSampleTrim,'Live sampler trim must queue PCM');
+assert.equal(app.active(),'RIDDIM');
+tap(710,25);assert.equal(looping,false);
+tap(705,75);tick(10);assert.equal(capturing,false,'full capture must auto-stop');
 tap(400,423);tap(68,83);tap(160,300);
 const project=files.get('apps/riddim-v2.project');assert.ok(project&&project.length>65536,'recorded project was not written through extended bounded storage');
 cold();launch('RIDDIM');tap(290,16);tap(68,83);tap(600,300);tap(48,25);tap(716,25);tick(3);
