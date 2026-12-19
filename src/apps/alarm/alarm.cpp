@@ -1,4 +1,13 @@
+#include "apps/app_support.h"
+#include "apps/alarm/runtime.h"
+
 #if POCKET_OS_APP_ALARM
+#include "apps/alarm/model.h"
+#include "apps/alarm/switch_geometry.h"
+
+namespace {
+using namespace pocketos_app;
+
 // Native PocketGUI app; uses the public theme palette, not the test palette.
 using pocketos_alarm::Entry;
 using pocketos_alarm::Schedule;
@@ -289,5 +298,18 @@ static bool alarm_event(PocketOSAppContext& c,const PocketOSEvent& e) {
     if(l.control(0,2,by+h+l.pad/2,h).contains(x,y)){counter.toggle(c.millis());return true;}
     if(l.control(1,2,by+h+l.pad/2,h).contains(x,y)){counter.reset();return true;}
     return false;
+}
+
+} // namespace
+
+PocketOSApp pocket_os_alarm_app() {
+    return pocketos_app::make_descriptor("ALARM", "Alarm, clock, stopwatch and timer", pocket_os_app_icon("ALARM"), nullptr,
+     alarm_update, nullptr, alarm_event, nullptr, 0, nullptr, 0, 0x1B3F, true, false,
+     PocketOSPermissionStorageRead | PocketOSPermissionStorageWrite);
+}
+
+void pocket_os_alarm_reset() { alarm_reset(); }
+void pocket_os_alarm_tick(PocketOSAppContext& c, bool ready, int year, int month, int day, int hour, int minute, int second) {
+    alarm_tick(c,ready,year,month,day,hour,minute,second);
 }
 #endif

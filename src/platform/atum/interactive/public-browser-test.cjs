@@ -27,7 +27,7 @@ const server=http.createServer((req,res)=>{
   const page=await browser.newPage(options);
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   const url='http://127.0.0.1:'+server.address().port+'/PocketOS/';
-  const waitApp=id=>page.waitForFunction(id=>document.querySelector('#status').textContent.includes(' | '+id+' | 32 apps'),id,{timeout:30000});
+  const waitApp=id=>page.waitForFunction(id=>document.querySelector('#status').textContent.includes(' | '+id+' | 33 apps'),id,{timeout:30000});
   await page.goto(url);await waitApp('LAUNCHER');
   assert.match(await page.locator('#publicStatus').textContent(),/PocketOS is running/);
   assert.equal(await page.evaluate(()=>audio.ready()),false);
@@ -77,23 +77,26 @@ const server=http.createServer((req,res)=>{
   const storePage=await browser.newPage(options);
   const storeErrors=[];storePage.on('pageerror',e=>storeErrors.push(e.message));
   await storePage.goto(url+'?app=APPSTORE');
-  await storePage.waitForFunction(()=>document.querySelector('#status').textContent.includes(' | APPSTORE | 32 apps'),null,{timeout:30000});
+  await storePage.waitForFunction(()=>document.querySelector('#status').textContent.includes(' | APPSTORE | 33 apps'),null,{timeout:30000});
   assert.match(await storePage.locator('#publicStatus').textContent(),/PocketOS Store is running/);
   assert.equal(await storePage.evaluate(()=>audio.ready()),false);
   assert.equal(await storePage.evaluate(()=>!!ac),false,'No audio before gesture');
   assert.equal(await storePage.locator('#diagnostics').getAttribute('open'),null);
   assert.ok(await storePage.evaluate(()=>{const d=screen.getContext('2d').getImageData(0,0,800,480).data;let color=0;for(let i=0;i<d.length;i+=4)if(d[i]||d[i+1]||d[i+2])color++;return color>1000;}));
-  // Offline Chronicles in the public Store path, with no host API permission.
-  const storeBody=()=>storePage.evaluate(()=>{const d=screen.getContext('2d').getImageData(0,60,800,360).data;let h=2166136261;for(let i=0;i<d.length;i+=4)h=Math.imul(h^((d[i]<<16)|(d[i+1]<<8)|d[i+2]),16777619);return h>>>0;});
-  const storeTap=async(x,y)=>{const canvas=storePage.locator('#screen');await canvas.scrollIntoViewIfNeeded();const b=await canvas.boundingBox();const px=b.x+x*b.width/800,py=b.y+y*b.height/480;if(engine==='webkit')await storePage.touchscreen.tap(px,py);else await storePage.mouse.click(px,py,{delay:100});await storePage.waitForTimeout(350);};
+  // Read actual native framebuffer, not DOM labels. No host API permission.
+  await storePage.waitForFunction(()=>!app.alert());
+  const storeBody=()=>storePage.evaluate(()=>{const d=screen.getContext('2d').getImageData(0,60,800,400).data;let h=2166136261;for(let i=0;i<d.length;i+=4)h=Math.imul(h^((d[i]<<16)|(d[i+1]<<8)|d[i+2]),16777619);return h>>>0;});
+  const storeTap=async(x,y)=>{const canvas=storePage.locator('#screen');await canvas.scrollIntoViewIfNeeded();const b=await canvas.boundingBox();const px=b.x+x*b.width/800,py=b.y+y*b.height/480;if(engine==='webkit')await storePage.touchscreen.tap(px,py);else await storePage.mouse.click(px,py,{delay:100});};
+  const storeChange=async(previous,message)=>{await storePage.waitForFunction(previous=>{const d=screen.getContext('2d').getImageData(0,60,800,400).data;let h=2166136261;for(let i=0;i<d.length;i+=4)h=Math.imul(h^((d[i]<<16)|(d[i+1]<<8)|d[i+2]),16777619);return h>>>0!==previous;},previous,{timeout:15000});const actual=await storeBody();assert.notEqual(actual,previous,message);return actual;};
   await storePage.waitForTimeout(350);const storeHome=await storeBody();
-  await storeTap(208,343);assert.equal(await storeBody(),storeHome,'Public Create must stay disabled');
-  await storeTap(591,343);const chapter=await storeBody();assert.notEqual(chapter,storeHome,'Public Chronicles did not open');
-  await storeTap(685,430);assert.notEqual(await storeBody(),chapter,'Public reader next page');
-  await storeTap(85,67);assert.equal(await storeBody(),storeHome,'Public reader Back');
+  await storeTap(208,343);await storePage.waitForTimeout(350);assert.equal(await storeBody(),storeHome,'Public Create must stay disabled');
+  await storeTap(591,343);const chapter=await storeChange(storeHome,'Public Chronicles did not open');
+  await storeTap(685,430);const nextChapterPage=await storeChange(chapter,'Public reader next page');
+  await storeTap(115,430);assert.equal(await storeChange(nextChapterPage,'Public reader previous page'),chapter);
+  await storeTap(85,67);assert.equal(await storeChange(chapter,'Public reader Back'),storeHome);
   assert.deepEqual(storeErrors,[]);
   await storePage.goto(url+'?app=CONSOLE');
-  await storePage.waitForFunction(()=>document.querySelector('#status').textContent.includes(' | LAUNCHER | 32 apps'),null,{timeout:30000});
+  await storePage.waitForFunction(()=>document.querySelector('#status').textContent.includes(' | LAUNCHER | 33 apps'),null,{timeout:30000});
   assert.ok(!requests.some(r=>r.includes('pocketos-api/')),'No implicit network API');
   await storePage.close();
   // A restricted assistant may need a source attachment instead of fetching the repo.
@@ -243,7 +246,7 @@ const server=http.createServer((req,res)=>{
   await retry.goto(url);
   await retry.waitForFunction(()=>document.querySelector('#publicStatus').textContent.includes('could not start'));
   await retry.locator('#start').click();
-  await retry.waitForFunction(()=>document.querySelector('#status').textContent.includes(' | LAUNCHER | 32 apps'),null,{timeout:30000});
+  await retry.waitForFunction(()=>document.querySelector('#status').textContent.includes(' | LAUNCHER | 33 apps'),null,{timeout:30000});
   console.log(engine+' PASS | public cold auto-boot | actual guest pixels and launcher interaction | no auto-audio or API | explicit sound | reload | manual mode | failure/retry | four command handoffs | original Info card');
  }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(e=>{console.error(e);process.exitCode=1;});

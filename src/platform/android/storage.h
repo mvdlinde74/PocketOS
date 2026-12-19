@@ -5,6 +5,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <cerrno>
+#include "pocketos/storage_result.h"
 
 namespace pocketos_android {
 // Legacy PocketOS app paths: files inside the private apps directory only.
@@ -26,6 +27,19 @@ inline bool read_file(const std::string& root,const char* path,void* out,size_t 
     size_t got=cap?std::fread(out,1,cap,f):0;
     const bool ok=std::fgetc(f)==EOF&&!std::ferror(f);
     std::fclose(f);if(n)*n=got;return ok;
+}
+inline PocketOSStorageReadResult read_file_checked(const std::string& root,const char* path,void* out,size_t cap,size_t* n){
+    using R=PocketOSStorageReadResult;
+    if(n)*n=0;
+    if(!app_path(path)||!out||!cap||!n)return R::InvalidArgument;
+    struct stat status{};
+    if(::stat(root.c_str(),&status)!=0||!S_ISDIR(status.st_mode))return R::Unavailable;
+    FILE* f=std::fopen((root+"/"+path).c_str(),"rb");
+    if(!f)return errno==ENOENT?R::Missing:R::IoError;
+    *n=std::fread(out,1,cap,f);
+    const int next=std::fgetc(f);const bool error=std::ferror(f);
+    std::fclose(f);
+    return error?R::IoError:next!=EOF?R::BufferTooSmall:R::Ok;
 }
 inline bool write_file(const std::string& root,const char* path,const void* data,size_t n){
     if(!app_path(path)||(!data&&n))return false;

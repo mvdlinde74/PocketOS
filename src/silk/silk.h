@@ -1,7 +1,7 @@
 #pragma once
 
 #include <stdint.h>
-#include "core/silk_input.h"
+#include "silk/silk_input.h"
 
 class PocketOS;
 
@@ -53,5 +53,16 @@ private:
     SilkInput input_{};
     uint32_t old_left_count_ = 0, old_right_count_ = 0;
 };
+
+// Internal host/acceptance entry points delegate to the per-OS Silk instance.
+// Translate raw platform input into shell/app events and draw shell overlays.
+void update_shell(PocketOS& os);
+void dispatch_shell_event(PocketOS& os, const PocketOSEvent& event);
+void render_shell_overlay(PocketOS& os);
+bool shell_launch_app(PocketOS& os, const char* app_id);
+// Host Escape: true requests a normal simulator exit.
+bool shell_escape(PocketOS& os);
+void shell_host_home(PocketOS& os);
+void shell_toggle_pulse(PocketOS& os);
 
 } // namespace pocketos

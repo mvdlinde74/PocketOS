@@ -1,7 +1,13 @@
+#include "apps/app_support.h"
+#include "apps/console/runtime.h"
+
 // ----------------------------------------------------------------------------
 // CONSOLE
 // ----------------------------------------------------------------------------
 #if POCKET_OS_APP_CONSOLE
+namespace {
+using namespace pocketos_app;
+
 constexpr uint16_t CONSOLE_ACCENT = 0x36D1;
 static bool CONSOLE_SHOW_HINT = true;
 
@@ -55,5 +61,13 @@ static bool console_event(PocketOSAppContext& c, const PocketOSEvent& event) {
     c.alert("KEYBOARD", "Type, then press Enter", 1800, CONSOLE_ACCENT);
     c.invalidate();
     return true;
+}
+
+} // namespace
+
+PocketOSApp pocket_os_console_app() {
+    return pocketos_app::make_descriptor("CONSOLE", "Kernel command interface", pocket_os_app_icon("CONSOLE"), nullptr,
+     console_update, nullptr, console_event, CONSOLE_Q, 2, CONSOLE_SETTINGS, 1,
+     CONSOLE_ACCENT, false);
 }
 #endif

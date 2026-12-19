@@ -10,6 +10,7 @@ __attribute__((import_module("pocket_host"), import_name("imu_read"))) int host_
 __attribute__((import_module("pocket_host"), import_name("atan2"))) float host_atan2(float y,float x);
 __attribute__((import_module("pocket_host"), import_name("clock_micros"))) uint32_t host_clock_micros();
 __attribute__((import_module("pocket_host"), import_name("clock_seconds"))) int host_clock_seconds();
+__attribute__((import_module("pocket_host"), import_name("clock_date"))) int host_clock_date();
 __attribute__((import_module("pocket_host"), import_name("storage_ready"))) int host_storage_ready();
 __attribute__((import_module("pocket_host"), import_name("read"))) int host_read(const char*, void*, size_t);
 __attribute__((import_module("pocket_host"), import_name("write"))) int host_write(const char*, const void*, size_t);
@@ -99,6 +100,10 @@ void update(void*,PocketOSPlatformState* s) {
     const int seconds=host_clock_seconds();
     s->rtc_ready=seconds>=0 && seconds<86400;
     if(s->rtc_ready){s->rtc_hour=seconds/3600;s->rtc_minute=(seconds/60)%60;s->rtc_second=seconds%60;}
+    const int date=host_clock_date();
+    s->rtc_year=date>0?static_cast<uint16_t>(date/10000):0;
+    s->rtc_month=date>0?static_cast<uint8_t>((date/100)%100):0;
+    s->rtc_day=date>0?static_cast<uint8_t>(date%100):0;
     // The guest storage bridge has a per-file bound; do not report host disk space.
     s->storage_mb=0;
 }
@@ -113,6 +118,17 @@ bool read(void*,const char* path,void* data,size_t cap,size_t* n){
     if(count<0||static_cast<size_t>(count)>cap)return false;
     if(n)*n=static_cast<size_t>(count);
     return true;
+}
+PocketOSStorageReadResult read_checked(void*,const char* path,void* out,size_t cap,size_t* n){
+    using R=PocketOSStorageReadResult;
+    if(n)*n=0;
+    if(!path||!out||!n||!cap)return R::InvalidArgument;
+    if(!host_storage_ready())return R::Unavailable;
+    const int count=host_read(path,out,cap);
+    if(count==-2)return R::Missing;
+    if(count==-3)return R::BufferTooSmall;
+    if(count<0||static_cast<size_t>(count)>cap)return R::IoError;
+    *n=static_cast<size_t>(count);return R::Ok;
 }
 bool write(void*,const char* path,const void* data,size_t n){return host_write(path,data,n)==1;}
 void tone(void*,int hz,int ms){host_tone(hz,ms);}
@@ -132,7 +148,7 @@ extern "C" int32_t kernel(){
     p.video_width=W;p.video_height=H;p.video_format=PocketOSPixelFormat::RGB565;
     p.init=init;p.update=update;p.millis=millis;p.micros=micros;
     p.video_framebuffer=fb;p.video_blit_rgb565=blit;
-    p.storage_read=read;p.storage_write=write;
+    p.storage_read=read;p.storage_write=write;p.storage_read_checked=read_checked;
     p.audio_tone=tone;p.audio_play_pcm_s16=pcm;p.audio_volume=volume;
     p.audio_loop_pcm_s16=loop_pcm;p.audio_queue_loop_pcm_s16=queue_loop;
     p.audio_stream_pcm_s16=stream_pcm;p.audio_capture_pcm_s16=capture_pcm;

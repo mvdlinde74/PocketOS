@@ -6,6 +6,17 @@ This preserves the full former root README as it existed at commit [`074e1ac`](h
 
 Create original apps with your own LLM in an isolated fork. Official core changes and Store contributions go through maintainer review; generation is funded by the user's own AI provider, not a fee from PocketOS.
 
+## Fast developer feedback (current)
+
+`sh build.sh fast` builds and executes the Foundation synthetic-platform suite and
+Time display tests, with no SDL, network download or external device required.
+It uses the canonical source manifest and dependency files for incremental builds.
+`sh build.sh fast clean` measures a cold build; set `CXX` or `JOBS` to select
+the compiler and parallelism. Aim for ten seconds on a capable development host,
+not a hard cross-machine guarantee. This is separate from `raith-null`, which
+validates real ATUM/RAITH integration and pinned dependencies. Fast does not
+replace full Foundation (including sanitizers), PocketGUI or target acceptance.
+
 ## License — MIT
 
 PocketOS is free to use, modify, distribute and commercialize under the [MIT License](../LICENSE), including in closed-source products. Retain the copyright and permission notices as required by MIT. Third-party components retain their own licenses.

@@ -1,7 +1,13 @@
+#include "apps/app_support.h"
+#include "apps/level/runtime.h"
+
 // ----------------------------------------------------------------------------
 // LEVEL
 // ----------------------------------------------------------------------------
 #if POCKET_OS_APP_LEVEL
+namespace {
+using namespace pocketos_app;
+
 constexpr uint16_t LEVEL_ACCENT = 0x07E0;
 static float LEVEL_ROLL_ZERO = 0.0f;
 static float LEVEL_PITCH_ZERO = 0.0f;
@@ -52,5 +58,12 @@ static void level_update(PocketOSAppContext& c) {
         LEVEL_Y * 78.0f)));
     c.fill_circle(bx, by, 25, c.theme_color(ACC1));
     c.fill_circle(bx - 6, by - 6, 6, c.rgb565(255, 255, 255));
+}
+
+} // namespace
+
+PocketOSApp pocket_os_level_app() {
+    return pocketos_app::make_descriptor("LEVEL", "Orientation level", pocket_os_app_icon("LEVEL"), nullptr, level_update, nullptr,
+     nullptr, LEVEL_Q, 1, nullptr, 0, LEVEL_ACCENT, true);
 }
 #endif

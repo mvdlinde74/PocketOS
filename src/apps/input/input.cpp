@@ -1,7 +1,13 @@
+#include "apps/app_support.h"
+#include "apps/input/runtime.h"
+
 // ----------------------------------------------------------------------------
 // INPUT
 // ----------------------------------------------------------------------------
 #if POCKET_OS_APP_INPUT
+namespace {
+using namespace pocketos_app;
+
 constexpr uint16_t INPUT_ACCENT = 0xFD20;
 
 static void input_update(PocketOSAppContext& c) {
@@ -45,5 +51,13 @@ static void input_update(PocketOSAppContext& c) {
     c.gui_metric(250, 208, 100, 118, "PRESSES", presses, 1);
     c.gui_list_row(18, 348, c.width() - 36, "POSITION", coordinates, false);
     c.gui_status_chip(18, 408, touching ? "TOUCH" : "IDLE", touching);
+}
+
+} // namespace
+
+PocketOSApp pocket_os_input_app() {
+    return pocketos_app::make_descriptor("INPUT", "Touch and button monitor", pocket_os_app_icon("INPUT"), nullptr,
+     input_update, nullptr, nullptr, nullptr, 0, nullptr, 0,
+     INPUT_ACCENT, true);
 }
 #endif

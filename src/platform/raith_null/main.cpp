@@ -391,6 +391,17 @@ bool storage_read(void* p,const char* path,void* out,size_t cap,size_t* n){
     if(n)*n=size;
     return r==FileResult::Ok;
 }
+PocketOSStorageReadResult storage_read_checked(void* p,const char* path,void* out,size_t cap,size_t* n){
+    using R=PocketOSStorageReadResult;
+    if(n)*n=0;
+    if(!path||!out||!n||!cap||cap>UINT32_MAX)return R::InvalidArgument;
+    uint32_t size=0;
+    const auto result=a(p).vm.filesystem.read(path,out,static_cast<uint32_t>(cap),size);
+    *n=size;
+    if(result==FileResult::Ok)return R::Ok;
+    if(result==FileResult::NotFound)return R::Missing;
+    return R::IoError;
+}
 bool storage_write(void* p,const char* path,const void* data,size_t n){
     if(n>UINT32_MAX)return false;
     auto& fs=a(p).vm.filesystem;
@@ -490,7 +501,7 @@ PocketOSPlatform platform(Adapter& t){
     p.user=&t;p.video_width=W;p.video_height=H;p.video_format=PocketOSPixelFormat::RGB565;
     p.button_count=2;p.init=init;p.update=update;p.millis=millis;p.micros=micros;p.delay_ms=delay;
     p.video_framebuffer=framebuffer;p.video_blit_rgb565=blit;p.video_orientation=orientation;
-    p.console_write=console_write;p.serial_write=console_write;p.storage_read=storage_read;p.storage_write=storage_write;
+    p.console_write=console_write;p.serial_write=console_write;p.storage_read=storage_read;p.storage_write=storage_write;p.storage_read_checked=storage_read_checked;
     p.audio_play_pcm_s16=play;p.audio_tone=tone;p.audio_volume=volume;p.network_scan=scan;p.network_http=http;
     p.resource_retrieve=[](void* user,uint32_t id)->const Resource* {return a(user).resources.retrieve(id);};
     p.storage_open=[](void* user,const char* path,uint8_t mode,void*& handle)->uint8_t {
@@ -778,7 +789,7 @@ int32_t run(void* opaque){
 #endif
     auto* s=pocketos::S(os.get());
     // Keep an exact baseline and account explicitly for opt-in applications.
-    constexpr size_t expected_apps=31+(POCKET_OS_APP_RIDDIM?1u:0u)+(POCKET_OS_APP_SPECTACLE?1u:0u)+(POCKET_OS_APP_ALARM?1u:0u);
+    constexpr size_t expected_apps=31+(POCKET_OS_APP_SYSTEM?1u:0u)+(POCKET_OS_APP_RIDDIM?1u:0u)+(POCKET_OS_APP_SPECTACLE?1u:0u)+(POCKET_OS_APP_ALARM?1u:0u);
     if(s->app_count!=expected_apps){
         std::fprintf(stderr,"App count mismatch: expected %zu, got %zu\n",expected_apps,s->app_count);
         return -2;

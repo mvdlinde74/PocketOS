@@ -1,8 +1,9 @@
 #include "pocketos/display_profile.h"
+#include "apps/launcher/catalogue.h"
 // Reconstructed from RC1 acceptance/display_acceptance.cpp.
 // Current source manifest and CONSOLE, with an explicit native-byte oracle.
 #include "pocketos/internal.h"
-#include "core/silk.h"
+#include "silk/silk.h"
 #include "apps/launcher/vector_icons.h"
 #include <cstdio>
 #include <cstring>
@@ -203,7 +204,8 @@ bool launcher_probe(Harness& a,PocketOS& os,const std::string& directory){
     const int top=t.titlebar+t.gap;
     const int cell=t.tile+t.gap/2+t.normal_font+t.gap;
     const int columns=(a.profile.w+t.gap)/(t.tile+t.gap);
-    const int launchable=static_cast<int>(s->app_count)-1;
+    const pocketos_launcher::VisibleCatalogue visible(static_cast<int>(s->app_count),[&](int i){return s->apps[i].id;});
+    const int launchable=visible.count-1;
     const int initial_rows=(a.profile.h-top+t.gap)/cell;
     const int bottom=a.profile.h-(launchable>columns*initial_rows?t.small_font+t.gap:0);
     const int rows=(bottom-top+t.gap)/cell;
@@ -351,7 +353,7 @@ bool run(Profile p,const std::string& directory){
     bool ok=check(!os.state_->boot_active,"boot finishes");
     for(int i=0;i<12;++i){a.ms+=20;os.loop();}
     auto* s=os.state_;
-    ok&=check(s->driver_count==7&&s->service_count==10&&s->app_count==31,"full desktop catalogue");
+    ok&=check(s->driver_count==7&&s->service_count==10&&s->app_count==32,"full desktop catalogue");
     ok&=check(s->driver_registry.get_int("/VIDEO/format")==int(p.format),"native format");
     ok&=check(s->service_registry.get_int("/INPUT/button_count")==p.buttons,"button count");
     ok&=check(s->hw.buttons_ready&&s->hw.video_ready,"video and buttons");

@@ -2,6 +2,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include "pocketos/storage_result.h"
 
 struct Resource;
 
@@ -214,6 +215,8 @@ struct PocketOSPlatform {
     // Start can fail (device/permission unavailable). Null synchronously
     // stops delivery and releases capture; no callback after detach.
     bool (*audio_capture_pcm_s16)(void* user,void (*receive)(void*,const int16_t*,size_t,uint32_t),void* receive_user) = nullptr;
+    // Optional precise whole-file read, without changing the existing bool API.
+    PocketOSStorageReadResult (*storage_read_checked)(void*,const char*,void*,size_t,size_t*) = nullptr;
 };
 
 PocketOSPlatform pocket_os_platform_default();

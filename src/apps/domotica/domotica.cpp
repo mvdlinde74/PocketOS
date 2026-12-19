@@ -1,4 +1,11 @@
+#include "apps/app_support.h"
+#include "apps/domotica/runtime.h"
+
 #if POCKET_OS_APP_DOMOTICA
+
+namespace {
+using namespace pocketos_app;
+
 constexpr uint16_t DOMOTICA_ACCENT = 0xFD20;
 static const char* DOMOTICA_LABELS[] = {"Uit", "Alles Aan", "Gezellig", "Pauper"};
 static const char* DOMOTICA_URLS[] = {POCKETOS_DOMOTICA_OFF_URL,
@@ -37,18 +44,31 @@ static bool domotica_event(PocketOSAppContext& c,const PocketOSEvent&e) {
     if (e.type != PocketOSEventType::Tap || e.y < 82 || e.y >= 344) return false;
     const int index = ((e.y - 82) / 126) * 2 + (e.x >= c.width()/2 ? 1 : 0);
     if (index < 0 || index >= 4) return false;
+    if (!DOMOTICA_URLS[index][0]) {
+        c.alert("DOMOTICA", "Endpoint not configured", 2500, c.rgb565(220,60,55));
+        c.invalidate();
+        return true;
+    }
 #if POCKET_OS_WEB_NETWORK
     if(DOMOTICA_PENDING<0){DOMOTICA_PENDING=index;domotica_poll(c);}
     return true;
 #endif
     char response[96];
     const int status = c.http_get(DOMOTICA_URLS[index], response, sizeof(response));
-    DOMOTICA_SELECTED = index;
+    if (status >= 200 && status < 300) DOMOTICA_SELECTED = index;
     char message[48];
     snprintf(message, sizeof(message), "%s: HTTP %d", DOMOTICA_LABELS[index], status);
     c.alert("DOMOTICA", message, 2500, status >= 200 && status < 300
         ? DOMOTICA_ACCENT : c.rgb565(220,60,55));
     c.invalidate();
     return true;
+}
+
+} // namespace
+
+PocketOSApp pocket_os_domotica_app() {
+    return pocketos_app::make_descriptor("DOMOTICA", "Four-scene home lighting", pocket_os_app_icon("DOMOTICA"),
+     nullptr, domotica_update, nullptr, domotica_event, nullptr, 0, nullptr, 0,
+     DOMOTICA_ACCENT, false, false, PocketOSPermissionNetwork);
 }
 #endif

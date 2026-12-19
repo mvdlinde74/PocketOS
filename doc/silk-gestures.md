@@ -9,7 +9,9 @@ Silk uses a 52-pixel bar filled with exactly the active theme's ThemeBackgroundL
 
 ## Shell ownership and fast event tests
 
-Each PocketOS instance now embeds one non-copyable `Silk`. Silk owns its
+The Silk implementation, interface and pure input policy live together in
+`src/silk/` (`silk.cpp`, `silk.h`, `silk_input.h`). Each PocketOS instance
+embeds one non-copyable `Silk`. Silk owns its
 interaction state: touch history, button counters, PULSE page and transition,
 app transition, feedback, titlebar settings and notification data. Core owns the
 active app, service registry, platform and animation scheduler. Core calls the
@@ -18,7 +20,7 @@ forward to that instance. Boot handoff and app alerts use explicit Silk methods.
 Internal diagnostic/acceptance code can inspect const `Silk::view()`; it cannot
 mutate raw shell fields. Rendering caches remain shared implementation details.
 
-`core/silk_input.h` contains the bounded, allocation-free input recognizer and
+`silk/silk_input.h` contains the bounded, allocation-free input recognizer and
 pure non-overlay routing decision. It does not depend on Core internals, a
 real device, rendering or a clock service. Existing gesture mappings and
 thresholds in CONTROLS.md are unchanged, including classification then DragEnd.
