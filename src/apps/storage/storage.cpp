@@ -1,7 +1,13 @@
+#include "apps/app_support.h"
+#include "apps/storage/runtime.h"
+
 // ----------------------------------------------------------------------------
 // STORAGE
 // ----------------------------------------------------------------------------
 #if POCKET_OS_APP_STORAGE
+namespace {
+using namespace pocketos_app;
+
 constexpr uint16_t STORAGE_ACCENT = 0x07FF;
 
 // The provider owns immutable descriptors until OS teardown. Retain the
@@ -63,5 +69,13 @@ static void storage_update(PocketOSAppContext& c) {
     c.gui_status_chip(30, 354, ready ? "MOUNTED" : "UNAVAILABLE", ready);
     c.gui_list_row(30, 384, c.width() - 60,
                    "CAPACITY", ready ? value : "--", false);
+}
+
+} // namespace
+
+PocketOSApp pocket_os_storage_app() {
+    return pocketos_app::make_descriptor("STORAGE", "Storage state", pocket_os_app_icon("STORAGE"), storage_init,
+     storage_update, storage_exit, nullptr, nullptr, 0, nullptr, 0,
+     STORAGE_ACCENT, true);
 }
 #endif

@@ -12,12 +12,12 @@ Purpose: know what exists, define every public contract and prove each supported
 | C02 | Context, bridge, state | src/core/context.cpp, contexts.cpp, bridge.cpp; src/pocketos/internal.h | CP | Lifetime/bounds audit |
 | C03 | Registry / typed values | src/core/registry.cpp, src/pocketos/app.h | Bob | Restore registry tests |
 | C04 | Scheduling / timing / performance | src/core/performance.cpp; src/pocketos/performance.h, platform.h | Bob/Robert | Browser PERF; wrap, jitter and native timing |
-| C05 | App catalogue, manifests, lifecycle | src/apps/catalogue.cpp, pocket_os_apps.cpp; src/pocketos/app.h | CP/Jan | 31 original web apps, two Cardputer apps; behavior beyond launch |
+| C05 | App catalogue, manifests, lifecycle | src/apps/pocket_os_apps.cpp, per-app runtime.h and .cpp; src/pocketos/app.h | CP/Jan | 31 original web apps, two Cardputer apps; behavior beyond launch |
 | C06 | Application ABI/runtime | src/abi/application.h, src/runtime/ | CP/Kevin | Package fixture; compatibility and negative cases |
 | C07 | VM/POS packages | src/vm/, packages/ | CP/Kevin | Restore VM tests and malformed package cases |
 | C08 | IPC, permissions, app memory | src/pocketos/app.h, pocket_os.h; src/runtime/ | Kevin/Bob | IPC fixture; bounds and permission tests; no native process isolation |
 | C09 | Console and serial commands | src/core/console.cpp, src/pocketos/console.h, src/drivers/serial.cpp | CP/Bob | Restore REPL/script/command tests |
-| C10 | Logging | src/core/logging.cpp, src/services/logging.cpp | Bob | Retention and overflow |
+| C10 | Logging | src/core/logging.cpp, src/services/logging.cpp | Bob | Retention, wrap, offset and instance isolation covered by Logging_RetentionWrapOffsetsAndPerInstanceSerial; physical serial acceptance separate |
 | C11 | Raster graphics, framebuffer, damage | src/core/graphics.cpp, src/pocketos/platform.h | Lotti/Bob | Golden pixels and byte order; restore format matrix |
 | C12 | PocketGUI | src/core/gui.cpp, gui_objects.cpp; src/pocketos/gui.h | Eline/Lotti | Restore widget rendering and event tests |
 | C13 | Silk shell, gestures, animation | src/silk/silk.cpp, silk.h, silk_input.h; Core animation.cpp, boot.cpp | Lotti/Eline/Lisa | Golden boot; restore shell tests and physical UX |

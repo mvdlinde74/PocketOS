@@ -27,7 +27,7 @@ const server=http.createServer((req,res)=>{
   const page=await browser.newPage(options);
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   const url='http://127.0.0.1:'+server.address().port+'/PocketOS/';
-  const waitApp=id=>page.waitForFunction(id=>document.querySelector('#status').textContent.includes(' | '+id+' | 32 apps'),id,{timeout:30000});
+  const waitApp=id=>page.waitForFunction(id=>document.querySelector('#status').textContent.includes(' | '+id+' | 33 apps'),id,{timeout:30000});
   await page.goto(url);await waitApp('LAUNCHER');
   assert.match(await page.locator('#publicStatus').textContent(),/PocketOS is running/);
   assert.equal(await page.evaluate(()=>audio.ready()),false);
@@ -77,7 +77,7 @@ const server=http.createServer((req,res)=>{
   const storePage=await browser.newPage(options);
   const storeErrors=[];storePage.on('pageerror',e=>storeErrors.push(e.message));
   await storePage.goto(url+'?app=APPSTORE');
-  await storePage.waitForFunction(()=>document.querySelector('#status').textContent.includes(' | APPSTORE | 32 apps'),null,{timeout:30000});
+  await storePage.waitForFunction(()=>document.querySelector('#status').textContent.includes(' | APPSTORE | 33 apps'),null,{timeout:30000});
   assert.match(await storePage.locator('#publicStatus').textContent(),/PocketOS Store is running/);
   assert.equal(await storePage.evaluate(()=>audio.ready()),false);
   assert.equal(await storePage.evaluate(()=>!!ac),false,'No audio before gesture');
@@ -85,7 +85,7 @@ const server=http.createServer((req,res)=>{
   assert.ok(await storePage.evaluate(()=>{const d=screen.getContext('2d').getImageData(0,0,800,480).data;let color=0;for(let i=0;i<d.length;i+=4)if(d[i]||d[i+1]||d[i+2])color++;return color>1000;}));
   assert.deepEqual(storeErrors,[]);
   await storePage.goto(url+'?app=CONSOLE');
-  await storePage.waitForFunction(()=>document.querySelector('#status').textContent.includes(' | LAUNCHER | 32 apps'),null,{timeout:30000});
+  await storePage.waitForFunction(()=>document.querySelector('#status').textContent.includes(' | LAUNCHER | 33 apps'),null,{timeout:30000});
   assert.ok(!requests.some(r=>r.includes('pocketos-api/')),'No implicit network API');
   await storePage.close();
   // A restricted assistant may need a source attachment instead of fetching the repo.
@@ -235,7 +235,7 @@ const server=http.createServer((req,res)=>{
   await retry.goto(url);
   await retry.waitForFunction(()=>document.querySelector('#publicStatus').textContent.includes('could not start'));
   await retry.locator('#start').click();
-  await retry.waitForFunction(()=>document.querySelector('#status').textContent.includes(' | LAUNCHER | 32 apps'),null,{timeout:30000});
+  await retry.waitForFunction(()=>document.querySelector('#status').textContent.includes(' | LAUNCHER | 33 apps'),null,{timeout:30000});
   console.log(engine+' PASS | public cold auto-boot | actual guest pixels and launcher interaction | no auto-audio or API | explicit sound | reload | manual mode | failure/retry | four command handoffs | original Info card');
  }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(e=>{console.error(e);process.exitCode=1;});

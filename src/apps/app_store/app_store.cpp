@@ -1,4 +1,11 @@
+#include "apps/app_support.h"
+#include "apps/app_store/runtime.h"
+
 #if POCKET_OS_APP_APPSTORE
+
+namespace {
+using namespace pocketos_app;
+
 constexpr uint16_t APPSTORE_ACCENT = 0x36D1;
 static char APPSTORE_STATUS[64] = "Ready";
 #if POCKET_OS_WEB_NETWORK
@@ -54,5 +61,14 @@ static bool appstore_event(PocketOSAppContext& c,const PocketOSEvent&e) {
         c.invalidate();return true;
     }
     return false;
+}
+
+} // namespace
+
+PocketOSApp pocket_os_app_store_app() {
+    return pocketos_app::make_descriptor("APPSTORE", "Fetch bounded .pos script packages", pocket_os_app_icon("APPSTORE"),
+     nullptr, appstore_update, nullptr, appstore_event, nullptr, 0, nullptr, 0,
+     APPSTORE_ACCENT, false, false, PocketOSPermissionNetwork |
+     PocketOSPermissionStorageRead | PocketOSPermissionStorageWrite);
 }
 #endif

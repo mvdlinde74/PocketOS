@@ -338,11 +338,11 @@ struct Workspace {
         audition_slot=0;
         if(!renderAudition(pcm)){status="AUDITION RENDER FAILED";return;}
         playing=c.loop_pcm(pcm,audition_frames,16000,2);auditioning=playing;
-        status=playing?(screen==SynthScreen?"AUDITION LOOP / EDIT LIVE":"AUDITION LOOP / TAP STOP"):"AUDIO UNAVAILABLE";
+        status=playing?(liveDraftAudition()?"AUDITION LOOP / EDIT LIVE":"AUDITION LOOP / TAP STOP"):"AUDIO UNAVAILABLE";
     }
-    bool liveSynthAudition()const{return playing&&auditioning&&screen==SynthScreen;}
-    void refreshSynthAudition(PocketOSAppContext& c){
-        if(!liveSynthAudition())return;
+    bool liveDraftAudition()const{return playing&&auditioning&&(screen==SynthScreen||screen==SampleScreen);}
+    void refreshDraftAudition(PocketOSAppContext& c){
+        if(!liveDraftAudition())return;
         const unsigned next=1-audition_slot;
         auto* out=pcm+next*audition_frames*2;
         if(!renderAudition(out)){status="AUDITION RENDER FAILED";return;}
@@ -532,11 +532,15 @@ struct Workspace {
                 recording=!recording;transport_waiting=true;request_frame=player.state().frame;status=recording?"NOTE RECORD ARMED":"NOTE RECORD OFF";
             }else status="PLAYER QUEUE FULL";return;
         }
-        if(liveSynthAudition()){
-            if(a>=WaveBase&&a<WaveBase+5){
+        if(liveDraftAudition()){
+            if(screen==SynthScreen&&a>=WaveBase&&a<WaveBase+5){
                 const auto wave=Waveform(a-WaveBase);
-                if(draft.synth.waveform!=wave){draft.synth.waveform=wave;refreshSynthAudition(c);}
+                if(draft.synth.waveform!=wave){draft.synth.waveform=wave;refreshDraftAudition(c);}
                 return;
+            }
+            if(screen==SampleScreen&&a==Mode){
+                draft.sample.mode=draft.sample.mode==SampleMode::Loop?SampleMode::OneShot:SampleMode::Loop;
+                refreshDraftAudition(c);return;
             }
             // Leaving or committing a draft must detach before the shared PCM
             // storage can be reused. A failed stop preserves the editor.
@@ -601,20 +605,27 @@ struct Workspace {
         if(e.type==PocketOSEventType::Tap){
             for(unsigned i=0;i<button_count;++i)if(buttons[i].r.contains(e.x,e.y)){action(c,buttons[i].action);c.invalidate();return true;}
         }
-        if(capturing||(playing&&!streaming&&!liveSynthAudition()))return false;
-        if(!playing||screen==Mixer||liveSynthAudition())for(unsigned j=0;j<knob_count;++j){
+        if(capturing||(playing&&!streaming&&!liveDraftAudition()))return false;
+        if(!playing||screen==Mixer||liveDraftAudition())for(unsigned j=0;j<knob_count;++j){
             const float before=knobs[j].value();
             if(knobs[j].event(c,e)){
                 if(knobs[j].value()!=before){
                     changeKnob(j,knobs[j].value());
-                    if(liveSynthAudition())refreshSynthAudition(c);
+                    if(liveDraftAudition())refreshDraftAudition(c);
                 }
                 c.invalidate();return true;
             }
         }
         if(screen==Tracker&&grid.event(c,e)){if(screen==Keyboard&&c.supports_stream_pcm())ensureStream(c);return true;}
         if(screen==Keyboard&&keyboard.event(c,e)){has_report=false;return true;}
-        if(screen==SampleScreen&&waveform.event(c,e))return true;
+        if(screen==SampleScreen){
+            const auto start=draft.sample.start_frame,end=draft.sample.end_frame;
+            if(waveform.event(c,e)){
+                if(liveDraftAudition()&&(start!=draft.sample.start_frame||end!=draft.sample.end_frame))
+                    refreshDraftAudition(c);
+                return true;
+            }
+        }
         if(screen==Arrangement&&order_grid.event(c,e))return true;
         return false;
     }

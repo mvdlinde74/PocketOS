@@ -522,6 +522,7 @@ bool execute_command(PocketOS& os, const PocketOSConsoleCommandInfo& command,
         write_format(os, "app %s, target %d FPS, animations %s",
                      state->service_registry.get_string("/SYSINFO/current_app"),
                      os.target_fps(), os.animations_enabled() ? "on" : "off");
+        write_format(os, "registry rejected writes %d",state->service_registry.get_int("/SYSINFO/registry_rejected"));
         write_format(os, "CPU %d MHz, %d core(s), %.1f%% load",
                      state->service_registry.get_int("/SYSINFO/cpu_mhz"),
                      state->service_registry.get_int("/SYSINFO/cpu_cores", 1),
@@ -689,8 +690,7 @@ bool execute_command(PocketOS& os, const PocketOSConsoleCommandInfo& command,
             }
         }
         if (!service_id) return false;
-        os.app_service_set(service_id, tokens.value[3],
-                           parse_public_value(tokens.value[4]));
+        if(!os.app_service_set_checked(service_id,tokens.value[3],parse_public_value(tokens.value[4])))return false;
         pocket_os_console_write(os, "OK.");
         return true;
     }
@@ -1051,16 +1051,14 @@ bool execute_command(PocketOS& os, const PocketOSConsoleCommandInfo& command,
         int count = 8;
         if (tokens.count > 2 && !parse_int(tokens.value[2], count)) return false;
         count = pocketos::clamp_int(count, 1, 24);
-        const int available = static_cast<int>(state->log_write_seq > 24
-            ? 24 : state->log_write_seq);
+        const int available = static_cast<int>(state->log_count);
         if (count > available) count = available;
         static const char* LEVELS[] = {"TRC", "DBG", "INF", "WRN", "ERR"};
         for (int age = count - 1; age >= 0; --age) {
-            const uint32_t sequence = state->log_write_seq - static_cast<uint32_t>(age);
-            const auto& record = state->logs[(sequence - 1) % 24];
-            if (record.seq == sequence) {
-                write_format(os, "%s %-8s %s", LEVELS[static_cast<int>(record.level)],
-                             record.source, record.message);
+            const auto* record = pocketos::log_at_age(*state,static_cast<unsigned>(age));
+            if (record) {
+                write_format(os, "%s %-8s %s", LEVELS[pocketos::clamp_int(static_cast<int>(record->level),0,4)],
+                             record->source, record->message);
             }
         }
         return true;

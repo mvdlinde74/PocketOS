@@ -150,6 +150,9 @@ void blit(void* p,int x,int y,int w,int h,const uint16_t* src,int stride){
 bool read_file(void* p,const char* path,void* out,size_t cap,size_t* n){
     return pocketos_android::read_file(host(p).files,path,out,cap,n);
 }
+PocketOSStorageReadResult read_file_checked(void* p,const char* path,void* out,size_t cap,size_t* n){
+    return pocketos_android::read_file_checked(host(p).files,path,out,cap,n);
+}
 bool write_file(void* p,const char* path,const void* data,size_t n){
     return pocketos_android::write_file(host(p).files,path,data,n);
 }
@@ -196,7 +199,7 @@ PocketOSPlatform platform(Host& h){
     p.button_count=0;p.init=init;p.update=update;p.millis=millis;p.micros=micros;
     p.video_framebuffer=framebuffer;p.video_blit_rgb565=blit;p.video_orientation=orientation;
     p.console_write=log_line;p.serial_write=log_line;
-    p.storage_read=read_file;p.storage_write=write_file;
+    p.storage_read=read_file;p.storage_write=write_file;p.storage_read_checked=read_file_checked;
     p.audio_tone=audio_tone;p.audio_volume=audio_volume;
     p.audio_play_pcm_s16=audio_play;p.audio_loop_pcm_s16=audio_loop;p.audio_queue_loop_pcm_s16=audio_queue;
     p.audio_stream_pcm_s16=audio_stream;p.audio_capture_pcm_s16=audio_capture;

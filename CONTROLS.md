@@ -41,6 +41,15 @@ its legacy and V2 editors), irrespective of the configured SILK action.
 Use V2 **V1**, then **HOME**; Escape remains an explicit system exit.
 Other apps, HOME and PULSE keep the normal mappings.
 
+System: horizontal swipes, Left/Right and page keys cycle diagnostic pages
+where SYSTEM is enabled. The footer has previous, details and next buttons;
+Enter opens the page's original diagnostic app when available. SILK's
+configurable horizontal actions still take precedence. CORE, RAM, STORAGE,
+POWER, REGISTRY, LOG and PERF remain individually callable by console, but
+are grouped under System in the launcher (on profiles with System enabled).
+TODO stays the first tile. Compact embedded profiles keep their current
+catalogue until native acceptance.
+
 Default SILK runtime registry values:
 
     service set SILK swipe_up 1
@@ -320,13 +329,17 @@ in RAM; opening it does not migrate or overwrite V1 banks.
 - Sampler: built-in kick or Load WAV from `apps/riddim-sample.wav` (PCM16
   mono/stereo, at most 32768 interleaved samples, bounded file size); drag
   waveform markers, select one-shot/loop, adjust pitch/gain/release, then Select.
+  All three knobs, trim markers and mode remain editable during Audition Loop
+  with the same loop-boundary PCM update as Synth. Stop before changing the
+  source sample; Record detaches audition before capture on capable targets.
+  Select and Tracker stop the audition before leaving the editor.
   REC N/A is disabled because PCM capture is not available in this adapter.
 - Mixer: previous/next channel, gain/pan knobs, mute/solo and master gain;
   meter displays measured peak of the last successful render, not live audio.
 - Song Arrangement: add the currently selected pattern, remove/move rows,
   adjust repeats. Play Loop previews an arrangement clip up to four seconds.
-- Playback: Play Loop/Stop; stop before arrangement and non-synth audition edits.
-  Synth audition supports live draft edits and stops on Apply/Tracker. Audition
+- Playback: Play Loop/Stop; stop before arrangement and bank audition edits.
+  Synth and Sampler audition support live draft edits and stop on Apply/Select/Tracker. Audition
   Loop is a repeating one-second clip; no live recording. Project is a
   nonfunctional information screen. No V2 save/load/share yet.
 

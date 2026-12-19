@@ -74,7 +74,7 @@ const PocketOSImage& pocket_os_service_icon(const char* id) {
 
 const PocketOSImage& pocket_os_app_icon(const char* id) {
     if (id_is(id, "LAUNCHER")) return pocket_os_icon(PocketOSIcon::Launcher);
-    if (id_is(id, "CORE")) return pocket_os_icon(PocketOSIcon::Performance);
+    if (id_is(id, "CORE") || id_is(id,"SYSTEM")) return pocket_os_icon(PocketOSIcon::Performance);
     if (id_is(id, "VIDEO")) return pocket_os_icon(PocketOSIcon::Video);
     if (id_is(id, "INPUT")) return pocket_os_icon(PocketOSIcon::Input);
     if (id_is(id, "AUDIO")) return pocket_os_icon(PocketOSIcon::Audio);
