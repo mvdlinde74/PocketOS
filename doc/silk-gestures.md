@@ -17,6 +17,11 @@ app transition, feedback, titlebar settings and notification data. Core owns the
 active app, service registry, platform and animation scheduler. Core calls the
 instance's `update`, `dispatch`, and `render`; existing internal platform hooks
 forward to that instance. Boot handoff and app alerts use explicit Silk methods.
+All sixteen event types enter `Silk::dispatch()`, which returns `Ignored`,
+`Handled` (including modal interception), or `ExitHost`. Escape now uses
+the same event entry as touch and queued navigation, with host-only exit
+request handling. The active app callback has a single production caller.
+Raw button counters and explicit host commands retain their existing semantics.
 Internal diagnostic/acceptance code can inspect const `Silk::view()`; it cannot
 mutate raw shell fields. Rendering caches remain shared implementation details.
 
@@ -38,5 +43,8 @@ when available). They cover threshold boundaries, 680 routing combinations (incl
 boot, uint32 clock wrap, wide coordinates and 200,000 deterministic interleaved
 gestures (600,000 samples). A two-instance integration test also drives 4,096
 PULSE open/close events through real Silk dispatch and checks notification
-ownership, boot/no-app guards and HOME routing. This is host-side test evidence,
+ownership, boot/no-app guards and HOME routing. Dispatch integration tests
+cover every event type, exact event payload/order, ignored events and redraw,
+modal interception, lifecycle callbacks, host Escape, queued device Escape,
+and touch samples through the real update path. This is host-side test evidence,
 not physical hardware qualification.

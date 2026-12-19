@@ -24,6 +24,9 @@ struct SilkState {
     bool alert_active = false;
 };
 
+// Only the host adapter may act on ExitHost; dispatch never shuts down PocketOS.
+enum class SilkDispatchResult : uint8_t { Ignored, Handled, ExitHost };
+
 // One Silk per PocketOS. No allocation; animation properties remain at
 // stable addresses for the Core animation scheduler. The PocketOS reference
 // is still the host adapter; pure input policy has no Core dependency.
@@ -37,7 +40,7 @@ public:
     Silk& operator=(const Silk&) = delete;
 
     void update(PocketOS& os);
-    void dispatch(PocketOS& os, const PocketOSEvent& event);
+    SilkDispatchResult dispatch(PocketOS& os, const PocketOSEvent& event);
     void render(PocketOS& os);
     bool launch(PocketOS& os, const char* app_id);
     bool escape(PocketOS& os);
@@ -57,7 +60,7 @@ private:
 // Internal host/acceptance entry points delegate to the per-OS Silk instance.
 // Translate raw platform input into shell/app events and draw shell overlays.
 void update_shell(PocketOS& os);
-void dispatch_shell_event(PocketOS& os, const PocketOSEvent& event);
+SilkDispatchResult dispatch_shell_event(PocketOS& os, const PocketOSEvent& event);
 void render_shell_overlay(PocketOS& os);
 bool shell_launch_app(PocketOS& os, const char* app_id);
 // Host Escape: true requests a normal simulator exit.

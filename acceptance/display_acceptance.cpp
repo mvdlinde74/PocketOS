@@ -1,4 +1,5 @@
 #include "pocketos/display_profile.h"
+#include "apps/launcher/catalogue.h"
 // Reconstructed from RC1 acceptance/display_acceptance.cpp.
 // Current source manifest and CONSOLE, with an explicit native-byte oracle.
 #include "pocketos/internal.h"
@@ -193,7 +194,7 @@ bool launcher_probe(Harness& a,PocketOS& os,const std::string& directory){
             ok&=check(std::abs(runs[0].first-(800-runs.back().second))<=1,"compact grid centered");
         }
         PocketOSEvent outside{};outside.type=PocketOSEventType::Tap;outside.x=10;outside.y=100;
-        ok&=check(!app.event(c,outside),"blank outer margin is not an app tile");
+        ok&=check(pocketos::dispatch_shell_event(os,outside)==pocketos::SilkDispatchResult::Ignored,"blank outer margin is not an app tile");
     }
     const std::string prefix=std::string("launcher_")+a.profile.name;
     ok&=check(write_image(a,directory,(prefix+"_light").c_str()),"light launcher screenshot");
@@ -203,7 +204,8 @@ bool launcher_probe(Harness& a,PocketOS& os,const std::string& directory){
     const int top=t.titlebar+t.gap;
     const int cell=t.tile+t.gap/2+t.normal_font+t.gap;
     const int columns=(a.profile.w+t.gap)/(t.tile+t.gap);
-    const int launchable=static_cast<int>(s->app_count)-1;
+    const pocketos_launcher::VisibleCatalogue visible(static_cast<int>(s->app_count),[&](int i){return s->apps[i].id;});
+    const int launchable=visible.count-1;
     const int initial_rows=(a.profile.h-top+t.gap)/cell;
     const int bottom=a.profile.h-(launchable>columns*initial_rows?t.small_font+t.gap:0);
     const int rows=(bottom-top+t.gap)/cell;
@@ -214,7 +216,7 @@ bool launcher_probe(Harness& a,PocketOS& os,const std::string& directory){
     PocketOSEvent event{};
     event.type=PocketOSEventType::Tap;
     event.x=-1;event.y=60;
-    ok&=check(!app.event(c,event),"reject outside-left tap");
+    ok&=check(pocketos::dispatch_shell_event(os,event)==pocketos::SilkDispatchResult::Ignored,"reject outside-left tap");
     // Independently calculated reference footer geometry. On 240x160
     // all ten controls fill the width, so x=0 is a valid first-page tap.
     if (pages>1) {
@@ -225,12 +227,12 @@ bool launcher_probe(Harness& a,PocketOS& os,const std::string& directory){
     const int right=left+controls*pitch;
     event.y=static_cast<int16_t>(bottom);
     event.x=static_cast<int16_t>(left-1);
-    ok&=check(!app.event(c,event),"reject left of pagination control");
+    ok&=check(pocketos::dispatch_shell_event(os,event)==pocketos::SilkDispatchResult::Ignored,"reject left of pagination control");
     event.x=static_cast<int16_t>(right);
-    ok&=check(!app.event(c,event),"reject right of pagination control");
+    ok&=check(pocketos::dispatch_shell_event(os,event)==pocketos::SilkDispatchResult::Ignored,"reject right of pagination control");
     event.x=static_cast<int16_t>(left);
     event.y=static_cast<int16_t>(a.profile.h);
-    ok&=check(!app.event(c,event),"reject below display");
+    ok&=check(pocketos::dispatch_shell_event(os,event)==pocketos::SilkDispatchResult::Ignored,"reject below display");
     // Real Silk dispatch with default global swipe actions still enabled.
     // Every visible page dot must be directly accessible via a tap.
     if(direct){
@@ -261,7 +263,7 @@ bool launcher_probe(Harness& a,PocketOS& os,const std::string& directory){
         pocketos::dispatch_shell_event(os,event);
         ok&=check(render()&&a.fb==page_frames.back(),"previous arrow wraps to final page");
         event.x=static_cast<int16_t>(left+pitch+pitch/2);
-        ok&=check(!app.event(c,event),"counter is not a page control");
+        ok&=check(pocketos::dispatch_shell_event(os,event)==pocketos::SilkDispatchResult::Ignored,"counter is not a page control");
         event.x=static_cast<int16_t>(left+2*pitch+pitch/2);
         pocketos::dispatch_shell_event(os,event);
         ok&=check(render()&&first==a.fb,"next arrow wraps to first page");
@@ -297,7 +299,7 @@ bool launcher_probe(Harness& a,PocketOS& os,const std::string& directory){
         const int column=occupied%columns,row=occupied/columns;
         event.x=static_cast<int16_t>(grid_left+column*(t.tile+t.gap)+t.tile/2);
         event.y=static_cast<int16_t>(top+row*cell+t.tile/2);
-        ok&=check(!app.event(c,event),"empty last-page slot does not launch");
+        ok&=check(pocketos::dispatch_shell_event(os,event)==pocketos::SilkDispatchResult::Ignored,"empty last-page slot does not launch");
     }
     event.type=PocketOSEventType::SwipeLeft;
     pocketos::dispatch_shell_event(os,event);
@@ -351,7 +353,7 @@ bool run(Profile p,const std::string& directory){
     bool ok=check(!os.state_->boot_active,"boot finishes");
     for(int i=0;i<12;++i){a.ms+=20;os.loop();}
     auto* s=os.state_;
-    ok&=check(s->driver_count==7&&s->service_count==10&&s->app_count==31,"full desktop catalogue");
+    ok&=check(s->driver_count==7&&s->service_count==10&&s->app_count==32,"full desktop catalogue");
     ok&=check(s->driver_registry.get_int("/VIDEO/format")==int(p.format),"native format");
     ok&=check(s->service_registry.get_int("/INPUT/button_count")==p.buttons,"button count");
     ok&=check(s->hw.buttons_ready&&s->hw.video_ready,"video and buttons");

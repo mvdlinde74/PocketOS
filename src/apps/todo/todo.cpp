@@ -1,26 +1,31 @@
+#include "apps/app_support.h"
 // TODO is a deliberately small GTD application for PocketOS.
 // Capture first. Decide later. Keep Today clean.
 
+#include "pocketos/gui.h"
+#include "pocketos/display_profile.h"
+#include "apps/todo/model.h"
+#include "apps/todo/runtime.h"
+#if defined(POCKET_OS_FREESTANDING)
+#include "pocketos/freestanding_runtime.h"
+#else
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+#endif
+
 #if POCKET_OS_APP_TODO
 
-#include "settings.h"
+namespace {
 
 constexpr uint16_t TODO_ACCENT = 0x35DF;
-constexpr uint32_t TODO_MAGIC = 0x31445447u;  // "GTD1"
-constexpr uint16_t TODO_VERSION = 1;
-constexpr int TODO_MAX_ITEMS = 48;
-constexpr int TODO_TEXT_BYTES = 64;
-constexpr int TODO_WHO_BYTES = 28;
-constexpr uint32_t TODO_DAY_MS = 86400000u;
+constexpr int TODO_MAX_ITEMS=pocketos_todo::capacity;
+constexpr int TODO_TEXT_BYTES=pocketos_todo::text_bytes;
+constexpr int TODO_WHO_BYTES=pocketos_todo::who_bytes;
 constexpr const char* TODO_FILE = "apps/todo.dat";
-
-enum class TodoBucket : uint8_t {
-    Inbox,
-    Today,
-    Delegated,
-    Memory,
-    Finished,
-};
+using TodoBucket=pocketos_todo::Bucket;
+using TodoItem=pocketos_todo::Item;
+using TodoDatabase=pocketos_todo::Database;
 
 enum class TodoView : uint8_t {
     Tabs,
@@ -39,23 +44,6 @@ enum class TodoInput : uint8_t {
     WaitingFor,
 };
 
-struct TodoItem {
-    uint8_t used = 0;
-    TodoBucket bucket = TodoBucket::Inbox;
-    uint16_t reminder_days = 0;
-    uint32_t reminder_started_ms = 0;
-    char text[TODO_TEXT_BYTES] = {};
-    char waiting_for[TODO_WHO_BYTES] = {};
-};
-
-struct TodoDatabase {
-    uint32_t magic = TODO_MAGIC;
-    uint16_t version = TODO_VERSION;
-    uint16_t reserved = 0;
-    TodoItem items[TODO_MAX_ITEMS] = {};
-    uint32_t checksum = 0;
-};
-
 static TodoDatabase TODO_DB;
 static TodoView TODO_VIEW = TodoView::Tabs;
 static TodoInput TODO_INPUT = TodoInput::None;
@@ -68,52 +56,31 @@ static int TODO_EDIT_LEN = 0;
 static bool TODO_SHIFT = true;
 static bool TODO_NUMBERS = false;
 static bool TODO_STORAGE_OK = true;
+static bool TODO_STORAGE_READ_ONLY = false;
 static bool TODO_DUE_ALERTED[TODO_MAX_ITEMS] = {};
 
-// Keep large database initialization out of the ESP32 loop-task stack.
-static void todo_zero_storage(void* destination, size_t bytes) {
-    memset(destination, 0, bytes);
-}
-
-static uint32_t todo_checksum(const TodoDatabase& db) {
-    const uint8_t* bytes = reinterpret_cast<const uint8_t*>(&db);
-    const size_t length = sizeof(TodoDatabase) - sizeof(db.checksum);
-    uint32_t hash = 2166136261u;
-    for (size_t i = 0; i < length; ++i) {
-        hash ^= bytes[i];
-        hash *= 16777619u;
-    }
-    return hash;
-}
-
-static void todo_reset_database() {
-    // TodoDatabase is roughly 4.8 KiB. Aggregate assignment may materialize a
-    // second full database on the small Arduino loop-task stack.
-    todo_zero_storage(&TODO_DB, sizeof(TODO_DB));
-    TODO_DB.magic = TODO_MAGIC;
-    TODO_DB.version = TODO_VERSION;
-}
+static bool TODO_LOADED=false;
+static bool TODO_ALERT_SENT=false;
+static uint32_t TODO_LAST_ALERT=0;
+static uint8_t TODO_WIRE[pocketos_todo::encoded_bytes+1];
 
 static bool todo_save(PocketOSAppContext& c) {
-    TODO_DB.checksum = todo_checksum(TODO_DB);
-    TODO_STORAGE_OK = c.write_file(TODO_FILE, &TODO_DB, sizeof(TODO_DB));
+    if (TODO_STORAGE_READ_ONLY) return false;
+    pocketos_todo::encode(TODO_DB,TODO_WIRE);
+    TODO_STORAGE_OK=c.write_file(TODO_FILE,TODO_WIRE,pocketos_todo::encoded_bytes);
     return TODO_STORAGE_OK;
 }
 
 static void todo_load(PocketOSAppContext& c) {
-    size_t size = 0;
-    // Read directly into static storage instead of putting a full database on
-    // the loop-task stack. Invalid or absent data is replaced below.
-    todo_zero_storage(&TODO_DB, sizeof(TODO_DB));
-    if (c.read_file(TODO_FILE, &TODO_DB, sizeof(TODO_DB), size) &&
-        size == sizeof(TODO_DB) && TODO_DB.magic == TODO_MAGIC &&
-        TODO_DB.version == TODO_VERSION &&
-        TODO_DB.checksum == todo_checksum(TODO_DB)) {
-        TODO_STORAGE_OK = true;
-        return;
-    }
-    todo_reset_database();
-    TODO_STORAGE_OK = todo_save(c);
+    if(TODO_LOADED)return;
+    TODO_LOADED=true;
+    for(auto& item:TODO_DB.items)item={};
+    size_t size=0;
+    const auto read=c.read_file_checked(TODO_FILE,TODO_WIRE,sizeof(TODO_WIRE),size);
+    using R=PocketOSStorageReadResult;
+    const bool valid=read==R::Ok&&pocketos_todo::decode(TODO_DB,TODO_WIRE,size);
+    TODO_STORAGE_READ_ONLY=!(valid||read==R::Missing);
+    TODO_STORAGE_OK=valid||read==R::Missing;
 }
 
 static int todo_bucket_index(TodoBucket bucket) {
@@ -143,6 +110,7 @@ static int todo_allocate() {
         if (!TODO_DB.items[i].used) {
             TODO_DB.items[i] = {};
             TODO_DB.items[i].used = 1;
+            TODO_DUE_ALERTED[i]=false;
             return i;
         }
     }
@@ -169,24 +137,14 @@ static void todo_move(int index, TodoBucket bucket) {
     TODO_DB.items[index].bucket = bucket;
 }
 
-static bool todo_reminder_due(const PocketOSAppContext& c, const TodoItem& item) {
-    if (!item.used || item.bucket != TodoBucket::Delegated || item.reminder_days == 0)
-        return false;
-    const uint32_t now = c.millis();
-    if (now < item.reminder_started_ms) return false; // reboot-safe: never fire early
-    const uint32_t elapsed = now - item.reminder_started_ms;
-    return elapsed >= static_cast<uint32_t>(item.reminder_days) * TODO_DAY_MS;
+static int todo_calendar_day(const PocketOSAppContext& c) {
+    return c.service_int("DATETIME","calendar_day",-1);
 }
-
-static int todo_days_remaining(const PocketOSAppContext& c, const TodoItem& item) {
-    if (item.reminder_days == 0) return 0;
-    const uint32_t now = c.millis();
-    if (now < item.reminder_started_ms) return item.reminder_days;
-    const uint32_t elapsed = now - item.reminder_started_ms;
-    const uint32_t total = static_cast<uint32_t>(item.reminder_days) * TODO_DAY_MS;
-    if (elapsed >= total) return 0;
-    const uint32_t remaining = total - elapsed;
-    return static_cast<int>((remaining + TODO_DAY_MS - 1u) / TODO_DAY_MS);
+static bool todo_reminder_due(const PocketOSAppContext& c,const TodoItem& item) {
+    return pocketos_todo::due(item,todo_calendar_day(c));
+}
+static int todo_days_remaining(const PocketOSAppContext& c,const TodoItem& item) {
+    return pocketos_todo::remaining(item,todo_calendar_day(c));
 }
 
 static void todo_begin_input(TodoInput input, const char* initial = "") {
@@ -316,6 +274,8 @@ static void todo_draw_row(PocketOSAppContext& c, int y, int index,
         if (todo_reminder_due(c, item)) {
             snprintf(detail, sizeof(detail), "%s  /  DUE",
                      item.waiting_for[0] ? item.waiting_for : "waiting");
+        } else if (todo_days_remaining(c,item)<0) {
+            snprintf(detail,sizeof(detail),"%s / WAIT CLOCK",item.waiting_for[0]?item.waiting_for:"waiting");
         } else {
             snprintf(detail, sizeof(detail), "%s  /  %dd",
                      item.waiting_for[0] ? item.waiting_for : "waiting",
@@ -510,9 +470,16 @@ static int todo_keyboard(PocketOSAppContext& c, const PocketOSEvent* tap) {
 }
 
 static void todo_alert_due(PocketOSAppContext& c) {
+    todo_load(c);
+    bool changed=false;
+    const int day=todo_calendar_day(c);
+    for(auto& item:TODO_DB.items) if(pocketos_todo::arm(item,day))changed=true;
+    if(changed)todo_save(c);
+    if(TODO_ALERT_SENT&&c.millis()-TODO_LAST_ALERT<5000)return;
     for (int i = 0; i < TODO_MAX_ITEMS; ++i) {
         if (TODO_DUE_ALERTED[i] || !todo_reminder_due(c, TODO_DB.items[i])) continue;
         TODO_DUE_ALERTED[i] = true;
+        TODO_ALERT_SENT=true;TODO_LAST_ALERT=c.millis();
         char message[TODO_TEXT_BYTES + TODO_WHO_BYTES + 4];
         snprintf(message, sizeof(message), "%s / %s",
                  TODO_DB.items[i].waiting_for[0] ? TODO_DB.items[i].waiting_for : "Waiting",
@@ -530,13 +497,11 @@ static void todo_init(PocketOSAppContext& c) {
     TODO_PROCESS_INDEX = -1;
     TODO_INPUT = TodoInput::None;
     memset(TODO_SCROLL, 0, sizeof(TODO_SCROLL));
-    memset(TODO_DUE_ALERTED, 0, sizeof(TODO_DUE_ALERTED));
     todo_load(c);
 }
 
 static void todo_update(PocketOSAppContext& c) {
     c.clear(c.theme_color(PocketOSThemeColor::Background));
-    todo_alert_due(c);
     switch (TODO_VIEW) {
         case TodoView::Tabs:
             todo_draw_tabs_view(c);
@@ -568,11 +533,11 @@ static void todo_update(PocketOSAppContext& c) {
 
 static void todo_finish_processing(PocketOSAppContext& c, const char* title,
                                    const char* message) {
-    todo_save(c);
+    const bool saved=todo_save(c);
     TODO_VIEW = TodoView::Tabs;
     TODO_TAB = TodoBucket::Inbox;
     TODO_PROCESS_INDEX = -1;
-    c.alert(title, message, 2400, TODO_ACCENT);
+    c.alert(saved?title:"STORAGE ERROR",saved?message:"Changed in memory only",2400,TODO_ACCENT);
     c.invalidate();
 }
 
@@ -702,7 +667,9 @@ static bool todo_delegate_days_event(PocketOSAppContext& c,
         TodoItem& item = TODO_DB.items[TODO_PROCESS_INDEX];
         item.bucket = TodoBucket::Delegated;
         item.reminder_days = static_cast<uint16_t>(TODO_REMINDER_DAYS);
-        item.reminder_started_ms = c.millis();
+        item.deadline=0;
+        TODO_DUE_ALERTED[TODO_PROCESS_INDEX]=false;
+        pocketos_todo::arm(item,todo_calendar_day(c));
         todo_finish_processing(c, "DELEGATED", "Waiting-for reminder saved");
         return true;
     }
@@ -777,5 +744,19 @@ static bool todo_event(PocketOSAppContext& c, const PocketOSEvent& event) {
     }
     return false;
 }
+
+} // namespace
+
+PocketOSApp pocket_os_todo_app() {
+    return pocketos_app::make_descriptor("TODO","GTD inbox, today and waiting-for",pocket_os_app_icon("TODO"),
+        todo_init,todo_update,nullptr,todo_event,nullptr,0,nullptr,0,
+        TODO_ACCENT,true,false,PocketOSPermissionStorageRead | PocketOSPermissionStorageWrite);
+}
+void pocket_os_todo_reset() {
+    TODO_LOADED=false;
+    TODO_ALERT_SENT=false;
+    memset(TODO_DUE_ALERTED,0,sizeof(TODO_DUE_ALERTED));
+}
+void pocket_os_todo_tick(PocketOSAppContext& c) { todo_alert_due(c); }
 
 #endif

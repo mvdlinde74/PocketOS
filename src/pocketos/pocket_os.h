@@ -43,6 +43,7 @@ private:
 #endif
     bool app_service_get(const char* service,const char* key,PocketOSValue& out) const;
     void app_service_set(const char* service,const char* key,const PocketOSValue& value);
+    bool app_service_set_checked(const char* service,const char* key,const PocketOSValue& value);
     uint32_t clock_millis() const;
     uint32_t clock_micros() const;
 
@@ -79,7 +80,9 @@ private:
                          const char* body,char* output,size_t capacity);
     uint8_t app_storage_open(const char* app_id,const char* path,uint8_t mode,void*& handle);
     bool app_storage_read(const char* app_id,const char* path,void* output,size_t capacity,size_t* size);
+    PocketOSStorageReadResult app_storage_read_checked(const char* app_id,const char* path,void* output,size_t capacity,size_t* size);
     bool app_storage_write(const char* app_id,const char* path,const void* data,size_t size);
+    PocketOSStorageResult app_storage_write_checked(const char* app_id,const char* path,const void* data,size_t size);
     bool app_ipc_publish(const char* app_id,const char* target,const char* topic,const char* payload);
     bool app_ipc_read(const char* app_id,uint32_t after_sequence,PocketOSIPCMessage& message) const;
     void* app_private_memory(const char* app_id,size_t requested_size);

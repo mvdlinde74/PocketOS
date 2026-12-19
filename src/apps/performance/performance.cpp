@@ -1,7 +1,14 @@
+#include "apps/app_support.h"
+#include "apps/performance/runtime.h"
+#include "pocketos/performance.h"
+
 // ----------------------------------------------------------------------------
 // PERF
 // ----------------------------------------------------------------------------
 #if POCKET_OS_APP_PERF
+namespace {
+using namespace pocketos_app;
+
 constexpr uint16_t PERF_ACCENT = 0x07E0;
 static PocketOSPerformanceSuite PERF_SUITE;
 static PocketOSListViewState PERF_LIST;
@@ -86,5 +93,13 @@ static void perf_update(PocketOSAppContext& c) {
 static bool perf_event(PocketOSAppContext& c, const PocketOSEvent& event) {
     return c.gui_list_event(PERF_LIST, event,
                             static_cast<int>(PERF_SUITE.result_count()));
+}
+
+} // namespace
+
+PocketOSApp pocket_os_performance_app() {
+    return pocketos_app::make_descriptor("PERF", "On-target benchmark suite", pocket_os_app_icon("PERF"), perf_init,
+     perf_update, nullptr, perf_event, PERF_Q, 2, nullptr, 0,
+     PERF_ACCENT, false);
 }
 #endif

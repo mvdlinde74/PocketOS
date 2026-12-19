@@ -1,8 +1,13 @@
-// Hello World is deliberately a normal C++ source file. PocketOS currently
-// composes built-in apps into one catalogue translation unit, so this file is
-// included by pocket_os_apps.cpp instead of being compiled separately.
+#include "apps/app_support.h"
+#include "apps/hello_world/runtime.h"
+
+// Hello World provides its own implementation and catalogue descriptor.
 
 #if POCKET_OS_APP_HELLO
+
+namespace {
+using namespace pocketos_app;
+
 
 #include "settings.h"
 
@@ -49,4 +54,10 @@ static bool hello_event(PocketOSAppContext& c, const PocketOSEvent& event) {
     return true;
 }
 
+
+} // namespace
+
+PocketOSApp pocket_os_hello_world_app() {
+    return POCKET_OS_HELLO_WORLD_CATALOGUE_ENTRY;
+}
 #endif

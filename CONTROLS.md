@@ -17,6 +17,11 @@ A swipe may start anywhere on the guest display. On release, movement below
 35 logical pixels on both axes is a tap; otherwise the dominant axis
 determines the swipe direction (ties are vertical). Apps may receive drag
 events before release.
+All valid `PocketOSEvent` values enter `Silk::dispatch()`, including Escape
+from keyboard queues and desktop host adapters. Escape is handled before PULSE
+and app callbacks. An exit-host result is a request to the desktop adapter,
+not a shutdown on embedded devices. Raw physical counters and explicit host
+commands are not `PocketOSEvent` values; their existing mappings are unchanged.
 The recognizer and route policy have hardware-independent unit and stress tests;
 see [Silk gestures](doc/silk-gestures.md). These tests preserve the mappings below.
 
@@ -35,6 +40,15 @@ RIDDIM exception: both vertical swipes go to the workstation (including
 its legacy and V2 editors), irrespective of the configured SILK action.
 Use V2 **V1**, then **HOME**; Escape remains an explicit system exit.
 Other apps, HOME and PULSE keep the normal mappings.
+
+System: horizontal swipes, Left/Right and page keys cycle diagnostic pages
+where SYSTEM is enabled. The footer has previous, details and next buttons;
+Enter opens the page's original diagnostic app when available. SILK's
+configurable horizontal actions still take precedence. CORE, RAM, STORAGE,
+POWER, REGISTRY, LOG and PERF remain individually callable by console, but
+are grouped under System in the launcher (on profiles with System enabled).
+TODO stays the first tile. Compact embedded profiles keep their current
+catalogue until native acceptance.
 
 Default SILK runtime registry values:
 

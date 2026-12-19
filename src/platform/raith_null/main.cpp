@@ -391,6 +391,17 @@ bool storage_read(void* p,const char* path,void* out,size_t cap,size_t* n){
     if(n)*n=size;
     return r==FileResult::Ok;
 }
+PocketOSStorageReadResult storage_read_checked(void* p,const char* path,void* out,size_t cap,size_t* n){
+    using R=PocketOSStorageReadResult;
+    if(n)*n=0;
+    if(!path||!out||!n||!cap||cap>UINT32_MAX)return R::InvalidArgument;
+    uint32_t size=0;
+    const auto result=a(p).vm.filesystem.read(path,out,static_cast<uint32_t>(cap),size);
+    *n=size;
+    if(result==FileResult::Ok)return R::Ok;
+    if(result==FileResult::NotFound)return R::Missing;
+    return R::IoError;
+}
 bool storage_write(void* p,const char* path,const void* data,size_t n){
     if(n>UINT32_MAX)return false;
     auto& fs=a(p).vm.filesystem;
@@ -490,7 +501,7 @@ PocketOSPlatform platform(Adapter& t){
     p.user=&t;p.video_width=W;p.video_height=H;p.video_format=PocketOSPixelFormat::RGB565;
     p.button_count=2;p.init=init;p.update=update;p.millis=millis;p.micros=micros;p.delay_ms=delay;
     p.video_framebuffer=framebuffer;p.video_blit_rgb565=blit;p.video_orientation=orientation;
-    p.console_write=console_write;p.serial_write=console_write;p.storage_read=storage_read;p.storage_write=storage_write;
+    p.console_write=console_write;p.serial_write=console_write;p.storage_read=storage_read;p.storage_write=storage_write;p.storage_read_checked=storage_read_checked;
     p.audio_play_pcm_s16=play;p.audio_tone=tone;p.audio_volume=volume;p.network_scan=scan;p.network_http=http;
     p.resource_retrieve=[](void* user,uint32_t id)->const Resource* {return a(user).resources.retrieve(id);};
     p.storage_open=[](void* user,const char* path,uint8_t mode,void*& handle)->uint8_t {
@@ -778,7 +789,7 @@ int32_t run(void* opaque){
 #endif
     auto* s=pocketos::S(os.get());
     // Keep an exact baseline and account explicitly for opt-in applications.
-    constexpr size_t expected_apps=31+(POCKET_OS_APP_RIDDIM?1u:0u)+(POCKET_OS_APP_SPECTACLE?1u:0u)+(POCKET_OS_APP_ALARM?1u:0u);
+    constexpr size_t expected_apps=31+(POCKET_OS_APP_SYSTEM?1u:0u)+(POCKET_OS_APP_RIDDIM?1u:0u)+(POCKET_OS_APP_SPECTACLE?1u:0u)+(POCKET_OS_APP_ALARM?1u:0u);
     if(s->app_count!=expected_apps){
         std::fprintf(stderr,"App count mismatch: expected %zu, got %zu\n",expected_apps,s->app_count);
         return -2;
@@ -792,8 +803,7 @@ int32_t run(void* opaque){
 #if POCKET_OS_APP_ALARM
         if(id=="ALARM"){
             PocketOSAppContext app(os.get(),"ALARM");
-            auto& current=s->apps[s->current_app];
-            auto tap=[&](int x,int y){PocketOSEvent e{};e.type=PocketOSEventType::Tap;e.x=static_cast<int16_t>(x);e.y=static_cast<int16_t>(y);return current.event&&current.event(app,e);};
+            auto tap=[&](int x,int y){PocketOSEvent e{};e.type=PocketOSEventType::Tap;e.x=static_cast<int16_t>(x);e.y=static_cast<int16_t>(y);return pocketos::dispatch_shell_event(*os,e)==pocketos::SilkDispatchResult::Handled;};
             const int w=app.width(),h=app.height(),top=pocketos::display_tokens(w,h).titlebar;
             const int pad=std::max(8,std::min(w,h)/36),footer=h-std::max(36,h/10),body=footer-top;
             const int action_h=std::max(30,body/10),action_y=footer-pad-action_h;
@@ -879,7 +889,7 @@ int32_t run(void* opaque){
             PocketOSEvent preview{};
             preview.type=PocketOSEventType::Tap;
             preview.x=50;preview.y=52;
-            if(!current.event || !current.event(app,preview) || !t->pcm || t->pcm_count!=25600 || t->pcm_rate!=16000 || t->pcm_channels!=1){
+            if(pocketos::dispatch_shell_event(*os,preview)!=pocketos::SilkDispatchResult::Handled || !t->pcm || t->pcm_count!=25600 || t->pcm_rate!=16000 || t->pcm_channels!=1){
                 std::fprintf(stderr,"RIDDIM preview PCM submission failed\n");return -13;
             }
             if(!tick(*os,*t,8) || !t->pcm_cursor){
@@ -889,7 +899,7 @@ int32_t run(void* opaque){
             auto tap=[&](int x,int y){
                 PocketOSEvent e{};e.type=PocketOSEventType::Tap;
                 e.x=static_cast<int16_t>(x);e.y=static_cast<int16_t>(y);
-                return current.event(app,e);
+                return pocketos::dispatch_shell_event(*os,e)==pocketos::SilkDispatchResult::Handled;
             };
             const int row=(int(app.height())-152)/8;
             const int tab=int(app.width())-98, mute=int(app.width())-114;

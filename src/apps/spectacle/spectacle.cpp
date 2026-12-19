@@ -1,5 +1,19 @@
+#include "apps/app_support.h"
+#include "apps/spectacle/runtime.h"
+
 // The real Demo renderer; no board-specific API or second application runtime.
 #if POCKET_OS_APP_SPECTACLE
+#include <new>
+#ifdef SPECTACLE_TAB5
+#include <cstdlib>
+#include <esp_heap_caps.h>
+#endif
+#include <demo/src/spectacle.h>
+#include <demo/web/show.h>
+
+namespace {
+using namespace pocketos_app;
+
 static Spectacle* spectacle_show = nullptr;
 static uint32_t spectacle_start = 0;
 static int spectacle_chapter = -1;
@@ -109,5 +123,13 @@ static void spectacle_update(PocketOSAppContext& c) {
 }
 static bool spectacle_event(PocketOSAppContext& c,const PocketOSEvent& e) {
     return e.type==PocketOSEventType::SwipeDown && c.launch_app("LAUNCHER");
+}
+
+} // namespace
+
+PocketOSApp pocket_os_spectacle_app() {
+    return pocketos_app::make_descriptor("SPECTACLE", "Ten-chapter RAITH demoscene", pocket_os_app_icon("SPECTACLE"),
+     spectacle_init, spectacle_update, spectacle_exit, spectacle_event,
+     nullptr, 0, nullptr, 0, 0xFFE0, true, true);
 }
 #endif

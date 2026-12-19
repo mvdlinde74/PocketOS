@@ -1,4 +1,11 @@
+#include "apps/app_support.h"
+#include "apps/groveguard/runtime.h"
+
 #if POCKET_OS_APP_GROVEGUARD
+
+namespace {
+using namespace pocketos_app;
+
 #include "apps/groveguard/assets/groveguard_key_art_rgb565.h"
 #include "apps/groveguard/assets/groveguard_visuals_rgb565.h"
 
@@ -325,7 +332,7 @@ static void gg_begin_wave(PocketOSAppContext& c, uint32_t now) {
     GG_TO_SPAWN = 4 + GG_WAVE * 2;
     GG_WAVE_ACTIVE = true;
     GG_NEXT_SPAWN_MS = now;
-    char message[32];
+    char message[40];
     snprintf(message, sizeof(message), "WAVE %d  HOLD THE TRAIL", GG_WAVE);
     gg_message(message, now);
     c.beep(520 + GG_WAVE * 45, 45);
@@ -996,5 +1003,13 @@ static bool gg_event(PocketOSAppContext& c, const PocketOSEvent& event) {
     }
     GG_SELECTED_TOWER = -1;
     return gg_place_tower(c, event.x, event.y, now);
+}
+
+} // namespace
+
+PocketOSApp pocket_os_groveguard_app() {
+    return pocketos_app::make_descriptor("GROVEGUARD", "Touch-first botanical tower defense", GG_ICON,
+     gg_init, gg_update, gg_exit, gg_event, nullptr, 0, nullptr, 0,
+     GROVEGUARD_ACCENT, true, true);
 }
 #endif

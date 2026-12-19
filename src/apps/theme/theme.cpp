@@ -1,7 +1,13 @@
+#include "apps/app_support.h"
+#include "apps/theme/runtime.h"
+
 // ----------------------------------------------------------------------------
 // THEME
 // ----------------------------------------------------------------------------
 #if POCKET_OS_APP_THEME
+namespace {
+using namespace pocketos_app;
+
 constexpr uint16_t THEME_ACCENT = 0x55BF;
 static int THEME_EDIT = -1;
 static uint16_t THEME_EDIT_COLOR = 0;
@@ -94,5 +100,12 @@ static bool theme_event(PocketOSAppContext& c, const PocketOSEvent& event) {
         }
     }
     return false;
+}
+
+} // namespace
+
+PocketOSApp pocket_os_theme_app() {
+    return pocketos_app::make_descriptor("THEME", "Theme", pocket_os_app_icon("THEME"), nullptr, theme_update, nullptr,
+     theme_event, nullptr, 0, nullptr, 0, THEME_ACCENT, false);
 }
 #endif

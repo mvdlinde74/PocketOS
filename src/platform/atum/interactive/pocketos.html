@@ -16,7 +16,7 @@ html[data-public-boot="true"] #publicHeading[hidden],#publicStatus[hidden],#publ
 html[data-public-boot="true"] #publicStatus{margin:12px 0;font-size:15px}
 html[data-public-boot="true"] details{margin:12px 0}
 </style></head><body>
-<header id="developerHeading"><h1>PocketOS · Interactive candidate</h1><p>ATUM → RAITH → PocketOS · Original 800×480 RGB565 pixels · 32 apps · Offline-capable</p></header>
+<header id="developerHeading"><h1>PocketOS · Interactive candidate</h1><p>ATUM → RAITH → PocketOS · Original 800×480 RGB565 pixels · 33 apps · Offline-capable</p></header>
 <header id="publicHeading" hidden><img alt="" src="@public.crown@"><h1>PocketOS</h1></header>
 <noscript>PocketOS needs JavaScript and WebAssembly. Open this page in a normal browser with JavaScript enabled. <a href="https://github.com/vincentteuben/PocketOS">Official source</a>.</noscript>
 <canvas id="screen" tabindex="0" width="800" height="480" aria-label="PocketOS display"></canvas>
@@ -209,7 +209,7 @@ const audio={
   $("replaySound").disabled=false;$("mediaGuest").disabled=false;audioStatus();return playPCM(data,rate,channels);
  }
 };
-const clock={seconds(){const d=new Date();return d.getHours()*3600+d.getMinutes()*60+d.getSeconds();}};
+const clock={date(){const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();},seconds(){const d=new Date();return d.getHours()*3600+d.getMinutes()*60+d.getSeconds();}};
 let motionSample=null,motionTime=-Infinity,motionEnabled=false;
 const motion={sample(){return motionEnabled&&performance.now()-motionTime<1000?motionSample:null;}};
 function onMotion(e){

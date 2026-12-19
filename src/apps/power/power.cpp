@@ -1,7 +1,13 @@
+#include "apps/app_support.h"
+#include "apps/power/runtime.h"
+
 // ----------------------------------------------------------------------------
 // POWER
 // ----------------------------------------------------------------------------
 #if POCKET_OS_APP_POWER
+namespace {
+using namespace pocketos_app;
+
 constexpr uint16_t POWER_ACCENT = 0x07E0;
 static void power_update(PocketOSAppContext& c) {
     c.gui_page("POWER", "BATTERY");
@@ -40,5 +46,12 @@ static void power_update(PocketOSAppContext& c) {
         c.line(c.width() / 2 + 10, 204, c.width() / 2 + 10, 220,
                POWER_ACCENT);
     }
+}
+
+} // namespace
+
+PocketOSApp pocket_os_power_app() {
+    return pocketos_app::make_descriptor("POWER", "Battery status", pocket_os_app_icon("POWER"), nullptr, power_update, nullptr,
+     nullptr, nullptr, 0, nullptr, 0, POWER_ACCENT, true);
 }
 #endif
