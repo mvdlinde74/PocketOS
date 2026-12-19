@@ -1,4 +1,4 @@
-#include "apps/app_support.h"
+#include "apps/app_state.h"
 #include "apps/air/runtime.h"
 
 // ----------------------------------------------------------------------------
@@ -9,7 +9,7 @@ namespace {
 using namespace pocketos_app;
 
 constexpr uint16_t AIR_ACCENT = 0x55BF;
-static bool AIR_WAS_SCANNING = false;
+struct AirState { bool was_scanning = false; };
 
 static void air_scan(PocketOSAppContext& c) {
     #if POCKET_OS_WEB_NETWORK
@@ -17,7 +17,8 @@ static void air_scan(PocketOSAppContext& c) {
     return;
     #endif
     c.service_set_bool("NETWORK", "scan_request", true);
-    AIR_WAS_SCANNING = true;
+    ScopedAppState<AirState> state(c);
+    if (state) state.value.was_scanning = true;
     c.beep(920, 18);
 }
 
@@ -40,8 +41,9 @@ static void air_update(PocketOSAppContext& c) {
     const int rssi = c.service_int("NETWORK", "rssi");
     const char* ssid = c.service_string("NETWORK", "ssid", "-");
 
-    if (AIR_WAS_SCANNING && !scanning) {
-        AIR_WAS_SCANNING = false;
+    ScopedAppState<AirState> state(c);
+    if (state.value.was_scanning && !scanning) {
+        state.value.was_scanning = false;
         char message[48];
         snprintf(message, sizeof(message), "%d found | %s", count, ssid);
         c.alert("WiFi scan complete", message, 3000, AIR_ACCENT);

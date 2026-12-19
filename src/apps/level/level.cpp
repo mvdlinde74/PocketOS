@@ -1,4 +1,4 @@
-#include "apps/app_support.h"
+#include "apps/app_state.h"
 #include "apps/level/runtime.h"
 
 // ----------------------------------------------------------------------------
@@ -9,14 +9,16 @@ namespace {
 using namespace pocketos_app;
 
 constexpr uint16_t LEVEL_ACCENT = 0x07E0;
-static float LEVEL_ROLL_ZERO = 0.0f;
-static float LEVEL_PITCH_ZERO = 0.0f;
-static float LEVEL_X = 0.0f;
-static float LEVEL_Y = 0.0f;
+struct LevelState {
+    float roll_zero=0.0f, pitch_zero=0.0f;
+    float x=0.0f, y=0.0f;
+};
 
 static void level_zero(PocketOSAppContext& c) {
-    LEVEL_ROLL_ZERO = c.service_float("ORIENT", "roll");
-    LEVEL_PITCH_ZERO = c.service_float("ORIENT", "pitch");
+    ScopedAppState<LevelState> state(c);
+    if (!state) return;
+    state.value.roll_zero = c.service_float("ORIENT", "roll");
+    state.value.pitch_zero = c.service_float("ORIENT", "pitch");
     c.beep(820, 20);
 }
 
@@ -31,10 +33,11 @@ static void level_update(PocketOSAppContext& c) {
     if(!c.service_bool("ORIENT","ready")){c.center_text("IMU UNAVAILABLE",240,PocketOSTextSize::Small,c.theme_color(STD1));return;}
 #endif
 
-    const float roll = c.service_float("ORIENT", "roll") - LEVEL_ROLL_ZERO;
-    const float pitch = c.service_float("ORIENT", "pitch") - LEVEL_PITCH_ZERO;
-    LEVEL_X = LEVEL_X * 0.82f + c.service_float("ORIENT", "ax") * 0.18f;
-    LEVEL_Y = LEVEL_Y * 0.82f + c.service_float("ORIENT", "ay") * 0.18f;
+    ScopedAppState<LevelState> state(c);
+    const float roll = c.service_float("ORIENT", "roll") - state.value.roll_zero;
+    const float pitch = c.service_float("ORIENT", "pitch") - state.value.pitch_zero;
+    state.value.x = state.value.x * 0.82f + c.service_float("ORIENT", "ax") * 0.18f;
+    state.value.y = state.value.y * 0.82f + c.service_float("ORIENT", "ay") * 0.18f;
 
     char roll_text[16];
     char pitch_text[16];
@@ -53,9 +56,9 @@ static void level_update(PocketOSAppContext& c) {
     c.line(cx, cy - radius, cx, cy + radius, c.theme_color(BG1));
 
     const int bx = cx + static_cast<int>(fmaxf(-78.0f, fminf(78.0f,
-        LEVEL_X * 78.0f)));
+        state.value.x * 78.0f)));
     const int by = cy + static_cast<int>(fmaxf(-78.0f, fminf(78.0f,
-        LEVEL_Y * 78.0f)));
+        state.value.y * 78.0f)));
     c.fill_circle(bx, by, 25, c.theme_color(ACC1));
     c.fill_circle(bx - 6, by - 6, 6, c.rgb565(255, 255, 255));
 }

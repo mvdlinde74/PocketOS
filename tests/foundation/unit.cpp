@@ -1892,6 +1892,52 @@ TEST(System_VisibleCatalogueResponsiveNavigationAndLegacyIds) {
     EXPECT_TRUE(os->app_launch("PERF"));
 }
 
+TEST(DiagnosticApps_IsolateScanCalibrationAndThemePicker) {
+    TestPlatformState first, second;
+    auto a=make_os(first), b=make_os(second);
+    // Use the real app callbacks on two independent OS instances. An AIR scan
+    // must not be completed (or consumed) by an idle instance's update.
+    EXPECT_TRUE(a->app_launch("AIR")); EXPECT_TRUE(b->app_launch("AIR"));
+    PocketOSAppContext air_a(a.get(),"AIR"), air_b(b.get(),"AIR");
+    auto& air=a->state_->apps[a->state_->current_app];
+    air.quick_actions[0].invoke(air_a);
+    air_b.service_set_bool("NETWORK","scanning",false);
+    air.update(air_b);
+    EXPECT_FALSE(b->state_->silk.view().alert_active);
+    air_a.service_set_bool("NETWORK","scanning",false);
+    air.update(air_a);
+    EXPECT_TRUE(a->state_->silk.view().alert_active);
+    EXPECT_STREQ(a->state_->silk.view().alert_title,"WiFi scan complete");
+
+    // Calibration must affect only the instance whose ZERO action ran.
+    EXPECT_TRUE(a->app_launch("LEVEL")); EXPECT_TRUE(b->app_launch("LEVEL"));
+    PocketOSAppContext level_a(a.get(),"LEVEL"), level_b(b.get(),"LEVEL");
+    level_a.service_set_float("ORIENT","roll",12.5f);
+    level_b.service_set_float("ORIENT","roll",12.5f);
+    auto& level=a->state_->apps[a->state_->current_app];
+    level.update(level_b);
+    const auto uncalibrated=second.fb;
+    level.quick_actions[0].invoke(level_a);
+    level.update(level_b);
+    EXPECT_TRUE(second.fb==uncalibrated);
+    level.update(level_a);
+    EXPECT_FALSE(first.fb==uncalibrated);
+
+    // Opening the colour picker in one instance must not intercept taps on
+    // the other instance's ordinary theme selection screen.
+    EXPECT_TRUE(a->app_launch("THEME")); EXPECT_TRUE(b->app_launch("THEME"));
+    auto& theme=a->state_->apps[a->state_->current_app];
+    PocketOSAppContext theme_a(a.get(),"THEME"), theme_b(b.get(),"THEME");
+    PocketOSEvent tap{}; tap.type=PocketOSEventType::Tap; tap.x=58; tap.y=220;
+    EXPECT_TRUE(theme.event(theme_a,tap));
+    tap.x=75;tap.y=100;
+    EXPECT_TRUE(theme.event(theme_b,tap));
+    EXPECT_FALSE(theme.event(theme_a,tap));
+    tap.x=theme_a.width()/2;tap.y=theme_a.height()-40;
+    EXPECT_TRUE(theme.event(theme_a,tap));
+    EXPECT_TRUE(theme.event(theme_a,PocketOSEvent{PocketOSEventType::Tap,75,100}));
+}
+
 TEST(Registry_RejectionsAreObservableAndDoNotTruncate) {
     pocketos::FixedRegistry<1> registry;
     char long_path[100];memset(long_path,'x',sizeof(long_path));long_path[99]=0;

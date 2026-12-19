@@ -1,4 +1,4 @@
-#include "apps/app_support.h"
+#include "apps/app_state.h"
 #include "apps/theme/runtime.h"
 
 // ----------------------------------------------------------------------------
@@ -9,17 +9,17 @@ namespace {
 using namespace pocketos_app;
 
 constexpr uint16_t THEME_ACCENT = 0x55BF;
-static int THEME_EDIT = -1;
-static uint16_t THEME_EDIT_COLOR = 0;
+struct ThemeState { int edit = -1; uint16_t color = 0; };
 static void theme_update(PocketOSAppContext& c) {
-    if (THEME_EDIT >= 0) {
+    ScopedAppState<ThemeState> state(c);
+    if (state.value.edit >= 0) {
         c.clear(c.theme_color(BG0));
         c.center_text("COLOR PICKER", 18, PocketOSTextSize::Normal,
                       c.theme_color(STD1));
-        c.fill_rect(24, 68, c.width() - 48, 70, 18, THEME_EDIT_COLOR);
-        const int red = ((THEME_EDIT_COLOR >> 11) & 31) * 255 / 31;
-        const int green = ((THEME_EDIT_COLOR >> 5) & 63) * 255 / 63;
-        const int blue = (THEME_EDIT_COLOR & 31) * 255 / 31;
+        c.fill_rect(24, 68, c.width() - 48, 70, 18, state.value.color);
+        const int red = ((state.value.color >> 11) & 31) * 255 / 31;
+        const int green = ((state.value.color >> 5) & 63) * 255 / 63;
+        const int blue = (state.value.color & 31) * 255 / 31;
         const int values[] = {red, green, blue};
         const uint16_t colors[] = {c.rgb565(255,45,45),
             c.rgb565(45,220,80), c.rgb565(55,120,255)};
@@ -51,10 +51,12 @@ static void theme_update(PocketOSAppContext& c) {
 }
 
 static bool theme_event(PocketOSAppContext& c, const PocketOSEvent& event) {
-    if (THEME_EDIT >= 0) {
+    ScopedAppState<ThemeState> state(c);
+    if (!state) return false;
+    if (state.value.edit >= 0) {
         if (event.type == PocketOSEventType::Tap &&
             event.y >= c.height() - 78) {
-            THEME_EDIT = -1;
+            state.value.edit = -1;
             c.service_set_bool("SILK", "titlebar", true);
             c.invalidate();
             return true;
@@ -65,15 +67,15 @@ static bool theme_event(PocketOSAppContext& c, const PocketOSEvent& event) {
             const int channel = (event.y - 166) / 66;
             const int value = static_cast<int>(clamp_unit(
                 (event.x - 52) / static_cast<float>(c.width() - 78)) * 255.0f);
-            int red = ((THEME_EDIT_COLOR >> 11) & 31) * 255 / 31;
-            int green = ((THEME_EDIT_COLOR >> 5) & 63) * 255 / 63;
-            int blue = (THEME_EDIT_COLOR & 31) * 255 / 31;
+            int red = ((state.value.color >> 11) & 31) * 255 / 31;
+            int green = ((state.value.color >> 5) & 63) * 255 / 63;
+            int blue = (state.value.color & 31) * 255 / 31;
             if (channel == 0) red = value;
             else if (channel == 1) green = value;
             else blue = value;
-            THEME_EDIT_COLOR = c.rgb565(red, green, blue);
-            c.service_set_int("THEME", "edit_color", THEME_EDIT_COLOR);
-            c.service_set_int("THEME", "edit_index", THEME_EDIT);
+            state.value.color = c.rgb565(red, green, blue);
+            c.service_set_int("THEME", "edit_color", state.value.color);
+            c.service_set_int("THEME", "edit_index", state.value.edit);
             c.invalidate();
             return true;
         }
@@ -91,8 +93,8 @@ static bool theme_event(PocketOSAppContext& c, const PocketOSEvent& event) {
         if (column >= 0 && column < 3 && index >= 0 && index < 6) {
             char key[8];
             snprintf(key, sizeof(key), "c%d", index);
-            THEME_EDIT = index;
-            THEME_EDIT_COLOR = static_cast<uint16_t>(
+            state.value.edit = index;
+            state.value.color = static_cast<uint16_t>(
                 c.service_int("THEME", key));
             c.service_set_bool("SILK", "titlebar", false);
             c.invalidate();
