@@ -230,7 +230,7 @@ promised for a board merely because it exists in either Ports repository.
   tests; record actual physical observations separately. A build alone is
   not control acceptance. Do not mark a red or pending candidate verified.
 
-Implementation references: src/core/shell.cpp, src/core/pocket_os.cpp,
+Implementation references: src/silk/silk.cpp, src/core/pocket_os.cpp,
 src/apps/launcher/launcher.cpp, src/platform/raith_null/main.cpp,
 src/platform/cardputer_adv/platform.cpp, src/platform/tab5/platform.cpp,
 src/platform/linux_sdl/platform_sdl.cpp and
