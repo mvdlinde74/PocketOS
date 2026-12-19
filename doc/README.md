@@ -20,6 +20,7 @@
 - [Build and targets (former technical README, historical)](BUILD_AND_TARGETS.md).
 - [Target matrix](TARGET_MATRIX.md), [controls](../CONTROLS.md), [display](Display.md).
 - [PocketGUI reusable components](PocketGUI.md).
+- [Native Store and Chronicles](STORE_NATIVE.md) — offline snapshot, compatibility and update procedure.
 - [Graphical unit-test standard (Testnators)](GRAPHICS_TESTS.md).
 - [Display and design standard](PocketOS_Dispay_and_Design_Standard.md) (legacy filename retained).
 - [Hardware contracts (all interfaces)](CONTRACTS.md).
@@ -32,3 +33,5 @@
 
 Technical documentation should be added here, not in a second root-level documentation directory. Target-local READMEs remain next to their source; link to these shared contracts rather than duplicate them.
 
+
+- [Waveshare ESP32-S3-Touch-AMOLED-1.8 V1 native port](../src/platform/waveshare_amoled_18/README.md)

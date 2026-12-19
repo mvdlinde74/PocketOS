@@ -1,7 +1,8 @@
 # The source list is supplied by src/sources.sh via build.sh.
 .DEFAULT_GOAL := all
 OUT := build/fast
-FLAGS := -std=c++17 -O1 -Wall -Wextra -Werror -pedantic -Isrc -Isrc/platform/linux_sdl
+# Exercise Alarm (enabled by the RAITH NULL/desktop profiles) without bringing in external rendering dependencies.
+FLAGS := -std=c++17 -O1 -DPOCKET_OS_APP_ALARM=1 -Wall -Wextra -Werror -pedantic -Isrc -Isrc/platform/linux_sdl
 OBJECTS := $(patsubst ./%,%,$(SOURCES))
 OBJECTS := $(addprefix $(OUT)/,$(OBJECTS:.cpp=.o))
 GRAPHICS_TESTS := time_display clock_outlines pocketgui_components pocketgui_riddim_workspace

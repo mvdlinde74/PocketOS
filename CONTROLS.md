@@ -17,6 +17,11 @@ A swipe may start anywhere on the guest display. On release, movement below
 35 logical pixels on both axes is a tap; otherwise the dominant axis
 determines the swipe direction (ties are vertical). Apps may receive drag
 events before release.
+All valid `PocketOSEvent` values enter `Silk::dispatch()`, including Escape
+from keyboard queues and desktop host adapters. Escape is handled before PULSE
+and app callbacks. An exit-host result is a request to the desktop adapter,
+not a shutdown on embedded devices. Raw physical counters and explicit host
+commands are not `PocketOSEvent` values; their existing mappings are unchanged.
 The recognizer and route policy have hardware-independent unit and stress tests;
 see [Silk gestures](doc/silk-gestures.md). These tests preserve the mappings below.
 
@@ -88,7 +93,7 @@ WASD, IJKL, F/E, R and numeric slots are not mapped by this adapter.
 Tap the bottom tabs for Alarm, Clock, Stopwatch or Timer. Tap an alarm row to
 edit its hour, minute and weekday repeat mask; tap its switch to enable or
 disable it. Changes take effect immediately; the visual switch uses the
-shared smooth 180 ms transition when system animations are enabled. Add alarm opens the editor; Save commits the changes, Cancel
+shared PocketGUIToggle smooth 180 ms transition when system animations are enabled. Add alarm opens the editor; Save commits the changes, Cancel
 leaves them unchanged, Delete removes an existing alarm. Up to eight alarms
 are supported, with four rows per page. Stopwatch and Timer use Start/Pause
 and Reset; timer duration can be adjusted before starting. Dismiss or Snooze
@@ -295,10 +300,32 @@ exit, focus loss or opening overlays.
   can set the viewport directly. Read-only cells can be selected but not
   activated; disabled grids do not handle input.
 
+- **TextView:** read-only wrapped text with a caller-owned source; focused
+  Up/Down moves by a line and Previous/NextPage moves by a screen. Drag
+  scrolling is available where the app receives the pointer events. The
+  app must provide visible page controls where SILK owns vertical swipes.
+
 Default SILK vertical swipes remain system HOME/PULSE actions, so a vertical
-grid drag in other apps can be intercepted on release; use focused navigation or app
-scroll controls where the system gesture is reserved. RIDDIM is exempt. The components do not
-promise new device mappings or independently qualified touch/physical input.
+grid or text drag in other apps can be intercepted on release; use focused
+navigation or app scroll controls where the system gesture is reserved.
+RIDDIM is exempt. The components do not promise new device mappings or
+independently qualified touch/physical input.
+
+### Store and Chronicles (candidate)
+
+Tap **Open** on an accepted community entry to inspect format and launch
+availability. Native execution of `raith-web-v1` is not supported by the
+existing native package runner; the Store must not run a web package as a
+`.pos` script. **Create an app** is disabled. Tap **The PocketOS Chronicles**
+to read the accepted chapter in the native TextView. Use **Previous**, **Next**
+and **Back** or horizontal swipes within the reader. When routed to the app,
+KeyActivate opens app details and KeyDown opens Chronicles from the catalogue;
+within the reader Up/Down scroll a line, Left/Right and Previous/NextPage page,
+and KeyEscape returns to the catalogue. SILK HOME/PULSE gestures keep their
+usual meaning, and platform-specific key delivery is unchanged. The explicitly selected legacy
+package diagnostics still require the local, configured HTTP backend and
+can fetch/run the original hello.pos fixture; no download or installation
+happens on opening Store or Chronicles.
 
 ## RIDDIM V2 workspace (opt-in candidate)
 
@@ -407,3 +434,12 @@ bounded clip loop. A physical listening/latency test is required per target.
 - Pause, page hide, leaving RIDDIM and reboot detach active audio; an
   interrupted take is discarded. Reopen V2 after a host interruption.
   The original guest controls, bank keys and note/project formats are unchanged.
+## Waveshare ESP32-S3-Touch-AMOLED-1.8 V1
+
+Target: `waveshare_amoled_18`. Native 368×448 portrait, matching touch and
+scanout transforms in all four logical orientations. Common SILK touch
+gestures above; single contact. Native USB CONSOLE at 115200, printable
+ASCII/LF/Backspace as on TAB5. No physical button navigation or desktop
+function keys. Geometry and touch decoding have host regression coverage;
+actual gesture, panel and touch acceptance requires the physical V1 board.
+See [target README](src/platform/waveshare_amoled_18/README.md).

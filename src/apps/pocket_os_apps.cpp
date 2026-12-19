@@ -46,7 +46,7 @@ namespace {
 
 [[maybe_unused]] void apply_manifest(PocketOSApp& app) {
     const char* display_name = app.id;
-    if (app_id_is(app.id, "APPSTORE")) display_name = "App Store";
+    if (app_id_is(app.id, "APPSTORE")) display_name = "Store";
     else if (app_id_is(app.id, "FULLSCREEN")) display_name = "Full Screen";
     else if (app_id_is(app.id, "GYROACCEL")) display_name = "Gyro + Accel";
     else if (app_id_is(app.id, "EVENTTX")) display_name = "Event Sender";
@@ -220,7 +220,7 @@ PocketOSApp* pocket_os_default_apps(size_t& count) {
         {"RAM",0x6352},
         {"FULLSCREEN",0x42ee},
         {"DOMOTICA",0xa366},
-        {"APPSTORE",0x33ee},
+        {"APPSTORE",0x2cbd},
         {"FLAPPY",0x6c47},
         {"POCKETCUBE",0xc327},
         {"TODO",0x35DF},

@@ -10,7 +10,8 @@ Create original apps with your own LLM in an isolated fork. Official core change
 
 `sh build.sh fast` builds and executes the Foundation synthetic-platform suite,
 Time display, clock outlines, PocketGUI components and RIDDIM workspace tests,
-with no SDL, network download or external device required.
+with Alarm enabled in the host test profile. No SDL, network download or
+external device is required.
 It uses the canonical source manifest and dependency files for incremental builds.
 `sh build.sh fast clean` measures a cold build; set `CXX` or `JOBS` to select
 the compiler and parallelism. Aim for ten seconds on a capable development host,
