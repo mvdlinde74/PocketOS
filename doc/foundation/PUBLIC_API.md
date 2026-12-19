@@ -2,7 +2,7 @@
 
 Baseline: 4a2baca344637eb8440f875be75e8f6603292f1c. Manual header inventory; 211 explicitly named callable declarations/slots across the inspected runtime API surfaces. Not an exhaustive C++ ABI or coverage claim. Constructors/destructors explicitly declared are included; implicit special members, inherited duplicates, private/internal-only methods, test-only hooks, data fields and callback typedefs are not counted. Virtual overrides and C ABI slots are counted per declaring type. Rows are acceptance work items, not pass results.
 
-Every row starts UNMAPPED: prior integration tests may exercise it, but a specific test and evidence must be linked before PASS. Grouped acceptance notes are a starting point, not verified behavior specifications.
+Rows without direct evidence remain UNMAPPED. Selected mapped cases link exact regression names; coverage is limited to the named assertions, not a full API PASS. Grouped acceptance notes are a starting point, not verified behavior specifications.
 
 | ID | Callable | Header | Acceptance focus | Evidence |
 |---|---|---|---|---|
@@ -12,9 +12,9 @@ Every row starts UNMAPPED: prior integration tests may exercise it, but a specif
 | API-004 (C01) | `PocketOS::loop` | [header](../../src/pocketos/pocket_os.h) | Lifecycle, mode, invalidation, bounds; deleted copy operations excluded. | UNMAPPED |
 | API-005 (C01) | `PocketOS::invalidate` | [header](../../src/pocketos/pocket_os.h) | Lifecycle, mode, invalidation, bounds; deleted copy operations excluded. | UNMAPPED |
 | API-006 (C01) | `PocketOS::log_info` | [header](../../src/pocketos/pocket_os.h) | Lifecycle, mode, invalidation, bounds; deleted copy operations excluded. | UNMAPPED |
-| API-007 (C01) | `PocketOS::set_target_fps` | [header](../../src/pocketos/pocket_os.h) | Lifecycle, mode, invalidation, bounds; deleted copy operations excluded. | UNMAPPED |
-| API-008 (C01) | `PocketOS::core_mode` | [header](../../src/pocketos/pocket_os.h) | Lifecycle, mode, invalidation, bounds; deleted copy operations excluded. | UNMAPPED |
-| API-009 (C01) | `PocketOS::set_core_mode` | [header](../../src/pocketos/pocket_os.h) | Lifecycle, mode, invalidation, bounds; deleted copy operations excluded. | UNMAPPED |
+| API-007 (C01) | `PocketOS::set_target_fps` | [header](../../src/pocketos/pocket_os.h) | Lifecycle, mode, invalidation, bounds; deleted copy operations excluded. | MAPPED: CoreQuickActions_ControlKernelTelemetrySettings ([suite](../../tests/foundation/unit.cpp)) |
+| API-008 (C01) | `PocketOS::core_mode` | [header](../../src/pocketos/pocket_os.h) | Lifecycle, mode, invalidation, bounds; deleted copy operations excluded. | MAPPED: Release_CoreModesIdentityAndIPC ([suite](../../tests/foundation/unit.cpp)) |
+| API-009 (C01) | `PocketOS::set_core_mode` | [header](../../src/pocketos/pocket_os.h) | Lifecycle, mode, invalidation, bounds; deleted copy operations excluded. | MAPPED: Release_CoreModesIdentityAndIPC ([suite](../../tests/foundation/unit.cpp)) |
 | API-010 (C01) | `PocketOS::set_animations_enabled` | [header](../../src/pocketos/pocket_os.h) | Lifecycle, mode, invalidation, bounds; deleted copy operations excluded. | UNMAPPED |
 | API-011 (C01) | `PocketOS::target_fps` | [header](../../src/pocketos/pocket_os.h) | Lifecycle, mode, invalidation, bounds; deleted copy operations excluded. | UNMAPPED |
 | API-012 (C01) | `PocketOS::animations_enabled` | [header](../../src/pocketos/pocket_os.h) | Lifecycle, mode, invalidation, bounds; deleted copy operations excluded. | UNMAPPED |
@@ -24,7 +24,7 @@ Every row starts UNMAPPED: prior integration tests may exercise it, but a specif
 | API-016 (C03) | `PocketOSValue::string` | [header](../../src/pocketos/app.h) | Typed values and string truncation. | UNMAPPED |
 | API-017 (C05) | `pocket_os_target_capabilities` | [header](../../src/pocketos/app.h) | Required versus optional capabilities, version and catalogue capacity. | UNMAPPED |
 | API-018 (C05) | `pocket_os_app_compatibility` | [header](../../src/pocketos/app.h) | Required versus optional capabilities, version and catalogue capacity. | UNMAPPED |
-| API-019 (C05) | `pocket_os_default_apps` | [header](../../src/pocketos/app.h) | Required versus optional capabilities, version and catalogue capacity. | UNMAPPED |
+| API-019 (C05) | `pocket_os_default_apps` | [header](../../src/pocketos/app.h) | Required versus optional capabilities, version and catalogue capacity. | MAPPED: DefaultApps_ContainsAndRendersCompleteCatalogue ([suite](../../tests/foundation/unit.cpp)) |
 | API-020 (C02) | `PocketOSAppContext::PocketOSAppContext` | [header](../../src/pocketos/app.h) | Typed read/write, fallback, missing key and context lifetime. | UNMAPPED |
 | API-021 (C02) | `PocketOSAppContext::service_bool` | [header](../../src/pocketos/app.h) | Typed read/write, fallback, missing key and context lifetime. | UNMAPPED |
 | API-022 (C02) | `PocketOSAppContext::service_int` | [header](../../src/pocketos/app.h) | Typed read/write, fallback, missing key and context lifetime. | UNMAPPED |
@@ -87,10 +87,10 @@ Every row starts UNMAPPED: prior integration tests may exercise it, but a specif
 | API-079 (C13) | `PocketOSAppContext::invalidate` | [header](../../src/pocketos/app.h) | Lifecycle, notification, animation capacity, sound and missing app. | UNMAPPED |
 | API-080 (C08) | `PocketOSAppContext::http_request` | [header](../../src/pocketos/app.h) | Permissions, buffer limits, unsupported backend, IPC ordering and private memory. | UNMAPPED |
 | API-081 (C08) | `PocketOSAppContext::http_get` | [header](../../src/pocketos/app.h) | Permissions, buffer limits, unsupported backend, IPC ordering and private memory. | UNMAPPED |
-| API-082 (C08) | `PocketOSAppContext::read_file` | [header](../../src/pocketos/app.h) | Permissions, buffer limits, unsupported backend, IPC ordering and private memory. | UNMAPPED |
+| API-082 (C08) | `PocketOSAppContext::read_file` | [header](../../src/pocketos/app.h) | Permissions, buffer limits, unsupported backend, IPC ordering and private memory. | MAPPED: Bounds_StorageAndHTTPRespectExactCallerCapacity ([suite](../../tests/foundation/unit.cpp)) |
 | API-083 (C08) | `PocketOSAppContext::write_file` | [header](../../src/pocketos/app.h) | Permissions, buffer limits, unsupported backend, IPC ordering and private memory. | UNMAPPED |
-| API-084 (C08) | `PocketOSAppContext::publish` | [header](../../src/pocketos/app.h) | Permissions, buffer limits, unsupported backend, IPC ordering and private memory. | UNMAPPED |
-| API-085 (C08) | `PocketOSAppContext::read_message` | [header](../../src/pocketos/app.h) | Permissions, buffer limits, unsupported backend, IPC ordering and private memory. | UNMAPPED |
+| API-084 (C08) | `PocketOSAppContext::publish` | [header](../../src/pocketos/app.h) | Permissions, buffer limits, unsupported backend, IPC ordering and private memory. | MAPPED: Bounds_IPCPrivateMemoryStringsAndRingWrap ([suite](../../tests/foundation/unit.cpp)) |
+| API-085 (C08) | `PocketOSAppContext::read_message` | [header](../../src/pocketos/app.h) | Permissions, buffer limits, unsupported backend, IPC ordering and private memory. | MAPPED: Bounds_IPCPrivateMemoryStringsAndRingWrap; IPC_SequenceWrapIsBounded (Core) ([suite](../../tests/foundation/unit.cpp)) |
 | API-086 (C08) | `PocketOSAppContext::private_memory` | [header](../../src/pocketos/app.h) | Permissions, buffer limits, unsupported backend, IPC ordering and private memory. | UNMAPPED |
 | API-087 (C08) | `PocketOSAppContext::private_memory_capacity` | [header](../../src/pocketos/app.h) | Permissions, buffer limits, unsupported backend, IPC ordering and private memory. | UNMAPPED |
 | API-088 (C09) | `PocketOSAppContext::console_execute` | [header](../../src/pocketos/app.h) | Grammar, malformed input, bounded history, restricted package. | UNMAPPED |
@@ -189,7 +189,7 @@ Every row starts UNMAPPED: prior integration tests may exercise it, but a specif
 | API-181 (Platform) | `PocketOSPlatform::audio_volume` | [header](../../src/pocketos/platform.h) | Callback contract; null, unavailable and lifecycle. Test each independently. | UNMAPPED |
 | API-182 (Platform) | `PocketOSPlatform::network_scan` | [header](../../src/pocketos/platform.h) | Callback contract; null, unavailable and lifecycle. Test each independently. | UNMAPPED |
 | API-183 (Platform) | `PocketOSPlatform::network_http` | [header](../../src/pocketos/platform.h) | Callback contract; null, unavailable and lifecycle. Test each independently. | UNMAPPED |
-| API-184 (Platform) | `PocketOSPlatform::storage_read` | [header](../../src/pocketos/platform.h) | Callback contract; null, unavailable and lifecycle. Test each independently. | UNMAPPED |
+| API-184 (Platform) | `PocketOSPlatform::storage_read` | [header](../../src/pocketos/platform.h) | Callback contract; null, unavailable and lifecycle. Test each independently. | MAPPED: Bounds_StorageAndHTTPRespectExactCallerCapacity; legacy_adapter.cpp ([suite](../../tests/foundation/unit.cpp)) |
 | API-185 (Platform) | `PocketOSPlatform::storage_write` | [header](../../src/pocketos/platform.h) | Callback contract; null, unavailable and lifecycle. Test each independently. | UNMAPPED |
 | API-186 (Platform) | `PocketOSPlatform::serial_write` | [header](../../src/pocketos/platform.h) | Callback contract; null, unavailable and lifecycle. Test each independently. | UNMAPPED |
 | API-187 (Platform) | `PocketOSPlatform::restart` | [header](../../src/pocketos/platform.h) | Callback contract; null, unavailable and lifecycle. Test each independently. | UNMAPPED |
@@ -211,11 +211,11 @@ Every row starts UNMAPPED: prior integration tests may exercise it, but a specif
 | API-203 (C06) | `PocketOSAbiGraphicsApi::rect` | [header](../../src/abi/application.h) | Geometry, status, buffer lengths. | UNMAPPED |
 | API-204 (C06) | `PocketOSAbiGraphicsApi::circle` | [header](../../src/abi/application.h) | Geometry, status, buffer lengths. | UNMAPPED |
 | API-205 (C06) | `PocketOSAbiGraphicsApi::text` | [header](../../src/abi/application.h) | Geometry, status, buffer lengths. | UNMAPPED |
-| API-206 (C06) | `PocketOSAbiIoApi::http` | [header](../../src/abi/application.h) | Permission, buffers and status. | UNMAPPED |
+| API-206 (C06) | `PocketOSAbiIoApi::http` | [header](../../src/abi/application.h) | Permission, buffers and status. | MAPPED: ABI_HandlesKeepIdentityAndInstance (permission denial) ([suite](../../tests/foundation/unit.cpp)) |
 | API-207 (C06) | `PocketOSAbiIoApi::storage_read` | [header](../../src/abi/application.h) | Permission, buffers and status. | UNMAPPED |
 | API-208 (C06) | `PocketOSAbiIoApi::storage_write` | [header](../../src/abi/application.h) | Permission, buffers and status. | UNMAPPED |
-| API-209 (C06) | `PocketOSAbiIoApi::publish` | [header](../../src/abi/application.h) | Permission, buffers and status. | UNMAPPED |
-| API-210 (C06) | `PocketOSAbiIoApi::read_message` | [header](../../src/abi/application.h) | Permission, buffers and status. | UNMAPPED |
+| API-209 (C06) | `PocketOSAbiIoApi::publish` | [header](../../src/abi/application.h) | Permission, buffers and status. | MAPPED: ABI_HandlesKeepIdentityAndInstance (permission and instance identity) ([suite](../../tests/foundation/unit.cpp)) |
+| API-210 (C06) | `PocketOSAbiIoApi::read_message` | [header](../../src/abi/application.h) | Permission, buffers and status. | MAPPED: ABI_HandlesKeepIdentityAndInstance (sender identity) ([suite](../../tests/foundation/unit.cpp)) |
 | API-211 (C06) | `pocketos_application_abi_validate` | [header](../../src/abi/application.h) | Null, truncated, unsupported and valid table. | UNMAPPED |
 
 ## Explicit scope gaps
@@ -226,3 +226,5 @@ Every row starts UNMAPPED: prior integration tests may exercise it, but a specif
 - The original RC1 test fixture uses on_repl_blit/on_repl_write and pocket_os_repl_* names; current platform.h and console.h expose console names. Original GTest platform implementation is absent from current source tree. Restore the adapter, mechanically migrate names, preserve assertions, then run tests; investigate semantic failures instead of weakening tests.
 - Historical application ABI tests cover invalid/truncated versions and runtime bounds. Restore and expand to every ABI slot and valid/negative/boundary cases.
 - No runtime change or new test execution in this commit.
+
+Additional callable introduced in this sprint: `PocketOSAppContext::read_file_checked` / `PocketOSPlatform::storage_read_checked`. Evidence: TODO_CheckedStorageAndBackgroundReminder, TODO_AmbiguousReadFailureNeverOverwrites and [legacy adapter](../../tests/foundation/legacy_adapter.cpp). ABI service set rejection: Registry_RejectionsAreObservableAndDoNotTruncate.

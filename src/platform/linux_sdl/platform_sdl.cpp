@@ -20,6 +20,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cerrno>
 #include <cstring>
 #include <ctime>
 #include <filesystem>
@@ -495,6 +496,9 @@ void update_rtc(PocketOSPlatformState&st){
 #else
     localtime_r(&now,&local);
 #endif
+    st.rtc_year=static_cast<uint16_t>(local.tm_year+1900);
+    st.rtc_month=static_cast<uint8_t>(local.tm_mon+1);
+    st.rtc_day=static_cast<uint8_t>(local.tm_mday);
     st.rtc_hour=local.tm_hour;
     st.rtc_minute=local.tm_min;
     st.rtc_second=local.tm_sec;
@@ -819,6 +823,18 @@ void network_scan(void*){
 
 bool safe_storage_path(const char*path){return path&&path[0]&&path[0]!='/'&&!std::strstr(path,"..");}
 bool storage_read(void*,const char*path,void*out,size_t capacity,size_t*size){if(size)*size=0;if(!safe_storage_path(path)||!out)return false;FILE*f=std::fopen(path,"rb");if(!f)return false;const size_t got=std::fread(out,1,capacity,f);const bool ok=!std::ferror(f);std::fclose(f);if(size)*size=got;return ok;}
+PocketOSStorageReadResult storage_read_checked(void*,const char* path,void* out,size_t cap,size_t* n) {
+    using R=PocketOSStorageReadResult;
+    if(n)*n=0;
+    if(!safe_storage_path(path)||!out||!n||!cap)return R::InvalidArgument;
+    FILE* f=std::fopen(path,"rb");
+    if(!f)return errno==ENOENT?R::Missing:R::IoError;
+    *n=std::fread(out,1,cap,f);
+    const int next=std::fgetc(f);
+    const bool error=std::ferror(f);
+    std::fclose(f);
+    return error?R::IoError:next!=EOF?R::BufferTooSmall:R::Ok;
+}
 bool storage_write(void*,const char* path,const void* data,size_t size) {
     if (!safe_storage_path(path) || (!data && size)) return false;
     std::error_code error;
@@ -965,6 +981,7 @@ PocketOSPlatform pocket_os_platform_default(){
     p.network_scan=network_scan;
     p.network_http=network_http;
     p.storage_read=storage_read;
+    p.storage_read_checked=storage_read_checked;
     p.storage_write=storage_write;
     p.serial_write=serial_write;
     p.restart=restart;

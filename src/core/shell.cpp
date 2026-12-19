@@ -768,6 +768,16 @@ void dispatch_shell_event(PocketOS& os, const PocketOSEvent& event) {
         if (launcher.event && launcher.event(context, event)) os.invalidate();
         return;
     }
+    // RIDDIM is a full-screen instrument. A vertical gesture belongs to the
+    // workstation (knob/grid/waveform), not HOME or PULSE. Keep physical
+    // HOME/Escape and the existing explicit app navigation unchanged.
+    if (str_eq(state->apps[state->current_app].id, "RIDDIM") &&
+        (event.type == PocketOSEventType::SwipeUp || event.type == PocketOSEventType::SwipeDown)) {
+        PocketOSApp& app = state->apps[state->current_app];
+        PocketOSAppContext context(&os, app.id);
+        if (app.event && app.event(context, event)) os.invalidate();
+        return;
+    }
     // Configuration is independent of gesture recognition and physical buttons.
     const char* key = nullptr;
     int fallback = 0;

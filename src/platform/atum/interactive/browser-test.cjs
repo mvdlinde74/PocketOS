@@ -25,7 +25,7 @@ const server=createServer({html,pkg,onRequest:url=>calls.push(url)});
  assert.equal((await page.request.post(url)).status(),405);
  assert.equal((await page.request.get(url.replace('/pocketos.html','/unknown'))).status(),404);
  calls.length=0;
- const waitApp=id=>page.waitForFunction(id=>document.querySelector('#status').textContent.includes(' | '+id+' | 32 apps'),id,{timeout:30000});
+ const waitApp=id=>page.waitForFunction(id=>document.querySelector('#status').textContent.includes(' | '+id+' | 33 apps'),id,{timeout:30000});
  const launch=async id=>{await page.locator('#command').fill('app launch '+id);await page.locator('#submit').click();await waitApp(id);};
  const click=async(x,y)=>{const canvas=page.locator('#screen');await canvas.scrollIntoViewIfNeeded();const b=await canvas.boundingBox();const px=b.x+x*b.width/800,py=b.y+y*b.height/480;if(mobile)await page.touchscreen.tap(px,py);else await page.mouse.click(px,py,{delay:100});};
  const read=key=>page.evaluate(k=>localStorage.getItem('pocketos.interactive.v1:apps/'+k),key);
@@ -54,6 +54,20 @@ const server=createServer({html,pkg,onRequest:url=>calls.push(url)});
  await click(716,25);await page.waitForFunction(()=>pcmTransport.mode==='idle');
  const stoppedFrames=await page.evaluate(()=>streamFrames);
  await page.waitForTimeout(250);assert.equal(await page.evaluate(()=>streamFrames),stoppedFrames);
+ // In the actual browser audio provider, an adjustment must keep the audition
+ // playing and submit a different PCM buffer on the next cycle.
+ await click(216,83);await click(710,25);
+ await page.waitForFunction(()=>pcmTransport.mode==='loop'&&!!pcmTransport.current);
+ const initialAudition=await page.evaluate(()=>Array.from(pcmTransport.current.buffer.getChannelData(0).slice(200,1000)));
+ const beforeEdit=await page.evaluate(()=>pcmFrames);
+ await click(210,190);
+ await page.waitForFunction(n=>pcmTransport.mode==='loop'&&pcmFrames>n,beforeEdit);
+ assert.ok(await page.evaluate(samples=>{
+   const clip=(pcmTransport.pending||pcmTransport.current).buffer.getChannelData(0);
+   return samples.some((sample,i)=>sample!==clip[i+200]);
+ },initialAudition),'Synth knob must change real Web Audio PCM during audition');
+ await click(710,25);await page.waitForFunction(()=>pcmTransport.mode==='idle');
+ await click(48,25);
  await launch('LAUNCHER');
  // Real browser key events must cross the original guest INPUT service.
  await launch('INPUT');

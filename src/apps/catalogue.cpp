@@ -52,8 +52,7 @@ static PocketOSApp APPS[] = {
      PocketOSPermissionStorageRead | PocketOSPermissionStorageWrite},
 #endif
 #if POCKET_OS_APP_TIME
-    {"TIME", "Fullscreen time", pocket_os_app_icon("TIME"), nullptr, time_update, nullptr,
-     nullptr, nullptr, 0, nullptr, 0, TIME_ACCENT, true, true},
+    pocket_os_time_app(),
 #endif
 #if POCKET_OS_APP_LEVEL
     {"LEVEL", "Orientation level", pocket_os_app_icon("LEVEL"), nullptr, level_update, nullptr,
@@ -146,7 +145,7 @@ static PocketOSApp APPS[] = {
     POCKET_OS_POCKET_CUBE_CATALOGUE_ENTRY,
 #endif
 #if POCKET_OS_APP_TODO
-    POCKET_OS_TODO_CATALOGUE_ENTRY,
+    pocket_os_todo_app(),
 #endif
 #if POCKET_OS_APP_EVENTTX
     {"EVENTTX", "HelloEvent IPC producer", pocket_os_app_icon("EVENTTX"),
@@ -157,6 +156,9 @@ static PocketOSApp APPS[] = {
     {"EVENTRX", "HelloEvent IPC consumer", pocket_os_app_icon("EVENTRX"),
      nullptr, eventrx_update, nullptr, nullptr, nullptr, 0, nullptr, 0,
      EVENTRX_ACCENT, false, false, PocketOSPermissionSharedMemory},
+#endif
+#if POCKET_OS_APP_SYSTEM
+    pocket_os_system_app(),
 #endif
 };
 #endif

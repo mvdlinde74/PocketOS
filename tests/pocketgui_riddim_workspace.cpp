@@ -1,5 +1,6 @@
 #include "pocketos/gui.h"
 #include <cassert>
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <vector>
@@ -46,7 +47,8 @@ void PocketOSAppContext::invalidate(){++invalidations;}
 namespace {
 const int16_t* borrowed=nullptr;
 size_t borrowed_frames=0;
-bool stop_available=true,stream_available=false;
+bool stop_available=true,stream_available=false,queue_available=true;
+std::vector<int16_t> queued;
 void (*pull)(void*,int16_t*,size_t)=nullptr;void* pull_user=nullptr;
 std::vector<uint8_t> saved_project;
 bool capture_available=false;
@@ -57,7 +59,13 @@ uint16_t PocketOSAppContext::height()const{return uint16_t(sh);}
 uint32_t PocketOSAppContext::millis()const{return 1234;}
 void PocketOSAppContext::clear(uint16_t color){box(0,0,sw,sh,color);}
 bool PocketOSAppContext::loop_pcm(const int16_t* p,size_t n,uint32_t rate,uint8_t channels){
-    assert(p&&n&&rate==16000&&channels==2&&!borrowed);borrowed=p;borrowed_frames=n;return true;
+    assert(p&&n&&rate==16000&&channels==2&&p!=borrowed);
+    borrowed=p;borrowed_frames=n;queued.clear();return true;
+}
+bool PocketOSAppContext::queue_pcm_loop(const int16_t* p,size_t n,uint32_t rate,uint8_t channels){
+    assert(p&&p!=borrowed&&n==borrowed_frames&&rate==16000&&channels==2);
+    if(!queue_available)return false;
+    queued.assign(p,p+2*n);return true;
 }
 bool PocketOSAppContext::supports_stream_pcm()const{return stream_available;}
 bool PocketOSAppContext::stream_pcm(void (*render)(void*,int16_t*,size_t),void* user){
@@ -69,7 +77,7 @@ bool PocketOSAppContext::capture_pcm(void (*receive)(void*,const int16_t*,size_t
     if(receive&&!capture_available)return false;
     receive_pcm=receive;capture_user=user;return true;
 }
-bool PocketOSAppContext::stop_pcm_loop(){if(!stop_available)return false;borrowed=nullptr;borrowed_frames=0;return true;}
+bool PocketOSAppContext::stop_pcm_loop(){if(!stop_available)return false;borrowed=nullptr;borrowed_frames=0;queued.clear();return true;}
 bool PocketOSAppContext::write_file(const char* path,const void* bytes,size_t n){
     if(std::strcmp(path,"apps/riddim-v2.project"))return false;
     const auto* p=static_cast<const uint8_t*>(bytes);saved_project.assign(p,p+n);return true;
@@ -110,8 +118,33 @@ int main(){
     stop_available=false;tap(c,716,25);assert(w.playing&&borrowed&&nonzero()==n);
     stop_available=true;tap(c,716,25);assert(!w.playing&&!borrowed);
     tap(c,216,83);assert(w.screen==SynthScreen);tap(c,330,88);assert(w.draft.synth.waveform==Waveform::Triangle);
-    tap(c,710,25);assert(w.playing&&nonzero()>0);tap(c,710,25);
-    tap(c,400,423);assert(w.screen==Tracker&&w.song.channelCount()==4);
+    tap(c,710,25);assert(w.playing&&nonzero()>0);
+    const auto* original=borrowed;
+    const std::vector<int16_t> initial(borrowed,borrowed+2*borrowed_frames);
+    const auto cutoff=w.draft.synth.cutoff_hz;
+    tap(c,210,190);assert(w.draft.synth.cutoff_hz!=cutoff&&w.playing&&borrowed==original);
+    assert(!queued.empty()&&queued!=initial&&std::equal(initial.begin(),initial.end(),borrowed));
+    // All remaining knobs respond while the loop is running.
+    const auto beforePatch=w.draft.synth;
+    tap(c,360,190);tap(c,190,325);tap(c,350,325);tap(c,510,325);tap(c,680,325);
+    assert(w.playing&&w.draft.synth.resonance_permille!=beforePatch.resonance_permille);
+    assert(w.draft.synth.envelope.attack_ms!=beforePatch.envelope.attack_ms);
+    assert(w.draft.synth.envelope.decay_ms!=beforePatch.envelope.decay_ms);
+    assert(w.draft.synth.envelope.sustain_permille!=beforePatch.envelope.sustain_permille);
+    assert(w.draft.synth.envelope.release_ms!=beforePatch.envelope.release_ms);
+    assert(std::equal(initial.begin(),initial.end(),borrowed));
+    const auto latest=queued;
+    tap(c,460,88);assert(w.draft.synth.waveform==Waveform::Saw&&w.playing&&queued!=latest);
+    assert(std::equal(initial.begin(),initial.end(),borrowed));
+    // No queue support: safely replace with the other immutable slot.
+    queue_available=false;tap(c,210,190);assert(w.playing&&borrowed!=original);
+    queue_available=true;const auto* replacement=borrowed;
+    const std::vector<int16_t> replaced(borrowed,borrowed+2*borrowed_frames);
+    tap(c,210,190);assert(w.playing&&borrowed==replacement&&queued!=replaced);
+    assert(std::equal(replaced.begin(),replaced.end(),borrowed));
+    stop_available=false;tap(c,400,423);assert(w.playing&&w.screen==SynthScreen);
+    stop_available=true; // Apply stops the audition before returning to the tracker.
+    tap(c,400,423);assert(w.screen==Tracker&&w.song.channelCount()==4&&!w.playing&&!borrowed);
     tap(c,370,83);assert(w.screen==BankScreen);tap(c,590,125);assert(w.draft.bank.program==1);
     for(int i=0;i<15;++i){tap(c,752,70);}
     tap(c,590,345);assert(w.draft.bank.program==127);

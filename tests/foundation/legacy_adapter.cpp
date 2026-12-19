@@ -14,12 +14,17 @@ int main() {
     assert(fs::create_directory(sandbox));
     fs::current_path(sandbox);
     const char* path = "apps/test.dat";
+    using R=PocketOSStorageReadResult;
+    char probe[8];size_t found=0;
+    assert(platform.storage_read_checked(platform.user,path,probe,sizeof(probe),&found)==R::Missing);
     assert(platform.storage_write(platform.user,path,"original",8));
     assert(!platform.storage_write(platform.user,path,nullptr,1));
     char bytes[16]={};
     size_t read=0;
     assert(platform.storage_read(platform.user,path,bytes,sizeof(bytes),&read));
     assert(read==8 && std::memcmp(bytes,"original",8)==0);
+    assert(platform.storage_read_checked(platform.user,path,bytes,4,&read)==R::BufferTooSmall);
+    assert(platform.storage_read_checked(platform.user,path,bytes,sizeof(bytes),&read)==R::Ok);
     assert(platform.storage_write(platform.user,path,"new",3));
     assert(platform.storage_read(platform.user,path,bytes,sizeof(bytes),&read));
     assert(read==3 && std::memcmp(bytes,"new",3)==0);

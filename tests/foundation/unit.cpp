@@ -11,7 +11,12 @@
 #include "apps/time/display.h"
 #include "pocketos/performance.h"
 #include "platform/raith_null/host_png.h"
+#include "apps/todo/model.h"
+#include "pocketos/calendar.h"
+#include "apps/launcher/catalogue.h"
+#include "apps/system/layout.h"
 #include <memory>
+#include <string>
 #include <vector>
 
 TEST(CoreRegistry_ValueAndCapacity){using namespace pocketos;FixedRegistry<2> r;EXPECT_TRUE(r.set("/a",PocketOSValue::integer(7),1));EXPECT_TRUE(r.set("/b",PocketOSValue::boolean(true),2));EXPECT_FALSE(r.set("/c",PocketOSValue::real(3),3));EXPECT_EQ(r.get_int("/a"),7);EXPECT_TRUE(r.get_bool("/b"));EXPECT_EQ(r.size(),2u);EXPECT_STREQ(r.nth(0)->path,"/a");EXPECT_TRUE(registry_hash("abc")!=0);EXPECT_TRUE(value_equal(PocketOSValue::integer(1),PocketOSValue::integer(1)));EXPECT_FALSE(value_equal(PocketOSValue::integer(1),PocketOSValue::integer(2)));}
@@ -498,7 +503,7 @@ TEST(CoreLoop_SchedulesAndPresents){
     for(int i=0;i<80;++i){st.ms+=20;st.us=st.ms*1000;os->loop();}
     EXPECT_TRUE(st.blits>0);
     EXPECT_TRUE(os->state_->fps>0);
-    EXPECT_EQ(os->state_->service_registry.get_int("/APPMGR/count"),31);
+    EXPECT_EQ(os->state_->service_registry.get_int("/APPMGR/count"),32);
     EXPECT_EQ(os->state_->service_registry.get_int("/SYSINFO/driver_count"),7);
     EXPECT_EQ(os->state_->service_registry.get_int("/SYSINFO/service_count"),10);
     EXPECT_TRUE(os->state_->service_registry.get_int("/SYSINFO/state_bytes")>0);
@@ -1190,6 +1195,55 @@ TEST(Launcher_UsesProfileSquareTilesAndLaunchesSelectedApplication) {
     EXPECT_STREQ(state->apps[state->current_app].id, "GROVEGUARD");
 }
 
+TEST(System_VisibleCatalogueResponsiveNavigationAndLegacyIds) {
+    TestPlatformState platform;auto os=make_os(platform);auto* s=os->state_;
+    const pocketos_launcher::VisibleCatalogue visible(static_cast<int>(s->app_count),[&](int i){return s->apps[i].id;});
+    EXPECT_STREQ(s->apps[visible.at(1)].id,"TODO");
+    EXPECT_STREQ(s->apps[visible.at(2)].id,"GROVEGUARD");
+    EXPECT_STREQ(s->apps[visible.at(3)].id,"SYSTEM");
+    EXPECT_EQ(visible.count,static_cast<int>(s->app_count)-7);
+    for(int i=1;i<visible.count;++i)EXPECT_FALSE(pocketos_launcher::in_system(s->apps[visible.at(i)].id));
+    const int sizes[][2]={{64,64},{240,135},{320,240},{368,448},{800,480},{1280,720},{1920,1080}};
+    for(const auto& size:sizes)for(int rotation=0;rotation<2;++rotation){
+        const int w=size[rotation],h=size[1-rotation];const pocketos_system::Layout l(w,h);
+        EXPECT_TRUE(l.body.h>0);
+        EXPECT_TRUE(l.previous.w>0);EXPECT_TRUE(l.next.x+l.next.w<=w);
+        EXPECT_TRUE(l.previous.y+l.previous.h<=h);
+        EXPECT_FALSE(l.previous.contains(l.details.x,l.details.y));
+        EXPECT_FALSE(l.details.contains(l.next.x,l.next.y));
+    }
+    EXPECT_TRUE(os->app_launch("SYSTEM"));
+    PocketOSAppContext c(os.get(),"SYSTEM");
+    auto* page=static_cast<uint8_t*>(c.private_memory(1));EXPECT_TRUE(page!=nullptr);
+    EXPECT_EQ(*page,0u);
+    PocketOSEvent e{};e.type=PocketOSEventType::SwipeLeft;
+    pocketos::dispatch_shell_event(*os,e);EXPECT_EQ(*page,1u);
+    e.type=PocketOSEventType::SwipeRight;pocketos::dispatch_shell_event(*os,e);EXPECT_EQ(*page,0u);
+    const pocketos_system::Layout l(c.width(),c.height());
+    e.type=PocketOSEventType::Tap;e.x=l.details.x+l.details.w/2;e.y=l.details.y+l.details.h/2;
+    pocketos::dispatch_shell_event(*os,e);EXPECT_STREQ(s->apps[s->current_app].id,"CORE");
+    EXPECT_TRUE(os->app_launch("REGISTRY"));EXPECT_TRUE(os->app_launch("LOG"));
+    EXPECT_TRUE(os->app_launch("PERF"));
+}
+
+TEST(Registry_RejectionsAreObservableAndDoNotTruncate) {
+    pocketos::FixedRegistry<1> registry;
+    char long_path[100];memset(long_path,'x',sizeof(long_path));long_path[99]=0;
+    EXPECT_FALSE(registry.set(long_path,PocketOSValue::integer(1),0));
+    EXPECT_TRUE(registry.set("/valid",PocketOSValue::integer(2),0));
+    EXPECT_FALSE(registry.set("/full",PocketOSValue::integer(3),0));
+    EXPECT_EQ(registry.rejected_writes(),2u);
+    EXPECT_EQ(registry.size(),1u);
+    TestPlatformState platform;auto os=make_os(platform);auto* s=os->state_;
+    for(int i=0;i<1000&&os->app_service_set_checked("THEME",("test"+std::to_string(i)).c_str(),PocketOSValue::integer(i));++i){}
+    EXPECT_FALSE(os->app_service_set_checked("THEME","one_more",PocketOSValue::integer(5)));
+    pocketos::publish_core_bridge(*os);
+    EXPECT_TRUE(s->service_registry.get_int("/SYSINFO/registry_rejected")>0);
+    auto abi=pocket_os_application_abi(*os,"HELLO");
+    PocketOSAbiValue value{};value.struct_size=sizeof(value);value.type=POCKETOS_ABI_VALUE_INT;value.int_value=1;
+    EXPECT_EQ(abi.services->set(abi.handle,"THEME",5,"another",7,&value),POCKETOS_ABI_BACKEND_FAILURE);
+}
+
 TEST(HelloButton_PostsFiveSecondNotificationBelowQuickActions) {
     TestPlatformState platform;
     auto os = make_os(platform);
@@ -1506,7 +1560,7 @@ TEST(CoreQuickActions_ControlKernelTelemetrySettings) {
     os->state_->graphics.begin_frame();
     app.update(context);
     EXPECT_TRUE(os->state_->graphics.damage().valid);
-    EXPECT_EQ(os->state_->service_registry.get_int("/SYSINFO/app_count"), 31);
+    EXPECT_EQ(os->state_->service_registry.get_int("/SYSINFO/app_count"), 32);
 }
 TEST(AudioQuickActions_RouteMuteVolumeAndTone) {
     TestPlatformState platform;
@@ -1656,7 +1710,7 @@ TEST(CONSOLE_RoutesVideoAndApplicationControls) {
     EXPECT_STREQ(os->state_->apps[os->state_->current_app].id, "CONSOLE");
 
     EXPECT_TRUE(pocket_os_console_execute(*os, "core status"));
-    EXPECT_TRUE(console_has(*os, "drivers 7, services 10, apps 31"));
+    EXPECT_TRUE(console_has(*os, "drivers 7, services 10, apps 32"));
 }
 
 
@@ -1715,7 +1769,7 @@ TEST(DefaultApps_ContainsAndRendersCompleteCatalogue) {
         "LEVEL", "GYROACCEL", "ORIENTATION", "POWER", "AIR", "PERF",
         "REGISTRY", "LOG", "APPMGR", "THEME", "ANIMATION", "FOUNTAIN",
         "CONSOLE", "HELLO", "RAM", "FULLSCREEN", "DOMOTICA", "APPSTORE",
-        "FLAPPY", "POCKETCUBE", "TODO", "EVENTTX", "EVENTRX"
+        "FLAPPY", "POCKETCUBE", "TODO", "EVENTTX", "EVENTRX", "SYSTEM"
     };
     constexpr size_t expected_count = sizeof(EXPECTED_IDS) / sizeof(EXPECTED_IDS[0]);
     EXPECT_EQ(count, expected_count);
@@ -1787,7 +1841,7 @@ TEST(DefaultApps_HardwareNavigationWrapsCompleteCatalogue) {
     ++state->hw.button_right_count;
     pocketos::update_shell(*os);
     EXPECT_EQ(state->current_app, 0);
-    EXPECT_TRUE(pocketos::shell_launch_app(*os,"EVENTRX"));
+    EXPECT_TRUE(pocketos::shell_launch_app(*os,"SYSTEM"));
     for (int i=static_cast<int>(state->app_count)-2;i>=0;--i) {
         ++state->hw.button_left_count;
         pocketos::update_shell(*os);
@@ -1858,6 +1912,9 @@ TEST(ABI_HandlesKeepIdentityAndInstance) {
     }
     EXPECT_TRUE(allowed.handle==pocket_os_application_abi(*os,"EVENTTX").handle);
     EXPECT_EQ(denied.io->publish(denied.handle,"EVENTRX",7,"t",1,"p",1),POCKETOS_ABI_PERMISSION_DENIED);
+    EXPECT_EQ(denied.io->storage_write(denied.handle,"x",1,"p",1),POCKETOS_ABI_PERMISSION_DENIED);
+    auto todo=pocket_os_application_abi(*os,"TODO");
+    EXPECT_EQ(todo.io->storage_write(todo.handle,"x",1,"p",1),POCKETOS_ABI_CAPABILITY_MISSING);
     EXPECT_EQ(allowed.io->publish(allowed.handle,"EVENTRX",7,"t",1,"p",1),POCKETOS_ABI_OK);
     auto rx=pocket_os_application_abi(*os,"EVENTRX");
     PocketOSAbiMessage message{}; message.struct_size=sizeof(message);
@@ -1912,6 +1969,77 @@ TEST(TODO_CorruptDatabaseIsNotOverwritten) {
     press(w/20,h-4*pitch+pitch/2);  // Q
     press(9*w/10,h-pitch/2);        // Done
     EXPECT_EQ(hooks.restarts,0);
+}
+
+TEST(TODO_PortableCodecMigrationAndCalendar) {
+    using namespace pocketos_todo;
+    Database db{},decoded{};
+    uint8_t bytes[encoded_bytes]={};
+    auto& item=db.items[0];item.used=1;item.bucket=Bucket::Delegated;item.reminder_days=3;
+    strcpy(item.text,"Delegated task");
+    const int day=pocketos_calendar::day_number(2026,12,30);
+    EXPECT_EQ(pocketos_calendar::day_number(2027,1,2),day+3);
+    EXPECT_EQ(pocketos_calendar::day_number(2026,2,29),-1);
+    EXPECT_TRUE(pocketos_calendar::day_number(2028,2,29)>0);
+    EXPECT_FALSE(arm(item,-1));
+    EXPECT_TRUE(arm(item,day));EXPECT_FALSE(arm(item,day+1));
+    EXPECT_FALSE(due(item,day+2));EXPECT_TRUE(due(item,day+3));
+    EXPECT_FALSE(due(item,-1));EXPECT_EQ(remaining(item,day+2),1);
+    encode(db,bytes);
+    EXPECT_EQ(bytes[4],2);EXPECT_TRUE(decode(decoded,bytes,sizeof(bytes)));
+    EXPECT_EQ(decoded.items[0].deadline,item.deadline);
+    EXPECT_STREQ(decoded.items[0].text,"Delegated task");
+    bytes[8+8]^=1;EXPECT_FALSE(decode(decoded,bytes,sizeof(bytes)));bytes[8+8]^=1;
+    EXPECT_FALSE(decode(decoded,bytes,sizeof(bytes)-1));
+    bytes[4]=1;write32(bytes+12,0xdeadbeefu);write32(bytes+encoded_bytes-4,checksum(bytes));
+    EXPECT_TRUE(decode(decoded,bytes,sizeof(bytes)));EXPECT_EQ(decoded.items[0].deadline,0u);
+    EXPECT_STREQ(decoded.items[0].text,"Delegated task");
+    EXPECT_TRUE(arm(decoded.items[0],day));EXPECT_FALSE(due(decoded.items[0],day));
+    bytes[9]=255;write32(bytes+encoded_bytes-4,checksum(bytes));
+    EXPECT_FALSE(decode(decoded,bytes,sizeof(bytes)));
+}
+
+TEST(TODO_CheckedStorageAndBackgroundReminder) {
+    using R=PocketOSStorageReadResult;
+    TestPlatformState hooks;
+    PocketOSPlatform platform=make_platform(hooks);
+    platform.storage_read_checked=[](void*,const char*,void* out,size_t cap,size_t* n) {
+        using namespace pocketos_todo;
+        if(cap<encoded_bytes)return R::BufferTooSmall;
+        Database db{};auto& item=db.items[0];item.used=1;item.bucket=Bucket::Delegated;item.reminder_days=1;
+        strcpy(item.text,"Background task");arm(item,pocketos_calendar::day_number(2026,12,18));
+        encode(db,static_cast<uint8_t*>(out));*n=encoded_bytes;return R::Ok;
+    };
+    platform.storage_write=[](void* u,const char*,const void*,size_t) {++fixture(u).restarts;return true;};
+    PocketOS os(platform);EXPECT_TRUE(os.init());
+    auto& hw=os.state_->hw;hw.rtc_ready=true;hw.rtc_year=2026;hw.rtc_month=12;hw.rtc_day=19;
+    pocketos::ServiceContext dt(&os,"DATETIME");
+    pocketos::service_datetime_update(dt);
+    EXPECT_STREQ(os.state_->apps[os.state_->current_app].id,"LAUNCHER");
+    EXPECT_TRUE(os.state_->alert_active);
+    EXPECT_STREQ(os.state_->alert_title,"WAITING DUE");
+    EXPECT_EQ(hooks.restarts,0);
+    os.state_->alert_active=false;
+    hooks.ms+=6000;pocketos::service_datetime_update(dt);
+    EXPECT_FALSE(os.state_->alert_active);
+    uint8_t buf[8];size_t n=0;
+    EXPECT_EQ(os.app_storage_read_checked("HELLO","apps/todo.dat",buf,sizeof(buf),&n),R::AccessDenied);
+    EXPECT_EQ(os.app_storage_read_checked("TODO","apps/todo.dat",buf,sizeof(buf),&n),R::BufferTooSmall);
+}
+
+TEST(TODO_AmbiguousReadFailureNeverOverwrites) {
+    TestPlatformState hooks;
+    PocketOSPlatform platform=make_platform(hooks);
+    platform.storage_read=[](void*,const char*,void*,size_t,size_t* n){*n=0;return false;};
+    platform.storage_write=[](void* u,const char*,const void*,size_t){++fixture(u).restarts;return true;};
+    PocketOS os(platform);EXPECT_TRUE(os.init());EXPECT_TRUE(os.app_launch("TODO"));
+    auto& app=os.state_->apps[os.state_->current_app];PocketOSAppContext todo(&os,"TODO");
+    const int w=todo.width(),h=todo.height(),pitch=(h-66)/5;
+    PocketOSEvent tap{};tap.type=PocketOSEventType::Tap;
+    auto press=[&](int x,int y){tap.x=x;tap.y=y;EXPECT_TRUE(app.event(todo,tap));};
+    app.update(todo);press(w/2,h-30);app.update(todo);press(w/20,h-4*pitch+pitch/2);press(9*w/10,h-pitch/2);
+    EXPECT_EQ(hooks.restarts,0);
+    size_t n=0;EXPECT_EQ(todo.read_file_checked("apps/todo.dat",&tap,sizeof(tap),n),PocketOSStorageReadResult::IoError);
 }
 
 TEST(Release_ColorKeySpriteAndHomeGesture) {

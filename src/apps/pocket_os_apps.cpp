@@ -6,6 +6,7 @@
 #if POCKET_OS_APP_LAUNCHER
 #include "apps/launcher/vector_icons.h"
 #include "apps/launcher/layout.h"
+#include "apps/launcher/catalogue.h"
 #endif
 
 #if defined(POCKET_OS_FREESTANDING)
@@ -16,8 +17,16 @@
 #include <string.h>
 #endif
 
+#if POCKET_OS_APP_SYSTEM
+#include "apps/system/runtime.h"
+#endif
+
 #if POCKET_OS_APP_TIME
-#include "apps/time/display.h"
+#include "apps/time/runtime.h"
+#endif
+
+#if POCKET_OS_APP_TODO
+#include "apps/todo/runtime.h"
 #endif
 
 #if POCKET_OS_APP_ALARM
@@ -73,6 +82,7 @@ namespace {
     else if (app_id_is(app.id, "TODO")) display_name = "TODO";
     else if (app_id_is(app.id, "POCKETCUBE")) display_name = "PocketCube";
     else if (app_id_is(app.id, "GROVEGUARD")) display_name = "Groveguard";
+    else if (app_id_is(app.id, "SYSTEM")) display_name = "System";
     else if (app_id_is(app.id, "CONSOLE")) display_name = "Console";
     else if (app_id_is(app.id, "SPECTACLE")) display_name = "Spectacle";
 
@@ -114,7 +124,6 @@ namespace {
 #include "apps/audio/audio.cpp"
 #include "apps/riddim/riddim.cpp"
 #include "apps/storage/storage.cpp"
-#include "apps/time/time.cpp"
 #include "apps/alarm/alarm.cpp"
 #include "apps/level/level.cpp"
 #include "apps/gyroaccel/gyroaccel.cpp"
@@ -139,11 +148,12 @@ namespace {
 #include "apps/pocket_cube/pocket_cube.cpp"
 #include "apps/event_tx/event_tx.cpp"
 #include "apps/event_rx/event_rx.cpp"
-#include "apps/todo/todo.cpp"
 #include "apps/spectacle/spectacle.cpp"
 #include "apps/catalogue.cpp"
 
 } // namespace
+
+
 
 #if POCKET_OS_HAS_APPS
 PocketOSApp* pocket_os_default_apps(size_t& count) {
@@ -153,6 +163,7 @@ PocketOSApp* pocket_os_default_apps(size_t& count) {
         {"SPECTACLE",0x7a98},
         {"GROVEGUARD",0x342a},
         {"CORE",0x532f},
+        {"SYSTEM",0x532f},
         {"VIDEO",0x23d9},
         {"INPUT",0x0473},
         {"AUDIO",0xdbc6},

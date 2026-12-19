@@ -24,6 +24,6 @@ $ROOT/src/services/logging.cpp $ROOT/src/services/input.cpp \
 $ROOT/src/services/register.cpp"
 
 POCKETOS_RUNTIME_SOURCES="$ROOT/src/runtime/application_abi.cpp $ROOT/src/vm/vm.cpp"
-POCKETOS_APP_SOURCES="$ROOT/src/apps/pocket_os_apps.cpp"
+POCKETOS_APP_SOURCES="$ROOT/src/apps/pocket_os_apps.cpp $ROOT/src/apps/time/time.cpp $ROOT/src/apps/todo/todo.cpp $ROOT/src/apps/system/system.cpp"
 POCKETOS_ALL_SOURCES="$POCKETOS_CORE_SOURCES $POCKETOS_RESOURCE_SOURCES \
 $POCKETOS_DRIVER_SOURCES $POCKETOS_SERVICE_SOURCES $POCKETOS_RUNTIME_SOURCES"

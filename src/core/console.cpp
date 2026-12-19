@@ -522,6 +522,7 @@ bool execute_command(PocketOS& os, const PocketOSConsoleCommandInfo& command,
         write_format(os, "app %s, target %d FPS, animations %s",
                      state->service_registry.get_string("/SYSINFO/current_app"),
                      os.target_fps(), os.animations_enabled() ? "on" : "off");
+        write_format(os, "registry rejected writes %d",state->service_registry.get_int("/SYSINFO/registry_rejected"));
         write_format(os, "CPU %d MHz, %d core(s), %.1f%% load",
                      state->service_registry.get_int("/SYSINFO/cpu_mhz"),
                      state->service_registry.get_int("/SYSINFO/cpu_cores", 1),
@@ -689,8 +690,7 @@ bool execute_command(PocketOS& os, const PocketOSConsoleCommandInfo& command,
             }
         }
         if (!service_id) return false;
-        os.app_service_set(service_id, tokens.value[3],
-                           parse_public_value(tokens.value[4]));
+        if(!os.app_service_set_checked(service_id,tokens.value[3],parse_public_value(tokens.value[4])))return false;
         pocket_os_console_write(os, "OK.");
         return true;
     }

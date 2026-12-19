@@ -70,7 +70,9 @@ template<size_t N>
 class FixedRegistry {
 public:
     bool set(const char*path,const PocketOSValue&value,uint32_t now){
-        if(!path||!path[0])return false;
+        if(!path||!path[0])return reject();
+        size_t length=0;while(length<sizeof(RegistryEntry::path)&&path[length])++length;
+        if(length==sizeof(RegistryEntry::path))return reject();
         const uint32_t h=registry_hash(path);
         // Entries are append-only and therefore dense. Restrict searches to
         // count_ instead of walking the unused tail of larger registries.
@@ -78,7 +80,7 @@ public:
             RegistryEntry&e=entries_[i];
             if(e.hash==h&&str_eq(e.path,path)){if(value_equal(e.value,value))return true;e.value=value;e.changed_ms=now;return true;}
         }
-        if(count_>=N)return false;
+        if(count_>=N)return reject();
         RegistryEntry&e=entries_[count_++];e.hash=h;str_copy(e.path,sizeof(e.path),path);e.value=value;e.changed_ms=now;return true;
     }
     bool get(const char*path,PocketOSValue&out)const{
@@ -91,8 +93,11 @@ public:
     float get_float(const char*p,float fb=0)const{PocketOSValue v;if(!get(p,v))return fb;if(v.type==PocketOSValueType::Float)return v.f;if(v.type==PocketOSValueType::Int)return (float)v.i;return fb;}
     const char* get_string(const char*p,const char*fb="")const{PocketOSValue v;if(!get(p,v)||v.type!=PocketOSValueType::String)return fb;static char scratch[4][40];static uint8_t slot=0;slot=(slot+1)&3;str_copy(scratch[slot],sizeof(scratch[slot]),v.s);return scratch[slot];}
     size_t size()const{return count_;}
+    uint32_t rejected_writes()const{return rejected_;}
     const RegistryEntry*nth(size_t n)const{return n<count_?&entries_[n]:nullptr;}
-private: RegistryEntry entries_[N]={};size_t count_=0;
+private:
+    bool reject(){if(rejected_<INT32_MAX)++rejected_;return false;}
+    RegistryEntry entries_[N]={};size_t count_=0;uint32_t rejected_=0;
 };
 
 struct DamageRect { int x=0,y=0,w=0,h=0; bool valid=false; };

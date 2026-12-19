@@ -82,27 +82,16 @@ struct LauncherSingleTile {
     }
 };
 
-// Keep registry indices stable while pinning TODO to the first tile.
-static int launcher_pin(PocketOSAppContext& c, int total) {
-#if POCKET_OS_APP_TODO
-    for (int i = 1; i < total; ++i) {
-        char key[24];
-        snprintf(key, sizeof(key), "item%d_id", i);
-        if (strcmp(c.service_string("APPMGR", key, ""), "TODO") == 0) return i;
-    }
-#else
-    (void)c;
-    (void)total;
-#endif
-    return 1;
-}
-
-static int launcher_item(int position, int pin) {
-    return position == 1 ? pin : position <= pin ? position - 1 : position;
+static pocketos_launcher::VisibleCatalogue launcher_catalogue(PocketOSAppContext& c) {
+    return {c.service_int("APPMGR","count"),[&](int i){
+        char key[24];snprintf(key,sizeof(key),"item%d_id",i);
+        return c.service_string("APPMGR",key,"");
+    }};
 }
 
 static void launcher_update(PocketOSAppContext& c) {
-    const int total = c.service_int("APPMGR", "count");
+    const auto catalogue=launcher_catalogue(c);
+    const int total=catalogue.count;
 #if POCKET_OS_APP_SPECTACLE
     const int app_count = total > 0 ? total - 1 : 0;
     // Compact two-app target: preserve the normal launcher on larger displays.
@@ -142,10 +131,9 @@ static void launcher_update(PocketOSAppContext& c) {
     const bool touching = c.service_bool("INPUT", "touching");
     const int pressed_slot = touching ? layout.slot_at(
         c.service_int("INPUT", "x", -1), c.service_int("INPUT", "y", -1)) : -1;
-    const int pin = launcher_pin(c, total);
     for (int slot = 0; slot < layout.page_size; ++slot) {
-        const int item = launcher_item(1 + LAUNCHER_PAGE * layout.page_size + slot, pin);
-        if (item >= total) break;
+        const int item = catalogue.at(1 + LAUNCHER_PAGE * layout.page_size + slot);
+        if (item < 0) break;
         char key[24];
         snprintf(key, sizeof(key), "item%d_id", item);
         const char* id = c.service_string("APPMGR", key, "?");
@@ -233,7 +221,8 @@ static bool launcher_event(PocketOSAppContext& c,
         return false;
     }
 #endif
-    const int total = c.service_int("APPMGR", "count");
+    const auto catalogue=launcher_catalogue(c);
+    const int total=catalogue.count;
     const LauncherLayout layout(c.width(), c.height(), total);
     const int page_count = layout.page_count;
     if (LAUNCHER_PAGE >= page_count) LAUNCHER_PAGE = page_count - 1;
@@ -255,7 +244,7 @@ static bool launcher_event(PocketOSAppContext& c,
                 index=((LAUNCHER_PAGE+page_count-1)%page_count)*layout.page_size; break;
             case PocketOSEventType::KeyActivate: {
                 char key[24];
-                snprintf(key,sizeof(key),"item%d_id",launcher_item(index+1, launcher_pin(c, total)));
+                snprintf(key,sizeof(key),"item%d_id",catalogue.at(index+1));
                 return c.launch_app(c.service_string("APPMGR",key,""));
             }
             default: break;
@@ -284,11 +273,10 @@ static bool launcher_event(PocketOSAppContext& c,
         LAUNCHER_PAGE = page;
         return true;
     }
-    const int pin = launcher_pin(c, total);
     const int slot = layout.slot_at(event.x, event.y);
     if (slot < 0) return false;
-    const int item = launcher_item(1 + LAUNCHER_PAGE * layout.page_size + slot, pin);
-    if (item >= total) return false;
+    const int item = catalogue.at(1 + LAUNCHER_PAGE * layout.page_size + slot);
+    if (item < 0) return false;
     char key[24];
     snprintf(key, sizeof(key), "item%d_id", item);
     return c.launch_app(c.service_string("APPMGR", key, ""));

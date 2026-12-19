@@ -50,7 +50,7 @@ PocketOSAbiStatus service_set(PocketOSAbiAppHandle*h,const char*s,size_t sn,
         for(size_t i=0;i<count;++i)value.s[i]=in->string_value[i];
         value.s[count]=0;
     }
-    h->os->app_service_set(service,key,value); return POCKETOS_ABI_OK;
+    return h->os->app_service_set_checked(service,key,value)?POCKETOS_ABI_OK:POCKETOS_ABI_BACKEND_FAILURE;
 }
 
 #define GRAPHICS_HANDLE() if(!h||!h->os||!h->os)return POCKETOS_ABI_INVALID_ARGUMENT; auto&g=h->os->state_->graphics
@@ -75,12 +75,28 @@ PocketOSAbiStatus http(PocketOSAbiAppHandle*h,const char*m,size_t mn,const char*
 PocketOSAbiStatus storage_read(PocketOSAbiAppHandle*h,const char*p,size_t n,void*out,size_t cap,size_t*size){
     if(!h||!h->os||!p||!out||!size||n==0||n>=128||cap==0)return POCKETOS_ABI_INVALID_ARGUMENT;
     char path[128]={};for(size_t i=0;i<n;++i)path[i]=p[i];
-    return h->os->app_storage_read(h->app_id,path,out,cap,size)?POCKETOS_ABI_OK:POCKETOS_ABI_PERMISSION_DENIED;
+    using R=PocketOSStorageReadResult;
+    switch(h->os->app_storage_read_checked(h->app_id,path,out,cap,size)){
+        case R::Ok:return POCKETOS_ABI_OK;
+        case R::Missing:return POCKETOS_ABI_NOT_FOUND;
+        case R::AccessDenied:return POCKETOS_ABI_PERMISSION_DENIED;
+        case R::InvalidArgument:return POCKETOS_ABI_INVALID_ARGUMENT;
+        case R::BufferTooSmall:return POCKETOS_ABI_BUFFER_TOO_SMALL;
+        case R::Unavailable:return POCKETOS_ABI_CAPABILITY_MISSING;
+        default:return POCKETOS_ABI_BACKEND_FAILURE;
+    }
 }
 PocketOSAbiStatus storage_write(PocketOSAbiAppHandle*h,const char*p,size_t n,const void*d,size_t size){
     if(!h||!h->os||!p||!d||n==0||n>=128)return POCKETOS_ABI_INVALID_ARGUMENT;
     char path[128]={};for(size_t i=0;i<n;++i)path[i]=p[i];
-    return h->os->app_storage_write(h->app_id,path,d,size)?POCKETOS_ABI_OK:POCKETOS_ABI_PERMISSION_DENIED;
+    using R=PocketOSStorageResult;
+    switch(h->os->app_storage_write_checked(h->app_id,path,d,size)){
+        case R::Ok:return POCKETOS_ABI_OK;
+        case R::AccessDenied:return POCKETOS_ABI_PERMISSION_DENIED;
+        case R::InvalidArgument:return POCKETOS_ABI_INVALID_ARGUMENT;
+        case R::Unavailable:return POCKETOS_ABI_CAPABILITY_MISSING;
+        default:return POCKETOS_ABI_BACKEND_FAILURE;
+    }
 }
 PocketOSAbiStatus publish(PocketOSAbiAppHandle*h,const char*t,size_t tn,const char*topic,size_t on,const void*p,size_t pn){
     if(!h||!h->os||!t||!topic||!p||tn==0||tn>=12||on==0||on>=20||pn>=48)return POCKETOS_ABI_INVALID_ARGUMENT;

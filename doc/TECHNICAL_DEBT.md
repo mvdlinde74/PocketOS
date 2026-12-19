@@ -7,20 +7,39 @@ Use the protected maintainer PR and full CI. Physical device acceptance is separ
 | Debt | Status | Acceptance / remaining work |
 | --- | --- | --- |
 | TD-01 Legacy HTTP request size | Fixed truncation overread | Real adapter rejects oversized authority/request before connecting. Still synchronous HTTP only; bounded asynchronous transport and TLS remain. |
-| TD-02 TODO/legacy storage | Partial | No automatic overwrite on load; readable corrupt or partial DB protected; native legacy temp/flush/replace. A false/zero legacy read is ambiguous, so explicit edits may still replace unavailable data. Introduce status-bearing read and portable versioned codec before declaring data-loss prevention complete. Test interruption and migration on hardware. |
-| TD-03 ABI handle identity | Fixed handle reuse | Per-instance registered identity, null guards, bounded ABI service strings, HTTP denial status; complete permissions and precise storage result mapping still need review. |
-| TD-04 TODO reminders | Open | Persist calendar deadlines, background alert delivery, reboot and clock-unavailable acceptance. |
-| TD-05 IPC and registry | Partial | Bounded IPC reads and uint32 wrap regression; registry overflow handling still open. |
-| TD-06 App translation units | Open | Split individual apps with a stable shared utility interface; move mutable app globals into instance state; do not break feature-profile builds. |
+| TD-02 TODO/legacy storage | Implemented, hardware pending | Checked read distinguishes proven missing from unavailable/corrupt; ambiguous legacy reads fail closed. Portable LE V2 codec validates every item and checksum, migrates V1 without interpreting uptime. Adapter test covers atomic replace and bounded read. Power-loss validation on physical storage remains. |
+| TD-03 ABI handle identity | Fixed handle reuse | Per-instance registered identity, null guards, bounded ABI service strings, HTTP denial status; precise read/write storage status mapping; complete service permission policy still needs review. |
+| TD-04 TODO reminders | Implemented, hardware pending | Civil-day deadlines persisted; background DATETIME tick; no firing without real calendar. V1 and clock-unavailable entries start their requested interval when valid time first arrives. RTC and migration regression tests. |
+| TD-05 IPC and registry | Implemented | Bounded IPC wrap, rejected overlong paths, saturation count reported by SYSINFO and Core console; ABI and console reject failed service writes. |
+| TD-06 App translation units | Partial | TIME and TODO compile independently; SYSTEM is a separate module with per-instance page state. Remaining legacy apps and mutable globals still need migration. |
 | TD-07 Contracts | Open | Keep canonical pins and validate all target adapters before eliminating offline copies. |
 | TD-08 Native Store | Open | Verify package schema, trust and scoped installation; existing Store web path remains independent. |
 | TD-09 DOMOTICA | Partial | Empty default endpoints; opt-in deployment configuration, unsuccessful native requests do not select a scene. Async and HTTPS remain. |
-| TD-10 Responsive UI | Open | Shared render/hit-test geometry across all device profiles; preserve controls in CONTROLS.md. |
+| TD-10 Responsive UI | Partial | System uses shared display tokens and one render/hit-test layout; launcher uses one filtered catalogue for navigation and painting. Remaining legacy layouts not converted. |
 | TD-11 RIDDIM | Open | Preserve V1/V2 and device capability compatibility until real audio regression tests pass. |
-| TD-12 Warnings and test traceability | Partial | Strict GCC fast/legacy build and new regression tests; API coverage map remains open. |
+| TD-12 Warnings and test traceability | Partial | Strict GCC fast/legacy builds. Selected regression cases linked in PUBLIC_API; unmapped rows remain. |
 | TD-13 Archive | Partial | Ignore generated build directories; remove only identical duplicate design blobs, keeping originals and alternate distinct artwork; historical documentation cleanup remains. Git history retains old objects. |
-| TD-14 System app | Open | Consolidate diagnostics in a swipeable System app while retaining IDs and console compatibility; update controls and target acceptance. |
+| TD-14 System app | Implemented, target CI pending | System overview, memory, storage, power, registry, log and performance pages on hosted profiles with relevant capabilities; legacy detailed diagnostics remain available from Details and console. Compact embedded profiles unchanged pending qualification. |
 
 DOMOTICA deployments must explicitly define the `POCKETOS_DOMOTICA_*_URL` macros
 outside committed sources. If previously checked-in defaults were actual credentials,
 rotate them; deletion from current source does not remove them from Git history.
+
+## TODO storage migration
+
+V2 retains the original byte offsets and file name, but encodes explicitly in
+little endian with a fixed-width checksum. A V1 delegated item has no trustworthy
+calendar start; retain its text and requested interval, then arm it from the
+first valid civil date. No reminder is lost by interpreting an old uptime as
+a date. Due alerts are delivered once per boot and spaced by five seconds.
+Downgrading to a pre-Clean-Crown binary is not safe for a V2 file; keep a backup before downgrading. A missing file permits a new database; all other load failures leave persistence
+read-only for the boot. In-memory edits remain available and visibly unsaved.
+
+## Next acceptance gates
+
+- Hardware: actual power-loss/SD behavior, RTC/timezone and audio devices.
+- Native Store: agree on the native package compatibility and trust model before
+  dispatching any external package; web previews are not native packages.
+- Contracts: retain pinned, qualifying offline snapshots; coordinate replacement
+  with ATUM/RAITH-Ports adapters.
+- Networking: async cancellation, deadline and HTTPS require provider-level design.

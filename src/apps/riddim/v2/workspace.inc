@@ -25,6 +25,11 @@ struct Workspace {
     SynthRuntime audition_synth;
     SampleRuntime audition_sample;
     int16_t pcm[PreviewRenderer::max_frames*2]{};
+    // Two one-second stereo audition slots share the existing preview storage.
+    // Never overwrite the clip a platform may still be borrowing.
+    static constexpr unsigned audition_frames=16000;
+    static_assert(PreviewRenderer::max_frames>=2*audition_frames,"Two audition slots");
+    unsigned audition_slot=0;
     int16_t kick[7680]{}, imported[32768]{};
     uint8_t wav[66048]{};
     SampleId kick_id{},import_id{};
@@ -306,29 +311,51 @@ struct Workspace {
         playing=c.loop_pcm(pcm,report.frames,PreviewRenderer::rate,2);
         status=playing?(arrangement?"ARRANGEMENT CLIP LOOP":"PATTERN LOOP / STOP TO EDIT"):"AUDIO UNAVAILABLE";
     }
-    void audition(PocketOSAppContext& c){
-        if(playing){if(stop(c))status="AUDITION STOPPED";return;}
-        if(streaming&&!stop(c))return;
+    bool renderAudition(int16_t* out){
         InstrumentRuntime* rt=nullptr;
         if(draft.type==InstrumentType::Sample){
             Sample s{};PcmAsset a{};
-            if(findSample(song,draft.sample.sample,s)!=Result::Ok||!resolve(this,s.id,a))return;
+            if(findSample(song,draft.sample.sample,s)!=Result::Ok||!resolve(this,s.id,a))return false;
             audition_sample.panic(0);
-            if(audition_sample.prepare({16000},draft.sample,s,a,1)!=Result::Ok)return;
+            if(audition_sample.prepare({16000},draft.sample,s,a,1)!=Result::Ok)return false;
             rt=&audition_sample;
         }else{
-            SynthPatch p=draft.synth;if(draft.type==InstrumentType::Bank&&!bankPreset(draft.bank,p))return;
-            audition_synth.panic(0);if(audition_synth.prepare({16000},p,1)!=Result::Ok)return;rt=&audition_synth;
+            SynthPatch p=draft.synth;if(draft.type==InstrumentType::Bank&&!bankPreset(draft.bank,p))return false;
+            audition_synth.panic(0);if(audition_synth.prepare({16000},p,1)!=Result::Ok)return false;rt=&audition_synth;
         }
-        if(rt->noteOn({1},60,90,0)!=Result::Ok)return;
-        for(unsigned f=0;f<16000;++f){
-            if(f==8000)rt->noteOff({1},f);
+        if(rt->noteOn({1},60,90,0)!=Result::Ok)return false;
+        for(unsigned f=0;f<audition_frames;++f){
+            if(f==audition_frames/2)rt->noteOff({1},f);
             StereoFrame v{};rt->render(&v,1);
             const auto clip=[](int32_t x){return int16_t(x/32768>32767?32767:x/32768<-32768?-32768:x/32768);};
-            pcm[f*2]=clip(v.left);pcm[f*2+1]=clip(v.right);
+            out[f*2]=clip(v.left);out[f*2+1]=clip(v.right);
         }
-        rt->panic(16000);playing=c.loop_pcm(pcm,16000,16000,2);auditioning=playing;
-        status=playing?"AUDITION LOOP / TAP STOP":"AUDIO UNAVAILABLE";
+        rt->panic(audition_frames);return true;
+    }
+    void audition(PocketOSAppContext& c){
+        if(playing){if(stop(c))status="AUDITION STOPPED";return;}
+        if(streaming&&!stop(c))return;
+        audition_slot=0;
+        if(!renderAudition(pcm)){status="AUDITION RENDER FAILED";return;}
+        playing=c.loop_pcm(pcm,audition_frames,16000,2);auditioning=playing;
+        status=playing?(screen==SynthScreen?"AUDITION LOOP / EDIT LIVE":"AUDITION LOOP / TAP STOP"):"AUDIO UNAVAILABLE";
+    }
+    bool liveSynthAudition()const{return playing&&auditioning&&screen==SynthScreen;}
+    void refreshSynthAudition(PocketOSAppContext& c){
+        if(!liveSynthAudition())return;
+        const unsigned next=1-audition_slot;
+        auto* out=pcm+next*audition_frames*2;
+        if(!renderAudition(out)){status="AUDITION RENDER FAILED";return;}
+        // Queue copies the new PCM, keeping the current cycle uninterrupted.
+        // On adapters without queue support, replace with the other immutable
+        // slot as permitted by the existing loop contract.
+        if(c.queue_pcm_loop(out,audition_frames,16000,2)){
+            status="AUDITION EDIT / NEXT LOOP";return;
+        }
+        if(c.loop_pcm(out,audition_frames,16000,2)){
+            audition_slot=next;status="AUDITION EDIT / RESTARTED";return;
+        }
+        status="AUDITION UPDATE UNAVAILABLE / STOP TO HEAR";
     }
     void editor(InstrumentType type,bool existing){
         draft={};
@@ -505,6 +532,16 @@ struct Workspace {
                 recording=!recording;transport_waiting=true;request_frame=player.state().frame;status=recording?"NOTE RECORD ARMED":"NOTE RECORD OFF";
             }else status="PLAYER QUEUE FULL";return;
         }
+        if(liveSynthAudition()){
+            if(a>=WaveBase&&a<WaveBase+5){
+                const auto wave=Waveform(a-WaveBase);
+                if(draft.synth.waveform!=wave){draft.synth.waveform=wave;refreshSynthAudition(c);}
+                return;
+            }
+            // Leaving or committing a draft must detach before the shared PCM
+            // storage can be reused. A failed stop preserves the editor.
+            if(a==Back||a==Apply){if(!stop(c))return;}
+        }
         if(playing&&(!streaming||(a!=Back&&a!=Keys&&a!=MixView&&a!=OrderView&&a!=Previous&&a!=Next&&a!=Mute&&a!=Solo&&a!=MasterDown&&a!=MasterUp&&a!=MasterMute&&a!=VelUp&&a!=VelDown&&a!=LengthDown&&a!=LengthUp&&a!=BpmDown&&a!=BpmUp&&a!=OctDown&&a!=OctUp))){
             status="STOP TO EDIT INSTRUMENTS OR ARRANGEMENT";return;
         }
@@ -564,8 +601,17 @@ struct Workspace {
         if(e.type==PocketOSEventType::Tap){
             for(unsigned i=0;i<button_count;++i)if(buttons[i].r.contains(e.x,e.y)){action(c,buttons[i].action);c.invalidate();return true;}
         }
-        if(capturing|| (playing&&!streaming))return false;
-        if(!playing||screen==Mixer)for(unsigned j=0;j<knob_count;++j)if(knobs[j].event(c,e)){changeKnob(j,knobs[j].value());c.invalidate();return true;}
+        if(capturing||(playing&&!streaming&&!liveSynthAudition()))return false;
+        if(!playing||screen==Mixer||liveSynthAudition())for(unsigned j=0;j<knob_count;++j){
+            const float before=knobs[j].value();
+            if(knobs[j].event(c,e)){
+                if(knobs[j].value()!=before){
+                    changeKnob(j,knobs[j].value());
+                    if(liveSynthAudition())refreshSynthAudition(c);
+                }
+                c.invalidate();return true;
+            }
+        }
         if(screen==Tracker&&grid.event(c,e)){if(screen==Keyboard&&c.supports_stream_pcm())ensureStream(c);return true;}
         if(screen==Keyboard&&keyboard.event(c,e)){has_report=false;return true;}
         if(screen==SampleScreen&&waveform.event(c,e))return true;

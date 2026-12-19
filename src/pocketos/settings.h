@@ -224,6 +224,9 @@
 #ifndef POCKET_OS_APP_HELLO
 #define POCKET_OS_APP_HELLO 0
 #endif
+#ifndef POCKET_OS_APP_SYSTEM
+#define POCKET_OS_APP_SYSTEM 0
+#endif
 #ifndef POCKET_OS_APP_CORE
 #define POCKET_OS_APP_CORE 0
 #endif

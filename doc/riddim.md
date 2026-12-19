@@ -183,3 +183,15 @@ recorded at 16 kHz. A bounded browser project may save/reload on the
 same origin. The previous native-only provider limitations are superseded
 for this candidate; actual mobile/Safari speaker and microphone
 qualification, jitter and underruns remain manual tests.
+
+
+## WASM touch and synth audition follow-up
+
+RIDDIM owns both vertical swipes (legacy and V2) so a drag cannot trigger
+HOME/PULSE. Explicit HOME/Escape and other apps' default SILK controls remain.
+The V2 synth oscillator and knobs can edit the draft during audition:
+replacement PCM is rendered into the unused half of the existing preview
+buffer, queued by copy for the next one-second cycle when supported, or
+safely replaced immediately with the alternate immutable slot. This is
+loop-boundary preview, not sample-accurate live DSP parameter automation.
+Apply and Tracker detach audition before the buffer can be reused.

@@ -30,6 +30,7 @@
 // Default applications
 #define POCKET_OS_APP_LAUNCHER 1
 #define POCKET_OS_APP_CORE 1
+#define POCKET_OS_APP_SYSTEM 1
 #define POCKET_OS_APP_VIDEO 1
 #define POCKET_OS_APP_INPUT 1
 #define POCKET_OS_APP_AUDIO 1

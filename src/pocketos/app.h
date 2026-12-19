@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "pocketos/resource.h"
+#include "pocketos/storage_result.h"
 #include "pocketos/resource_ids.h"
 #include "pocketos/settings.h"
 #include "pocketos/version.h"
@@ -12,7 +13,7 @@ class PocketOS;
 struct Resource;
 
 constexpr size_t POCKETOS_POS_MAX_BYTES = 768;
-constexpr size_t POCKETOS_MAX_APPS = 32;
+constexpr size_t POCKETOS_MAX_APPS = POCKET_OS_APP_SYSTEM ? 40 : 32;
 constexpr size_t POCKETOS_PRIVATE_MEMORY_BYTES = 256;
 constexpr size_t POCKETOS_IPC_MESSAGE_CAPACITY = 16;
 constexpr size_t POCKETOS_IPC_PAYLOAD_BYTES = 48;
@@ -298,6 +299,7 @@ public:
     // Low-level bridge for pocketos/app_file.h; use the typed helper there.
     uint8_t open_file_handle(const char* path,uint8_t mode,void*& handle);
     bool read_file(const char* path,void* output,size_t capacity,size_t& size);
+    PocketOSStorageReadResult read_file_checked(const char* path,void* output,size_t capacity,size_t& size);
     bool write_file(const char* path,const void* data,size_t size);
     bool publish(const char* target,const char* topic,const char* payload);
     bool read_message(uint32_t after_sequence,PocketOSIPCMessage& message);
