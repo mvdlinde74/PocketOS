@@ -773,9 +773,13 @@ void Silk::dispatch(PocketOS& os, const PocketOSEvent& event) {
         case PocketOSEventType::SwipeRight: key = "/SILK/swipe_right"; fallback = 0; break;
         default: break;
     }
-    const bool at_home = str_eq(state->apps[state->current_app].id, "LAUNCHER");
+    const char* app_id = state->apps[state->current_app].id;
+    const bool at_home = str_eq(app_id, "LAUNCHER");
+    // RIDDIM owns vertical swipes for the workstation. PULSE and explicit
+    // HOME/Escape have already taken precedence or use separate entry points.
+    const bool app_owns_vertical = str_eq(app_id, "RIDDIM");
     const int action = key ? state->service_registry.get_int(key, fallback) : 0;
-    switch (silk_route(event.type, at_home, action)) {
+    switch (silk_route(event.type, at_home, action, app_owns_vertical)) {
         case SilkRoute::Home: launch(os, "LAUNCHER"); return;
         case SilkRoute::Pulse: set_quick_actions_open(os, silk, true); return;
         case SilkRoute::ActiveApp: break;

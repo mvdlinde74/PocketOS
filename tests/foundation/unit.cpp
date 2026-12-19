@@ -1044,6 +1044,44 @@ TEST(Silk_InstancesOwnShellStateAndRouteRepeatedEvents) {
     EXPECT_FALSE(silk_b.view().alert_active);
 }
 
+TEST(Silk_RiddimKeepsVerticalGesturesAndExplicitHome) {
+    // Linux SDL's Foundation catalogue intentionally excludes RIDDIM. Use
+    // two mock apps to prove actual Silk dispatch without a workstation build.
+    PocketOSApp apps[2]{};
+    strcpy(apps[0].id,"LAUNCHER");strcpy(apps[1].id,"RIDDIM");
+    static int event_count=0;
+    static PocketOSEventType last_event=PocketOSEventType::Tap;
+    event_count=0;last_event=PocketOSEventType::Tap;
+    apps[1].event=[](PocketOSAppContext&,const PocketOSEvent& e) {
+        ++event_count;last_event=e.type;return true;
+    };
+    TestPlatformState platform;
+    auto os=make_os(platform);
+    auto* state=os->state_;
+    auto* original_apps=state->apps;
+    const size_t original_count=state->app_count;
+    state->apps=apps;state->app_count=2;state->current_app=0;
+    auto& silk=state->silk;
+    EXPECT_TRUE(silk.launch(*os,"RIDDIM"));
+    PocketOSEvent up{}; up.type=PocketOSEventType::SwipeUp; up.x=180;up.y=100;up.dy=-120;
+    PocketOSEvent down{};down.type=PocketOSEventType::SwipeDown;down.x=180;down.y=300;down.dy=120;
+    for (int action=0;action<5;++action) {
+        os->app_service_set("SILK","swipe_up",PocketOSValue::integer(action));
+        os->app_service_set("SILK","swipe_down",PocketOSValue::integer(action));
+        silk.dispatch(*os,up);silk.dispatch(*os,down);
+        EXPECT_STREQ(state->apps[state->current_app].id,"RIDDIM");
+        EXPECT_FALSE(silk.view().quick_actions_open);
+        EXPECT_EQ(event_count,2*(action+1));
+        EXPECT_EQ(last_event,PocketOSEventType::SwipeDown);
+    }
+    silk.home(*os);
+    EXPECT_STREQ(state->apps[state->current_app].id,"LAUNCHER");
+    EXPECT_TRUE(silk.launch(*os,"RIDDIM"));
+    EXPECT_FALSE(silk.escape(*os));
+    EXPECT_STREQ(state->apps[state->current_app].id,"LAUNCHER");
+    state->apps=original_apps;state->app_count=original_count;
+}
+
 TEST(Silk_TitlebarMatchesActiveThemeAndCanBeHidden) {
     TestPlatformState platform;
     auto os=make_os(platform);

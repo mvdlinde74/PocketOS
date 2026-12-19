@@ -6,6 +6,7 @@ const inputs=['burner.wasm','raith.img','pocketos.img'].map(n=>fs.readFileSync(p
 const files=new Map();
 let pcmFrames=0, writes=0, nonSilent=false;
 let streaming=false,streamFrames=0,streamSound=false,looping=false,capturing=false,captureRead=0;
+let loopPcm=null,queuedPcm=null,loopQueues=0;
 let seconds=12*3600+34*60+56;
 let imu=null,battery=null,online=false;
 const httpCalls=[];let httpStatus=200;const pkg=new TextEncoder().encode('gfx reset\ngfx clear #071c\n');
@@ -18,7 +19,12 @@ const devices={
     audio:{ready:()=>true,volume:()=>{},tone:()=>{},
         streamStart:on=>{streaming=on;return true;},streamRoom:()=>streaming?1024:0,
         streamWrite:data=>{assert.equal(data.length,2048);streamFrames+=1024;streamSound ||= data.some(v=>v!==0);return true;},
-        loop:(data,rate,channels,mode)=>{assert.ok(mode===0||data instanceof Int16Array);looping=mode!==0;return true;},
+        loop:(data,rate,channels,mode)=>{
+            assert.ok(mode===0||data instanceof Int16Array);
+            if(mode===1){loopPcm=data.slice();queuedPcm=null;}
+            if(mode===2){assert.ok(looping);queuedPcm=data.slice();++loopQueues;}
+            if(mode===0){loopPcm=queuedPcm=null;}
+            looping=mode!==0;return true;},
         captureStart:on=>{capturing=on;captureRead=0;return true;},
         captureRead:n=>{if(!capturing||captureRead++>=64)return new Int16Array(0);return new Int16Array(n).fill(5000);},
         pcm:(b,r,c)=>{assert.ok(b instanceof Int16Array);assert.ok(r>=8000&&r<=192000);assert.ok(c===1||c===2);assert.equal(b.length%c,0);pcmFrames+=b.length/c;nonSilent ||= b.some(sample=>sample!==0);return true;}}
@@ -33,6 +39,7 @@ function tick(n=1){
     }
 }
 function tap(x,y){app.touch(true,x,y);tick(3);app.touch(false,x,y);tick(20);}
+function swipe(x,y,x2,y2){app.touch(true,x,y);tick(3);app.touch(true,x2,y2);tick(3);app.touch(false,x2,y2);tick(20);}
 function launch(id){assert.ok(app.command('app launch '+id));tick(24);assert.equal(app.active(),id);}
 cold();
 tap(2,90);assert.equal(app.active(),'LAUNCHER','Blank margin must not launch an app');
@@ -73,6 +80,21 @@ assert.ok(app.blits()>0);
 launch('RIDDIM');tap(290,16);tap(716,25);tick(10);
 assert.ok(streaming&&streamFrames>44100&&streamSound,'RIDDIM V2 stream did not deliver nonzero PCM');
 tap(716,25);assert.equal(streaming,false);const stopped=streamFrames;tick(8);assert.equal(streamFrames,stopped);
+// The V2 synth remains interactive during the audition; its queued PCM comes
+// from the changed draft, not the old clip. Exercise guest touch (not commands).
+tap(216,83);tap(710,25);assert.ok(looping&&loopPcm.some(v=>v!==0));
+const initialAudition=loopPcm.slice(),beforeQueues=loopQueues;
+swipe(220,205,185,150); // predominantly upward diagonal from cutoff knob
+assert.equal(app.active(),'RIDDIM','RIDDIM swipe up must not launch HOME');
+assert.ok(looping&&loopQueues>beforeQueues&&queuedPcm.some((v,i)=>v!==initialAudition[i]),'Live cutoff edit must queue different PCM');
+const previousAudition=queuedPcm.slice();
+tap(728,80);assert.ok(looping&&queuedPcm.some((v,i)=>v!==previousAudition[i]),'Live waveform edit must update PCM');
+swipe(600,180,600,270);assert.equal(app.active(),'RIDDIM','RIDDIM downward drag must not leave the workstation');
+tap(710,25);assert.equal(looping,false);tap(48,25);
+launch('HELLO');swipe(400,350,400,140);assert.equal(app.active(),'LAUNCHER','Normal apps retain SILK HOME');
+launch('RIDDIM');tap(290,16);
+console.log('RIDDIM V2 live synth audition and local vertical gesture ownership PASS');
+
 tap(370,83);tap(710,25);assert.ok(looping,'Bank audition did not reach loop provider');tap(710,25);
 assert.equal(looping,false);tap(400,423);
 tap(530,83);tap(705,75);tick(10);assert.equal(capturing,false,'full capture must auto-stop');

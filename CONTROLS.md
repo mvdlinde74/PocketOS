@@ -31,6 +31,11 @@ see [Silk gestures](doc/silk-gestures.md). These tests preserve the mappings bel
 *PULSE controls take precedence; horizontal drags starting on its sliders
 do not change page. Page navigation requires multiple pages.
 
+RIDDIM exception: both vertical swipes go to the workstation (including
+its legacy and V2 editors), irrespective of the configured SILK action.
+Use V2 **V1**, then **HOME**; Escape remains an explicit system exit.
+Other apps, HOME and PULSE keep the normal mappings.
+
 Default SILK runtime registry values:
 
     service set SILK swipe_up 1
@@ -251,7 +256,7 @@ fine control (100 logical pixels for the full travel). The displayed
 cutoff, resonance and ADSR use musical units; knob travel need not be linear.
 Tap AUDITION to submit a short PCM phrase using the current draft; active
 loop/song playback must be stopped first. Draft changes are not persisted
-or assigned to sequencer channels yet. SILK vertical gestures are unchanged.
+or assigned to sequencer channels yet. RIDDIM reserves vertical swipes for its controls.
 Compact/physical input and audible acceptance remain pending.
 
 ### Reusable PocketGUI components (candidate)
@@ -282,8 +287,8 @@ exit, focus loss or opening overlays.
   activated; disabled grids do not handle input.
 
 Default SILK vertical swipes remain system HOME/PULSE actions, so a vertical
-grid drag can be intercepted on release; use focused navigation or app
-scroll controls where the system gesture is reserved. The components do not
+grid drag in other apps can be intercepted on release; use focused navigation or app
+scroll controls where the system gesture is reserved. RIDDIM is exempt. The components do not
 promise new device mappings or independently qualified touch/physical input.
 
 ## RIDDIM V2 workspace (opt-in candidate)
@@ -293,15 +298,18 @@ RIDDIM header. **V1** returns to the legacy app. The V2 session is retained
 in RAM; opening it does not migrate or overwrite V1 banks.
 
 - Tracker: select a cell with tap or focused arrows; activate the selected
-  cell or tap **KEYBOARD ENTRY** to enter notes. Drag to scroll (subject to
-  SILK's reserved swipe gestures). **NEW** creates an empty 16-step pattern;
+  cell or tap **KEYBOARD ENTRY** to enter notes. Drag to scroll (vertical swipes stay within RIDDIM). **NEW** creates an empty 16-step pattern;
   previous/next select a pattern. **EDIT** edits the selected channel's
   existing instrument; source buttons add channels only after Apply/Select.
 - Keyboard: tap/touch a note or use the focused keyboard navigation to enter
   a sixteenth note, then advance one row. Octave +/- changes the note range;
   Rest/Next advances without changing a cell; Clear Cell removes its event.
 - Synth: choose oscillator; drag the round cutoff, resonance and ADSR knobs.
-  Audition Loop previews middle C; Apply assigns the draft to the song.
+  Audition Loop previews middle C. Oscillator and all six synth knobs stay
+  editable during audition; the newest PCM edit queues at the next one-second
+  loop boundary on compatible providers (otherwise immediate safe replacement
+  where supported). Apply stops audition and assigns the draft to the song;
+  Tracker stops audition and discards an unapplied draft.
 - Bank: choose one of eight local synth presets, Audition Loop, Select.
   No General MIDI hardware/soundfont is claimed.
 - Sampler: built-in kick or Load WAV from `apps/riddim-sample.wav` (PCM16
@@ -312,7 +320,8 @@ in RAM; opening it does not migrate or overwrite V1 banks.
   meter displays measured peak of the last successful render, not live audio.
 - Song Arrangement: add the currently selected pattern, remove/move rows,
   adjust repeats. Play Loop previews an arrangement clip up to four seconds.
-- Playback: Play Loop/Stop; stop before edits or leaving editors. Audition
+- Playback: Play Loop/Stop; stop before arrangement and non-synth audition edits.
+  Synth audition supports live draft edits and stops on Apply/Tracker. Audition
   Loop is a repeating one-second clip; no live recording. Project is a
   nonfunctional information screen. No V2 save/load/share yet.
 

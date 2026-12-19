@@ -54,6 +54,20 @@ const server=createServer({html,pkg,onRequest:url=>calls.push(url)});
  await click(716,25);await page.waitForFunction(()=>pcmTransport.mode==='idle');
  const stoppedFrames=await page.evaluate(()=>streamFrames);
  await page.waitForTimeout(250);assert.equal(await page.evaluate(()=>streamFrames),stoppedFrames);
+ // In the actual browser audio provider, an adjustment must keep the audition
+ // playing and submit a different PCM buffer on the next cycle.
+ await click(216,83);await click(710,25);
+ await page.waitForFunction(()=>pcmTransport.mode==='loop'&&!!pcmTransport.current);
+ const initialAudition=await page.evaluate(()=>Array.from(pcmTransport.current.buffer.getChannelData(0).slice(200,1000)));
+ const beforeEdit=await page.evaluate(()=>pcmFrames);
+ await click(210,190);
+ await page.waitForFunction(n=>pcmTransport.mode==='loop'&&pcmFrames>n,beforeEdit);
+ assert.ok(await page.evaluate(samples=>{
+   const clip=(pcmTransport.pending||pcmTransport.current).buffer.getChannelData(0);
+   return samples.some((sample,i)=>sample!==clip[i+200]);
+ },initialAudition),'Synth knob must change real Web Audio PCM during audition');
+ await click(710,25);await page.waitForFunction(()=>pcmTransport.mode==='idle');
+ await click(48,25);
  await launch('LAUNCHER');
  // Real browser key events must cross the original guest INPUT service.
  await launch('INPUT');

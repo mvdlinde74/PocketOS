@@ -137,14 +137,16 @@ inline void routing_matrix() {
     };
     for (const E type : event_types) {
         for (const bool home : {false, true}) {
-            for (int action = -2; action < 8; ++action) {
-                const bool horizontal = type == E::SwipeLeft || type == E::SwipeRight;
-                const bool vertical = type == E::SwipeUp || type == E::SwipeDown;
-                const bool system_swipe = vertical || (horizontal && !home);
-                const SilkRoute expected = !system_swipe ? SilkRoute::ActiveApp
-                    : action == 1 ? SilkRoute::Home
-                    : action == 2 ? SilkRoute::Pulse : SilkRoute::ActiveApp;
-                SILK_CHECK(silk_route(type, home, action) == expected);
+            for (const bool owns_vertical : {false, true}) {
+                for (int action = -2; action < 8; ++action) {
+                    const bool horizontal = type == E::SwipeLeft || type == E::SwipeRight;
+                    const bool vertical = type == E::SwipeUp || type == E::SwipeDown;
+                    const bool system_swipe = (vertical && !owns_vertical) || (horizontal && !home);
+                    const SilkRoute expected = !system_swipe ? SilkRoute::ActiveApp
+                        : action == 1 ? SilkRoute::Home
+                        : action == 2 ? SilkRoute::Pulse : SilkRoute::ActiveApp;
+                    SILK_CHECK(silk_route(type, home, action, owns_vertical) == expected);
+                }
             }
         }
     }
@@ -202,7 +204,7 @@ inline void run() {
     wraparound_and_wide_coordinates();
     routing_matrix();
     interleaved_instances_stress();
-    std::puts("SILK input PASS: tap/drag/swipe thresholds, boot, clock wrap, wide coordinates, route matrix (340 cases), 200000 interleaved gestures (600000 samples)");
+    std::puts("SILK input PASS: tap/drag/swipe thresholds, boot, clock wrap, wide coordinates, route matrix (680 cases), 200000 interleaved gestures (600000 samples)");
 }
 
 #undef SILK_CHECK

@@ -9,7 +9,8 @@ namespace pocketos {
 enum class SilkRoute : uint8_t { ActiveApp, Home, Pulse };
 
 constexpr SilkRoute silk_route(PocketOSEventType type, bool at_home,
-                               int configured_action) {
+                               int configured_action,
+                               bool app_owns_vertical = false) {
     switch (type) {
     case PocketOSEventType::SwipeLeft:
     case PocketOSEventType::SwipeRight:
@@ -18,6 +19,7 @@ constexpr SilkRoute silk_route(PocketOSEventType type, bool at_home,
         break;
     case PocketOSEventType::SwipeUp:
     case PocketOSEventType::SwipeDown:
+        if (app_owns_vertical) return SilkRoute::ActiveApp;
         break;
     default:
         return SilkRoute::ActiveApp;

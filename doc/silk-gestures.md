@@ -32,7 +32,7 @@ Run the isolated tests with:
     /tmp/silk-input
 
 The same test cases are registered in Foundation (normal/sanitizer and FAST
-when available). They cover threshold boundaries, all routing combinations,
+when available). They cover threshold boundaries, 680 routing combinations (including RIDDIM’s reserved vertical gestures),
 boot, uint32 clock wrap, wide coordinates and 200,000 deterministic interleaved
 gestures (600,000 samples). A two-instance integration test also drives 4,096
 PULSE open/close events through real Silk dispatch and checks notification
