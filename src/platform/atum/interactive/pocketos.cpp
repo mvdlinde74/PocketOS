@@ -28,7 +28,7 @@ __attribute__((import_module("pocket_host"), import_name("math_exp"))) float hos
 __attribute__((import_module("pocket_host"), import_name("math_log"))) float host_log(float);
 __attribute__((import_module("pocket_host"), import_name("math_log10"))) float host_log10(float);
 __attribute__((import_module("pocket_host"), import_name("math_tan"))) float host_tan(float);
-__attribute__((import_module("pocket_host"), import_name("math_fmod"))) float host_fmod(float,float);
+__attribute__((import_module("pocket_host"), import_name("math_fmod"))) double host_fmod(double,double);
 }
 
 // Module lifetime is the lifetime of static objects, and a reboot discards
@@ -40,7 +40,8 @@ extern "C" float expf(float x){return host_exp(x);}
 extern "C" float logf(float x){return host_log(x);}
 extern "C" float log10f(float x){return host_log10(x);}
 extern "C" float tanf(float x){return host_tan(x);}
-extern "C" float fmodf(float x,float y){return host_fmod(x,y);}
+extern "C" float fmodf(float x,float y){return static_cast<float>(host_fmod(x,y));}
+extern "C" double fmod(double x,double y){return host_fmod(x,y);}
 void pocket_os_riddim_reset_transport();
 
 namespace {

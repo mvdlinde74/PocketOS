@@ -32,4 +32,5 @@ float logf(float value);
 float log10f(float value);
 float tanf(float value);
 float fmodf(float numerator,float denominator);
+double fmod(double numerator,double denominator);
 }
