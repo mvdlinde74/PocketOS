@@ -107,7 +107,22 @@ const server=createServer({html,pkg,onRequest:url=>calls.push(url)});
  await page.waitForFunction(()=>app.inputProbe(1)===1);
  await page.evaluate(()=>document.body.dispatchEvent(new KeyboardEvent('keyup',{key:'ArrowUp',code:'',bubbles:true})));
  await page.waitForFunction(()=>app.inputProbe(1)===0);
- await launch('APPSTORE');await click(400,250);await page.waitForTimeout(500);
+ await launch('APPSTORE');
+ // SILK notifications may overlay an active app. Wait for them to expire.
+ await page.waitForFunction(()=>!app.alert());
+ // Read actual guest pixels; exclude the independently rendered titlebar.
+ const storeDigest=()=>{const d=document.querySelector('#screen').getContext('2d').getImageData(0,60,800,400).data;let h=2166136261;for(let i=0;i<d.length;i+=4)h=Math.imul(h^((d[i]<<16)|(d[i+1]<<8)|d[i+2]),16777619);return h>>>0;};
+ const storeBody=()=>page.evaluate(storeDigest);
+ const storeWait=async()=>{await page.waitForTimeout(350);return storeBody();};
+ const storeChange=async(previous,message)=>{await page.waitForFunction(previous=>{const d=document.querySelector('#screen').getContext('2d').getImageData(0,60,800,400).data;let h=2166136261;for(let i=0;i<d.length;i+=4)h=Math.imul(h^((d[i]<<16)|(d[i+1]<<8)|d[i+2]),16777619);return h>>>0!==previous;},previous,{timeout:15000});const actual=await storeBody();assert.notEqual(actual,previous,message);return actual;};
+ const storeHome=await storeWait();await click(208,343);assert.equal(await storeWait(),storeHome,'Create is disabled');
+ await click(591,343);const chapter=await storeChange(storeHome,'Chronicles did not open');
+ await click(685,430);const nextChapterPage=await storeChange(chapter,'Reader next page');
+ await click(115,430);assert.equal(await storeChange(nextChapterPage,'Reader previous page'),chapter);
+ await click(85,67);assert.equal(await storeChange(chapter,'Reader returned to Store'),storeHome);
+ assert.equal(calls.length,0,'No Store network without permission');
+ await click(704,235);await storeChange(storeHome,'App details did not open');
+ await click(400,340);await click(400,250);await page.waitForTimeout(500);
  assert.equal(calls.length,0,'HTTP must be disabled initially');
  await page.locator('#http').click();await click(400,250);
  await page.waitForFunction(()=>localStorage.getItem('pocketos.interactive.v1:apps/hello.pos')!==null,null,{timeout:15000});

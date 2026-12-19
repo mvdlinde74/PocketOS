@@ -83,6 +83,17 @@ const server=http.createServer((req,res)=>{
   assert.equal(await storePage.evaluate(()=>!!ac),false,'No audio before gesture');
   assert.equal(await storePage.locator('#diagnostics').getAttribute('open'),null);
   assert.ok(await storePage.evaluate(()=>{const d=screen.getContext('2d').getImageData(0,0,800,480).data;let color=0;for(let i=0;i<d.length;i+=4)if(d[i]||d[i+1]||d[i+2])color++;return color>1000;}));
+  // Read actual native framebuffer, not DOM labels. No host API permission.
+  await storePage.waitForFunction(()=>!app.alert());
+  const storeBody=()=>storePage.evaluate(()=>{const d=screen.getContext('2d').getImageData(0,60,800,400).data;let h=2166136261;for(let i=0;i<d.length;i+=4)h=Math.imul(h^((d[i]<<16)|(d[i+1]<<8)|d[i+2]),16777619);return h>>>0;});
+  const storeTap=async(x,y)=>{const canvas=storePage.locator('#screen');await canvas.scrollIntoViewIfNeeded();const b=await canvas.boundingBox();const px=b.x+x*b.width/800,py=b.y+y*b.height/480;if(engine==='webkit')await storePage.touchscreen.tap(px,py);else await storePage.mouse.click(px,py,{delay:100});};
+  const storeChange=async(previous,message)=>{await storePage.waitForFunction(previous=>{const d=screen.getContext('2d').getImageData(0,60,800,400).data;let h=2166136261;for(let i=0;i<d.length;i+=4)h=Math.imul(h^((d[i]<<16)|(d[i+1]<<8)|d[i+2]),16777619);return h>>>0!==previous;},previous,{timeout:15000});const actual=await storeBody();assert.notEqual(actual,previous,message);return actual;};
+  await storePage.waitForTimeout(350);const storeHome=await storeBody();
+  await storeTap(208,343);await storePage.waitForTimeout(350);assert.equal(await storeBody(),storeHome,'Public Create must stay disabled');
+  await storeTap(591,343);const chapter=await storeChange(storeHome,'Public Chronicles did not open');
+  await storeTap(685,430);const nextChapterPage=await storeChange(chapter,'Public reader next page');
+  await storeTap(115,430);assert.equal(await storeChange(nextChapterPage,'Public reader previous page'),chapter);
+  await storeTap(85,67);assert.equal(await storeChange(chapter,'Public reader Back'),storeHome);
   assert.deepEqual(storeErrors,[]);
   await storePage.goto(url+'?app=CONSOLE');
   await storePage.waitForFunction(()=>document.querySelector('#status').textContent.includes(' | LAUNCHER | 33 apps'),null,{timeout:30000});
