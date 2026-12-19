@@ -723,26 +723,31 @@ void Silk::toggle_pulse(PocketOS& os) {
 }
 
 bool Silk::escape(PocketOS& os) {
-    auto& silk = state_;
-    auto* state = S(&os);
-    if (!state->app_count || state->boot_active) return true;
-    if (str_eq(state->apps[state->current_app].id, "LAUNCHER")) {
-        if (silk.quick_actions_open) {
-            set_quick_actions_open(os, silk, false);
-            return false;
-        }
-        return true;
-    }
-    // Normal app lifecycle: exit callback, release app state, then HOME.
-    // Escape must not open PULSE as a side effect of leaving an app.
-    launch(os, "LAUNCHER");
-    return false;
+    PocketOSEvent event{};
+    event.type = PocketOSEventType::KeyEscape;
+    return dispatch(os, event) == SilkDispatchResult::ExitHost;
 }
 
-void Silk::dispatch(PocketOS& os, const PocketOSEvent& event) {
+SilkDispatchResult Silk::dispatch(PocketOS& os, const PocketOSEvent& event) {
     auto& silk = state_;
     auto* state = S(&os);
-    if (!state->app_count || state->boot_active) return;
+    using Result = SilkDispatchResult;
+    if (event.type > PocketOSEventType::KeyEscape) return Result::Ignored;
+    // Escape is a system event even during boot or while PULSE is open.
+    // Only the desktop host consumes ExitHost; queued device input cannot quit.
+    if (event.type == PocketOSEventType::KeyEscape) {
+        if (!state->app_count || state->boot_active) return Result::ExitHost;
+        if (str_eq(state->apps[state->current_app].id, "LAUNCHER")) {
+            if (silk.quick_actions_open) {
+                set_quick_actions_open(os, silk, false);
+                return Result::Handled;
+            }
+            return Result::ExitHost;
+        }
+        // Normal lifecycle; leaving an app must not open PULSE.
+        return launch(os, "LAUNCHER") ? Result::Handled : Result::Ignored;
+    }
+    if (!state->app_count || state->boot_active) return Result::Ignored;
     if (silk.quick_actions_open) {
         if (event.type == PocketOSEventType::SwipeUp) {
             set_quick_actions_open(os, silk, false);
@@ -752,7 +757,7 @@ void Silk::dispatch(PocketOS& os, const PocketOSEvent& event) {
                 PocketOSAppContext c(&os,state->apps[state->current_app].id);
                 PulseLayout l(c);
                 if (l.slider(0).contains(event.x-event.dx,event.y-event.dy) ||
-                    l.slider(1).contains(event.x-event.dx,event.y-event.dy)) return;
+                    l.slider(1).contains(event.x-event.dx,event.y-event.dy)) return Result::Handled;
             }
             if (!dispatch_quick_action_event(os, silk, event)) {
                 move_quick_action_page(
@@ -761,7 +766,7 @@ void Silk::dispatch(PocketOS& os, const PocketOSEvent& event) {
         } else {
             dispatch_quick_action_event(os, silk, event);
         }
-        return;
+        return Result::Handled;
     }
     // Configuration is independent of gesture recognition and physical buttons.
     const char* key = nullptr;
@@ -775,13 +780,13 @@ void Silk::dispatch(PocketOS& os, const PocketOSEvent& event) {
     }
     const char* app_id = state->apps[state->current_app].id;
     const bool at_home = str_eq(app_id, "LAUNCHER");
-    // RIDDIM owns vertical swipes for the workstation. PULSE and explicit
-    // HOME/Escape have already taken precedence or use separate entry points.
+    // RIDDIM owns vertical swipes for the workstation. PULSE and Escape
+    // have already taken precedence; explicit host HOME is not an event.
     const bool app_owns_vertical = str_eq(app_id, "RIDDIM");
     const int action = key ? state->service_registry.get_int(key, fallback) : 0;
     switch (silk_route(event.type, at_home, action, app_owns_vertical)) {
-        case SilkRoute::Home: launch(os, "LAUNCHER"); return;
-        case SilkRoute::Pulse: set_quick_actions_open(os, silk, true); return;
+        case SilkRoute::Home: return launch(os, "LAUNCHER") ? Result::Handled : Result::Ignored;
+        case SilkRoute::Pulse: set_quick_actions_open(os, silk, true); return Result::Handled;
         case SilkRoute::ActiveApp: break;
     }
 
@@ -789,8 +794,9 @@ void Silk::dispatch(PocketOS& os, const PocketOSEvent& event) {
     PocketOSAppContext context(&os, app.id);
     if (app.event && app.event(context, event)) {
         os.invalidate();
-        return;
+        return Result::Handled;
     }
+    return Result::Ignored;
 }
 
 void Silk::update(PocketOS& os) {
@@ -803,11 +809,11 @@ void Silk::update(PocketOS& os) {
     const unsigned key_count = state->hw.navigation_count < sizeof(state->hw.navigation_keys)
         ? state->hw.navigation_count : sizeof(state->hw.navigation_keys);
     state->hw.navigation_count = 0;
-    if (!state->boot_active) for (unsigned i=0;i<key_count;++i) {
+    for (unsigned i=0;i<key_count;++i) {
         const auto type=static_cast<PocketOSEventType>(state->hw.navigation_keys[i]);
-        if(type==PocketOSEventType::KeyEscape) { escape(os); continue; }
-        if(type<PocketOSEventType::KeyLeft || type>PocketOSEventType::KeyPreviousPage) continue;
+        if(type<PocketOSEventType::KeyLeft || type>PocketOSEventType::KeyEscape) continue;
         PocketOSEvent event{}; event.type=type;
+        // Device input has no host-exit consumer.
         dispatch(os,event);
     }
     if (state->boot_active) {
@@ -893,7 +899,7 @@ void Silk::notify(PocketOS& os, const char* source, const char* title,
 
 // Existing internal platform/acceptance entry points use the same instance.
 void update_shell(PocketOS& os) { S(&os)->silk.update(os); }
-void dispatch_shell_event(PocketOS& os, const PocketOSEvent& event) { S(&os)->silk.dispatch(os, event); }
+SilkDispatchResult dispatch_shell_event(PocketOS& os, const PocketOSEvent& event) { return S(&os)->silk.dispatch(os, event); }
 void render_shell_overlay(PocketOS& os) { S(&os)->silk.render(os); }
 bool shell_launch_app(PocketOS& os, const char* id) { return S(&os)->silk.launch(os, id); }
 bool shell_escape(PocketOS& os) { return S(&os)->silk.escape(os); }

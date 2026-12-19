@@ -508,7 +508,7 @@ TEST(CoreLoop_SchedulesAndPresents){
     for(int i=0;i<80;++i){st.ms+=20;st.us=st.ms*1000;os->loop();}
     EXPECT_TRUE(st.blits>0);
     EXPECT_TRUE(os->state_->fps>0);
-    EXPECT_EQ(os->state_->service_registry.get_int("/APPMGR/count"),32);
+    EXPECT_EQ(os->state_->service_registry.get_int("/APPMGR/count"),32 + POCKET_OS_APP_ALARM);
     EXPECT_EQ(os->state_->service_registry.get_int("/SYSINFO/driver_count"),7);
     EXPECT_EQ(os->state_->service_registry.get_int("/SYSINFO/service_count"),10);
     EXPECT_TRUE(os->state_->service_registry.get_int("/SYSINFO/state_bytes")>0);
@@ -773,6 +773,176 @@ TEST(GUIObjects_ToggleAndSliderDispatchValues) {
     tap.y = 80;
     EXPECT_TRUE(slider.event(context, tap));
     EXPECT_EQ(static_cast<int>(captured), 100);
+}
+
+TEST(PocketGUIToggle_ModelTimingRetargetAndClockWrap) {
+    using pocketos::ToggleModel;
+    ToggleModel a, b(true);
+    EXPECT_FALSE(a.value());
+    EXPECT_EQ(a.progress(), 0.0f);
+    EXPECT_EQ(b.progress(), 1.0f);
+    EXPECT_FALSE(a.moving());
+    a.set_value(true, 100);
+    EXPECT_TRUE(a.value());
+    EXPECT_TRUE(a.moving());
+    EXPECT_EQ(a.visual(), 0.0f);
+    a.update(145, true);
+    EXPECT_EQ(a.progress(), 0.25f);
+    EXPECT_EQ(a.visual(), 0.15625f);
+    a.update(190, true);
+    EXPECT_EQ(a.visual(), 0.5f);
+    a.set_value(false, 190);
+    EXPECT_FALSE(a.value());
+    EXPECT_EQ(a.visual(), 0.5f);
+    a.update(235, true);
+    EXPECT_EQ(a.progress(), 0.375f);
+    a.set_value(false, 235); // repeating target does not restart motion
+    a.update(370, true);
+    EXPECT_EQ(a.visual(), 0.0f);
+    EXPECT_FALSE(a.moving());
+    EXPECT_TRUE(b.value());
+    EXPECT_EQ(b.visual(), 1.0f);
+    // Retarget without a preceding render; elapsed time is still accounted for.
+    a.set_value(true, 400);
+    a.set_value(false, 490);
+    EXPECT_EQ(a.progress(), 0.5f);
+    a.update(500, false);
+    EXPECT_EQ(a.progress(), 0.0f);
+    EXPECT_FALSE(a.moving());
+    a.set_value(true, 500, false);
+    EXPECT_TRUE(a.value());
+    EXPECT_EQ(a.visual(), 1.0f);
+    EXPECT_FALSE(a.moving());
+    a.set_value(false, 0xfffffff0u);
+    a.update(0x4au, true); // 90 ms through uint32_t wrap
+    EXPECT_EQ(a.visual(), 0.5f);
+    a.update(0xa4u, true);
+    EXPECT_EQ(a.progress(), 0.0f);
+    EXPECT_FALSE(a.moving());
+    float previous=0;
+    a.set_value(true, 1000);
+    for (uint32_t t=1000;t<=1180;++t) {
+        a.update(t,true);
+        EXPECT_TRUE(a.visual()>=previous && a.visual()<=1.0f);
+        previous=a.visual();
+    }
+    EXPECT_EQ(a.visual(),1.0f);
+    EXPECT_FALSE(a.moving());
+}
+
+TEST(PocketGUIToggle_GeometryIsCenteredInsetAndBounded) {
+    using pocketos::toggle_geometry;
+    for(int h : {11,36,74,108,172,400}) {
+        for(int w : {17,35,94,180,360}) {
+            const auto g=toggle_geometry(100,50,w,h);
+            EXPECT_TRUE(g.h>=7 && g.h%2==1);
+            EXPECT_TRUE(g.w*4>=g.h*7-2 && g.w*4<=g.h*7+2);
+            EXPECT_TRUE(g.x>=102 && g.y>=52);
+            EXPECT_TRUE(g.x+g.w<=100+w-2 && g.y+g.h<=50+h-2);
+            EXPECT_TRUE(g.thumb_radius<g.radius && g.thumb_radius>0);
+            EXPECT_TRUE(g.left()-g.thumb_radius>g.x);
+            EXPECT_TRUE(g.right()+g.thumb_radius<g.x+g.w-1);
+        }
+    }
+    EXPECT_EQ(toggle_geometry(0,0,8,8).h,0);
+    EXPECT_EQ(toggle_geometry(0,0,-1,50).h,0);
+    EXPECT_EQ(toggle_geometry(0,0,100,0).h,0);
+}
+
+TEST(PocketGUIToggle_RenderThemesAndLocalEventState) {
+    using namespace pocketos;
+    TestPlatformState platform;
+    auto os=make_os(platform);
+    PocketOSAppContext c(os.get(),"VIDEO");
+    auto* state=os->state_;
+    os->set_animations_enabled(true);
+    struct Capture { int calls=0; float value=-1; } capture;
+    PocketGUIToggle a({10,10,180,108},false,[](PocketOSAppContext&,float value,void* user){
+        auto& record=*static_cast<Capture*>(user);++record.calls;record.value=value;
+    },&capture);
+    PocketGUIToggle b({10,135,180,108},true);
+    const auto g=toggle_geometry(10,10,180,108);
+    auto pixel=[&](int x,int y){return platform.fb[y*c.width()+x];};
+    auto frame=[&](){
+        state->graphics.begin_frame();
+        state->graphics.clear(c.theme_color(PocketOSThemeColor::Surface));
+        a.render_on(c,c.theme_color(PocketOSThemeColor::Surface));
+        b.render_on(c,c.theme_color(PocketOSThemeColor::Surface));
+    };
+    const auto white=c.rgb565(255,255,255);
+    for(bool dark : {false,true}) {
+        state->theme_dark=dark;
+        a.set_value(c,false,false);
+        frame();
+        const auto off=c.theme_color(PocketOSThemeColor::TextMuted);
+        const auto on=c.theme_color(PocketOSThemeColor::Accent);
+        EXPECT_EQ(pixel(g.center_x(),g.y+1),off);
+        EXPECT_EQ(pixel(g.left(),g.center_y()),white);
+        EXPECT_EQ(pixel(g.x,g.y),c.theme_color(PocketOSThemeColor::Surface));
+        PocketOSEvent e{PocketOSEventType::Tap,11,11}; // whole hit area
+        EXPECT_TRUE(a.event(c,e));
+        EXPECT_TRUE(a.value());
+        EXPECT_EQ(capture.value,1.0f);
+        EXPECT_EQ(a.model().progress(),0.0f);
+        platform.ms+=90;
+        frame();
+        EXPECT_EQ(a.model().visual(),0.5f);
+        EXPECT_EQ(pixel(g.center_x(),g.center_y()),white);
+        EXPECT_TRUE(pixel(g.center_x(),g.y+1)!=off && pixel(g.center_x(),g.y+1)!=on);
+        EXPECT_TRUE(b.value());
+        EXPECT_EQ(b.model().visual(),1.0f);
+        platform.ms+=90;
+        frame();
+        EXPECT_EQ(pixel(g.right(),g.center_y()),white);
+        EXPECT_EQ(pixel(g.center_x(),g.y+1),on);
+        EXPECT_FALSE(a.model().moving());
+        EXPECT_TRUE(a.event(c,e));
+        platform.ms+=50;
+        frame();
+        os->set_animations_enabled(false);
+        frame();
+        EXPECT_FALSE(a.value());EXPECT_FALSE(a.model().moving());
+        EXPECT_EQ(pixel(g.center_x(),g.y+1),off);
+        EXPECT_TRUE(a.event(c,e));
+        frame();
+        EXPECT_TRUE(a.value());EXPECT_FALSE(a.model().moving());
+        EXPECT_EQ(pixel(g.center_x(),g.y+1),on);
+        os->set_animations_enabled(true);
+    }
+    EXPECT_EQ(capture.calls,6);
+    PocketOSEvent tap{PocketOSEventType::Tap,190,20};
+    EXPECT_FALSE(a.event(c,tap));
+    tap.x=20;tap.type=PocketOSEventType::Drag;
+    EXPECT_FALSE(a.event(c,tap));
+    tap.type=PocketOSEventType::Tap;
+    a.set_visible(false);
+    EXPECT_FALSE(a.event(c,tap));
+    EXPECT_EQ(capture.calls,6);
+    state->graphics.clear(0x1234);
+    a.render(c);
+    EXPECT_EQ(pixel(g.center_x(),g.center_y()),0x1234);
+    a.set_visible(true);
+    // Destroying a moving stack control cannot leave a registered float
+    // pointer in Core's scheduler. The legacy immediate draw shares its art.
+    auto active_slots=[&](){int count=0;for(const auto& slot:state->animation_slots)if(slot.active)++count;return count;};
+    const int before=active_slots();
+    {
+        PocketGUIToggle temp({20,20,94,36},false);
+        temp.set_value(c,true);
+        EXPECT_TRUE(temp.model().moving());
+        EXPECT_EQ(active_slots(),before);
+    }
+    platform.ms+=200;
+    update_animations(*os);
+    EXPECT_TRUE(active_slots()<=before);
+    PocketOSAppContext current(os.get(),state->apps[state->current_app].id);
+    state->graphics.clear(current.theme_color(PocketOSThemeColor::Background));
+    current.gui_toggle(20,20,94,true);
+    const auto legacy=platform.fb;
+    state->graphics.clear(current.theme_color(PocketOSThemeColor::Background));
+    PocketGUIToggle same({20,20,94,36},true);
+    same.render(current);
+    EXPECT_TRUE(platform.fb==legacy);
 }
 
 TEST(GUIObjects_ChoiceRendersAndSelectsAnOption) {
@@ -1090,6 +1260,201 @@ TEST(Silk_RiddimKeepsVerticalGesturesAndExplicitHome) {
     EXPECT_FALSE(silk.escape(*os));
     EXPECT_STREQ(state->apps[state->current_app].id,"LAUNCHER");
     state->apps=original_apps;state->app_count=original_count;
+}
+
+namespace {
+// An instrumented catalogue exercises Silk itself, not individual app widgets.
+struct SilkDispatchFixture {
+    TestPlatformState platform;
+    PocketOSApp apps[2]{};
+    std::unique_ptr<PocketOS> os = make_os(platform);
+    PocketOSApp* original_apps = os->state_->apps;
+    size_t original_count = os->state_->app_count;
+    int original_app = os->state_->current_app;
+    std::vector<PocketOSEvent> events;
+    int home_inits = 0, app_exits = 0;
+    bool consumes = true;
+    static inline SilkDispatchFixture* active = nullptr;
+
+    SilkDispatchFixture() {
+        active = this;
+        strcpy(apps[0].id, "LAUNCHER");
+        strcpy(apps[1].id, "SAMPLE");
+        apps[0].init = [](PocketOSAppContext&) { ++active->home_inits; };
+        apps[1].exit = [](PocketOSAppContext&) { ++active->app_exits; };
+        for (auto& app : apps) {
+            app.event = [](PocketOSAppContext&, const PocketOSEvent& event) {
+                active->events.push_back(event);
+                return active->consumes;
+            };
+        }
+        os->state_->apps = apps;
+        os->state_->app_count = 2;
+        os->state_->current_app = 0;
+        os->set_animations_enabled(false);
+        for (const char* key : {"swipe_up", "swipe_down", "swipe_left", "swipe_right"})
+            os->app_service_set("SILK", key, PocketOSValue::integer(0));
+        EXPECT_TRUE(os->state_->silk.launch(*os, "SAMPLE"));
+    }
+    ~SilkDispatchFixture() {
+        os->state_->apps = original_apps;
+        os->state_->app_count = original_count;
+        os->state_->current_app = original_app;
+        active = nullptr;
+    }
+    void queue(PocketOSEventType type) {
+        auto& hw = os->state_->hw;
+        if (hw.navigation_count < sizeof(hw.navigation_keys))
+            hw.navigation_keys[hw.navigation_count++] = static_cast<uint8_t>(type);
+    }
+    void expect_event(size_t index, const PocketOSEvent& expected) {
+        EXPECT_TRUE(index < events.size());
+        if (index >= events.size()) return;
+        const auto& actual = events[index];
+        EXPECT_EQ(actual.type, expected.type);
+        EXPECT_EQ(actual.x, expected.x);
+        EXPECT_EQ(actual.y, expected.y);
+        EXPECT_EQ(actual.dx, expected.dx);
+        EXPECT_EQ(actual.dy, expected.dy);
+        EXPECT_EQ(actual.duration_ms, expected.duration_ms);
+    }
+};
+}
+
+TEST(Silk_DispatchAllEventTypesAndResults) {
+    using Result = pocketos::SilkDispatchResult;
+    using Type = PocketOSEventType;
+    SilkDispatchFixture f;
+    auto* state = f.os->state_;
+    auto& silk = state->silk;
+    // Every non-system event arrives exactly once, with its complete payload.
+    for (unsigned i = 0; i < static_cast<unsigned>(Type::KeyEscape); ++i) {
+        PocketOSEvent event{static_cast<Type>(i), 41, 98, -17, 26, 1234};
+        state->dirty = false;
+        EXPECT_EQ(pocketos::dispatch_shell_event(*f.os, event), Result::Handled);
+        EXPECT_EQ(f.events.size(), i + 1u);
+        f.expect_event(i, event);
+        EXPECT_TRUE(state->dirty);
+    }
+    const size_t count = f.events.size();
+    PocketOSEvent invalid{static_cast<Type>(255)};
+    EXPECT_EQ(silk.dispatch(*f.os, invalid), Result::Ignored);
+    EXPECT_EQ(f.events.size(), count);
+    PocketOSEvent tap{Type::Tap};
+    f.consumes = false;
+    state->dirty = false;
+    EXPECT_EQ(silk.dispatch(*f.os, tap), Result::Ignored);
+    EXPECT_FALSE(state->dirty);
+    EXPECT_EQ(f.events.size(), count + 1);
+    f.apps[1].event = nullptr;
+    EXPECT_EQ(silk.dispatch(*f.os, tap), Result::Ignored);
+    EXPECT_EQ(f.events.size(), count + 1);
+    PocketOSEvent escape{Type::KeyEscape};
+    EXPECT_EQ(silk.dispatch(*f.os, escape), Result::Handled);
+    EXPECT_STREQ(state->apps[state->current_app].id, "LAUNCHER");
+    EXPECT_EQ(f.app_exits, 1);
+    EXPECT_EQ(f.home_inits, 1);
+    EXPECT_EQ(f.events.size(), count + 1);
+    EXPECT_EQ(silk.dispatch(*f.os, escape), Result::ExitHost);
+    EXPECT_TRUE(pocketos::shell_escape(*f.os));
+    EXPECT_EQ(f.app_exits, 1);
+    EXPECT_EQ(f.home_inits, 1);
+    EXPECT_EQ(f.events.size(), count + 1);
+}
+
+TEST(Silk_DispatchEscapeModalBootAndDeviceQueue) {
+    using Result = pocketos::SilkDispatchResult;
+    using Type = PocketOSEventType;
+    SilkDispatchFixture f;
+    auto* state = f.os->state_;
+    auto& silk = state->silk;
+    PocketOSEvent escape{Type::KeyEscape};
+    silk.toggle_pulse(*f.os);
+    EXPECT_TRUE(silk.view().quick_actions_open);
+    // Modal input must never leak to the app, even if it is unrecognized.
+    EXPECT_EQ(silk.dispatch(*f.os, PocketOSEvent{Type::KeyActivate}), Result::Handled);
+    EXPECT_TRUE(f.events.empty());
+    EXPECT_EQ(silk.dispatch(*f.os, escape), Result::Handled);
+    EXPECT_FALSE(silk.view().quick_actions_open);
+    EXPECT_STREQ(state->apps[state->current_app].id, "LAUNCHER");
+    EXPECT_EQ(f.app_exits, 1);
+    EXPECT_EQ(f.home_inits, 1);
+    silk.toggle_pulse(*f.os);
+    EXPECT_FALSE(pocketos::shell_escape(*f.os));
+    EXPECT_FALSE(silk.view().quick_actions_open);
+    EXPECT_TRUE(pocketos::shell_escape(*f.os));
+    EXPECT_TRUE(silk.launch(*f.os, "SAMPLE"));
+    // The full navigation queue includes all eight key types in order.
+    for (unsigned i = static_cast<unsigned>(Type::KeyLeft);
+         i <= static_cast<unsigned>(Type::KeyEscape); ++i)
+        f.queue(static_cast<Type>(i));
+    f.queue(static_cast<Type>(255));
+    f.queue(Type::Drag); // not a navigation key
+    silk.update(*f.os);
+    EXPECT_EQ(state->hw.navigation_count, 0);
+    EXPECT_EQ(f.events.size(), 7u);
+    for (size_t i = 0; i < 7; ++i)
+        f.expect_event(i, PocketOSEvent{static_cast<Type>(static_cast<unsigned>(Type::KeyLeft) + i)});
+    EXPECT_STREQ(state->apps[state->current_app].id, "LAUNCHER");
+    EXPECT_EQ(f.app_exits, 2);
+    EXPECT_EQ(f.home_inits, 2);
+    silk.update(*f.os);
+    EXPECT_EQ(f.events.size(), 7u);
+    silk.toggle_pulse(*f.os);
+    f.queue(Type::KeyEscape);
+    silk.update(*f.os);
+    EXPECT_FALSE(silk.view().quick_actions_open);
+    f.queue(Type::KeyEscape); // ExitHost is not acted on by device input.
+    silk.update(*f.os);
+    EXPECT_STREQ(state->apps[state->current_app].id, "LAUNCHER");
+    EXPECT_EQ(f.platform.restarts, 0);
+    EXPECT_TRUE(silk.launch(*f.os, "SAMPLE"));
+    state->boot_active = true;
+    f.queue(Type::KeyActivate);
+    f.queue(Type::KeyEscape);
+    silk.update(*f.os);
+    EXPECT_EQ(state->hw.navigation_count, 0);
+    EXPECT_EQ(silk.dispatch(*f.os, PocketOSEvent{Type::Tap}), Result::Ignored);
+    EXPECT_EQ(silk.dispatch(*f.os, escape), Result::ExitHost);
+    EXPECT_STREQ(state->apps[state->current_app].id, "SAMPLE");
+    EXPECT_EQ(f.app_exits, 2);
+    state->boot_active = false;
+    state->app_count = 0;
+    EXPECT_EQ(silk.dispatch(*f.os, PocketOSEvent{Type::Tap}), Result::Ignored);
+    EXPECT_EQ(silk.dispatch(*f.os, escape), Result::ExitHost);
+    EXPECT_EQ(f.events.size(), 7u);
+    state->app_count = 2;
+}
+
+TEST(Silk_DispatchTouchSamplesPreserveOrderAndPayload) {
+    using Type = PocketOSEventType;
+    SilkDispatchFixture f;
+    auto* state = f.os->state_;
+    auto& silk = state->silk;
+    auto sample = [&](bool down, uint16_t x, uint16_t y, uint32_t step) {
+        f.platform.ms += step;
+        state->hw.touching = down;
+        state->hw.touch_x = x;
+        state->hw.touch_y = y;
+        silk.update(*f.os);
+    };
+    sample(true, 20, 40, 0);
+    sample(true, 20, 40, 5); // stationary: no duplicate event
+    sample(true, 100, 42, 15);
+    sample(false, 0, 0, 10); // stale release coordinates are ignored
+    sample(false, 0, 0, 10);
+    EXPECT_EQ(f.events.size(), 4u);
+    f.expect_event(0, PocketOSEvent{Type::DragStart, 20, 40, 0, 0, 0});
+    f.expect_event(1, PocketOSEvent{Type::Drag, 100, 42, 80, 2, 0});
+    f.expect_event(2, PocketOSEvent{Type::SwipeRight, 100, 42, 80, 2, 30});
+    f.expect_event(3, PocketOSEvent{Type::DragEnd, 100, 42, 80, 2, 30});
+    sample(true, 11, 12, 10);
+    sample(false, 0, 0, 15);
+    EXPECT_EQ(f.events.size(), 7u);
+    f.expect_event(4, PocketOSEvent{Type::DragStart, 11, 12, 0, 0, 0});
+    f.expect_event(5, PocketOSEvent{Type::Tap, 11, 12, 0, 0, 15});
+    f.expect_event(6, PocketOSEvent{Type::DragEnd, 11, 12, 0, 0, 15});
+    EXPECT_STREQ(state->apps[state->current_app].id, "SAMPLE");
 }
 
 TEST(Silk_TitlebarMatchesActiveThemeAndCanBeHidden) {
@@ -1527,6 +1892,52 @@ TEST(System_VisibleCatalogueResponsiveNavigationAndLegacyIds) {
     pocketos::dispatch_shell_event(*os,e);EXPECT_STREQ(s->apps[s->current_app].id,"CORE");
     EXPECT_TRUE(os->app_launch("REGISTRY"));EXPECT_TRUE(os->app_launch("LOG"));
     EXPECT_TRUE(os->app_launch("PERF"));
+}
+
+TEST(DiagnosticApps_IsolateScanCalibrationAndThemePicker) {
+    TestPlatformState first, second;
+    auto a=make_os(first), b=make_os(second);
+    // Use the real app callbacks on two independent OS instances. An AIR scan
+    // must not be completed (or consumed) by an idle instance's update.
+    EXPECT_TRUE(a->app_launch("AIR")); EXPECT_TRUE(b->app_launch("AIR"));
+    PocketOSAppContext air_a(a.get(),"AIR"), air_b(b.get(),"AIR");
+    auto& air=a->state_->apps[a->state_->current_app];
+    air.quick_actions[0].invoke(air_a);
+    air_b.service_set_bool("NETWORK","scanning",false);
+    air.update(air_b);
+    EXPECT_FALSE(b->state_->silk.view().alert_active);
+    air_a.service_set_bool("NETWORK","scanning",false);
+    air.update(air_a);
+    EXPECT_TRUE(a->state_->silk.view().alert_active);
+    EXPECT_STREQ(a->state_->silk.view().alert_title,"WiFi scan complete");
+
+    // Calibration must affect only the instance whose ZERO action ran.
+    EXPECT_TRUE(a->app_launch("LEVEL")); EXPECT_TRUE(b->app_launch("LEVEL"));
+    PocketOSAppContext level_a(a.get(),"LEVEL"), level_b(b.get(),"LEVEL");
+    level_a.service_set_float("ORIENT","roll",12.5f);
+    level_b.service_set_float("ORIENT","roll",12.5f);
+    auto& level=a->state_->apps[a->state_->current_app];
+    level.update(level_b);
+    const auto uncalibrated=second.fb;
+    level.quick_actions[0].invoke(level_a);
+    level.update(level_b);
+    EXPECT_TRUE(second.fb==uncalibrated);
+    level.update(level_a);
+    EXPECT_FALSE(first.fb==uncalibrated);
+
+    // Opening the colour picker in one instance must not intercept taps on
+    // the other instance's ordinary theme selection screen.
+    EXPECT_TRUE(a->app_launch("THEME")); EXPECT_TRUE(b->app_launch("THEME"));
+    auto& theme=a->state_->apps[a->state_->current_app];
+    PocketOSAppContext theme_a(a.get(),"THEME"), theme_b(b.get(),"THEME");
+    PocketOSEvent tap{}; tap.type=PocketOSEventType::Tap; tap.x=58; tap.y=220;
+    EXPECT_TRUE(theme.event(theme_a,tap));
+    tap.x=75;tap.y=100;
+    EXPECT_TRUE(theme.event(theme_b,tap));
+    EXPECT_FALSE(theme.event(theme_a,tap));
+    tap.x=theme_a.width()/2;tap.y=theme_a.height()-40;
+    EXPECT_TRUE(theme.event(theme_a,tap));
+    EXPECT_TRUE(theme.event(theme_a,PocketOSEvent{PocketOSEventType::Tap,75,100}));
 }
 
 TEST(Registry_RejectionsAreObservableAndDoNotTruncate) {
@@ -1972,7 +2383,7 @@ TEST(CoreQuickActions_ControlKernelTelemetrySettings) {
     os->state_->graphics.begin_frame();
     app.update(context);
     EXPECT_TRUE(os->state_->graphics.damage().valid);
-    EXPECT_EQ(os->state_->service_registry.get_int("/SYSINFO/app_count"), 32);
+    EXPECT_EQ(os->state_->service_registry.get_int("/SYSINFO/app_count"), 32 + POCKET_OS_APP_ALARM);
 }
 TEST(AudioQuickActions_RouteMuteVolumeAndTone) {
     TestPlatformState platform;
@@ -2122,7 +2533,7 @@ TEST(CONSOLE_RoutesVideoAndApplicationControls) {
     EXPECT_STREQ(os->state_->apps[os->state_->current_app].id, "CONSOLE");
 
     EXPECT_TRUE(pocket_os_console_execute(*os, "core status"));
-    EXPECT_TRUE(console_has(*os, "drivers 7, services 10, apps 32"));
+    EXPECT_TRUE(console_has(*os, POCKET_OS_APP_ALARM ? "drivers 7, services 10, apps 33" : "drivers 7, services 10, apps 32"));
 }
 
 
@@ -2177,7 +2588,11 @@ TEST(DefaultApps_ContainsAndRendersCompleteCatalogue) {
     size_t count = 0;
     PocketOSApp* apps = pocket_os_default_apps(count);
     constexpr const char* EXPECTED_IDS[] = {
-        "LAUNCHER", "GROVEGUARD", "CORE", "VIDEO", "INPUT", "AUDIO", "STORAGE", "TIME",
+        "LAUNCHER", "GROVEGUARD", "CORE", "VIDEO", "INPUT", "AUDIO", "STORAGE",
+#if POCKET_OS_APP_ALARM
+        "ALARM",
+#endif
+        "TIME",
         "LEVEL", "GYROACCEL", "ORIENTATION", "POWER", "AIR", "PERF",
         "REGISTRY", "LOG", "APPMGR", "THEME", "ANIMATION", "FOUNTAIN",
         "CONSOLE", "HELLO", "RAM", "FULLSCREEN", "DOMOTICA", "APPSTORE",
@@ -2603,4 +3018,63 @@ TEST(StorageStreams_PolicyAndUnsupportedBackend) {
         EXPECT_TRUE(file==nullptr);
     }
     EXPECT_TRUE(pocket_os_open_file(store,"x",static_cast<M>(255),file)==R::InvalidArgument);
+}
+
+#include "apps/app_store/layout.h"
+#include "apps/app_store/catalog_snapshot.h"
+TEST(Store_SnapshotAndResponsiveGeometry) {
+    using namespace pocketos_store;
+    namespace data=pocketos_store_snapshot;
+    EXPECT_TRUE(data::app_count>=1u);EXPECT_TRUE(data::chapter_count>=1u);
+    EXPECT_EQ(strlen(data::revision),40u);
+    EXPECT_STREQ(data::apps[0].format,"raith-web-v1");
+    EXPECT_TRUE(data::chapters[0].length>1000u);
+    EXPECT_TRUE(strstr(data::chapters[0].body,"Vincent Teuben.")!=nullptr);
+    const int widths[]={128,240,320,368,448,480,800,1280,1920};
+    const int heights[]={64,135,240,448,368,800,480,720,1080};
+    for(size_t i=0;i<sizeof(widths)/sizeof(widths[0]);++i) {
+        Layout l(widths[i],heights[i]);
+        const Rect boxes[]={l.hero(),l.section(),l.card(),l.open(),l.create(),l.chronicles(),
+           l.footer(),l.back(),l.screen_title(),l.chapter_title(),l.chapter_meta(),l.text(),
+           l.prev(),l.next(),l.position(),l.details_text(),l.diagnostics(),l.diagnostics_status(),l.fetch(),l.run()};
+        for(const auto r:boxes){
+            EXPECT_TRUE(r.x>=0&&r.y>=l.top&&r.w>0&&r.h>0);
+            EXPECT_TRUE(r.x+r.w<=l.w&&r.y+r.h<=l.h);
+        }
+        EXPECT_FALSE(l.create().contains(l.chronicles().x,l.chronicles().y));
+        EXPECT_FALSE(l.text().contains(l.next().x,l.next().y));
+        EXPECT_TRUE(l.card().contains(l.open().x,l.open().y));
+    }
+}
+TEST(Store_DisabledCreateAndReadOnlyNativeChronicles) {
+    TestPlatformState st;auto os=make_os(st);
+    EXPECT_TRUE(pocketos::shell_launch_app(*os,"APPSTORE"));
+    PocketOSApp& app=os->state_->apps[os->state_->current_app];
+    PocketOSAppContext context(os.get(),app.id);
+    EXPECT_STREQ(app.manifest.display_name,"Store");
+    const pocketos_store::Layout l(context.width(),context.height());
+    const auto render=[&](){os->state_->graphics.begin_frame();app.update(context);return st.fb;};
+    const auto tap=[&](pocketos_store::Rect r,int16_t dy=0){
+        PocketOSEvent e{};e.type=PocketOSEventType::Tap;e.x=static_cast<int16_t>(r.x+r.w/2);
+        e.y=static_cast<int16_t>(r.y+r.h/2);e.dy=dy;return app.event(context,e);};
+    const auto home=render();
+    EXPECT_FALSE(tap(l.create()));EXPECT_TRUE(home==render());
+    EXPECT_TRUE(tap(l.chronicles()));const auto first=render();EXPECT_TRUE(first!=home);
+    EXPECT_TRUE(tap(l.next()));const auto next=render();EXPECT_TRUE(next!=first);
+    EXPECT_TRUE(tap(l.prev()));EXPECT_TRUE(first==render());
+    // Dragging/releasing across a page button cannot activate it.
+    EXPECT_FALSE(tap(l.next(),static_cast<int16_t>(l.next().h+1)));
+    EXPECT_TRUE(first==render());
+    EXPECT_TRUE(tap(l.back()));EXPECT_TRUE(home==render());
+    EXPECT_TRUE(tap(l.open()));const auto details=render();EXPECT_TRUE(details!=home);
+    EXPECT_STREQ(os->state_->apps[os->state_->current_app].id,"APPSTORE");
+    EXPECT_TRUE(tap(l.diagnostics()));EXPECT_TRUE(render()!=details);
+    EXPECT_TRUE(tap(l.back()));EXPECT_TRUE(details==render());
+    EXPECT_TRUE(tap(l.back()));EXPECT_TRUE(home==render());
+    os->state_->theme_dark=true;
+    auto black=render();EXPECT_TRUE(black!=home);
+    // Sample app content outside cards; stock dark Store body is pure black.
+    EXPECT_EQ(black[0],0u);
+    os->state_->dark.color[pocketos::ThemeBackgroundLow]=0x1234;
+    const auto custom=render();EXPECT_EQ(custom[0],0x1234u);
 }
