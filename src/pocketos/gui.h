@@ -3,6 +3,7 @@
 #include "pocketos/app.h"
 #include "pocketos/knob_model.h"
 #include "pocketos/gui_models.h"
+#include "pocketos/toggle_model.h"
 
 namespace pocketos {
 
@@ -107,18 +108,28 @@ private:
     bool selected_ = false;
 };
 
+// Shared native rounded fill. The caller supplies the actual surface color
+// behind the corners, so antialiasing works on either theme or on a card.
+void gui_rounded_fill(PocketOSAppContext& context, PocketGUIRect bounds,
+                      int radius, uint16_t ink, uint16_t behind);
+
 class PocketGUIToggle final : public PocketGUIObject {
 public:
-    PocketGUIToggle(PocketGUIRect bounds, bool value,
+    PocketGUIToggle(PocketGUIRect bounds = {}, bool value = false,
                     PocketGUIValueFn changed = nullptr, void* user = nullptr)
-        : PocketGUIObject(bounds), value_(value), changed_(changed), user_(user) {}
+        : PocketGUIObject(bounds), model_(value), changed_(changed), user_(user) {}
 
     void render(PocketOSAppContext& context) override;
+    void render_on(PocketOSAppContext& context, uint16_t behind);
     bool event(PocketOSAppContext& context, const PocketOSEvent& event) override;
-    bool value() const { return value_; }
+    bool value() const { return model_.value(); }
+    const ToggleModel& model() const { return model_; }
+    // Programmatic synchronization never fires the user callback. Passing
+    // animate=false resets immediately (e.g. on load or recycling a row).
+    void set_value(PocketOSAppContext& context, bool value, bool animate = true);
 
 private:
-    bool value_ = false;
+    ToggleModel model_;
     PocketGUIValueFn changed_ = nullptr;
     void* user_ = nullptr;
 };

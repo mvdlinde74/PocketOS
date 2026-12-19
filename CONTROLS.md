@@ -17,6 +17,11 @@ A swipe may start anywhere on the guest display. On release, movement below
 35 logical pixels on both axes is a tap; otherwise the dominant axis
 determines the swipe direction (ties are vertical). Apps may receive drag
 events before release.
+All valid `PocketOSEvent` values enter `Silk::dispatch()`, including Escape
+from keyboard queues and desktop host adapters. Escape is handled before PULSE
+and app callbacks. An exit-host result is a request to the desktop adapter,
+not a shutdown on embedded devices. Raw physical counters and explicit host
+commands are not `PocketOSEvent` values; their existing mappings are unchanged.
 The recognizer and route policy have hardware-independent unit and stress tests;
 see [Silk gestures](doc/silk-gestures.md). These tests preserve the mappings below.
 
@@ -88,7 +93,7 @@ WASD, IJKL, F/E, R and numeric slots are not mapped by this adapter.
 Tap the bottom tabs for Alarm, Clock, Stopwatch or Timer. Tap an alarm row to
 edit its hour, minute and weekday repeat mask; tap its switch to enable or
 disable it. Changes take effect immediately; the visual switch uses the
-shared smooth 180 ms transition when system animations are enabled. Add alarm opens the editor; Save commits the changes, Cancel
+shared PocketGUIToggle smooth 180 ms transition when system animations are enabled. Add alarm opens the editor; Save commits the changes, Cancel
 leaves them unchanged, Delete removes an existing alarm. Up to eight alarms
 are supported, with four rows per page. Stopwatch and Timer use Start/Pause
 and Reset; timer duration can be adjusted before starting. Dismiss or Snooze

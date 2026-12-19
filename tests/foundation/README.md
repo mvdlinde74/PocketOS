@@ -9,7 +9,7 @@ regressions. This is a count of cases, not API or line coverage. The performance
 must not be interpreted as measured hardware speed.
 
 Run: sh tests/foundation/build.sh or sh tests/foundation/build.sh sanitize.
-Fast local feedback: sh build.sh fast (Foundation + Time display only).
+Fast local feedback: sh build.sh fast (Foundation + Time display, with Alarm enabled in the host test profile).
 CI executes both. The deterministic per-instance platform fixture uses the
 current CONSOLE API. Historical app order/count, Silk boot appearance and
 timing, custom icon resources and target identity have documented baseline

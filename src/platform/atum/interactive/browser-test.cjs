@@ -27,7 +27,19 @@ const server=createServer({html,pkg,onRequest:url=>calls.push(url)});
  calls.length=0;
  const waitApp=id=>page.waitForFunction(id=>document.querySelector('#status').textContent.includes(' | '+id+' | 33 apps'),id,{timeout:30000});
  const launch=async id=>{await page.locator('#command').fill('app launch '+id);await page.locator('#submit').click();await waitApp(id);};
- const click=async(x,y)=>{const canvas=page.locator('#screen');await canvas.scrollIntoViewIfNeeded();const b=await canvas.boundingBox();const px=b.x+x*b.width/800,py=b.y+y*b.height/480;if(mobile)await page.touchscreen.tap(px,py);else await page.mouse.click(px,py,{delay:100});};
+ // Use locator actionability checks (stable canvas, receives events) rather than
+ // viewport coordinates captured before WebKit finishes bringing it into view.
+ // Do not retry semantic actions: a duplicate tap could undo a toggle.
+ const click=async(x,y)=>{
+  const canvas=page.locator('#screen');
+  await canvas.scrollIntoViewIfNeeded();
+  const b=await canvas.boundingBox();assert.ok(b,'Guest canvas is not visible');
+  const position={x:x*b.width/800,y:y*b.height/480};
+  if(mobile)await canvas.tap({position});else await canvas.click({position,delay:100});
+  // The host consumes one input sample per animation frame. A completed browser
+  // tap is not yet a completed guest tap: wait for the release to be delivered.
+  await page.waitForFunction(()=>queue.length===0&&pointer===null);
+ };
  const read=key=>page.evaluate(k=>localStorage.getItem('pocketos.interactive.v1:apps/'+k),key);
  await page.goto(url);await page.locator('#start').click();await waitApp('LAUNCHER');
  await page.waitForFunction(()=>/PCM frames queued: [1-9][0-9]*/.test(document.querySelector('#audioStatus').textContent),null,{timeout:15000});
@@ -131,10 +143,20 @@ const server=createServer({html,pkg,onRequest:url=>calls.push(url)});
  // The downloaded original package clears the canvas to RGB565 0x071c.
  // Sample away from its text and compare the real browser canvas output.
  await click(400,330);
- await page.waitForFunction(()=>{
-  const p=document.querySelector('#screen').getContext('2d').getImageData(10,100,1,1).data;
-  return p[0]===0&&p[1]===227&&p[2]===231&&p[3]===255;
- },null,{timeout:15000});
+ try {
+  await page.waitForFunction(()=>{
+   const p=document.querySelector('#screen').getContext('2d').getImageData(10,100,1,1).data;
+   return p[0]===0&&p[1]===227&&p[2]===231&&p[3]===255;
+  },null,{timeout:15000});
+ } catch(error) {
+  // Preserve the exact pixel oracle and report useful state on failure.
+  console.error('Run from SD framebuffer oracle:',await page.evaluate(()=>({
+    status:document.querySelector('#status').textContent,
+    pixel:Array.from(document.querySelector('#screen').getContext('2d').getImageData(10,100,1,1).data),
+    pointer,queuedSamples:queue.length,active:app.active(),blits:app.blits(),
+  })),{requests:calls,pageErrors:errors});
+  throw error;
+ }
  await page.locator('#command').fill('gfx reset');await page.locator('#submit').click();
  await page.waitForFunction(()=>{
   const p=document.querySelector('#screen').getContext('2d').getImageData(10,100,1,1).data;

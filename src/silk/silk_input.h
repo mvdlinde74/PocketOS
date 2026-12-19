@@ -5,7 +5,8 @@
 namespace pocketos {
 
 // The route decision for an event when PULSE is closed and an app is
-// available. System-level PULSE interception and boot guard live in the shell.
+// available, after Escape has been handled. System-level Escape, PULSE
+// interception and the boot guard live in Silk::dispatch.
 enum class SilkRoute : uint8_t { ActiveApp, Home, Pulse };
 
 constexpr SilkRoute silk_route(PocketOSEventType type, bool at_home,

@@ -419,17 +419,71 @@ bool PocketGUIButton::event(PocketOSAppContext& context,
     return true;
 }
 
+namespace {
+uint16_t toggle_mix565(uint16_t off, uint16_t on, float progress) {
+    const auto mix=[progress](int from,int to) {
+        return static_cast<int>(from+(to-from)*progress+0.5f);
+    };
+    return static_cast<uint16_t>((mix((off>>11)&31,(on>>11)&31)<<11)
+        |(mix((off>>5)&63,(on>>5)&63)<<5)|mix(off&31,on&31));
+}
+}
+
+void gui_rounded_fill(PocketOSAppContext& c, PocketGUIRect r, int radius,
+                      uint16_t ink, uint16_t behind) {
+    if (r.w <= 0 || r.h <= 0) return;
+    const int maximum=(r.w < r.h ? r.w : r.h)/2;
+    radius=radius<0?0:radius>maximum?maximum:radius;
+    c.fill_rect(r.x,r.y,r.w,r.h,radius,ink);
+    if(radius<1||ink==behind)return;
+    // Keep the native solid fill; soften only fractional corner pixels.
+    const int64_t r2=int64_t(radius)*radius,outer2=int64_t(radius+1)*(radius+1);
+    int inner=radius,outer=radius;
+    const int left=r.x+radius,right=r.x+r.w-1-radius;
+    const int top=r.y+radius,bottom=r.y+r.h-1-radius;
+    for(int dy=1;dy<=radius;++dy){
+        while(inner>0&&int64_t(inner)*inner+int64_t(dy)*dy>r2)--inner;
+        while(outer>0&&int64_t(outer)*outer+int64_t(dy)*dy>=outer2)--outer;
+        for(int dx=inner+1;dx<=outer;++dx){
+            const float alpha=radius+1.0f-sqrtf(static_cast<float>(int64_t(dx)*dx+int64_t(dy)*dy));
+            const uint16_t color=toggle_mix565(behind,ink,alpha);
+            c.pixel(left-dx,top-dy,color);c.pixel(right+dx,top-dy,color);
+            c.pixel(left-dx,bottom+dy,color);c.pixel(right+dx,bottom+dy,color);
+        }
+    }
+}
+
 void PocketGUIToggle::render(PocketOSAppContext& context) {
+    render_on(context, context.theme_color(PocketOSThemeColor::Background));
+}
+
+void PocketGUIToggle::render_on(PocketOSAppContext& c, uint16_t behind) {
+    model_.update(c.millis(), c.animations_enabled());
     if (!visible_) return;
-    context.gui_toggle(bounds_.x, bounds_.y, bounds_.w, value_);
+    const auto g=toggle_geometry(bounds_.x,bounds_.y,bounds_.w,bounds_.h);
+    if (!g.h) return;
+    const float visual=model_.visual();
+    const auto track=toggle_mix565(c.theme_color(PocketOSThemeColor::TextMuted),
+                                   c.theme_color(PocketOSThemeColor::Accent),visual);
+    gui_rounded_fill(c,{g.x,g.y,g.w,g.h},g.radius,track,behind);
+    const int cx=g.left()+static_cast<int>((g.right()-g.left())*visual+0.5f);
+    const int radius=g.thumb_radius,diameter=radius*2+1;
+    gui_rounded_fill(c,{cx-radius,g.center_y()-radius,diameter,diameter},
+                     radius,c.rgb565(255,255,255),track);
+}
+
+void PocketGUIToggle::set_value(PocketOSAppContext& context, bool value,
+                                bool animate) {
+    model_.set_value(value, context.millis(), animate && context.animations_enabled());
+    context.invalidate();
 }
 
 bool PocketGUIToggle::event(PocketOSAppContext& context,
                             const PocketOSEvent& event) {
     if (!visible_ || event.type != PocketOSEventType::Tap ||
         !bounds_.contains(event.x, event.y)) return false;
-    value_ = !value_;
-    if (changed_) changed_(context, value_ ? 1.0f : 0.0f, user_);
+    set_value(context, !value());
+    if (changed_) changed_(context, value() ? 1.0f : 0.0f, user_);
     return true;
 }
 
