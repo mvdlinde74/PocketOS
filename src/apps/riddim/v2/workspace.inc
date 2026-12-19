@@ -7,7 +7,7 @@ enum Screen { Tracker, SynthScreen, BankScreen, SampleScreen, Keyboard, Mixer, A
 enum Action { Back=1, Play, Audition, BpmDown, BpmUp, AddSynth, AddBank, AddSample, Edit, Keys,
               MixView, OrderView, ProjectView, Previous, Next, NewPattern, Apply, Erase, Rest,
               OctDown, OctUp, Mute, Solo, MasterDown, MasterUp, Load, Mode, Builtin, OrderAdd,
-              OrderRemove, OrderUp, OrderDown, RepeatDown, RepeatUp, RecordToggle, SaveProject, LoadProject, VelDown, VelUp, LengthDown, LengthUp, ReleaseCell, MasterMute, WaveBase=100, BankBase=120 };
+              OrderRemove, OrderUp, OrderDown, RepeatDown, RepeatUp, RecordToggle, SaveProject, LoadProject, VelDown, VelUp, LengthDown, LengthUp, ReleaseCell, MasterMute, BankPrevious, BankNext, BankSwitch, CaptureToggle, WaveBase=100, BankBase=120 };
 struct Button { PocketGUIRect r; int action; };
 struct Workspace {
     SongStore song;
@@ -29,8 +29,10 @@ struct Workspace {
     uint8_t wav[66048]{};
     SampleId kick_id{},import_id{};
     PcmAsset import_asset{};
+    bool capturing=false;uint32_t captured_count=0,capture_rate=0;
+    static constexpr uint32_t capture_capacity=32768;
     PatternId pattern_id{};
-    unsigned pattern_index=0,order_index=0,octave=4,velocity=100,note_steps=1;
+    unsigned bank_page=0,pattern_index=0,order_index=0,octave=4,velocity=100,note_steps=1;
     Screen screen=Tracker;
     Instrument draft{};
     PocketGUIDataGrid grid,order_grid;
@@ -184,6 +186,36 @@ struct Workspace {
         if(song.addSample(s,import_id)!=Result::Ok){status="SAMPLE CAPACITY REACHED";return;}
         import_asset={imported,info.frames,info.rate,info.channels};selectSample(import_id);status="WAV IMPORTED";
     }
+    static void receiveCapture(void* user,const int16_t* samples,size_t n,uint32_t rate){
+        auto& self=*static_cast<Workspace*>(user);
+        if(!samples||rate<8000||rate>192000)return;
+        const auto count=player_detail::load(self.captured_count);
+        if(count&&self.capture_rate!=rate)return;
+        self.capture_rate=rate;
+        const auto take=n<capture_capacity-count?n:capture_capacity-count;
+        for(size_t j=0;j<take;++j)self.imported[count+j]=samples[j];
+        player_detail::store(self.captured_count,count+uint32_t(take));
+    }
+    bool finishCapture(PocketOSAppContext& c,bool keep){
+        if(!capturing)return true;
+        if(!c.capture_pcm(nullptr,nullptr)){status="CAPTURE DETACH FAILED";return false;}
+        capturing=false;
+        const auto n=player_detail::load(captured_count);
+        if(!keep||!n){status=keep?"NO MICROPHONE DATA":"RECORDING DISCARDED";return true;}
+        Sample sample{};sample.name.assign("Recorded.wav");sample.asset.assign("apps/riddim-sample.wav");
+        sample.frames=n;sample.sample_rate=capture_rate;sample.channels=1;
+        if(song.addSample(sample,import_id)!=Result::Ok){status="SAMPLE CAPACITY REACHED";return true;}
+        import_asset={imported,n,capture_rate,1};selectSample(import_id);dirty_song=true;status="RECORDING READY";return true;
+    }
+    void toggleCapture(PocketOSAppContext& c){
+        if(capturing){finishCapture(c,true);return;}
+        if(import_id){status="USER SAMPLE SLOT OCCUPIED";return;}
+        if(!c.supports_capture_pcm()){status="MICROPHONE UNAVAILABLE";return;}
+        if(!stop(c))return;
+        player_detail::store(captured_count,0);capture_rate=0;
+        if(!c.capture_pcm(receiveCapture,this)){status="MICROPHONE UNAVAILABLE / CHECK PERMISSION";return;}
+        capturing=true;status="RECORDING / TAP STOP";
+    }
     void saveProject(PocketOSAppContext& c){
         size_t bytes=0;const size_t samples=import_id?size_t(import_asset.frames)*import_asset.channels:0;
         if(ProjectCodec::encode(song,kick_id,import_id,imported,samples,project_data,sizeof project_data,bytes)==Result::Ok&&
@@ -303,10 +335,11 @@ struct Workspace {
         if(existing){auto c=channel();if(findInstrument(song,c.instrument,draft)!=Result::Ok)return;type=draft.type;}
         else{draft.type=type;
             if(type==InstrumentType::Synth)draft.name.assign("SYNTH");
-            if(type==InstrumentType::Bank){draft.name.assign(preset_names[0]);draft.bank.bank.assign(local_bank_key);}
+            if(type==InstrumentType::Bank){draft.bank.bank.assign(mapped_bank_key);draft.name.assign(bankName(draft.bank));}
             if(type==InstrumentType::Sample)selectSample(kick_id);
         }
         screen=type==InstrumentType::Synth?SynthScreen:type==InstrumentType::Bank?BankScreen:SampleScreen;
+        if(screen==BankScreen)bank_page=draft.bank.program/8;
         if(screen==SampleScreen)refreshWave();
         status="AUDITION OR APPLY";
     }
@@ -326,6 +359,7 @@ struct Workspace {
     }
     void render(PocketOSAppContext& c){
         stream_supported=c.supports_stream_pcm();serviceStream(c);
+        if(capturing){if(player_detail::load(captured_count)>=capture_capacity)finishCapture(c,true);else c.invalidate();}
         width=c.width();height=c.height();button_count=knob_count=0;c.clear(0xffff);
         static const char* titles[]={"RIDDIM V2","SYNTH V1","INSTRUMENT BANK","SAMPLER V1","KEYBOARD ENTRY","MIXER","SONG ARRANGEMENT","PROJECT"};
         button(c,8,8,88,36,screen==Tracker?"V1":"< TRACKER",Back);
@@ -383,12 +417,20 @@ struct Workspace {
             knob(c,5,602,274,154,120,"RELEASE",p.envelope.release_ms/5000.f,"%d ms",p.envelope.release_ms);
             button(c,8,406,784,34,"APPLY",Apply,0x047f,0xffff);
         }else if(screen==BankScreen){
-            label(c,8,52,784,35,"INTERNAL SYNTH PRESETS (NOT GENERAL MIDI)");
-            for(unsigned j=0;j<preset_count;++j)button(c,8+(j%2)*396,94+(j/2)*73,388,65,preset_names[j],BankBase+j,j==draft.bank.program?0x047f:0xe75d,j==draft.bank.program?0xffff:0x18e3);
+            const bool mapped=bankCount(draft.bank)==128;
+            button(c,8,52,244,35,mapped?"GM MAP (SYNTH)":"LOCAL SYNTH BANK",BankSwitch);
+            button(c,260,52,80,35,"<",BankPrevious);
+            label(c,344,52,356,35,mapped?bank_groups[bank_page]:"INTERNAL PRESETS");
+            button(c,712,52,80,35,">",BankNext);
+            for(unsigned j=0;j<8&&bank_page*8+j<bankCount(draft.bank);++j){
+                BankPatch b=draft.bank;b.program=uint8_t(bank_page*8+j);
+                char title[68];snprintf(title,sizeof title,"%03u  %s",unsigned(b.program)+1,bankName(b));
+                button(c,8+(j%2)*396,94+(j/2)*73,388,65,title,BankBase+j,b.program==draft.bank.program?0x047f:0xe75d,b.program==draft.bank.program?0xffff:0x18e3);
+            }
             button(c,8,406,784,34,"SELECT",Apply,0x047f,0xffff);
         }else if(screen==SampleScreen){
             panel(c,8,52,784,48);label(c,12,52,264,48,draft.name.value);
-            button(c,280,56,144,40,"BUILT-IN KICK",Builtin,0xffff);button(c,432,56,184,40,"LOAD WAV",Load,0xffff);button(c,624,56,164,40,"REC N/A",0);
+            button(c,280,56,144,40,"BUILT-IN KICK",Builtin,0xffff);button(c,432,56,184,40,"LOAD WAV",Load,0xffff);button(c,624,56,164,40,capturing?"STOP REC":c.supports_capture_pcm()?"RECORD":"REC N/A",c.supports_capture_pcm()?CaptureToggle:0,capturing?0xf9aa:0xe75d);
             waveform.set_bounds(rect(8,108,784,148));waveform.render(c);
             button(c,8,264,784,34,draft.sample.mode==SampleMode::Loop?"MODE: LOOP":"MODE: ONE SHOT",Mode);
             auto& p=draft.sample;panel(c,8,306,784,94);
@@ -453,6 +495,8 @@ struct Workspace {
         }
     }
     void action(PocketOSAppContext& c,int a){
+        if(a==CaptureToggle){toggleCapture(c);return;}
+        if(capturing){if(a==Back&&finishCapture(c,false)){screen=Tracker;}return;}
         if(a==Play){play(c,screen==Arrangement);return;}
         if(a==Audition){audition(c);return;}
         if(a==RecordToggle){
@@ -466,7 +510,9 @@ struct Workspace {
         }
         if(a==Back){keyboard.cancel();waveform.cancel();for(auto& k:knobs)k.cancel();grid.set_focused(true);screen=Tracker;return;}
         if(a>=WaveBase&&a<WaveBase+5){draft.synth.waveform=Waveform(a-WaveBase);return;}
-        if(a>=BankBase&&a<BankBase+int(preset_count)){draft.bank.program=uint8_t(a-BankBase);draft.name.assign(preset_names[draft.bank.program]);return;}
+        if(a>=BankBase&&a<BankBase+8){const unsigned n=bank_page*8+unsigned(a-BankBase);if(n<bankCount(draft.bank)){draft.bank.program=uint8_t(n);draft.name.assign(bankName(draft.bank));}return;}
+        if(a==BankPrevious||a==BankNext){bank_page=unsigned(riddim_clamp(int(bank_page)+(a==BankNext?1:-1),0,bankCount(draft.bank)==128?15:0));return;}
+        if(a==BankSwitch){const bool mapped=bankCount(draft.bank)==128;draft.bank={};draft.bank.bank.assign(mapped?local_bank_key:mapped_bank_key);bank_page=0;draft.name.assign(bankName(draft.bank));return;}
         switch(a){
         case AddSynth:editor(InstrumentType::Synth,false);break;
         case AddBank:editor(InstrumentType::Bank,false);break;
@@ -518,7 +564,7 @@ struct Workspace {
         if(e.type==PocketOSEventType::Tap){
             for(unsigned i=0;i<button_count;++i)if(buttons[i].r.contains(e.x,e.y)){action(c,buttons[i].action);c.invalidate();return true;}
         }
-        if(playing&&!streaming)return false;
+        if(capturing|| (playing&&!streaming))return false;
         if(!playing||screen==Mixer)for(unsigned j=0;j<knob_count;++j)if(knobs[j].event(c,e)){changeKnob(j,knobs[j].value());c.invalidate();return true;}
         if(screen==Tracker&&grid.event(c,e)){if(screen==Keyboard&&c.supports_stream_pcm())ensureStream(c);return true;}
         if(screen==Keyboard&&keyboard.event(c,e)){has_report=false;return true;}
@@ -544,12 +590,12 @@ static bool open(PocketOSAppContext& c){
     workspace->screen=Tracker;active=true;c.invalidate();return true;
 }
 static void exit(PocketOSAppContext& c){
-    if(workspace&&active){workspace->stop(c);workspace->keyboard.cancel();workspace->waveform.cancel();for(auto& k:workspace->knobs)k.cancel();}
+    if(workspace&&active){workspace->finishCapture(c,false);workspace->stop(c);workspace->keyboard.cancel();workspace->waveform.cancel();for(auto& k:workspace->knobs)k.cancel();}
     active=false;
 }
 #ifdef POCKETOS_NATIVE_TOUCH_UI
 static void reset(){
-    if(workspace){workspace->playing=workspace->auditioning=workspace->streaming=workspace->recording=false;workspace->keyboard.cancel();workspace->waveform.cancel();for(auto& k:workspace->knobs)k.cancel();}
+    if(workspace){workspace->capturing=false;workspace->playing=workspace->auditioning=workspace->streaming=workspace->recording=false;workspace->keyboard.cancel();workspace->waveform.cancel();for(auto& k:workspace->knobs)k.cancel();}
     active=false;
 }
 #endif

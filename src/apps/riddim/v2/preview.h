@@ -12,9 +12,62 @@ inline bool sameText(const char* a,const char* b){
     if(!a||!b)return false;
     while(*a&&*a==*b){++a;++b;}return *a==*b;
 }
+// A second, GM-numbered procedural bank, not a GM-compliant soundfont.
+// The original bank key and program numbers remain stable.
+inline constexpr const char* mapped_bank_key="RIDDIM.GM_MAP.V1";
+inline constexpr const char* bank_groups[]={"Piano","Chromatic Percussion","Organ","Guitar","Bass","Strings","Ensemble","Brass","Reed","Pipe","Synth Lead","Synth Pad","Synth FX","Ethnic","Percussive","Sound FX"};
+inline constexpr const char* mapped_names[]={
+ "Acoustic Grand Piano","Bright Acoustic Piano","Electric Grand Piano","Honky-tonk Piano","Electric Piano 1","Electric Piano 2","Harpsichord","Clavinet",
+ "Celesta","Glockenspiel","Music Box","Vibraphone","Marimba","Xylophone","Tubular Bells","Dulcimer",
+ "Drawbar Organ","Percussive Organ","Rock Organ","Church Organ","Reed Organ","Accordion","Harmonica","Tango Accordion",
+ "Nylon Guitar","Steel Guitar","Jazz Guitar","Clean Guitar","Muted Guitar","Overdriven Guitar","Distortion Guitar","Guitar Harmonics",
+ "Acoustic Bass","Finger Bass","Pick Bass","Fretless Bass","Slap Bass 1","Slap Bass 2","Synth Bass 1","Synth Bass 2",
+ "Violin","Viola","Cello","Contrabass","Tremolo Strings","Pizzicato Strings","Orchestral Harp","Timpani",
+ "String Ensemble 1","String Ensemble 2","Synth Strings 1","Synth Strings 2","Choir Aahs","Voice Oohs","Synth Voice","Orchestra Hit",
+ "Trumpet","Trombone","Tuba","Muted Trumpet","French Horn","Brass Section","Synth Brass 1","Synth Brass 2",
+ "Soprano Sax","Alto Sax","Tenor Sax","Baritone Sax","Oboe","English Horn","Bassoon","Clarinet",
+ "Piccolo","Flute","Recorder","Pan Flute","Blown Bottle","Shakuhachi","Whistle","Ocarina",
+ "Square Lead","Saw Lead","Calliope Lead","Chiff Lead","Charang Lead","Voice Lead","Fifths Lead","Bass + Lead",
+ "New Age Pad","Warm Pad","Polysynth Pad","Choir Pad","Bowed Pad","Metallic Pad","Halo Pad","Sweep Pad",
+ "Rain","Soundtrack","Crystal","Atmosphere","Brightness","Goblins","Echoes","Sci-Fi",
+ "Sitar","Banjo","Shamisen","Koto","Kalimba","Bagpipe","Fiddle","Shanai",
+ "Tinkle Bell","Agogo","Steel Drums","Woodblock","Taiko Drum","Melodic Tom","Synth Drum","Reverse Cymbal",
+ "Guitar Fret Noise","Breath Noise","Seashore","Bird Tweet","Telephone Ring","Helicopter","Applause","Gunshot"
+};
+static_assert(sizeof(mapped_names)/sizeof(*mapped_names)==128,"program count");
+inline unsigned bankCount(const BankPatch& b){
+    return sameText(b.bank.value,mapped_bank_key)?128u:sameText(b.bank.value,local_bank_key)?preset_count:0u;
+}
+inline const char* bankName(const BankPatch& b){
+    return b.program<bankCount(b)?(bankCount(b)==128?mapped_names[b.program]:preset_names[b.program]):"UNAVAILABLE";
+}
+inline bool mappedPreset(uint8_t program,SynthPatch& out){
+    if(program>=128)return false;
+    static constexpr SynthPatch groups[]={
+      {Waveform::Triangle,3300,80,{2,350,240,200}}, {Waveform::Sine,6500,90,{1,550,60,350}},
+      {Waveform::Square,3500,100,{5,80,900,100}}, {Waveform::Triangle,3000,150,{2,180,120,100}},
+      {Waveform::Saw,550,160,{3,150,650,90}}, {Waveform::Saw,2100,180,{130,350,720,420}},
+      {Waveform::Triangle,2400,90,{180,500,700,600}}, {Waveform::Saw,2500,350,{25,180,750,180}},
+      {Waveform::Square,1700,220,{20,120,750,170}}, {Waveform::Sine,4200,100,{25,170,850,180}},
+      {Waveform::Saw,6500,400,{4,100,850,180}}, {Waveform::Triangle,1700,200,{500,600,700,1100}},
+      {Waveform::Noise,3200,350,{350,650,500,800}}, {Waveform::Triangle,2400,260,{3,170,200,280}},
+      {Waveform::Sine,950,180,{1,130,0,180}}, {Waveform::Noise,4800,180,{50,250,300,450}}
+    };
+    const unsigned g=program/8,v=program%8;
+    out=groups[g];
+    // Distinct per-program timbres within each family, deterministic and bounded.
+    out.cutoff_hz=uint16_t(out.cutoff_hz+v*(g==4?90:270));
+    out.resonance_permille=uint16_t(out.resonance_permille+v*45);
+    out.envelope.decay_ms=uint16_t(out.envelope.decay_ms+v*23);
+    out.envelope.release_ms=uint16_t(out.envelope.release_ms+v*31);
+    if(g==10&&v==0)out.waveform=Waveform::Square;
+    if(g==0&&v>=4)out.waveform=v==4?Waveform::Sine:Waveform::Square;
+    if(g==14&&v>=5)out.waveform=Waveform::Noise;
+    return true;
+}
 inline bool bankPreset(const BankPatch& bank,SynthPatch& out){
-    if(!bank.bank.valid()||!sameText(bank.bank.value,local_bank_key)||bank.program>=preset_count||
-       bank.bank_msb||bank.bank_lsb||bank.percussion)return false;
+    if(!bank.bank.valid()||bank.program>=bankCount(bank)||bank.bank_msb||bank.bank_lsb||bank.percussion)return false;
+    if(bankCount(bank)==128)return mappedPreset(bank.program,out);
     static constexpr SynthPatch presets[]={
         {Waveform::Triangle,3500,100,{2,180,250,180}},
         {Waveform::Square,5200,150,{3,180,400,120}},

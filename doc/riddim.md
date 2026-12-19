@@ -146,3 +146,29 @@ block sizes, overlap, live note capture, mix, panic, snapshot handoff and
 concurrent status/control. The workspace integration test drives the
 actual widgets and mocked pull source; RAITH native acceptance additionally
 exercises stream start, consumption and detach when CI runs.
+
+## Additional PCM providers and expanded bank
+
+Android native uses a bounded stereo 44.1 kHz AudioTrack streaming queue,
+preserving partial writes in the native pump. Explicit microphone requests
+use AudioRecord at 16 kHz mono; permission is requested but recording
+requires a new tap. Windows/Linux hosted RAITH capture opens an independent
+SDL3 recording stream at 16 kHz mono, only on the explicit request. Legacy
+SDL2 uses the existing mono capture device/rate and a 44.1 kHz stereo
+output queue (including clip and loop adaptation). These are GUI/update-
+pumped adapters, not hard real-time threads; underruns, physical input and
+latency on target still need acceptance. RAITH NULL has no fake microphone
+provider. Browser interactive, Tab5 and Cardputer do not currently enable
+the RIDDIM app in their target profiles and are not claimed as supported.
+
+Bank key `RIDDIM.GM_MAP.V1` resolves 128 original procedural patches in
+16 GM-numbered categories. `RIDDIM.INTERNAL.V1` retains its existing eight
+programs and project compatibility. This is a software approximation
+bank, not a soundfont, MIDI transport, a hardware instrument bank, or a
+claim of acoustic fidelity. Unknown bank keys fail explicitly.
+
+Sampler capture is bounded to 32,768 mono samples (2.048 s at 16 kHz);
+the asset is trimmed, pitched, auditioned and saved through the existing
+PCM/project path. The current one-user-asset profile avoids overwriting
+an imported or recorded sample still referenced by a channel. It does not
+yet support multiple takes, longer live recording, or file export.

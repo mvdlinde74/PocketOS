@@ -5,6 +5,10 @@ import android.os.Bundle;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioTrack;
+import android.media.AudioRecord;
+import android.media.MediaRecorder;
+import android.Manifest;
+import android.content.pm.PackageManager;
 import android.view.Choreographer;
 import android.view.MotionEvent;
 import android.view.Surface;
@@ -20,21 +24,78 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private static native void frame(long handle);
     private static native void touch(long handle,float x,float y,int width,int height,boolean down);
     private static native void redraw(long handle);
+    private static native void suspendAudio(long handle);
     private SurfaceView view;
-    private AudioTrack tone;
+    private AudioTrack tone, stream;
+    private AudioRecord microphone;
+    private int pcmVolume=70;
+    // All calls run on the native Core/UI thread. AudioTrack and AudioRecord
+    // use asynchronous device queues; neither pump blocks the UI.
+    private void stopStream(){
+        if(stream!=null){try{stream.release();}catch(RuntimeException ignored){}stream=null;}
+    }
+    private boolean streamPcm(boolean start){
+        stopStream();
+        if(!start)return true;
+        if(!resumed)return false;
+        pcmTransport.close();stopTone();
+        try{
+            int min=AudioTrack.getMinBufferSize(44100,AudioFormat.CHANNEL_OUT_STEREO,AudioFormat.ENCODING_PCM_16BIT);
+            if(min<=0)return false;
+            stream=new AudioTrack.Builder().setAudioAttributes(new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                .setAudioFormat(new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(44100).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build())
+                .setTransferMode(AudioTrack.MODE_STREAM).setBufferSizeInBytes(Math.max(min,8192)).build();
+            if(stream.getState()!=AudioTrack.STATE_INITIALIZED){stopStream();return false;}
+            stream.setVolume(pcmVolume/100f);stream.play();return true;
+        }catch(RuntimeException e){stopStream();return false;}
+    }
+    private int streamWrite(short[] pcm,int offset,int count){
+        if(stream==null)return -1;
+        try{return stream.write(pcm,offset,count,AudioTrack.WRITE_NON_BLOCKING);}
+        catch(RuntimeException e){return -1;}
+    }
+    private void stopMicrophone(){
+        if(microphone!=null){try{microphone.stop();}catch(RuntimeException ignored){}microphone.release();microphone=null;}
+    }
+    private boolean capturePcm(boolean start){
+        stopMicrophone();
+        if(!start)return true;
+        if(!resumed)return false;
+        if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},101);return false;
+        }
+        try{
+            final int min=AudioRecord.getMinBufferSize(16000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);
+            if(min<=0)return false;
+            microphone=new AudioRecord(MediaRecorder.AudioSource.MIC,16000,AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT,Math.max(min,8192));
+            if(microphone.getState()!=AudioRecord.STATE_INITIALIZED){stopMicrophone();return false;}
+            microphone.startRecording();
+            if(microphone.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING){stopMicrophone();return false;}
+            return true;
+        }catch(RuntimeException e){stopMicrophone();return false;}
+    }
+    private int captureRead(short[] pcm){
+        if(microphone==null)return -1;
+        try{return microphone.read(pcm,0,pcm.length,AudioRecord.READ_NON_BLOCKING);}
+        catch(RuntimeException e){return -1;}
+    }
     private final PcmTransport pcmTransport=new PcmTransport();
     private boolean playPcm(short[] samples,int rate,int channels,int mode){
         if(mode==3){pcmTransport.stopLoop();return true;}
+        if(stream!=null)return false;
         return resumed&&pcmTransport.submit(samples,rate,channels,mode);
     }
-    private void setPcmVolume(int volume){pcmTransport.setVolume(volume);}
+    private void setPcmVolume(int volume){pcmVolume=Math.max(0,Math.min(100,volume));pcmTransport.setVolume(volume);if(stream!=null)stream.setVolume(pcmVolume/100f);}
     private void stopTone() {
         if(tone!=null){try{tone.release();}catch(RuntimeException ignored){} tone=null;}
     }
     // Called synchronously by the native AUDIO service on the UI thread.
     // MODE_STATIC plays asynchronously, without sleeping or blocking Core.
     private boolean playTone(int hz,int ms,int volume) {
-        if(!resumed||hz<=0||ms<=0||volume<=0)return false;
+        if(stream!=null||!resumed||hz<=0||ms<=0||volume<=0)return false;
         stopTone();
         final int rate=24000;
         final int frames=Math.min(ms,2000)*rate/1000;
@@ -131,6 +192,6 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if(handle!=0){destroy(handle);handle=0;}
     }
     @Override protected void onResume(){super.onResume();resumed=true;pcmTransport.setPaused(false);immersive();if(handle!=0)redraw(handle);schedule();}
-    @Override protected void onPause(){resumed=false;unschedule();releaseTouch();stopTone();pcmTransport.setPaused(true);super.onPause();}
+    @Override protected void onPause(){resumed=false;unschedule();releaseTouch();stopTone();pcmTransport.setPaused(true);if(handle!=0)suspendAudio(handle);super.onPause();}
     @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus)immersive();else releaseTouch();}
 }

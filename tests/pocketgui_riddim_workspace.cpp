@@ -49,6 +49,8 @@ size_t borrowed_frames=0;
 bool stop_available=true,stream_available=false;
 void (*pull)(void*,int16_t*,size_t)=nullptr;void* pull_user=nullptr;
 std::vector<uint8_t> saved_project;
+bool capture_available=false;
+void (*receive_pcm)(void*,const int16_t*,size_t,uint32_t)=nullptr;void* capture_user=nullptr;
 }
 uint16_t PocketOSAppContext::width()const{return uint16_t(sw);}
 uint16_t PocketOSAppContext::height()const{return uint16_t(sh);}
@@ -61,6 +63,11 @@ bool PocketOSAppContext::supports_stream_pcm()const{return stream_available;}
 bool PocketOSAppContext::stream_pcm(void (*render)(void*,int16_t*,size_t),void* user){
     if(!stream_available||(!render&&!stop_available))return false;
     pull=render;pull_user=user;return true;
+}
+bool PocketOSAppContext::supports_capture_pcm()const{return capture_available;}
+bool PocketOSAppContext::capture_pcm(void (*receive)(void*,const int16_t*,size_t,uint32_t),void* user){
+    if(receive&&!capture_available)return false;
+    receive_pcm=receive;capture_user=user;return true;
 }
 bool PocketOSAppContext::stop_pcm_loop(){if(!stop_available)return false;borrowed=nullptr;borrowed_frames=0;return true;}
 bool PocketOSAppContext::write_file(const char* path,const void* bytes,size_t n){
@@ -106,6 +113,9 @@ int main(){
     tap(c,710,25);assert(w.playing&&nonzero()>0);tap(c,710,25);
     tap(c,400,423);assert(w.screen==Tracker&&w.song.channelCount()==4);
     tap(c,370,83);assert(w.screen==BankScreen);tap(c,590,125);assert(w.draft.bank.program==1);
+    for(int i=0;i<15;++i){tap(c,752,70);}
+    tap(c,590,345);assert(w.draft.bank.program==127);
+    tap(c,120,70);assert(bankCount(w.draft.bank)==8);tap(c,120,70);assert(bankCount(w.draft.bank)==128);
     tap(c,400,423);assert(w.song.channelCount()==5);
     tap(c,530,83);assert(w.screen==SampleScreen&&w.waveform.model().available());
     tap(c,520,75);assert(w.import_id&&w.draft.sample.end_frame==2);
@@ -140,5 +150,18 @@ int main(){
     exit(c);assert(!active&&!borrowed);
     // Hosted test owns the state and can release it; device retains buffers.
     delete workspace;workspace=nullptr;
+    capture_available=true;assert(open(c));auto& rec=*workspace;
+    tap(c,530,83);tap(c,705,75);assert(rec.capturing&&receive_pcm);
+    int16_t captured[512];for(unsigned j=0;j<512;++j)captured[j]=int16_t(j-256);
+    receive_pcm(capture_user,captured,512,16000);
+    tap(c,705,75);assert(!rec.capturing&&!receive_pcm&&rec.import_id&&rec.import_asset.frames==512);
+    assert(rec.import_asset.samples[0]==-256&&rec.import_asset.samples[511]==255&&rec.waveform.model().available());
+    tap(c,400,423);tap(c,68,83);tap(c,160,300);assert(!saved_project.empty());
+    tap(c,600,300);assert(rec.import_asset.frames==512&&rec.import_asset.samples[511]==255);
+    exit(c);delete workspace;workspace=nullptr;
+    assert(open(c));tap(c,530,83);tap(c,705,75);assert(receive_pcm);
+    for(unsigned j=0;j<64;++j)receive_pcm(capture_user,captured,512,16000);
+    workspace->render(c);assert(!receive_pcm&&workspace->import_asset.frames==32768);
+    exit(c);delete workspace;workspace=nullptr;
     puts("RIDDIM V2 NATIVE WORKSPACE PASS");
 }

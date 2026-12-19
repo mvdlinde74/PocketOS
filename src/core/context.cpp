@@ -75,3 +75,6 @@ uint8_t PocketOSAppContext::open_file_handle(const char* path,uint8_t mode,void*
     return os_->app_storage_open(app_id_,path,mode,handle);
 }
 
+
+bool PocketOSAppContext::supports_capture_pcm()const{return os_->app_supports_capture_pcm();}
+bool PocketOSAppContext::capture_pcm(void (*receive)(void*,const int16_t*,size_t,uint32_t),void* user){return os_->app_capture_pcm(receive,user);}

@@ -286,7 +286,13 @@ struct LinuxSDLState {
     Uint32 console_window_id=0;
     SDL_AudioDeviceID audio_out=0;
     SDL_AudioDeviceID audio_in=0;
-    int audio_rate=48000;
+    int audio_rate=44100,capture_rate=16000;
+    void (*stream_render)(void*,int16_t*,size_t)=nullptr;
+    void* stream_user=nullptr;
+    const int16_t* loop_samples=nullptr;size_t loop_frames=0;
+    uint64_t loop_pos=0;uint32_t loop_rate=0;uint8_t loop_channels=0;
+    void (*capture_receive)(void*,const int16_t*,size_t,uint32_t)=nullptr;
+    void* capture_user=nullptr;
     int volume=70;
     int brightness=80;
     int orientation=POCKETOS_DEFAULT_ORIENTATION;
@@ -451,20 +457,20 @@ bool platform_init(void*,PocketOSPlatformState*state){
 
     SDL_AudioSpec wanted{};
     SDL_AudioSpec got{};
-    wanted.freq=48000;
+    wanted.freq=44100;
     wanted.format=AUDIO_S16SYS;
-    wanted.channels=1;
+    wanted.channels=2;
     wanted.samples=512;
-    s.audio_out=s.sdl.OpenAudioDevice(nullptr,0,&wanted,&got,SDL_AUDIO_ALLOW_FREQUENCY_CHANGE);
+    s.audio_out=s.sdl.OpenAudioDevice(nullptr,0,&wanted,&got,0);
     if(s.audio_out){
         s.audio_rate=got.freq?got.freq:wanted.freq;
         s.sdl.PauseAudioDevice(s.audio_out,0);
         state->audio_ready=true;
     }
 
-    SDL_AudioSpec capture_got{};
+    SDL_AudioSpec capture_got{};wanted.channels=1;wanted.freq=16000;
     s.audio_in=s.sdl.OpenAudioDevice(nullptr,1,&wanted,&capture_got,SDL_AUDIO_ALLOW_FREQUENCY_CHANGE);
-    if(s.audio_in)s.sdl.PauseAudioDevice(s.audio_in,0);
+    if(s.audio_in){s.capture_rate=capture_got.freq;s.sdl.PauseAudioDevice(s.audio_in,0);}
 
     std::puts("PocketOS Desktop SDL controls:");
     std::puts("  mouse / touch     = touchscreen");
@@ -510,17 +516,55 @@ void update_imu(PocketOSPlatformState&st){
 void update_microphone(PocketOSPlatformState&st){
     auto&s=PLATFORM;
     if(!s.audio_in){ st.microphone_level*=0.9f; return; }
-    const Uint32 queued=s.sdl.GetQueuedAudioSize(s.audio_in);
-    if(queued<sizeof(short)){st.microphone_level*=0.92f;return;}
-    short samples[256];
-    const Uint32 want=std::min<Uint32>(queued,sizeof(samples));
-    const Uint32 got=s.sdl.DequeueAudio(s.audio_in,samples,want);
     int peak=0;
-    for(Uint32 i=0;i<got/sizeof(short);++i)peak=std::max(peak,std::abs((int)samples[i]));
+    for(unsigned block=0;block<16;++block){
+        const Uint32 queued=s.sdl.GetQueuedAudioSize(s.audio_in);
+        if(queued<sizeof(short))break;
+        int16_t samples[512];
+        const Uint32 got=s.sdl.DequeueAudio(s.audio_in,samples,std::min<Uint32>(queued,sizeof(samples)));
+        if(!got)break;
+        for(Uint32 i=0;i<got/sizeof(short);++i)peak=std::max(peak,std::abs((int)samples[i]));
+        if(s.capture_receive)s.capture_receive(s.capture_user,samples,got/sizeof(short),uint32_t(s.capture_rate));
+    }
     const float level=std::min(1.0f,peak/32768.0f);
     st.microphone_level=st.microphone_level*0.72f+level*0.28f;
 }
 
+bool stream_pcm(void*,void (*render)(void*,int16_t*,size_t),void* user){
+    auto& s=PLATFORM;
+    if(render&&!s.audio_out)return false;
+    s.stream_render=render;s.stream_user=render?user:nullptr;s.loop_samples=nullptr;
+    if(s.audio_out)s.sdl.ClearQueuedAudio(s.audio_out);
+    return true;
+}
+bool capture_pcm(void*,void (*receive)(void*,const int16_t*,size_t,uint32_t),void* user){
+    auto& s=PLATFORM;
+    if(receive&&!s.audio_in)return false;
+    if(s.audio_in)s.sdl.ClearQueuedAudio(s.audio_in);
+    s.capture_receive=receive;s.capture_user=receive?user:nullptr;return true;
+}
+bool loop_pcm(void*,const int16_t* samples,size_t frames,uint32_t rate,uint8_t channels){
+    auto& s=PLATFORM;
+    if(samples&&(!s.audio_out||s.stream_render||!frames||frames>1048576||rate<8000||rate>192000||(channels!=1&&channels!=2)))return false;
+    s.loop_samples=samples;s.loop_frames=frames;s.loop_pos=0;s.loop_rate=rate;s.loop_channels=channels;
+    if(s.audio_out)s.sdl.ClearQueuedAudio(s.audio_out);
+    return true;
+}
+void pump_stream(){
+    auto& s=PLATFORM;
+    if((!s.stream_render&&!s.loop_samples)||!s.audio_out)return;
+    for(unsigned i=0;i<8&&s.sdl.GetQueuedAudioSize(s.audio_out)<2048u*4u;++i){
+        int16_t pcm[512];
+        if(s.stream_render)s.stream_render(s.stream_user,pcm,256);
+        else for(unsigned f=0;f<256;++f){
+            const auto idx=(s.loop_pos/44100)*s.loop_channels;
+            pcm[f*2]=s.loop_samples[idx];pcm[f*2+1]=s.loop_samples[idx+(s.loop_channels==2)];
+            s.loop_pos=(s.loop_pos+s.loop_rate)%(uint64_t(s.loop_frames)*44100);
+        }
+        for(auto& v:pcm)v=int16_t(int(v)*s.volume/100);
+        if(s.sdl.QueueAudio(s.audio_out,pcm,sizeof pcm)!=0)break;
+    }
+}
 void platform_update(void*,PocketOSPlatformState*state){
     auto&s=PLATFORM;
     state->console_text_length=0;
@@ -624,7 +668,7 @@ void platform_update(void*,PocketOSPlatformState*state){
 
     update_rtc(*state);
     update_imu(*state);
-    update_microphone(*state);
+    update_microphone(*state);pump_stream();
     state->move_x=(s.key_d?1.0f:0.0f)-(s.key_a?1.0f:0.0f);
     state->move_y=(s.key_w?1.0f:0.0f)-(s.key_s?1.0f:0.0f);
     state->look_x=(s.key_l?1.0f:0.0f)-(s.key_j?1.0f:0.0f);
@@ -722,14 +766,14 @@ void audio_volume(void*,int percent){ PLATFORM.volume=std::clamp(percent,0,100);
 
 void audio_tone(void*,int hz,int duration_ms){
     auto&s=PLATFORM;
-    if(!s.audio_out||hz<=0||duration_ms<=0)return;
+    if(s.stream_render||s.loop_samples||!s.audio_out||hz<=0||duration_ms<=0)return;
     const int frames=std::max(1,s.audio_rate*duration_ms/1000);
-    std::vector<short> pcm((size_t)frames);
+    std::vector<short> pcm((size_t)frames*2);
     const double step=6.28318530717958647692*(double)hz/(double)s.audio_rate;
     const double amp=11000.0*(double)s.volume/100.0;
     for(int i=0;i<frames;++i){
         const double envelope=std::min(1.0,std::min(i/120.0,(frames-i)/160.0));
-        pcm[(size_t)i]=(short)(std::sin(step*i)*amp*std::max(0.0,envelope));
+        pcm[(size_t)i*2]=pcm[(size_t)i*2+1]=(short)(std::sin(step*i)*amp*std::max(0.0,envelope));
     }
     s.sdl.ClearQueuedAudio(s.audio_out);
     s.sdl.QueueAudio(s.audio_out,pcm.data(),(Uint32)(pcm.size()*sizeof(short)));
@@ -738,25 +782,26 @@ void audio_tone(void*,int hz,int duration_ms){
 bool audio_play_pcm_s16(void*,const int16_t*samples,size_t frame_count,
                         uint32_t sample_rate,uint8_t channels){
     auto&s=PLATFORM;
-    if(!s.audio_out||!samples||!frame_count||!sample_rate||
+    if(s.stream_render||s.loop_samples||!s.audio_out||!samples||!frame_count||!sample_rate||
        (channels!=1&&channels!=2))return false;
     const size_t output_frames=std::max<size_t>(1,
         (size_t)((uint64_t)frame_count*(uint32_t)s.audio_rate/sample_rate));
-    std::vector<short> pcm(output_frames);
-    auto mono_sample=[&](size_t frame){
+    std::vector<short> pcm(output_frames*2);
+    auto source_sample=[&](size_t frame,unsigned channel){
         if(frame>=frame_count)frame=frame_count-1;
         if(channels==1)return (int)samples[frame];
-        return ((int)samples[frame*2]+(int)samples[frame*2+1])/2;
+        return int(samples[frame*2+channel]);
     };
     for(size_t i=0;i<output_frames;++i){
         const uint64_t position=(uint64_t)i*sample_rate;
         const size_t source=(size_t)(position/(uint32_t)s.audio_rate);
         const uint32_t fraction=(uint32_t)(position%(uint32_t)s.audio_rate);
-        const int first=mono_sample(source);
-        const int second=mono_sample(source+1);
+        for(unsigned ch=0;ch<2;++ch){
+        const int first=source_sample(source,ch);
+        const int second=source_sample(source+1,ch);
         const int interpolated=first+(int)(((int64_t)(second-first)*fraction)/
                                            (uint32_t)s.audio_rate);
-        pcm[i]=(short)(interpolated*s.volume/100);
+        pcm[i*2+ch]=(short)(interpolated*s.volume/100);}
     }
     s.sdl.ClearQueuedAudio(s.audio_out);
     return s.sdl.QueueAudio(s.audio_out,pcm.data(),
@@ -874,6 +919,7 @@ PocketOSPlatform pocket_os_platform_default(){
     p.console_blit_rgb565=console_blit_rgb565;
     p.audio_tone=audio_tone;
     p.audio_play_pcm_s16=audio_play_pcm_s16;
+    p.audio_loop_pcm_s16=loop_pcm;p.audio_stream_pcm_s16=stream_pcm;p.audio_capture_pcm_s16=capture_pcm;
     p.audio_volume=audio_volume;
     p.network_scan=network_scan;
     p.network_http=network_http;

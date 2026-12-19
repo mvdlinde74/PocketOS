@@ -208,6 +208,12 @@ struct PocketOSPlatform {
     // The adapter must keep at most a bounded block if a write is partial.
     // Source and context remain alive until successful detach.
     bool (*audio_stream_pcm_s16)(void* user,void (*render)(void*,int16_t*,size_t),void* render_user) = nullptr;
+
+    // Optional explicit mono PCM16 capture. Callback receives borrowed samples
+    // and the actual sample rate (constant throughout one recording).
+    // Start can fail (device/permission unavailable). Null synchronously
+    // stops delivery and releases capture; no callback after detach.
+    bool (*audio_capture_pcm_s16)(void* user,void (*receive)(void*,const int16_t*,size_t,uint32_t),void* receive_user) = nullptr;
 };
 
 PocketOSPlatform pocket_os_platform_default();
