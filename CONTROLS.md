@@ -286,10 +286,32 @@ exit, focus loss or opening overlays.
   can set the viewport directly. Read-only cells can be selected but not
   activated; disabled grids do not handle input.
 
+- **TextView:** read-only wrapped text with a caller-owned source; focused
+  Up/Down moves by a line and Previous/NextPage moves by a screen. Drag
+  scrolling is available where the app receives the pointer events. The
+  app must provide visible page controls where SILK owns vertical swipes.
+
 Default SILK vertical swipes remain system HOME/PULSE actions, so a vertical
-grid drag in other apps can be intercepted on release; use focused navigation or app
-scroll controls where the system gesture is reserved. RIDDIM is exempt. The components do not
-promise new device mappings or independently qualified touch/physical input.
+grid or text drag in other apps can be intercepted on release; use focused
+navigation or app scroll controls where the system gesture is reserved.
+RIDDIM is exempt. The components do not promise new device mappings or
+independently qualified touch/physical input.
+
+### Store and Chronicles (candidate)
+
+Tap **Open** on an accepted community entry to inspect format and launch
+availability. Native execution of `raith-web-v1` is not supported by the
+existing native package runner; the Store must not run a web package as a
+`.pos` script. **Create an app** is disabled. Tap **The PocketOS Chronicles**
+to read the accepted chapter in the native TextView. Use **Previous**, **Next**
+and **Back** or horizontal swipes within the reader. When routed to the app,
+KeyActivate opens app details and KeyDown opens Chronicles from the catalogue;
+within the reader Up/Down scroll a line, Left/Right and Previous/NextPage page,
+and KeyEscape returns to the catalogue. SILK HOME/PULSE gestures keep their
+usual meaning, and platform-specific key delivery is unchanged. The explicitly selected legacy
+package diagnostics still require the local, configured HTTP backend and
+can fetch/run the original hello.pos fixture; no download or installation
+happens on opening Store or Chronicles.
 
 ## RIDDIM V2 workspace (opt-in candidate)
 

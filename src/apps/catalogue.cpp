@@ -132,8 +132,8 @@ static PocketOSApp APPS[] = {
      DOMOTICA_ACCENT, false, false, PocketOSPermissionNetwork},
 #endif
 #if POCKET_OS_APP_APPSTORE
-    {"APPSTORE", "Fetch bounded .pos script packages", pocket_os_app_icon("APPSTORE"),
-     nullptr, appstore_update, nullptr, appstore_event, nullptr, 0, nullptr, 0,
+    {"APPSTORE", "PocketOS Store and Chronicles", pocket_os_app_icon("APPSTORE"),
+     appstore_init, appstore_update, appstore_exit, appstore_event, nullptr, 0, nullptr, 0,
      APPSTORE_ACCENT, false, false, PocketOSPermissionNetwork |
      PocketOSPermissionStorageRead | PocketOSPermissionStorageWrite},
 #endif

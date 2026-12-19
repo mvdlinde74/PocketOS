@@ -59,7 +59,11 @@ GitHub credentials. Manual cold-chat PASS/FAIL/BLOCKED remains separate; see
 [the official runner with APPSTORE selected](https://vincentteuben.github.io/PocketOS/?app=APPSTORE).
 SILK runs normally before the guest launches the existing APPSTORE via a
 fixed allowlisted command. Other `app` values do not launch anything.
-The public static host has no local .pos installation service, and launching
-the guest Store does not grant network, storage-write or sound permission.
+The native Store screen and read-only Chronicles use a pinned, embedded
+accepted catalogue snapshot; opening them does not fetch or execute app code.
+Create an app is visibly disabled. Open shows format/availability details;
+`raith-web-v1` is not executable by the native `.pos` runner. The public
+static host has no local `.pos` installation service, and launching the
+Store does not grant network, storage-write or sound permission.
 The [LLM-ChatGPT acceptance runner](LLM-CHATGPT.md) independently checks this
 route after testing Info and Boot in separate cold sessions.

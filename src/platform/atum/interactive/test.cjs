@@ -138,10 +138,21 @@ async function testAudioGesture(){
 async function testHTTP(){
  const settle=()=>new Promise(resolve=>setImmediate(resolve));
  launch('DOMOTICA');tap(150,130);await settle();tick(24);assert.equal(app.alert(),true);assert.deepEqual(httpCalls,['/pocketos-api/scene/off']);
- launch('APPSTORE');tap(400,250);await settle();tick(24);assert.deepEqual(files.get('apps/hello.pos'),pkg);
+ // Store and its read-only reader must work without a network or write.
+ const body=()=>require('node:crypto').createHash('sha256').update(Buffer.from(app.nativePixels().slice(800*60,800*420).buffer)).digest('hex');
+ launch('APPSTORE');const home=body(),beforeStoreWrites=writes,beforeStoreHTTP=httpCalls.length;
+ tap(208,343);assert.equal(body(),home,'Disabled Create changed the Store view');
+ tap(591,343);const chapter=body();assert.notEqual(chapter,home,'Chronicles did not open');
+ tap(685,430);assert.notEqual(body(),chapter,'Next page did not render different text');
+ tap(115,430);assert.equal(body(),chapter,'Previous page did not restore chapter start');
+ tap(85,67);assert.equal(body(),home,'Reader Back did not restore Store');
+ assert.equal(writes,beforeStoreWrites);assert.equal(httpCalls.length,beforeStoreHTTP,'Store and reader must be offline');
+ // The public catalogue and the old .pos fixture deliberately use separate routes.
+ tap(704,235);assert.notEqual(body(),home,'Open did not display app details');
+ tap(400,340);tap(400,250);await settle();tick(24);assert.deepEqual(files.get('apps/hello.pos'),pkg);
  tap(400,330);assert.equal(app.active(),'APPSTORE');assert.equal(app.nativePixels()[100*800+10],0x071c,'Package clear did not reach native framebuffer');assert.ok(app.command('gfx reset'));tick(24);
  httpStatus=503;tap(400,250);await settle();tick(24);assert.deepEqual(files.get('apps/hello.pos'),pkg);
  assert.deepEqual(httpCalls,['/pocketos-api/scene/off','/pocketos-api/hello.pos','/pocketos-api/hello.pos']);
- console.log('HTTP fixture PASS | DOMOTICA single request | APPSTORE install / run path / failed update preservation');
+ console.log('Store and Chronicles offline paging PASS | disabled Create | HTTP fixture PASS | DOMOTICA single request | explicit APPSTORE diagnostics install / run / failed update preservation');
 }
 (async()=>{await testHTTP();await testAudioGesture();})().catch(e=>{console.error(e);process.exitCode=1;});

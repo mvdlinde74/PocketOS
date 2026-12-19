@@ -981,6 +981,30 @@ int32_t run(void* opaque){
             std::puts("SPECTACLE desktop letterboxed frame PASS");
         }
 #endif
+#if POCKET_OS_APP_APPSTORE
+        if(id=="APPSTORE"&&W==800&&H==480){
+            // Actual renderer/RAITH transport, not a reconstruction of the mockup.
+            PocketOSAppContext app(os.get(),"APPSTORE");
+            auto& current=s->apps[s->current_app];
+            auto tap=[&](int x,int y){PocketOSEvent e{};e.type=PocketOSEventType::Tap;e.x=static_cast<int16_t>(x);e.y=static_cast<int16_t>(y);if(current.event)current.event(app,e);return tick(*os,*t,20);};
+            auto body=[&](){return std::vector<uint16_t>(t->native.begin()+60*W,t->native.begin()+420*W);};
+            const bool original_dark=s->theme_dark;
+            s->theme_dark=false;os->invalidate();
+            if(!tick(*os,*t,20)||!capture(*t,"store-light.ppm"))return -42;
+            const auto home=body();
+            if(!tap(208,343)||body()!=home)return -42;
+            if(!tap(591,343)||body()==home||!capture(*t,"chronicles-light.ppm"))return -42;
+            const auto chapter=body();
+            if(!tap(685,430)||body()==chapter||!tap(115,430)||body()!=chapter)return -42;
+            if(!tap(85,67)||body()!=home)return -42;
+            s->theme_dark=true;os->invalidate();
+            if(!tick(*os,*t,20)||body()==home||!capture(*t,"store-black.ppm"))return -42;
+            if(!tap(591,343)||!capture(*t,"chronicles-black.ppm")||!tap(85,67))return -42;
+            s->theme_dark=original_dark;os->invalidate();
+            if(!tick(*os,*t,20))return -42;
+            std::puts("Store disabled Create and native Chronicles paging PASS; four framebuffer captures");
+        }
+#endif
         if(id=="FOUNTAIN"&&!capture(*t,"fountain.ppm"))return -4;
         std::printf("APP PASS | %s\n",id.c_str());
     }
