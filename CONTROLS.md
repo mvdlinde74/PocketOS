@@ -429,3 +429,12 @@ bounded clip loop. A physical listening/latency test is required per target.
 - Pause, page hide, leaving RIDDIM and reboot detach active audio; an
   interrupted take is discarded. Reopen V2 after a host interruption.
   The original guest controls, bank keys and note/project formats are unchanged.
+## Waveshare ESP32-S3-Touch-AMOLED-1.8 V1
+
+Target: `waveshare_amoled_18`. Native 368×448 portrait, matching touch and
+scanout transforms in all four logical orientations. Common SILK touch
+gestures above; single contact. Native USB CONSOLE at 115200, printable
+ASCII/LF/Backspace as on TAB5. No physical button navigation or desktop
+function keys. Geometry and touch decoding have host regression coverage;
+actual gesture, panel and touch acceptance requires the physical V1 board.
+See [target README](src/platform/waveshare_amoled_18/README.md).
