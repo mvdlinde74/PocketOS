@@ -35,3 +35,16 @@ AudioRecord and RAITH desktop SDL3 open capture explicitly; SDL2 forwards
 its already-open meter input only while recording. No new external
 app ABI or canonical Audio/Microphone header changes. Browser/embedded
 targets do not have a qualified RIDDIM provider in this milestone.
+
+### Interactive browser WASM provider
+
+The interactive guest uses the same native app PCM callbacks, with a
+single-threaded guest pump and a bounded frame request from the host.
+Web Audio schedules 1024-frame stereo PCM blocks at 44.1 kHz, with at most
+six nodes and 120 ms lookahead; no block is regenerated on a failed write.
+A dedicated host loop route supports draft auditions and legacy clip
+replacement at the loop boundary. An explicit Sampler Record request
+uses getUserMedia, silent ScriptProcessor capture, bounded FIFO and
+16 kHz mono conversion; stop fences asynchronous permission results.
+No hard real-time guarantees or physical browser audio qualification.
+The accepted FOUNTAIN target and canonical contracts are unchanged.

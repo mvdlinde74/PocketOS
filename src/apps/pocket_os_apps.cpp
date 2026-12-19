@@ -199,7 +199,7 @@ PocketOSApp* pocket_os_default_apps(size_t& count) {
 }
 #endif
 
-#if POCKET_OS_APP_RIDDIM && defined(POCKETOS_NATIVE_TOUCH_UI)
+#if POCKET_OS_APP_RIDDIM && (defined(POCKETOS_NATIVE_TOUCH_UI) || defined(POCKETOS_WASM_AUDIO))
 void pocket_os_riddim_reset_transport() { riddim_reset_transport(); }
 #endif
 
