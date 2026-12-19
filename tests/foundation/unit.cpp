@@ -765,6 +765,176 @@ TEST(GUIObjects_ToggleAndSliderDispatchValues) {
     EXPECT_EQ(static_cast<int>(captured), 100);
 }
 
+TEST(PocketGUIToggle_ModelTimingRetargetAndClockWrap) {
+    using pocketos::ToggleModel;
+    ToggleModel a, b(true);
+    EXPECT_FALSE(a.value());
+    EXPECT_EQ(a.progress(), 0.0f);
+    EXPECT_EQ(b.progress(), 1.0f);
+    EXPECT_FALSE(a.moving());
+    a.set_value(true, 100);
+    EXPECT_TRUE(a.value());
+    EXPECT_TRUE(a.moving());
+    EXPECT_EQ(a.visual(), 0.0f);
+    a.update(145, true);
+    EXPECT_EQ(a.progress(), 0.25f);
+    EXPECT_EQ(a.visual(), 0.15625f);
+    a.update(190, true);
+    EXPECT_EQ(a.visual(), 0.5f);
+    a.set_value(false, 190);
+    EXPECT_FALSE(a.value());
+    EXPECT_EQ(a.visual(), 0.5f);
+    a.update(235, true);
+    EXPECT_EQ(a.progress(), 0.375f);
+    a.set_value(false, 235); // repeating target does not restart motion
+    a.update(370, true);
+    EXPECT_EQ(a.visual(), 0.0f);
+    EXPECT_FALSE(a.moving());
+    EXPECT_TRUE(b.value());
+    EXPECT_EQ(b.visual(), 1.0f);
+    // Retarget without a preceding render; elapsed time is still accounted for.
+    a.set_value(true, 400);
+    a.set_value(false, 490);
+    EXPECT_EQ(a.progress(), 0.5f);
+    a.update(500, false);
+    EXPECT_EQ(a.progress(), 0.0f);
+    EXPECT_FALSE(a.moving());
+    a.set_value(true, 500, false);
+    EXPECT_TRUE(a.value());
+    EXPECT_EQ(a.visual(), 1.0f);
+    EXPECT_FALSE(a.moving());
+    a.set_value(false, 0xfffffff0u);
+    a.update(0x4au, true); // 90 ms through uint32_t wrap
+    EXPECT_EQ(a.visual(), 0.5f);
+    a.update(0xa4u, true);
+    EXPECT_EQ(a.progress(), 0.0f);
+    EXPECT_FALSE(a.moving());
+    float previous=0;
+    a.set_value(true, 1000);
+    for (uint32_t t=1000;t<=1180;++t) {
+        a.update(t,true);
+        EXPECT_TRUE(a.visual()>=previous && a.visual()<=1.0f);
+        previous=a.visual();
+    }
+    EXPECT_EQ(a.visual(),1.0f);
+    EXPECT_FALSE(a.moving());
+}
+
+TEST(PocketGUIToggle_GeometryIsCenteredInsetAndBounded) {
+    using pocketos::toggle_geometry;
+    for(int h : {11,36,74,108,172,400}) {
+        for(int w : {17,35,94,180,360}) {
+            const auto g=toggle_geometry(100,50,w,h);
+            EXPECT_TRUE(g.h>=7 && g.h%2==1);
+            EXPECT_TRUE(g.w*4>=g.h*7-2 && g.w*4<=g.h*7+2);
+            EXPECT_TRUE(g.x>=102 && g.y>=52);
+            EXPECT_TRUE(g.x+g.w<=100+w-2 && g.y+g.h<=50+h-2);
+            EXPECT_TRUE(g.thumb_radius<g.radius && g.thumb_radius>0);
+            EXPECT_TRUE(g.left()-g.thumb_radius>g.x);
+            EXPECT_TRUE(g.right()+g.thumb_radius<g.x+g.w-1);
+        }
+    }
+    EXPECT_EQ(toggle_geometry(0,0,8,8).h,0);
+    EXPECT_EQ(toggle_geometry(0,0,-1,50).h,0);
+    EXPECT_EQ(toggle_geometry(0,0,100,0).h,0);
+}
+
+TEST(PocketGUIToggle_RenderThemesAndLocalEventState) {
+    using namespace pocketos;
+    TestPlatformState platform;
+    auto os=make_os(platform);
+    PocketOSAppContext c(os.get(),"VIDEO");
+    auto* state=os->state_;
+    os->set_animations_enabled(true);
+    struct Capture { int calls=0; float value=-1; } capture;
+    PocketGUIToggle a({10,10,180,108},false,[](PocketOSAppContext&,float value,void* user){
+        auto& record=*static_cast<Capture*>(user);++record.calls;record.value=value;
+    },&capture);
+    PocketGUIToggle b({10,135,180,108},true);
+    const auto g=toggle_geometry(10,10,180,108);
+    auto pixel=[&](int x,int y){return platform.fb[y*c.width()+x];};
+    auto frame=[&](){
+        state->graphics.begin_frame();
+        state->graphics.clear(c.theme_color(PocketOSThemeColor::Surface));
+        a.render_on(c,c.theme_color(PocketOSThemeColor::Surface));
+        b.render_on(c,c.theme_color(PocketOSThemeColor::Surface));
+    };
+    const auto white=c.rgb565(255,255,255);
+    for(bool dark : {false,true}) {
+        state->theme_dark=dark;
+        a.set_value(c,false,false);
+        frame();
+        const auto off=c.theme_color(PocketOSThemeColor::TextMuted);
+        const auto on=c.theme_color(PocketOSThemeColor::Accent);
+        EXPECT_EQ(pixel(g.center_x(),g.y+1),off);
+        EXPECT_EQ(pixel(g.left(),g.center_y()),white);
+        EXPECT_EQ(pixel(g.x,g.y),c.theme_color(PocketOSThemeColor::Surface));
+        PocketOSEvent e{PocketOSEventType::Tap,11,11}; // whole hit area
+        EXPECT_TRUE(a.event(c,e));
+        EXPECT_TRUE(a.value());
+        EXPECT_EQ(capture.value,1.0f);
+        EXPECT_EQ(a.model().progress(),0.0f);
+        platform.ms+=90;
+        frame();
+        EXPECT_EQ(a.model().visual(),0.5f);
+        EXPECT_EQ(pixel(g.center_x(),g.center_y()),white);
+        EXPECT_TRUE(pixel(g.center_x(),g.y+1)!=off && pixel(g.center_x(),g.y+1)!=on);
+        EXPECT_TRUE(b.value());
+        EXPECT_EQ(b.model().visual(),1.0f);
+        platform.ms+=90;
+        frame();
+        EXPECT_EQ(pixel(g.right(),g.center_y()),white);
+        EXPECT_EQ(pixel(g.center_x(),g.y+1),on);
+        EXPECT_FALSE(a.model().moving());
+        EXPECT_TRUE(a.event(c,e));
+        platform.ms+=50;
+        frame();
+        os->set_animations_enabled(false);
+        frame();
+        EXPECT_FALSE(a.value());EXPECT_FALSE(a.model().moving());
+        EXPECT_EQ(pixel(g.center_x(),g.y+1),off);
+        EXPECT_TRUE(a.event(c,e));
+        frame();
+        EXPECT_TRUE(a.value());EXPECT_FALSE(a.model().moving());
+        EXPECT_EQ(pixel(g.center_x(),g.y+1),on);
+        os->set_animations_enabled(true);
+    }
+    EXPECT_EQ(capture.calls,6);
+    PocketOSEvent tap{PocketOSEventType::Tap,190,20};
+    EXPECT_FALSE(a.event(c,tap));
+    tap.x=20;tap.type=PocketOSEventType::Drag;
+    EXPECT_FALSE(a.event(c,tap));
+    tap.type=PocketOSEventType::Tap;
+    a.set_visible(false);
+    EXPECT_FALSE(a.event(c,tap));
+    EXPECT_EQ(capture.calls,6);
+    state->graphics.clear(0x1234);
+    a.render(c);
+    EXPECT_EQ(pixel(g.center_x(),g.center_y()),0x1234);
+    a.set_visible(true);
+    // Destroying a moving stack control cannot leave a registered float
+    // pointer in Core's scheduler. The legacy immediate draw shares its art.
+    auto active_slots=[&](){int count=0;for(const auto& slot:state->animation_slots)if(slot.active)++count;return count;};
+    const int before=active_slots();
+    {
+        PocketGUIToggle temp({20,20,94,36},false);
+        temp.set_value(c,true);
+        EXPECT_TRUE(temp.model().moving());
+        EXPECT_EQ(active_slots(),before);
+    }
+    platform.ms+=200;
+    update_animations(*os);
+    EXPECT_TRUE(active_slots()<=before);
+    PocketOSAppContext current(os.get(),state->apps[state->current_app].id);
+    state->graphics.clear(current.theme_color(PocketOSThemeColor::Background));
+    current.gui_toggle(20,20,94,true);
+    const auto legacy=platform.fb;
+    state->graphics.clear(current.theme_color(PocketOSThemeColor::Background));
+    PocketGUIToggle same({20,20,94,36},true);
+    same.render(current);
+    EXPECT_TRUE(platform.fb==legacy);
+}
+
 TEST(GUIObjects_ChoiceRendersAndSelectsAnOption) {
     TestPlatformState platform;
     auto os = make_os(platform);

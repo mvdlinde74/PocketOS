@@ -36,7 +36,8 @@ void PocketOSAppContext::rect(int x,int y,int w,int h,uint16_t ink){if(w&&h){box
 void PocketOSAppContext::line(int x,int y,int x1,int y1,uint16_t color){++draws;point(x,y,color);point(x1,y1,color);}
 void PocketOSAppContext::fill_circle(int x,int y,int r,uint16_t color){box(x-r,y-r,2*r+1,2*r+1,color);}
 void PocketOSAppContext::gui_button(int x,int y,int w,int h,const char*,bool,bool){box(x,y,w,h,0x2222);}
-void PocketOSAppContext::gui_toggle(int x,int y,int w,bool){box(x,y,w,1,0x1111);}
+void PocketOSAppContext::pixel(int x,int y,uint16_t ink){point(x,y,ink);}
+bool PocketOSAppContext::animations_enabled()const{return true;}
 void PocketOSAppContext::invalidate(){++invalidations;}
 
 #include "apps/riddim/v2/player.h"

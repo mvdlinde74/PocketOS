@@ -22,7 +22,6 @@
 
 #if POCKET_OS_APP_ALARM
 #include "apps/alarm/model.h"
-#include "apps/alarm/switch_geometry.h"
 #include "apps/alarm/runtime.h"
 #endif
 

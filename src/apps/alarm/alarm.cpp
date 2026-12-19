@@ -5,7 +5,6 @@ using pocketos_alarm::Schedule;
 using pocketos_alarm::Counter;
 using pocketos_alarm::Clock;
 static constexpr const char* alarm_file = "apps/alarm.dat";
-static constexpr uint32_t alarm_switch_duration_ms = 180;
 #if defined(POCKETOS_RAITH_LINUX) || defined(POCKETOS_NATIVE_TOUCH_UI)
 static constexpr const char* alarm_clock_label = "Local time";
 #else
@@ -13,8 +12,7 @@ static constexpr const char* alarm_clock_label = "System time (UTC)";
 #endif
 struct AlarmState {
     Schedule schedule;
-    // Stable addresses even when schedule entries are removed or moved.
-    float switch_progress[pocketos_alarm::capacity] = {};
+    pocketos::PocketGUIToggle switches[pocketos_alarm::capacity] = {};
     Clock clock;
     Counter stopwatch, timer;
     Entry draft;
@@ -25,9 +23,9 @@ struct AlarmState {
 static AlarmState alarm;
 static void alarm_reset() { alarm=AlarmState{}; }
 static void alarm_sync_switches(PocketOSAppContext& c) {
-    // Cancel old animation slots before reusing indices (load/add/delete/edit).
+    // Synchronize without transitions before reusing indices (load/add/delete/edit).
     for(int i=0;i<pocketos_alarm::capacity;++i)
-        c.animate(alarm.switch_progress[i], i<alarm.schedule.count&&alarm.schedule.entries[i].enabled?1.0f:0.0f, 0);
+        alarm.switches[i].set_value(c,i<alarm.schedule.count&&alarm.schedule.entries[i].enabled,false);
 }
 static void alarm_load(PocketOSAppContext& c) {
     if (alarm.loaded) return;
@@ -120,47 +118,10 @@ static void alarm_days(PocketOSAppContext& c,AlarmRect r,uint8_t days,bool enabl
     if(days==pocketos_alarm::weekdays){alarm_label(c,r,"Mon - Fri",c.theme_color(enabled?ACC0:STD0));return;}
     for(int i=0;i<7;++i) alarm_label(c,{r.x+i*r.w/7,r.y,r.w/7,r.h},alarm_day_letters[i],c.theme_color(enabled&&(days&(1u<<i))?ACC0:STD0),PocketOSTextSize::Small);
 }
-static uint16_t alarm_switch_color(uint16_t off,uint16_t on,float progress) {
-    // Interpolate the native RGB565 channels, preserving exact theme endpoints.
-    const auto mix=[progress](int from,int to){return static_cast<int>(from+(to-from)*progress+0.5f);};
-    return static_cast<uint16_t>((mix((off>>11)&31,(on>>11)&31)<<11)
-        |(mix((off>>5)&63,(on>>5)&63)<<5)|mix(off&31,on&31));
-}
-// Keep the fast native solid fill, then soften only the fractional pixels
-// just outside each quarter-circle. No offscreen buffer or per-area sampling.
-static void alarm_rounded_fill(PocketOSAppContext& c,AlarmRect r,int radius,uint16_t ink,uint16_t behind) {
-    c.fill_rect(r.x,r.y,r.w,r.h,radius,ink);
-    if(radius<1||ink==behind)return;
-    const int r2=radius*radius,outer2=(radius+1)*(radius+1);
-    int inner=radius,outer=radius;
-    const int left=r.x+radius,right=r.x+r.w-1-radius;
-    const int top=r.y+radius,bottom=r.y+r.h-1-radius;
-    for(int dy=1;dy<=radius;++dy){
-        while(inner>0&&inner*inner+dy*dy>r2)--inner;
-        while(outer>0&&outer*outer+dy*dy>=outer2)--outer;
-        for(int dx=inner+1;dx<=outer;++dx){
-            const float alpha=radius+1.0f-sqrtf(static_cast<float>(dx*dx+dy*dy));
-            const uint16_t color=alarm_switch_color(behind,ink,alpha);
-            c.pixel(left-dx,top-dy,color);c.pixel(right+dx,top-dy,color);
-            c.pixel(left-dx,bottom+dy,color);c.pixel(right+dx,bottom+dy,color);
-        }
-    }
-}
 static void alarm_switch(PocketOSAppContext& c,AlarmRect r,int index) {
-    float& motion=alarm.switch_progress[index];
-    const float target=alarm.schedule.entries[index].enabled?1.0f:0.0f;
-    if(!c.animations_enabled()&&motion!=target)c.animate(motion,target,0);
-    // Same smoothstep easing as the native Animation demo. Core owns time,
-    // invalidation, retargeting on rapid taps and the bounded animation slots.
-    const float t=motion<0.0f?0.0f:motion>1.0f?1.0f:motion;
-    const float visual=t*t*(3.0f-2.0f*t);
-    const auto g=pocketos_alarm::switch_geometry(r.x,r.y,r.w,r.h);
-    if(g.h==0)return;
-    const auto track=alarm_switch_color(c.theme_color(STD0),c.theme_color(ACC0),visual);
-    alarm_rounded_fill(c,{g.x,g.y,g.w,g.h},g.radius,track,c.theme_color(BG1));
-    const int cx=g.left()+static_cast<int>((g.right()-g.left())*visual+0.5f);
-    const int radius=g.thumb_radius,diameter=radius*2+1;
-    alarm_rounded_fill(c,{cx-radius,g.center_y()-radius,diameter,diameter},radius,c.rgb565(255,255,255),track);
+    auto& toggle=alarm.switches[index];
+    toggle.set_bounds({r.x,r.y,r.w,r.h});
+    toggle.render_on(c,c.theme_color(BG1));
 }
 static void alarm_nav(PocketOSAppContext& c,const AlarmLayout& l) {
     static const char* labels[]={"Alarm","Clock","Stopwatch","Timer"};
@@ -218,10 +179,10 @@ static void alarm_update(PocketOSAppContext& c) {
         if(alarm.editing){alarm_edit_view(c,l);return;}
         alarm_summary(c,l);
         for(int i=0;i<4&&alarm.page*4+i<alarm.schedule.count;++i){const auto& e=alarm.schedule.entries[alarm.page*4+i];auto r=l.item(i);char time[8];alarm_format(e.minute,time);
-            alarm_rounded_fill(c,r,pocketos_alarm::row_radius(r.w,r.h),c.theme_color(BG1),c.theme_color(BG0));
+            pocketos::gui_rounded_fill(c,{r.x,r.y,r.w,r.h},alarm_min(r.w,r.h)/5,c.theme_color(BG1),c.theme_color(BG0));
             alarm_label(c,{r.x,r.y,r.w*4/10,r.h},time,c.theme_color(e.enabled?STD1:STD0),PocketOSTextSize::Big);
             alarm_days(c,{r.x+r.w*4/10,r.y,r.w*4/10,r.h},e.days,e.enabled);
-            alarm_switch(c,{r.x+r.w*8/10,r.y,r.w*2/10,r.h},alarm.page*4+i);
+            alarm_switch(c,{r.x+r.w*8/10,r.y,r.w-r.w*8/10,r.h},alarm.page*4+i);
         }
         if(!alarm.schedule.count)alarm_label(c,{l.list_x,l.list_y,l.list_w,l.row*3},"Add your first alarm",c.theme_color(STD0));
         if(alarm.schedule.count>4)alarm_button(c,l.page_button(),alarm.page?"Page 2 / 2":"Page 1 / 2");
@@ -274,9 +235,9 @@ static bool alarm_event(PocketOSAppContext& c,const PocketOSEvent& e) {
         for(int i=0;i<4&&alarm.page*4+i<alarm.schedule.count;++i){const auto r=l.item(i);if(!r.contains(x,y))continue;const int j=alarm.page*4+i;auto& entry=alarm.schedule.entries[j];
             if(x>=r.x+r.w*8/10){
                 // The logical state and storage change immediately; only pixels animate.
-                entry.enabled=!entry.enabled;
-                c.animate(alarm.switch_progress[j],entry.enabled?1.0f:0.0f,c.animations_enabled()?alarm_switch_duration_ms:0);
-                alarm_save(c);
+                auto& toggle=alarm.switches[j];
+                toggle.set_bounds({r.x+r.w*8/10,r.y,r.w-r.w*8/10,r.h});
+                if(toggle.event(c,e)){entry.enabled=toggle.value();alarm_save(c);}
             }else {alarm.editing=true;alarm.edit=j;alarm.draft=entry;}return true;}
         return false;
     }

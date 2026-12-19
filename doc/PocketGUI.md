@@ -20,6 +20,32 @@ Use nonnegative bounds inside the display; widget coordinates are logical pixels
 | PocketGUILevelMeter | 1 or 2 independent measured integer channels, caller clock | Horizontal/vertical, segmented or solid, peak and clip display |
 | PocketGUIDataGrid | Virtual rows/columns, callbacks with stable row/column coordinates | Selection, focus, scroll, edit request/read-only, styles |
 
+### Toggle
+
+```cpp
+PocketGUIToggle enabled({10, 20, 180, 108}, false, on_changed, user);
+enabled.set_value(context, true);        // animate a programmatic change
+enabled.set_value(context, false, false); // immediate synchronization
+enabled.render(context);                // on the theme Background
+// For a card: enabled.render_on(context, context.theme_color(PocketOSThemeColor::Surface));
+```
+
+The standard toggle uses the original Alarm capsule, white thumb, RGB565
+color interpolation and 180 ms smoothstep in both directions. It owns its
+logical value and timestamped visual transition; there is no scheduler pointer
+to widget memory, so removal, copying and recycling cannot leave dangling
+animation slots. It samples the PocketOS monotonic clock and global animations
+setting when rendered or changed. The normal Core frame cadence renders the
+motion; the input/change path invalidates immediately. A rapid reversal
+samples the actual elapsed time and starts from there. Disabling animations
+snaps to the logical state on the next render/change. A programmatic change
+never invokes the callback; a visible Tap inside the full bounds changes the
+logical state and calls it once. Keep the widget instance across frames to
+animate it. The legacy stateless `context.gui_toggle` draws the same art at
+the exact endpoint (no hidden global state). Alarm keeps one widget per
+schedule slot and resets visual state on load/add/edit/delete; it owns
+persistence and alarm scheduling, not switch rendering.
+
 ### WaveformView (#25)
 
 ```cpp

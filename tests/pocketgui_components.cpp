@@ -9,6 +9,8 @@
 // stay inside the selected viewport. This is not a hardware/visual test.
 namespace {
 int sw=0,sh=0,draws=0,invalidations=0;
+uint32_t clock_ms=0;
+bool animations=true;
 std::vector<uint16_t> pixels;
 void point(int x,int y,uint16_t color){
     assert(x>=0&&y>=0&&x<sw&&y<sh);pixels[size_t(y)*sw+x]=color;
@@ -35,7 +37,9 @@ void PocketOSAppContext::rect(int x,int y,int w,int h,uint16_t ink){if(w&&h){box
 void PocketOSAppContext::line(int x,int y,int x1,int y1,uint16_t color){++draws;point(x,y,color);point(x1,y1,color);}
 void PocketOSAppContext::fill_circle(int x,int y,int r,uint16_t color){box(x-r,y-r,2*r+1,2*r+1,color);}
 void PocketOSAppContext::gui_button(int x,int y,int w,int h,const char*,bool,bool){box(x,y,w,h,0x2222);}
-void PocketOSAppContext::gui_toggle(int x,int y,int w,bool){box(x,y,w,1,0x1111);}
+void PocketOSAppContext::pixel(int x,int y,uint16_t ink){point(x,y,ink);}
+uint32_t PocketOSAppContext::millis()const{return clock_ms;}
+bool PocketOSAppContext::animations_enabled()const{return animations;}
 void PocketOSAppContext::invalidate(){++invalidations;}
 
 using namespace pocketos;
@@ -201,9 +205,27 @@ static void test_existing_knob(PocketOSAppContext& c){
     assert(!k.event(c,input(PocketOSEventType::DragEnd,30,20)));
     assert(k.value()>0.69f&&k.value()<0.71f);
 }
+static void toggle_contract(PocketOSAppContext& c) {
+    for(int w : {17,35,94,180}) for(int h : {11,36,108,172}) {
+        screen(w,h);
+        PocketGUIToggle toggle({0,0,w,h},false);
+        clock_ms=0;animations=true;
+        toggle.render(c);
+        assert(toggle.event(c,input(PocketOSEventType::Tap,w/2,h/2)));
+        for(clock_ms=0;clock_ms<=180;clock_ms+=15)toggle.render(c);
+        assert(toggle.value()&&!toggle.model().moving());
+        assert(toggle.event(c,input(PocketOSEventType::Tap,w/2,h/2)));
+        clock_ms+=30;toggle.render(c);
+        animations=false;toggle.render(c);
+        assert(!toggle.value()&&!toggle.model().moving());
+    }
+    animations=true;
+}
+
 int main(){
     PocketOSAppContext c(nullptr,"TEST");
     test_existing_knob(c);test_waveform(c);test_piano(c);test_meters(c);test_grid(c);
     assert(invalidations>0);
-    std::puts("POCKETGUI WaveformView, PianoKeyboard, LevelMeter, DataGrid PASS");
+    toggle_contract(c);
+    std::puts("POCKETGUI Toggle, WaveformView, PianoKeyboard, LevelMeter, DataGrid PASS");
 }
