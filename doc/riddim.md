@@ -195,3 +195,14 @@ buffer, queued by copy for the next one-second cycle when supported, or
 safely replaced immediately with the alternate immutable slot. This is
 loop-boundary preview, not sample-accurate live DSP parameter automation.
 Apply and Tracker detach audition before the buffer can be reused.
+
+## Live sampler audition
+
+The sampler uses the same bounded draft audition path as Synth: pitch, gain,
+release, trim markers and one-shot/loop mode can change while audio plays.
+The newest render is queued by copy for the next one-second cycle on
+compatible providers; the current borrowed PCM slot is never overwritten.
+Select and Tracker detach first; changing the sample source requires Stop,
+and recording detaches before capture. The actual sound of a release edit
+depends on the sample duration and playback mode (a short one-shot may
+already have finished before note-off).

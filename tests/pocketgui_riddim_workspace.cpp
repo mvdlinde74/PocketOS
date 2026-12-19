@@ -151,6 +151,29 @@ int main(){
     tap(c,120,70);assert(bankCount(w.draft.bank)==8);tap(c,120,70);assert(bankCount(w.draft.bank)==128);
     tap(c,400,423);assert(w.song.channelCount()==5);
     tap(c,530,83);assert(w.screen==SampleScreen&&w.waveform.model().available());
+    tap(c,710,25);assert(w.playing&&nonzero()>0);
+    const auto* sampleOriginal=borrowed;
+    const std::vector<int16_t> sampleInitial(borrowed,borrowed+2*borrowed_frames);
+    const auto sampleBefore=w.draft.sample;
+    // Test a drag of the pitch knob during playback, not just taps.
+    for(const auto type:{PocketOSEventType::DragStart,PocketOSEventType::Drag,PocketOSEventType::DragEnd}){
+        PocketOSEvent e{};e.type=type;e.x=type==PocketOSEventType::DragStart?140:205;e.y=350;
+        assert(w.event(c,e));w.render(c);
+    }
+    assert(w.playing&&w.draft.sample.pitch_semitones!=sampleBefore.pitch_semitones&&queued!=sampleInitial&&!queued.empty());
+    const auto pitched=queued;
+    tap(c,400,350);assert(w.playing&&w.draft.sample.gain_centidb!=sampleBefore.gain_centidb&&queued!=pitched);
+    tap(c,400,280);assert(w.playing&&w.draft.sample.mode==SampleMode::Loop);
+    const auto beforeRelease=queued;
+    tap(c,660,350);assert(w.playing&&w.draft.sample.release_ms!=sampleBefore.release_ms&&queued!=beforeRelease);
+    const auto beforeTrim=queued;
+    tap(c,80,170);assert(w.playing&&w.draft.sample.start_frame>0&&queued!=beforeTrim);
+    assert(borrowed==sampleOriginal&&std::equal(sampleInitial.begin(),sampleInitial.end(),borrowed));
+    // Import remains blocked during playback; SELECT must detach before commit.
+    tap(c,520,75);assert(!w.import_id&&w.playing);
+    stop_available=false;tap(c,400,423);assert(w.screen==SampleScreen&&w.playing);
+    stop_available=true;tap(c,48,25);assert(w.screen==Tracker&&!w.playing&&!borrowed);
+    tap(c,530,83);assert(w.screen==SampleScreen);
     tap(c,520,75);assert(w.import_id&&w.draft.sample.end_frame==2);
     tap(c,400,280);assert(w.draft.sample.mode==SampleMode::Loop);
     tap(c,400,423);assert(w.song.channelCount()==6);
