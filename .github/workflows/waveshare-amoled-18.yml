@@ -22,6 +22,8 @@ jobs:
           P=.pio/waveshare-deps/atum-ports/targets/waveshare-amoled-18
           c++ -std=c++17 -Wall -Wextra -Werror -I"$P/include" "$P/test/geometry.cpp" -o /tmp/waveshare-geometry
           /tmp/waveshare-geometry
+          c++ -std=c++17 -Wall -Wextra -Werror -I"$P/include" "$P/test/i2c_access.cpp" -o /tmp/waveshare-i2c
+          /tmp/waveshare-i2c
           c++ -std=c++17 -Wall -Wextra -Werror -I"$P/include" -I.pio/waveshare-deps/raith-ports/targets/waveshare-amoled-18/include -Isrc/platform/waveshare_amoled_18 -I.pio/waveshare-deps/contracts -Isrc test/waveshare_amoled_18/frame_delta.cpp -o /tmp/waveshare-delta
           /tmp/waveshare-delta
       - name: Exact cached vs uncached font pixels

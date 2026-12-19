@@ -1018,4 +1018,3 @@ void Graphics::fade_to(uint16_t color, uint8_t amount) {
 }
 
 } // namespace pocketos
-

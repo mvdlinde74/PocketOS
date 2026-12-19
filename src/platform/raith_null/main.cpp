@@ -126,6 +126,9 @@ struct Adapter {
     unsigned presents=0;
     int orientation=90;
 #ifdef POCKETOS_RAITH_LINUX
+    SDL_AudioStream* microphone_capture=nullptr;
+    void (*capture_receive)(void*,const int16_t*,size_t,uint32_t)=nullptr;
+    void* capture_user=nullptr;
     bool escape_pending=false;
     bool defer_frame_sleep=false;
     uint64_t frame_sleep_until=0;
@@ -148,6 +151,11 @@ struct Adapter {
     std::array<int16_t,queue_capacity> loop_clips[2]{};
     unsigned loop_clip_index=0;
     size_t pending_frames=0;
+    void (*stream_render)(void*,int16_t*,size_t)=nullptr;
+    void* stream_user=nullptr;
+    std::array<int16_t,512> stream_block{};
+    size_t stream_offset=0,stream_count=0;
+    uint64_t stream_frames=0;
     unsigned tone_hz=0;
     uint64_t tone_left=0,tone_phase=0;
     explicit Adapter(Computer& machine):vm(machine),resources(vm.filesystem,external_resources,2,64u*1024u){}
@@ -170,6 +178,23 @@ void audio_update(Adapter& t) {
     // The deterministic NULL sink consumes previous frames.
     vm.audio.clear();
 #endif
+    if(t.stream_render){
+        // Respect partial writes without rendering a replacement for frames
+        // the sink has not yet accepted. Never retain whole songs.
+        size_t remaining=count;
+        while(remaining){
+            if(t.stream_offset==t.stream_count){
+                t.stream_count=std::min<size_t>(remaining,256);t.stream_offset=0;
+                t.stream_render(t.stream_user,t.stream_block.data(),t.stream_count);
+                t.stream_frames+=t.stream_count;
+            }
+            const size_t want=std::min(remaining,t.stream_count-t.stream_offset);
+            const size_t wrote=vm.audio.write(t.stream_block.data()+2*t.stream_offset,want);
+            t.stream_offset+=wrote;t.audio_frames+=wrote;remaining-=wrote;
+            if(wrote<want)break;
+        }
+        return;
+    }
     std::array<int16_t,8192> block{};
     uint32_t generated=0;
     for(uint32_t i=0;i<count;++i){
@@ -280,6 +305,19 @@ void update(void* p,PocketOSPlatformState* s) {
     float peak=0;
     for(uint32_t i=0;i<count;++i)peak=std::max(peak,std::abs(float(samples[i]))/32768.0f);
     s->microphone_level=peak;
+#ifdef POCKETOS_RAITH_LINUX
+    if(t.microphone_capture&&t.capture_receive){
+        int16_t input[512];
+        // Drain enough for a slow UI frame, without unbounded work.
+        for(unsigned block=0;block<16;++block){
+            const int got=SDL_GetAudioStreamData(t.microphone_capture,input,sizeof input);
+            if(got<=0)break;
+            const size_t frames=size_t(got)/sizeof(int16_t);
+            for(size_t j=0;j<frames;++j)s->microphone_level=std::max(s->microphone_level,std::abs(float(input[j]))/32768.f);
+            t.capture_receive(t.capture_user,input,frames,16000);
+        }
+    }
+#endif
     s->wifi_scanning=false;
     s->wifi_count=vm.network.is_connected()?1:0;
     s->wifi_rssi=vm.network.is_connected()?-40:0;
@@ -353,6 +391,17 @@ bool storage_read(void* p,const char* path,void* out,size_t cap,size_t* n){
     if(n)*n=size;
     return r==FileResult::Ok;
 }
+PocketOSStorageReadResult storage_read_checked(void* p,const char* path,void* out,size_t cap,size_t* n){
+    using R=PocketOSStorageReadResult;
+    if(n)*n=0;
+    if(!path||!out||!n||!cap||cap>UINT32_MAX)return R::InvalidArgument;
+    uint32_t size=0;
+    const auto result=a(p).vm.filesystem.read(path,out,static_cast<uint32_t>(cap),size);
+    *n=size;
+    if(result==FileResult::Ok)return R::Ok;
+    if(result==FileResult::NotFound)return R::Missing;
+    return R::IoError;
+}
 bool storage_write(void* p,const char* path,const void* data,size_t n){
     if(n>UINT32_MAX)return false;
     auto& fs=a(p).vm.filesystem;
@@ -376,6 +425,7 @@ bool play(void* p,const int16_t* data,size_t count,uint32_t rate,uint8_t channel
 #ifdef POCKETOS_RAITH_LINUX
     if(!t.vm.audio.ready()) return false;
 #endif
+    if(t.stream_render)return false;
     t.pcm=data;t.pcm_count=count;t.pcm_cursor=0;t.pcm_rate=rate;t.pcm_channels=channels;t.pcm_loop=false;t.pending_frames=0;
     return true;
 }
@@ -398,6 +448,33 @@ bool queue_loop_pcm(void* p,const int16_t* data,size_t count,uint32_t rate,uint8
     t.pending_frames=count;
     return true;
 }
+bool stream_pcm(void* p,void (*render)(void*,int16_t*,size_t),void* user){
+    auto& t=a(p);
+#ifdef POCKETOS_RAITH_LINUX
+    if(render&&!t.vm.audio.ready())return false;
+#endif
+    // This adapter invokes the callback only from its synchronous audio
+    // pump; detach is a lifetime fence, not a background-thread join.
+    t.stream_render=render;t.stream_user=render?user:nullptr;
+    t.stream_offset=t.stream_count=0;
+    if(!render)t.tone_left=0;
+    if(render){t.pcm=nullptr;t.pcm_count=t.pcm_cursor=0;t.pcm_loop=false;t.pending_frames=0;
+        t.tone_left=0;t.audio_anchor=t.vm.timer.micros();}
+    return true;
+}
+#ifdef POCKETOS_RAITH_LINUX
+bool capture_pcm(void* p,void (*receive)(void*,const int16_t*,size_t,uint32_t),void* user){
+    auto& t=a(p);
+    if(t.microphone_capture){SDL_DestroyAudioStream(t.microphone_capture);t.microphone_capture=nullptr;}
+    t.capture_receive=nullptr;t.capture_user=nullptr;
+    if(!receive)return true;
+    SDL_AudioSpec spec{};spec.format=SDL_AUDIO_S16;spec.channels=1;spec.freq=16000;
+    auto* stream=SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_RECORDING,&spec,nullptr,nullptr);
+    if(!stream)return false;
+    if(!SDL_ResumeAudioStreamDevice(stream)){SDL_DestroyAudioStream(stream);return false;}
+    t.microphone_capture=stream;t.capture_receive=receive;t.capture_user=user;return true;
+}
+#endif
 void tone(void* p,int hz,int ms){
     auto& t=a(p);
 #ifdef POCKETOS_RAITH_LINUX
@@ -424,7 +501,7 @@ PocketOSPlatform platform(Adapter& t){
     p.user=&t;p.video_width=W;p.video_height=H;p.video_format=PocketOSPixelFormat::RGB565;
     p.button_count=2;p.init=init;p.update=update;p.millis=millis;p.micros=micros;p.delay_ms=delay;
     p.video_framebuffer=framebuffer;p.video_blit_rgb565=blit;p.video_orientation=orientation;
-    p.console_write=console_write;p.serial_write=console_write;p.storage_read=storage_read;p.storage_write=storage_write;
+    p.console_write=console_write;p.serial_write=console_write;p.storage_read=storage_read;p.storage_write=storage_write;p.storage_read_checked=storage_read_checked;
     p.audio_play_pcm_s16=play;p.audio_tone=tone;p.audio_volume=volume;p.network_scan=scan;p.network_http=http;
     p.resource_retrieve=[](void* user,uint32_t id)->const Resource* {return a(user).resources.retrieve(id);};
     p.storage_open=[](void* user,const char* path,uint8_t mode,void*& handle)->uint8_t {
@@ -433,7 +510,10 @@ PocketOSPlatform platform(Adapter& t){
         handle=file;
         return static_cast<uint8_t>(result);
     };
-    p.restart=restart;p.should_quit=quit;p.audio_loop_pcm_s16=loop_pcm;p.audio_queue_loop_pcm_s16=queue_loop_pcm;
+    p.restart=restart;p.should_quit=quit;p.audio_loop_pcm_s16=loop_pcm;p.audio_queue_loop_pcm_s16=queue_loop_pcm;p.audio_stream_pcm_s16=stream_pcm;
+#ifdef POCKETOS_RAITH_LINUX
+    p.audio_capture_pcm_s16=capture_pcm;
+#endif
     return p;
 }
 
@@ -471,7 +551,7 @@ bool command(Computer& vm,const std::string& line){
 bool active(PocketOS& os,const char* id){
     auto* s=pocketos::S(&os);
     return !s->boot_active&&s->app_count&&s->current_app>=0&&
-        size_t(s->current_app)<s->app_count&&!std::strcmp(s->apps[s->current_app].id,id)&&s->app_transition>=0.999f;
+        size_t(s->current_app)<s->app_count&&!std::strcmp(s->apps[s->current_app].id,id)&&s->silk.view().app_transition>=0.999f;
 }
 #ifdef POCKETOS_RAITH_LINUX
 void write_be32(std::ostream& out,uint32_t v){
@@ -709,7 +789,7 @@ int32_t run(void* opaque){
 #endif
     auto* s=pocketos::S(os.get());
     // Keep an exact baseline and account explicitly for opt-in applications.
-    constexpr size_t expected_apps=31+(POCKET_OS_APP_RIDDIM?1u:0u)+(POCKET_OS_APP_SPECTACLE?1u:0u)+(POCKET_OS_APP_ALARM?1u:0u);
+    constexpr size_t expected_apps=31+(POCKET_OS_APP_SYSTEM?1u:0u)+(POCKET_OS_APP_RIDDIM?1u:0u)+(POCKET_OS_APP_SPECTACLE?1u:0u)+(POCKET_OS_APP_ALARM?1u:0u);
     if(s->app_count!=expected_apps){
         std::fprintf(stderr,"App count mismatch: expected %zu, got %zu\n",expected_apps,s->app_count);
         return -2;
@@ -748,7 +828,7 @@ int32_t run(void* opaque){
             Clock::DateTime previous{};
             if(!vm->clock.get(previous)||!vm->clock.set({{2026,12,16},{6,29,55}}))return -31;
             if(!command(*vm,"app launch TIME\n")||!tick(*os,*t,18)||!active(*os,"TIME"))return -31;
-            if(!vm->clock.set({{2026,12,16},{6,30,0}})||!tick(*os,*t,18)||!active(*os,"TIME")||std::strcmp(s->alert_source,"ALARM"))return -31;
+            if(!vm->clock.set({{2026,12,16},{6,30,0}})||!tick(*os,*t,18)||!active(*os,"TIME")||std::strcmp(s->silk.view().alert_source,"ALARM"))return -31;
             if(!command(*vm,"app launch ALARM\n")||!tick(*os,*t,18)||!active(*os,"ALARM"))return -31;
             if(!tap(3*w/4,top+body/2+body/8)||!vm->clock.set(previous))return -31;
             std::puts("Alarm scheduled alert while another app is active PASS");
@@ -885,6 +965,16 @@ int32_t run(void* opaque){
             for(size_t i=25600;i<51200;++i)nonzero|=t->pcm[i]!=0;
             if(!nonzero||!tap(60,132)||!tap(510,87))return -19;
             std::puts("RIDDIM song arrangement, playback and storage PASS");
+            if(app.width()>=800&&app.height()>=480){
+                if(!tap(292,17)||!tick(*os,*t,2))return -33;
+                const int play_x=int(app.width())*720/800,play_y=int(app.height())*25/480;
+                const auto before=t->stream_frames;
+                if(!tap(play_x,play_y)||!t->stream_render||t->pcm||!tick(*os,*t,8)||t->stream_frames<=before)return -33;
+                if(!tap(play_x,play_y)||t->stream_render||!tick(*os,*t,2))return -33;
+                // Return to the accepted V1 without leaving a borrowed source.
+                if(!tap(int(app.width())*48/800,int(app.height())*25/480)||!tick(*os,*t,2)||t->stream_render)return -33;
+                std::puts("RIDDIM V2 RAITH native PCM stream start, consume, stop, V1 fallback PASS");
+            }
             if(!tap(320,52)||!t->pcm_loop)return -20;
             if(!tap(int(app.width())-48,17)||!tick(*os,*t,18)||!active(*os,"LAUNCHER")||t->pcm_loop)return -20;
             std::puts("RIDDIM fullscreen HOME and loop cleanup PASS");
@@ -1003,13 +1093,13 @@ int32_t run(void* opaque){
     vm->touch.update(1,W/2,270,true);
     if(!tick(*os,*t,3))return -8;
     vm->touch.update(1,W/2,270,false);
-    if(!tick(*os,*t,4)||!s->alert_active)return -9;
+    if(!tick(*os,*t,4)||!s->silk.view().alert_active)return -9;
     if(!command(*vm,"app launch LAUNCHER\n")||!tick(*os,*t,18)||!active(*os,"LAUNCHER"))return -10;
 #ifdef POCKETOS_RAITH_LINUX
     // Exercise the real host keyboard queue, including the app exit lifecycle.
     if(!command(*vm,"app launch HELLO\n")||!tick(*os,*t,18)||!active(*os,"HELLO"))return -22;
     vm->keyboard.inject(41,true);vm->keyboard.inject(41,false);
-    if(!tick(*os,*t,18)||!active(*os,"LAUNCHER")||s->quick_actions_open||s->quick_actions_progress>0.01f)return -22;
+    if(!tick(*os,*t,18)||!active(*os,"LAUNCHER")||s->silk.view().quick_actions_open||s->silk.view().quick_actions_progress>0.01f)return -22;
     vm->keyboard.inject(41,true);vm->keyboard.inject(41,false);
     os->loop();
     if(!host_escape(*os,*t))return -22;
@@ -1017,9 +1107,9 @@ int32_t run(void* opaque){
     PocketOSEvent pulse{};
     pulse.type=PocketOSEventType::SwipeDown;
     pocketos::dispatch_shell_event(*os,pulse);
-    if(!s->quick_actions_open)return -22;
+    if(!s->silk.view().quick_actions_open)return -22;
     vm->keyboard.inject(41,true);vm->keyboard.inject(41,false);
-    if(!tick(*os,*t,18)||s->quick_actions_open||!active(*os,"LAUNCHER"))return -22;
+    if(!tick(*os,*t,18)||s->silk.view().quick_actions_open||!active(*os,"LAUNCHER"))return -22;
     std::puts("Hosted Escape: app to HOME directly, next Escape exits; explicit PULSE dismisses PASS");
     auto fn=[&](uint16_t n,unsigned frames=18){
         std::fprintf(stderr,"F%u | inject | app=%s | registry=%zu/%u\n",unsigned(n),
@@ -1029,7 +1119,7 @@ int32_t run(void* opaque){
         vm->keyboard.inject(static_cast<uint16_t>(57+n),false);
         const bool ok=tick(*os,*t,frames);
         std::fprintf(stderr,"F%u | tick=%u app=%s pulse=%u dark=%u orient=%d mute=%u perf=%u\n",
-            unsigned(n),unsigned(ok),s->apps[s->current_app].id,unsigned(s->quick_actions_open),
+            unsigned(n),unsigned(ok),s->apps[s->current_app].id,unsigned(s->silk.view().quick_actions_open),
             unsigned(s->theme_dark),s->display_orientation,unsigned(t->host_muted),
             unsigned(s->host_perf_visible));
         return ok;
@@ -1040,7 +1130,7 @@ int32_t run(void* opaque){
         return -23;
     }
     if(!command(*vm,"app launch HELLO\n")||!tick(*os,*t,18)||!fn(2)||!active(*os,"LAUNCHER"))return key_fail(2);
-    if(!fn(3)||!s->quick_actions_open||!fn(3)||s->quick_actions_open)return key_fail(3);
+    if(!fn(3)||!s->silk.view().quick_actions_open||!fn(3)||s->silk.view().quick_actions_open)return key_fail(3);
     const bool dark=s->theme_dark;
     if(!fn(4)||s->theme_dark==dark||!fn(4)||s->theme_dark!=dark)return key_fail(4);
     if(!fn(5)||!active(*os,"CONSOLE")||!fn(5)||!active(*os,"LAUNCHER"))return key_fail(5);
@@ -1158,3 +1248,4 @@ int main(){
 }
 
 #endif
+

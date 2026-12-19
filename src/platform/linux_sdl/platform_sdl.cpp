@@ -20,10 +20,12 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cerrno>
 #include <cstring>
 #include <ctime>
 #include <filesystem>
 #include <thread>
+#include <string>
 #include <vector>
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
@@ -286,7 +288,13 @@ struct LinuxSDLState {
     Uint32 console_window_id=0;
     SDL_AudioDeviceID audio_out=0;
     SDL_AudioDeviceID audio_in=0;
-    int audio_rate=48000;
+    int audio_rate=44100,capture_rate=16000;
+    void (*stream_render)(void*,int16_t*,size_t)=nullptr;
+    void* stream_user=nullptr;
+    const int16_t* loop_samples=nullptr;size_t loop_frames=0;
+    uint64_t loop_pos=0;uint32_t loop_rate=0;uint8_t loop_channels=0;
+    void (*capture_receive)(void*,const int16_t*,size_t,uint32_t)=nullptr;
+    void* capture_user=nullptr;
     int volume=70;
     int brightness=80;
     int orientation=POCKETOS_DEFAULT_ORIENTATION;
@@ -451,20 +459,20 @@ bool platform_init(void*,PocketOSPlatformState*state){
 
     SDL_AudioSpec wanted{};
     SDL_AudioSpec got{};
-    wanted.freq=48000;
+    wanted.freq=44100;
     wanted.format=AUDIO_S16SYS;
-    wanted.channels=1;
+    wanted.channels=2;
     wanted.samples=512;
-    s.audio_out=s.sdl.OpenAudioDevice(nullptr,0,&wanted,&got,SDL_AUDIO_ALLOW_FREQUENCY_CHANGE);
+    s.audio_out=s.sdl.OpenAudioDevice(nullptr,0,&wanted,&got,0);
     if(s.audio_out){
         s.audio_rate=got.freq?got.freq:wanted.freq;
         s.sdl.PauseAudioDevice(s.audio_out,0);
         state->audio_ready=true;
     }
 
-    SDL_AudioSpec capture_got{};
+    SDL_AudioSpec capture_got{};wanted.channels=1;wanted.freq=16000;
     s.audio_in=s.sdl.OpenAudioDevice(nullptr,1,&wanted,&capture_got,SDL_AUDIO_ALLOW_FREQUENCY_CHANGE);
-    if(s.audio_in)s.sdl.PauseAudioDevice(s.audio_in,0);
+    if(s.audio_in){s.capture_rate=capture_got.freq;s.sdl.PauseAudioDevice(s.audio_in,0);}
 
     std::puts("PocketOS Desktop SDL controls:");
     std::puts("  mouse / touch     = touchscreen");
@@ -488,6 +496,9 @@ void update_rtc(PocketOSPlatformState&st){
 #else
     localtime_r(&now,&local);
 #endif
+    st.rtc_year=static_cast<uint16_t>(local.tm_year+1900);
+    st.rtc_month=static_cast<uint8_t>(local.tm_mon+1);
+    st.rtc_day=static_cast<uint8_t>(local.tm_mday);
     st.rtc_hour=local.tm_hour;
     st.rtc_minute=local.tm_min;
     st.rtc_second=local.tm_sec;
@@ -510,17 +521,55 @@ void update_imu(PocketOSPlatformState&st){
 void update_microphone(PocketOSPlatformState&st){
     auto&s=PLATFORM;
     if(!s.audio_in){ st.microphone_level*=0.9f; return; }
-    const Uint32 queued=s.sdl.GetQueuedAudioSize(s.audio_in);
-    if(queued<sizeof(short)){st.microphone_level*=0.92f;return;}
-    short samples[256];
-    const Uint32 want=std::min<Uint32>(queued,sizeof(samples));
-    const Uint32 got=s.sdl.DequeueAudio(s.audio_in,samples,want);
     int peak=0;
-    for(Uint32 i=0;i<got/sizeof(short);++i)peak=std::max(peak,std::abs((int)samples[i]));
+    for(unsigned block=0;block<16;++block){
+        const Uint32 queued=s.sdl.GetQueuedAudioSize(s.audio_in);
+        if(queued<sizeof(short))break;
+        int16_t samples[512];
+        const Uint32 got=s.sdl.DequeueAudio(s.audio_in,samples,std::min<Uint32>(queued,sizeof(samples)));
+        if(!got)break;
+        for(Uint32 i=0;i<got/sizeof(short);++i)peak=std::max(peak,std::abs((int)samples[i]));
+        if(s.capture_receive)s.capture_receive(s.capture_user,samples,got/sizeof(short),uint32_t(s.capture_rate));
+    }
     const float level=std::min(1.0f,peak/32768.0f);
     st.microphone_level=st.microphone_level*0.72f+level*0.28f;
 }
 
+bool stream_pcm(void*,void (*render)(void*,int16_t*,size_t),void* user){
+    auto& s=PLATFORM;
+    if(render&&!s.audio_out)return false;
+    s.stream_render=render;s.stream_user=render?user:nullptr;s.loop_samples=nullptr;
+    if(s.audio_out)s.sdl.ClearQueuedAudio(s.audio_out);
+    return true;
+}
+bool capture_pcm(void*,void (*receive)(void*,const int16_t*,size_t,uint32_t),void* user){
+    auto& s=PLATFORM;
+    if(receive&&!s.audio_in)return false;
+    if(s.audio_in)s.sdl.ClearQueuedAudio(s.audio_in);
+    s.capture_receive=receive;s.capture_user=receive?user:nullptr;return true;
+}
+bool loop_pcm(void*,const int16_t* samples,size_t frames,uint32_t rate,uint8_t channels){
+    auto& s=PLATFORM;
+    if(samples&&(!s.audio_out||s.stream_render||!frames||frames>1048576||rate<8000||rate>192000||(channels!=1&&channels!=2)))return false;
+    s.loop_samples=samples;s.loop_frames=frames;s.loop_pos=0;s.loop_rate=rate;s.loop_channels=channels;
+    if(s.audio_out)s.sdl.ClearQueuedAudio(s.audio_out);
+    return true;
+}
+void pump_stream(){
+    auto& s=PLATFORM;
+    if((!s.stream_render&&!s.loop_samples)||!s.audio_out)return;
+    for(unsigned i=0;i<8&&s.sdl.GetQueuedAudioSize(s.audio_out)<2048u*4u;++i){
+        int16_t pcm[512];
+        if(s.stream_render)s.stream_render(s.stream_user,pcm,256);
+        else for(unsigned f=0;f<256;++f){
+            const auto idx=(s.loop_pos/44100)*s.loop_channels;
+            pcm[f*2]=s.loop_samples[idx];pcm[f*2+1]=s.loop_samples[idx+(s.loop_channels==2)];
+            s.loop_pos=(s.loop_pos+s.loop_rate)%(uint64_t(s.loop_frames)*44100);
+        }
+        for(auto& v:pcm)v=int16_t(int(v)*s.volume/100);
+        if(s.sdl.QueueAudio(s.audio_out,pcm,sizeof pcm)!=0)break;
+    }
+}
 void platform_update(void*,PocketOSPlatformState*state){
     auto&s=PLATFORM;
     state->console_text_length=0;
@@ -602,7 +651,7 @@ void platform_update(void*,PocketOSPlatformState*state){
                 break;
             case SDL_TEXTINPUT:
                 if(e.text.windowID==s.console_window_id||state->text_input_focus){
-                    for(size_t i=0;e.text.text[i]&&state->console_text_length+1<sizeof(state->console_text);++i){
+                    for(size_t i=0;e.text.text[i]&&static_cast<size_t>(state->console_text_length)+1<sizeof(state->console_text);++i){
                         state->console_text[state->console_text_length++]=e.text.text[i];
                     }
                     state->console_text[state->console_text_length]=0;
@@ -624,7 +673,7 @@ void platform_update(void*,PocketOSPlatformState*state){
 
     update_rtc(*state);
     update_imu(*state);
-    update_microphone(*state);
+    update_microphone(*state);pump_stream();
     state->move_x=(s.key_d?1.0f:0.0f)-(s.key_a?1.0f:0.0f);
     state->move_y=(s.key_w?1.0f:0.0f)-(s.key_s?1.0f:0.0f);
     state->look_x=(s.key_l?1.0f:0.0f)-(s.key_j?1.0f:0.0f);
@@ -722,14 +771,14 @@ void audio_volume(void*,int percent){ PLATFORM.volume=std::clamp(percent,0,100);
 
 void audio_tone(void*,int hz,int duration_ms){
     auto&s=PLATFORM;
-    if(!s.audio_out||hz<=0||duration_ms<=0)return;
+    if(s.stream_render||s.loop_samples||!s.audio_out||hz<=0||duration_ms<=0)return;
     const int frames=std::max(1,s.audio_rate*duration_ms/1000);
-    std::vector<short> pcm((size_t)frames);
+    std::vector<short> pcm((size_t)frames*2);
     const double step=6.28318530717958647692*(double)hz/(double)s.audio_rate;
     const double amp=11000.0*(double)s.volume/100.0;
     for(int i=0;i<frames;++i){
         const double envelope=std::min(1.0,std::min(i/120.0,(frames-i)/160.0));
-        pcm[(size_t)i]=(short)(std::sin(step*i)*amp*std::max(0.0,envelope));
+        pcm[(size_t)i*2]=pcm[(size_t)i*2+1]=(short)(std::sin(step*i)*amp*std::max(0.0,envelope));
     }
     s.sdl.ClearQueuedAudio(s.audio_out);
     s.sdl.QueueAudio(s.audio_out,pcm.data(),(Uint32)(pcm.size()*sizeof(short)));
@@ -738,25 +787,26 @@ void audio_tone(void*,int hz,int duration_ms){
 bool audio_play_pcm_s16(void*,const int16_t*samples,size_t frame_count,
                         uint32_t sample_rate,uint8_t channels){
     auto&s=PLATFORM;
-    if(!s.audio_out||!samples||!frame_count||!sample_rate||
+    if(s.stream_render||s.loop_samples||!s.audio_out||!samples||!frame_count||!sample_rate||
        (channels!=1&&channels!=2))return false;
     const size_t output_frames=std::max<size_t>(1,
         (size_t)((uint64_t)frame_count*(uint32_t)s.audio_rate/sample_rate));
-    std::vector<short> pcm(output_frames);
-    auto mono_sample=[&](size_t frame){
+    std::vector<short> pcm(output_frames*2);
+    auto source_sample=[&](size_t frame,unsigned channel){
         if(frame>=frame_count)frame=frame_count-1;
         if(channels==1)return (int)samples[frame];
-        return ((int)samples[frame*2]+(int)samples[frame*2+1])/2;
+        return int(samples[frame*2+channel]);
     };
     for(size_t i=0;i<output_frames;++i){
         const uint64_t position=(uint64_t)i*sample_rate;
         const size_t source=(size_t)(position/(uint32_t)s.audio_rate);
         const uint32_t fraction=(uint32_t)(position%(uint32_t)s.audio_rate);
-        const int first=mono_sample(source);
-        const int second=mono_sample(source+1);
+        for(unsigned ch=0;ch<2;++ch){
+        const int first=source_sample(source,ch);
+        const int second=source_sample(source+1,ch);
         const int interpolated=first+(int)(((int64_t)(second-first)*fraction)/
                                            (uint32_t)s.audio_rate);
-        pcm[i]=(short)(interpolated*s.volume/100);
+        pcm[i*2+ch]=(short)(interpolated*s.volume/100);}
     }
     s.sdl.ClearQueuedAudio(s.audio_out);
     return s.sdl.QueueAudio(s.audio_out,pcm.data(),
@@ -773,7 +823,55 @@ void network_scan(void*){
 
 bool safe_storage_path(const char*path){return path&&path[0]&&path[0]!='/'&&!std::strstr(path,"..");}
 bool storage_read(void*,const char*path,void*out,size_t capacity,size_t*size){if(size)*size=0;if(!safe_storage_path(path)||!out)return false;FILE*f=std::fopen(path,"rb");if(!f)return false;const size_t got=std::fread(out,1,capacity,f);const bool ok=!std::ferror(f);std::fclose(f);if(size)*size=got;return ok;}
-bool storage_write(void*,const char*path,const void*data,size_t size){if(!safe_storage_path(path)||(!data&&size))return false;std::error_code error;std::filesystem::create_directories("apps",error);FILE*f=std::fopen(path,"wb");if(!f)return false;const bool ok=std::fwrite(data,1,size,f)==size;std::fclose(f);return ok;}
+PocketOSStorageReadResult storage_read_checked(void*,const char* path,void* out,size_t cap,size_t* n) {
+    using R=PocketOSStorageReadResult;
+    if(n)*n=0;
+    if(!safe_storage_path(path)||!out||!n||!cap)return R::InvalidArgument;
+    FILE* f=std::fopen(path,"rb");
+    if(!f)return errno==ENOENT?R::Missing:R::IoError;
+    *n=std::fread(out,1,cap,f);
+    const int next=std::fgetc(f);
+    const bool error=std::ferror(f);
+    std::fclose(f);
+    return error?R::IoError:next!=EOF?R::BufferTooSmall:R::Ok;
+}
+bool storage_write(void*,const char* path,const void* data,size_t size) {
+    if (!safe_storage_path(path) || (!data && size)) return false;
+    std::error_code error;
+    std::filesystem::create_directories("apps",error);
+    if (error) return false;
+    // Create a unique temp file in the same directory; the previous file
+    // remains intact until the complete new content has been closed.
+#if defined(_WIN32)
+    auto directory=std::filesystem::path(path).parent_path().string();
+    if (directory.empty()) directory=".";
+    char temporary[MAX_PATH]={};
+    if (!GetTempFileNameA(directory.c_str(),"pos",0,temporary)) return false;
+    FILE* f=std::fopen(temporary,"wb");
+#else
+    std::string pattern=std::string(path)+".tmp.XXXXXX";
+    char* temporary=pattern.data();
+    const int fd=mkstemp(temporary);
+    if (fd<0) return false;
+    FILE* f=fdopen(fd,"wb");
+    if (!f) close(fd);
+#endif
+    bool ok=false;
+    if (f) {
+        ok=(!size || std::fwrite(data,1,size,f)==size) && std::fflush(f)==0;
+#if !defined(_WIN32)
+        if (ok) ok=fsync(fileno(f))==0;
+#endif
+        if (std::fclose(f)!=0) ok=false;
+    }
+#if defined(_WIN32)
+    if (ok) ok=MoveFileExA(temporary,path,MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)!=0;
+#else
+    if (ok) ok=std::rename(temporary,path)==0;
+#endif
+    if (!ok) std::remove(temporary);
+    return ok;
+}
 
 void basic64(const char*input,char*out,size_t capacity){static const char t[]="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";size_t used=0;const size_t n=std::strlen(input);for(size_t i=0;i<n&&used+4<capacity;i+=3){const unsigned a=(unsigned char)input[i];const unsigned b=i+1<n?(unsigned char)input[i+1]:0;const unsigned c=i+2<n?(unsigned char)input[i+2]:0;const unsigned v=(a<<16)|(b<<8)|c;out[used++]=t[(v>>18)&63];out[used++]=t[(v>>12)&63];out[used++]=i+1<n?t[(v>>6)&63]:'=';out[used++]=i+2<n?t[v&63]:'=';}if(capacity)out[std::min(used,capacity-1)]=0;}
 int network_http(void*,const char*method,const char*url,const char*body,char*out,size_t capacity){
@@ -781,12 +879,17 @@ int network_http(void*,const char*method,const char*url,const char*body,char*out
     if(!method||!url||std::strncmp(url,"http://",7)!=0)return-2;
     char authority[128]={},path[512]="/",credentials[96]={};
     const char*start=url+7;const char*slash=std::strchr(start,'/');
-    const size_t authority_len=std::min(sizeof(authority)-1,slash?(size_t)(slash-start):std::strlen(start));
+    const size_t authority_len=slash?static_cast<size_t>(slash-start):std::strlen(start);
+    if(authority_len==0||authority_len>=sizeof(authority)||(slash&&std::strlen(slash)>=sizeof(path)))return-2;
     std::memcpy(authority,start,authority_len);if(slash)std::snprintf(path,sizeof(path),"%s",slash);
     char*at=std::strchr(authority,'@');char*host=authority;
-    if(at){*at=0;std::snprintf(credentials,sizeof(credentials),"%s",authority);host=at+1;}
+    if(at){*at=0;const size_t n=std::strlen(authority);if(n>=sizeof(credentials))return-2;std::memcpy(credentials,authority,n+1);host=at+1;}
     char port[8]="80";char*colon=std::strrchr(host,':');
-    if(colon){*colon=0;std::snprintf(port,sizeof(port),"%s",colon+1);}
+    if(colon){*colon=0;if(std::strlen(colon+1)>=sizeof(port))return-2;std::memcpy(port,colon+1,std::strlen(colon+1)+1);}
+    char auth[160]={};if(credentials[0]){char encoded[132];basic64(credentials,encoded,sizeof(encoded));std::snprintf(auth,sizeof(auth),"Authorization: Basic %s\r\n",encoded);}
+    char request[1024];const size_t body_size=body?std::strlen(body):0;
+    const int request_size=std::snprintf(request,sizeof(request),"%s %s HTTP/1.0\r\nHost: %s\r\n%sContent-Length: %zu\r\nConnection: close\r\n\r\n%s",method,path,host,auth,body_size,body?body:"");
+    if(request_size<=0||static_cast<size_t>(request_size)>=sizeof(request))return-5;
     addrinfo hints{};hints.ai_socktype=SOCK_STREAM;addrinfo*addresses=nullptr;
     if(getaddrinfo(host,port,&hints,&addresses)!=0)return-3;
 #if defined(_WIN32)
@@ -798,14 +901,13 @@ int network_http(void*,const char*method,const char*url,const char*body,char*out
 #endif
     freeaddrinfo(addresses);
 #if defined(_WIN32)
-    if(fd==INVALID_SOCKET)return-4;DWORD timeout=3000;setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,reinterpret_cast<const char*>(&timeout),sizeof(timeout));
+    if(fd==INVALID_SOCKET)return-4;
+    DWORD timeout=3000;setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,reinterpret_cast<const char*>(&timeout),sizeof(timeout));
 #else
-    if(fd<0)return-4;timeval timeout{3,0};setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,&timeout,sizeof(timeout));
+    if(fd<0)return-4;
+    timeval timeout{3,0};setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,&timeout,sizeof(timeout));
 #endif
-    char auth[160]={};if(credentials[0]){char encoded[132];basic64(credentials,encoded,sizeof(encoded));std::snprintf(auth,sizeof(auth),"Authorization: Basic %s\r\n",encoded);}
-    char request[1024];const size_t body_size=body?std::strlen(body):0;
-    const int request_size=std::snprintf(request,sizeof(request),"%s %s HTTP/1.0\r\nHost: %s\r\n%sContent-Length: %zu\r\nConnection: close\r\n\r\n%s",method,path,host,auth,body_size,body?body:"");
-    if(request_size<=0||send(fd,request,request_size,0)!=request_size){
+    if(send(fd,request,request_size,0)!=request_size){
 #if defined(_WIN32)
         closesocket(fd);
 #else
@@ -874,10 +976,12 @@ PocketOSPlatform pocket_os_platform_default(){
     p.console_blit_rgb565=console_blit_rgb565;
     p.audio_tone=audio_tone;
     p.audio_play_pcm_s16=audio_play_pcm_s16;
+    p.audio_loop_pcm_s16=loop_pcm;p.audio_stream_pcm_s16=stream_pcm;p.audio_capture_pcm_s16=capture_pcm;
     p.audio_volume=audio_volume;
     p.network_scan=network_scan;
     p.network_http=network_http;
     p.storage_read=storage_read;
+    p.storage_read_checked=storage_read_checked;
     p.storage_write=storage_write;
     p.serial_write=serial_write;
     p.restart=restart;

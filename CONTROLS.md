@@ -17,6 +17,8 @@ A swipe may start anywhere on the guest display. On release, movement below
 35 logical pixels on both axes is a tap; otherwise the dominant axis
 determines the swipe direction (ties are vertical). Apps may receive drag
 events before release.
+The recognizer and route policy have hardware-independent unit and stress tests;
+see [Silk gestures](doc/silk-gestures.md). These tests preserve the mappings below.
 
 | Input | HOME (LAUNCHER) | Active app | PULSE open |
 | --- | --- | --- | --- |
@@ -28,6 +30,20 @@ events before release.
 
 *PULSE controls take precedence; horizontal drags starting on its sliders
 do not change page. Page navigation requires multiple pages.
+
+RIDDIM exception: both vertical swipes go to the workstation (including
+its legacy and V2 editors), irrespective of the configured SILK action.
+Use V2 **V1**, then **HOME**; Escape remains an explicit system exit.
+Other apps, HOME and PULSE keep the normal mappings.
+
+System: horizontal swipes, Left/Right and page keys cycle diagnostic pages
+where SYSTEM is enabled. The footer has previous, details and next buttons;
+Enter opens the page's original diagnostic app when available. SILK's
+configurable horizontal actions still take precedence. CORE, RAM, STORAGE,
+POWER, REGISTRY, LOG and PERF remain individually callable by console, but
+are grouped under System in the launcher (on profiles with System enabled).
+TODO stays the first tile. Compact embedded profiles keep their current
+catalogue until native acceptance.
 
 Default SILK runtime registry values:
 
@@ -223,7 +239,7 @@ promised for a board merely because it exists in either Ports repository.
   tests; record actual physical observations separately. A build alone is
   not control acceptance. Do not mark a red or pending candidate verified.
 
-Implementation references: src/core/shell.cpp, src/core/pocket_os.cpp,
+Implementation references: src/silk/silk.cpp, src/core/pocket_os.cpp,
 src/apps/launcher/launcher.cpp, src/platform/raith_null/main.cpp,
 src/platform/cardputer_adv/platform.cpp, src/platform/tab5/platform.cpp,
 src/platform/linux_sdl/platform_sdl.cpp and
@@ -238,6 +254,159 @@ insert a space, Cancel to discard or Done to submit. Tap an inbox row to
 process it. Delegation uses the same keyboard and 1, 3, 7 or 14 day presets.
 Tap a finished task to choose **Delete** or **Re-open**. Re-open returns it to Inbox.
 
+
+### RIDDIM SYNTH V2 (candidate integration)
+
+On supported touch/pointer layouts, tap SYNTH V2 in the RIDDIM top row
+(minimum width 340; the editor also requires sufficient height). Tap PATTERN
+to return. Tap an oscillator to select it. Tap a rotary knob to advance
+10% of its normalized travel (wrap at maximum), or drag horizontally for
+fine control (100 logical pixels for the full travel). The displayed
+cutoff, resonance and ADSR use musical units; knob travel need not be linear.
+Tap AUDITION to submit a short PCM phrase using the current draft; active
+loop/song playback must be stopped first. Draft changes are not persisted
+or assigned to sequencer channels yet. RIDDIM reserves vertical swipes for its controls.
+Compact/physical input and audible acceptance remain pending.
+
+### Reusable PocketGUI components (candidate)
+
+These are widget-level controls available to applications; they do not
+register global bindings or change SILK defaults. The application owns focus,
+routes keyboard events to one focused widget, and cancels held input before
+exit, focus loss or opening overlays.
+
+- **WaveformView:** tap or drag the nearest trim marker horizontally, exact
+  source-frame changes with start < end. With focus, KeyActivate selects
+  the other marker, KeyLeft/Right moves it one source frame, KeyEscape
+  clears focus. The caller supplies zoom/scroll window and playhead.
+- **PianoKeyboard:** pointer down presses a key; drag changes the note;
+  release/cancel releases it. Physical navigation uses focused KeyLeft/Right
+  and KeyActivate (one press/release pair). The caller handles timed
+  audition for instantaneous events and supplies physical note mappings.
+  Current SILK is one pointer stream; explicit distinct tokens permit up
+  to eight externally mapped simultaneous notes, not eight physical touches.
+- **LevelMeter:** display only; caller supplies measurements, timestamps,
+  no-data state and optional peak-reset controls.
+- **DataGrid:** tap selects; tap the focused selected cell again requests
+  editing if writable. Focused arrow keys navigate; KeyNext/PreviousPage
+  move by a visible page, KeyActivate requests editing, KeyEscape clears
+  focus. Drag scrolls by full rows/columns when delivered to the widget.
+  A scroll gesture cannot activate editing. App-provided scroll controls
+  can set the viewport directly. Read-only cells can be selected but not
+  activated; disabled grids do not handle input.
+
+Default SILK vertical swipes remain system HOME/PULSE actions, so a vertical
+grid drag in other apps can be intercepted on release; use focused navigation or app
+scroll controls where the system gesture is reserved. RIDDIM is exempt. The components do not
+promise new device mappings or independently qualified touch/physical input.
+
+## RIDDIM V2 workspace (opt-in candidate)
+
+On an at-least 800×480 framebuffer, tap **RIDDIM V2** in the existing
+RIDDIM header. **V1** returns to the legacy app. The V2 session is retained
+in RAM; opening it does not migrate or overwrite V1 banks.
+
+- Tracker: select a cell with tap or focused arrows; activate the selected
+  cell or tap **KEYBOARD ENTRY** to enter notes. Drag to scroll (vertical swipes stay within RIDDIM). **NEW** creates an empty 16-step pattern;
+  previous/next select a pattern. **EDIT** edits the selected channel's
+  existing instrument; source buttons add channels only after Apply/Select.
+- Keyboard: tap/touch a note or use the focused keyboard navigation to enter
+  a sixteenth note, then advance one row. Octave +/- changes the note range;
+  Rest/Next advances without changing a cell; Clear Cell removes its event.
+- Synth: choose oscillator; drag the round cutoff, resonance and ADSR knobs.
+  Audition Loop previews middle C. Oscillator and all six synth knobs stay
+  editable during audition; the newest PCM edit queues at the next one-second
+  loop boundary on compatible providers (otherwise immediate safe replacement
+  where supported). Apply stops audition and assigns the draft to the song;
+  Tracker stops audition and discards an unapplied draft.
+- Bank: choose one of eight local synth presets, Audition Loop, Select.
+  No General MIDI hardware/soundfont is claimed.
+- Sampler: built-in kick or Load WAV from `apps/riddim-sample.wav` (PCM16
+  mono/stereo, at most 32768 interleaved samples, bounded file size); drag
+  waveform markers, select one-shot/loop, adjust pitch/gain/release, then Select.
+  All three knobs, trim markers and mode remain editable during Audition Loop
+  with the same loop-boundary PCM update as Synth. Stop before changing the
+  source sample; Record detaches audition before capture on capable targets.
+  Select and Tracker stop the audition before leaving the editor.
+  REC N/A is disabled because PCM capture is not available in this adapter.
+- Mixer: previous/next channel, gain/pan knobs, mute/solo and master gain;
+  meter displays measured peak of the last successful render, not live audio.
+- Song Arrangement: add the currently selected pattern, remove/move rows,
+  adjust repeats. Play Loop previews an arrangement clip up to four seconds.
+- Playback: Play Loop/Stop; stop before arrangement and bank audition edits.
+  Synth and Sampler audition support live draft edits and stop on Apply/Select/Tracker. Audition
+  Loop is a repeating one-second clip; no live recording. Project is a
+  nonfunctional information screen. No V2 save/load/share yet.
+
+Headless workspace integration is checked with real PocketGUI objects and a
+fake drawing/PCM sink; physical target input, appearance and audio are not
+qualified by that test.
+
+
+## RIDDIM V2 continuous Player and local projects
+
+These controls supersede the opt-in workspace's clip-only limitations on
+RAITH NULL and the hosted Linux/Windows adapter using the native 44.1 kHz
+PCM pull source. On other targets the existing bounded loop preview remains;
+no continuous capture/streaming support is assumed.
+
+- **Play** loops the selected pattern; on Arrangement it plays the complete
+  ordered list once (including repeats and release tails), then stops.
+  A moving tracker-row highlight follows the Player's sample-frame cursor.
+  Stop cancels playback and cuts voices, detaches the source.
+- **REC** arms/disarms tracker note recording. Play a pattern/song, enter
+  Keyboard Entry, then play notes. Completed notes are quantized and copied
+  into the Song by the control thread. Queue overflow is visible. This is
+  note recording, not microphone audio recording.
+- PianoKeyboard also auditions the selected instrument on stream-capable
+  targets; velocity +/- and length +/- affect step entry, OFF inserts an
+  explicit Release cell, Rest advances and Clear deletes. During transport
+  played notes are recorded only when REC is armed. Touch tap audition has a
+  short minimum gate so down/up in one GUI tick is audible.
+- Navigate to Mixer while playing: gain, pan, mute, solo and master controls
+  apply via bounded commands, and its meter shows peaks of real rendered
+  PCM blocks (not DAC measurements). Tempo edits apply at a pattern
+  boundary. Other instrument/arrangement edits require Stop.
+- **Project → Save Project / Open Project** uses one local versioned
+  `apps/riddim-v2.project` slot with embedded imported PCM and checksum.
+  Invalid or unavailable files leave the in-memory song unchanged. Do not
+  confuse this with the V1 bank format, asset browser, export or share.
+
+The Sampler's REC button is still unavailable without PCM input, the bank
+is still the internal synth bank, and the draft audition still uses its
+bounded clip loop. A physical listening/latency test is required per target.
+
+## RIDDIM V2 expanded bank and microphone (provider milestone)
+
+- Instrument Bank opens the GM-numbered **software** map (001–128 in
+  16 families). Previous/next browse families; the bank button switches
+  to the original eight internal patches. Audition and Select use the
+  same synth runtime as the tracker. GM-like labels are not a claim of
+  authentic acoustic instruments or General MIDI hardware compatibility.
+- Sampler **Record** explicitly requests microphone capture. Android may
+  require permission: grant it, then tap Record again. Stop Record commits
+  captured mono PCM and displays the actual waveform for trim/pitch/gain/
+  release and Select. Reaching 32,768 samples automatically stops.
+  Back/leave discards an unfinished take; no automatic recording on launch.
+  One user PCM asset per project (import OR take); an occupied slot refuses
+  recording rather than silently replacing other channels' sample.
+- Physical playback/capture tests remain required; unavailable backends
+  do not offer recording. Android foreground loss detaches active capture
+  and continuous playback; returning to RIDDIM can reopen V2.
+
+## RIDDIM V2 — interactive browser WASM
+
+- From the original interactive PocketOS browser launcher, launch RIDDIM,
+  then tap **RIDDIM V2**. If the context is blocked, use the existing
+  **Enable sound** browser button. Play/Stop and instrument audition operate
+  on the bounded Web Audio provider; no sound is requested on public cold boot.
+- Sampler **Record** is an explicit browser microphone request (secure
+  origin, enabled sound, supported capture API). The diagnostics show
+  permission pending, recording or error; Stop records only delivered
+  samples. Late grants after Stop are released. No live monitoring.
+- Pause, page hide, leaving RIDDIM and reboot detach active audio; an
+  interrupted take is discarded. Reopen V2 after a host interruption.
+  The original guest controls, bank keys and note/project formats are unchanged.
 ## Waveshare ESP32-S3-Touch-AMOLED-1.8 V1
 
 Target: `waveshare_amoled_18`. Native 368×448 portrait, matching touch and

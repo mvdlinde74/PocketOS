@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "pocketos/resource.h"
+#include "pocketos/storage_result.h"
 #include "pocketos/resource_ids.h"
 #include "pocketos/settings.h"
 #include "pocketos/version.h"
@@ -12,7 +13,7 @@ class PocketOS;
 struct Resource;
 
 constexpr size_t POCKETOS_POS_MAX_BYTES = 768;
-constexpr size_t POCKETOS_MAX_APPS = 32;
+constexpr size_t POCKETOS_MAX_APPS = POCKET_OS_APP_SYSTEM ? 40 : 32;
 constexpr size_t POCKETOS_PRIVATE_MEMORY_BYTES = 256;
 constexpr size_t POCKETOS_IPC_MESSAGE_CAPACITY = 16;
 constexpr size_t POCKETOS_IPC_PAYLOAD_BYTES = 48;
@@ -209,6 +210,8 @@ public:
     bool service_bool(const char* service, const char* key, bool fallback = false) const;
     int service_int(const char* service, const char* key, int fallback = 0) const;
     float service_float(const char* service, const char* key, float fallback = 0.0f) const;
+    // Borrowed per-instance scratch slot; valid until four further successful
+    // string reads on the same OS, or OS destruction. Copy for longer use.
     const char* service_string(const char* service, const char* key, const char* fallback = "") const;
     void service_set_bool(const char* service, const char* key, bool value);
     void service_set_int(const char* service, const char* key, int value);
@@ -274,6 +277,11 @@ public:
     bool loop_pcm(const int16_t* samples,size_t frames,uint32_t rate,uint8_t channels);
     bool stop_pcm_loop();
     bool queue_pcm_loop(const int16_t* samples,size_t frames,uint32_t rate,uint8_t channels);
+    // Native built-in app extension; not an external app binary ABI change.
+    bool supports_stream_pcm() const;
+    bool supports_capture_pcm() const;
+    bool capture_pcm(void (*receive)(void*,const int16_t*,size_t,uint32_t),void* receive_user);
+    bool stream_pcm(void (*render)(void*,int16_t*,size_t),void* render_user);
     void alert(const char* title,const char* message,uint32_t duration_ms=3000,uint16_t accent=0);
     void animate(float& property,float target,uint32_t duration_ms,uint32_t delay_ms=0);
     bool launch_app(const char* app_id);
@@ -293,6 +301,7 @@ public:
     // Low-level bridge for pocketos/app_file.h; use the typed helper there.
     uint8_t open_file_handle(const char* path,uint8_t mode,void*& handle);
     bool read_file(const char* path,void* output,size_t capacity,size_t& size);
+    PocketOSStorageReadResult read_file_checked(const char* path,void* output,size_t capacity,size_t& size);
     bool write_file(const char* path,const void* data,size_t size);
     bool publish(const char* target,const char* topic,const char* payload);
     bool read_message(uint32_t after_sequence,PocketOSIPCMessage& message);
@@ -318,3 +327,4 @@ private:
 };
 
 PocketOSApp* pocket_os_default_apps(size_t& count);
+

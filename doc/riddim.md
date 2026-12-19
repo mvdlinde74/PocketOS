@@ -2,7 +2,14 @@
 
 Approved project name: RIDDIM (2026-12-14). SID: audio engine; Eline: interaction design; Lotti: design guardrails and review; Uncle Bob: TDD and architecture. A playable groovebox, not an audio diagnostic.
 
-## Product scope
+## V2 facelift — approved direction (2026-12-18)
+
+See [RIDDIM V2 contracts and architecture](riddim-v2-architecture.md) for
+the approved eight-screen design (seven functional; Project & Share visual
+only) and step-1 contract proposal. The existing app, formats and historical
+qualification below remain V1 until separately migrated and tested.
+
+## V1 product scope
 8 tracks, 16 steps per pattern, 16 patterns, 60–200 BPM, swing, synthesized percussion/bass/lead, volume/mute/solo, live pattern switching, persistent songs. Views: PATTERN, SYNTH, MIXER, SONG, LIVE. Touch, mouse and keyboard; compact Cardputer layout. Dark PocketOS palette with red percussion, gold bass, green melodies and cyan chiptune accents; preserve the crown and shell identity. Original demo compositions: BABYLON (90 BPM), SILICON REBELLION (128), UNDERGROUND (138), WORLD DOMINATION (150).
 
 ## Current main audit
@@ -49,3 +56,153 @@ Vincent reported audible RIDDIM output on a physical Windows PC and supplied a p
 
 ## Fullscreen workstation
 RIDDIM now opts into PocketOS' existing fullscreen app flag. Silk titlebar is hidden only in RIDDIM, with a compact local RIDDIM heading and HOME button. Controls and touch hit areas move up 48 pixels, expanding the eight-track grid by six pixels per row at 800×480; SONG also gains vertical space. HOME uses normal launcher navigation and the app exit hook stops loop playback. Existing configurable Silk swipe gestures remain untouched. This does not maximize the host RAITH window or change the global theme. Hosted smoke checks the fullscreen flag, upper-left background, shifted input and HOME/loop cleanup; CI and visual acceptance remain separate.
+
+## Dushi synth integration candidate
+
+Team Dushi (Michel / mvdlinde74), MIT, [PR #23](https://github.com/vincentteuben/PocketOS/pull/23),
+donor head `2751b42837f8a23e652af2b822481953a48949a6`: PolyBLEP saw/square,
+sine/triangle/noise, trapezoidal resonant SVF low-pass, ADSR and soft saturation.
+The V2 port is [SynthRuntime](../src/apps/riddim/v2/synth_runtime.h), implementing
+`InstrumentRuntime` with exact VoiceId releases, 1–8 preallocated independent
+voices, deterministic oldest-voice stealing, 8–192 kHz, stereo Q1.30 and
+explicit prepare/panic. Tonal notes at or above Nyquist return Unsupported;
+cutoff is limited to 45% of sample rate internally without changing the patch.
+The runtime accepts the full contract ADSR range, including zero duration.
+Event dispatch occurs at the current render boundary, not a local event queue.
+
+The adapted donor editor uses a `SynthPatch` draft and a shared
+`PocketGUIKnob` (see [gui.h](../src/pocketos/gui.h)) and PocketGUI buttons.
+Its six controls show Hz, normalized resonance/sustain and ms (editor
+0–5000 ms, quadratic travel; runtime supports the full contract).
+In the legacy app, AUDITION uses the existing double-buffered 16 kHz mono
+clip submission and bounded stereo-to-mono conversion of the V2 runtime.
+This is explicitly not the continuous V2 Player, tracker channel assignment,
+patch persistence, General MIDI, sampler or complete facelift. The existing
+V1 pattern engine remains untouched. Target builds, touch capture, visual
+and physical listening acceptance must precede cutover.
+
+## V2 native workspace — first integrated candidate (2026-12-19)
+
+Open RIDDIM and tap **RIDDIM V2** on a framebuffer at least 800×480. V1
+remains the default and is not migrated. See [controls](../CONTROLS.md#riddim-v2-workspace-opt-in-candidate).
+The candidate includes SongStore, DataGrid tracker, Dushi synth editor with
+Knob and computed filter/ADSR graphs, internal preset bank, WaveformView
+sampler with built-in generated kick and PCM16 WAV import, PianoKeyboard
+step entry, channel mixer and measured LevelMeter, and pattern arrangement.
+The project panel is informational only. Instruments are assigned by ID to
+channels and all editors work against the same in-memory SongStore.
+
+The temporary playback adapter renders bounded 16 kHz interleaved stereo
+clips (at most 64000 frames) synchronously and submits them to the existing
+loop API. It repeats a fixed clip, not a live sequencer; the audition is a
+one-second repeating clip. Stop before edits; there is no live note audio,
+recording, genuine GM provider, hardware bank, full-length song playback,
+project persistence, export, or live metering. A V2 cutoff above the
+preview Nyquist limit is constrained by SynthRuntime. A WAV import is kept
+in memory for the session, not copied to persistent storage. The UI is an
+initial implementation of the approved design, not visual acceptance.
+Small framebuffers keep V1; the V2 workspace is allocated lazily (PSRAM on
+Tab5) and retains its buffer for the borrowed audio API. The target memory,
+latency, display and audio quality still need real device acceptance.
+
+Run `sh tests/riddim.sh` (contract, store, WAV, sample, bank, clip and legacy
+regressions) and `sh tests/pocketgui.sh normal` / `sanitize` (actual native
+widgets, bounded drawing recorder and control-to-Song-to-PCM integration).
+No simulated hardware pass is claimed.
+
+
+## V2 continuous Player and project storage — next candidate (2026-12-19)
+
+The following supersedes the clip-only workspace description **on supported
+RAITH adapters**. ContinuousPlayer implements the Player contract using
+two bounded owned snapshots, lock-free 32-bit queue/ownership words, stable
+voice mapping, exact rational event frames, block mixing, coherent atomic
+status/level snapshots and a non-droppable panic flag. Pattern playback
+loops indefinitely; Song follows the arrangement once, releases at its end
+and drains tails up to the configured cap. No whole-song PCM allocation.
+
+The append-only built-in app/platform PCM pull extension supplies 44.1 kHz
+stereo, at most 256 frames per invocation, through the existing RAITH
+audio pump (NULL and hosted Linux/Windows); partially accepted writes retain
+a bounded block until written. Detaching fences callback lifetime. This
+is a continuous engine, not a claim that the GUI-driven RAITH pump meets
+real-time latency/underrun targets. Other targets keep the earlier bounded
+clip path. Draft instrument audition remains a one-second looping clip.
+
+The tracker exposes playhead, live keyboard audition/velocity/length/
+explicit release, armed quantized note recording, live mixer/master
+controls and rendered block peaks. Project Save/Open uses the independent
+RV2P version 1 file in `apps/riddim-v2.project`, explicit little-endian
+fields, original IDs and next-ID counters, CRC32 and embedded imported
+PCM16 (built-in kick regenerated). Decode validates structure, references
+and asset identity in separate scratch storage before changing the live
+song. Save uses the existing file API; crash-safe atomic replacement is
+not established. No external GM bank, MIDI device provider, microphone
+PCM input or export/share is implemented. No physical listening,
+device memory or latency qualification has been performed locally.
+
+The headless Player test covers long arrangement, waveform-independent
+block sizes, overlap, live note capture, mix, panic, snapshot handoff and
+concurrent status/control. The workspace integration test drives the
+actual widgets and mocked pull source; RAITH native acceptance additionally
+exercises stream start, consumption and detach when CI runs.
+
+## Additional PCM providers and expanded bank
+
+Android native uses a bounded stereo 44.1 kHz AudioTrack streaming queue,
+preserving partial writes in the native pump. Explicit microphone requests
+use AudioRecord at 16 kHz mono; permission is requested but recording
+requires a new tap. Windows/Linux hosted RAITH capture opens an independent
+SDL3 recording stream at 16 kHz mono, only on the explicit request. Legacy
+SDL2 uses the existing mono capture device/rate and a 44.1 kHz stereo
+output queue (including clip and loop adaptation). These are GUI/update-
+pumped adapters, not hard real-time threads; underruns, physical input and
+latency on target still need acceptance. RAITH NULL has no fake microphone
+provider. Browser interactive, Tab5 and Cardputer do not currently enable
+the RIDDIM app in their target profiles and are not claimed as supported.
+
+Bank key `RIDDIM.GM_MAP.V1` resolves 128 original procedural patches in
+16 GM-numbered categories. `RIDDIM.INTERNAL.V1` retains its existing eight
+programs and project compatibility. This is a software approximation
+bank, not a soundfont, MIDI transport, a hardware instrument bank, or a
+claim of acoustic fidelity. Unknown bank keys fail explicitly.
+
+Sampler capture is bounded to 32,768 mono samples (2.048 s at 16 kHz);
+the asset is trimmed, pitched, auditioned and saved through the existing
+PCM/project path. The current one-user-asset profile avoids overwriting
+an imported or recorded sample still referenced by a channel. It does not
+yet support multiple takes, longer live recording, or file export.
+
+## Interactive WASM milestone
+
+The 800×480 interactive guest profile now includes RIDDIM (V1 and V2); the
+browser host supplies bounded Web Audio output and optional explicit
+microphone input. This is the same player, bank and sampler code, not a
+JavaScript remake. One raw capture is limited to 32,768 mono samples,
+recorded at 16 kHz. A bounded browser project may save/reload on the
+same origin. The previous native-only provider limitations are superseded
+for this candidate; actual mobile/Safari speaker and microphone
+qualification, jitter and underruns remain manual tests.
+
+
+## WASM touch and synth audition follow-up
+
+RIDDIM owns both vertical swipes (legacy and V2) so a drag cannot trigger
+HOME/PULSE. Explicit HOME/Escape and other apps' default SILK controls remain.
+The V2 synth oscillator and knobs can edit the draft during audition:
+replacement PCM is rendered into the unused half of the existing preview
+buffer, queued by copy for the next one-second cycle when supported, or
+safely replaced immediately with the alternate immutable slot. This is
+loop-boundary preview, not sample-accurate live DSP parameter automation.
+Apply and Tracker detach audition before the buffer can be reused.
+
+## Live sampler audition
+
+The sampler uses the same bounded draft audition path as Synth: pitch, gain,
+release, trim markers and one-shot/loop mode can change while audio plays.
+The newest render is queued by copy for the next one-second cycle on
+compatible providers; the current borrowed PCM slot is never overwritten.
+Select and Tracker detach first; changing the sample source requires Stop,
+and recording detaches before capture. The actual sound of a release edit
+depends on the sample duration and playback mode (a short one-shot may
+already have finished before note-off).

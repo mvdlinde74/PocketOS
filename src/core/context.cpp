@@ -11,16 +11,33 @@ PocketOSAppContext::PocketOSAppContext(PocketOS*os,const char*id):os_(os),app_id
 bool PocketOSAppContext::play_pcm(const int16_t* samples,size_t frames,uint32_t rate,uint8_t channels){return os_->app_play_pcm(samples,frames,rate,channels);}
 bool PocketOSAppContext::loop_pcm(const int16_t* samples,size_t frames,uint32_t rate,uint8_t channels){return os_->app_loop_pcm(samples,frames,rate,channels);}
 bool PocketOSAppContext::stop_pcm_loop(){return os_->app_stop_pcm_loop();}
+bool PocketOSAppContext::supports_stream_pcm()const{return os_->app_supports_stream_pcm();}
+bool PocketOSAppContext::stream_pcm(void (*render)(void*,int16_t*,size_t),void* user){return os_->app_stream_pcm(render,user);}
 bool PocketOSAppContext::queue_pcm_loop(const int16_t* samples,size_t frames,uint32_t rate,uint8_t channels){return os_->app_queue_pcm_loop(samples,frames,rate,channels);}
 
 bool PocketOSAppContext::service_bool(const char*s,const char*k,bool fb)const{auto a=abi_for(os_,app_id_);auto v=abi_value(0);if(a.services->get(a.handle,s,text_length(s),k,text_length(k),&v)!=POCKETOS_ABI_OK)return fb;return v.type==POCKETOS_ABI_VALUE_BOOL?v.int_value!=0:(v.type==POCKETOS_ABI_VALUE_INT?v.int_value!=0:fb);}
-int PocketOSAppContext::service_int(const char*s,const char*k,int fb)const{auto a=abi_for(os_,app_id_);auto v=abi_value(0);if(a.services->get(a.handle,s,text_length(s),k,text_length(k),&v)!=POCKETOS_ABI_OK)return fb;if(v.type==POCKETOS_ABI_VALUE_INT||v.type==POCKETOS_ABI_VALUE_BOOL)return v.int_value;if(v.type==POCKETOS_ABI_VALUE_FLOAT)return static_cast<int>(v.float_value);return fb;}
+int PocketOSAppContext::service_int(const char*s,const char*k,int fb)const{auto a=abi_for(os_,app_id_);auto v=abi_value(0);if(a.services->get(a.handle,s,text_length(s),k,text_length(k),&v)!=POCKETOS_ABI_OK)return fb;if(v.type==POCKETOS_ABI_VALUE_INT||v.type==POCKETOS_ABI_VALUE_BOOL)return v.int_value;if(v.type==POCKETOS_ABI_VALUE_FLOAT&&v.float_value>=-2147483648.0f&&v.float_value<2147483648.0f)return static_cast<int>(v.float_value);return fb;}
 float PocketOSAppContext::service_float(const char*s,const char*k,float fb)const{auto a=abi_for(os_,app_id_);auto v=abi_value(0);if(a.services->get(a.handle,s,text_length(s),k,text_length(k),&v)!=POCKETOS_ABI_OK)return fb;if(v.type==POCKETOS_ABI_VALUE_FLOAT)return v.float_value;if(v.type==POCKETOS_ABI_VALUE_INT)return static_cast<float>(v.int_value);return fb;}
-const char*PocketOSAppContext::service_string(const char*s,const char*k,const char*fb)const{PocketOSValue v;if(!os_->app_service_get(s,k,v)||v.type!=PocketOSValueType::String)return fb;static char out[4][40];static int slot=0;slot=(slot+1)&3;pocketos::str_copy(out[slot],sizeof(out[slot]),v.s);return out[slot];}
+const char* PocketOSAppContext::service_string(const char* s,const char* k,const char* fb) const {
+    auto a=abi_for(os_,app_id_);
+    auto v=abi_value(0);
+    if(a.services->get(a.handle,s,text_length(s),k,text_length(k),&v)!=POCKETOS_ABI_OK ||
+       v.type!=POCKETOS_ABI_VALUE_STRING) return fb;
+    auto& state=*os_->state_;
+    state.service_string_slot=(state.service_string_slot+1)&3;
+    auto& out=state.service_string_slots[state.service_string_slot];
+    pocketos::str_copy(out,sizeof(out),v.string_value);
+    return out;
+}
 void PocketOSAppContext::service_set_bool(const char*s,const char*k,bool x){auto a=abi_for(os_,app_id_);auto v=abi_value(POCKETOS_ABI_VALUE_BOOL);v.int_value=x?1:0;a.services->set(a.handle,s,text_length(s),k,text_length(k),&v);}
 void PocketOSAppContext::service_set_int(const char*s,const char*k,int x){auto a=abi_for(os_,app_id_);auto v=abi_value(POCKETOS_ABI_VALUE_INT);v.int_value=x;a.services->set(a.handle,s,text_length(s),k,text_length(k),&v);}
 void PocketOSAppContext::service_set_float(const char*s,const char*k,float x){auto a=abi_for(os_,app_id_);auto v=abi_value(POCKETOS_ABI_VALUE_FLOAT);v.float_value=x;a.services->set(a.handle,s,text_length(s),k,text_length(k),&v);}
-void PocketOSAppContext::service_set_string(const char*s,const char*k,const char*v){os_->app_service_set(s,k,PocketOSValue::string(v));}
+void PocketOSAppContext::service_set_string(const char* s,const char* k,const char* value) {
+    auto a=abi_for(os_,app_id_);
+    auto v=abi_value(POCKETOS_ABI_VALUE_STRING);
+    pocketos::str_copy(v.string_value,sizeof(v.string_value),value);
+    a.services->set(a.handle,s,text_length(s),k,text_length(k),&v);
+}
 uint32_t PocketOSAppContext::millis()const{auto a=abi_for(os_,app_id_);return a.system->millis(a.handle);}
 uint32_t PocketOSAppContext::micros()const{auto a=abi_for(os_,app_id_);return a.system->micros(a.handle);}
 uint16_t PocketOSAppContext::width()const{auto a=abi_for(os_,app_id_);return a.system->width(a.handle);}
@@ -48,7 +65,10 @@ uint16_t PocketOSAppContext::theme_color(PocketOSThemeColor s)const{
     return os_->theme_color(slot);
 }uint16_t PocketOSAppContext::rgb565(uint8_t r,uint8_t g,uint8_t b)const{return os_->rgb565(r,g,b);}void PocketOSAppContext::beep(int hz,int ms){os_->app_beep(hz,ms);}void PocketOSAppContext::alert(const char*t,const char*m,uint32_t ms,uint16_t a){os_->app_alert(app_id_,t,m,ms,a);}void PocketOSAppContext::animate(float&p,float target,uint32_t duration,uint32_t delay){os_->app_animate(&p,target,duration,delay);}bool PocketOSAppContext::launch_app(const char*id){return os_->app_launch(id);}void PocketOSAppContext::restart(){os_->app_restart();}int PocketOSAppContext::target_fps()const{return os_->target_fps();}void PocketOSAppContext::set_target_fps(int fps){os_->set_target_fps(fps);}PocketOSCoreMode PocketOSAppContext::core_mode()const{return os_->core_mode();}void PocketOSAppContext::set_core_mode(PocketOSCoreMode mode){os_->set_core_mode(mode);}bool PocketOSAppContext::animations_enabled()const{return os_->animations_enabled();}void PocketOSAppContext::set_animations_enabled(bool enabled){os_->set_animations_enabled(enabled);}void PocketOSAppContext::invalidate(){os_->invalidate();}
 bool PocketOSAppContext::console_execute(const char*line){return pocket_os_console_execute(*os_,line);}bool PocketOSAppContext::console_execute_script(const char*script){return pocket_os_console_execute_script(*os_,script);}bool PocketOSAppContext::run_package(const char*package,size_t size){return pocket_os_console_execute_package(*os_,package,size);}void PocketOSAppContext::console_write(const char*line){pocket_os_console_write(*os_,line);}size_t PocketOSAppContext::console_output_count()const{return pocket_os_console_output_count(*os_);}const char*PocketOSAppContext::console_output_line(size_t i)const{return pocket_os_console_output_line(*os_,i);}const char*PocketOSAppContext::console_input()const{return pocket_os_console_input(*os_);}void PocketOSAppContext::console_clear(){pocket_os_console_clear(*os_);}
-int PocketOSAppContext::http_request(const char*method,const char*url,const char*body,char*out,size_t cap){return os_->app_http_request(app_id_,method,url,body,out,cap);}int PocketOSAppContext::http_get(const char*url,char*out,size_t cap){return http_request("GET",url,nullptr,out,cap);}bool PocketOSAppContext::read_file(const char*p,void*out,size_t cap,size_t&size){return os_->app_storage_read(app_id_,p,out,cap,&size);}bool PocketOSAppContext::write_file(const char*p,const void*data,size_t size){return os_->app_storage_write(app_id_,p,data,size);}
+int PocketOSAppContext::http_request(const char*method,const char*url,const char*body,char*out,size_t cap){return os_->app_http_request(app_id_,method,url,body,out,cap);}int PocketOSAppContext::http_get(const char*url,char*out,size_t cap){return http_request("GET",url,nullptr,out,cap);}bool PocketOSAppContext::read_file(const char*p,void*out,size_t cap,size_t&size){return os_->app_storage_read(app_id_,p,out,cap,&size);}PocketOSStorageReadResult PocketOSAppContext::read_file_checked(const char* path,void* out,size_t cap,size_t& size) {
+    return os_->app_storage_read_checked(app_id_,path,out,cap,&size);
+}
+bool PocketOSAppContext::write_file(const char*p,const void*data,size_t size){return os_->app_storage_write(app_id_,p,data,size);}
 bool PocketOSAppContext::publish(const char*target,const char*topic,const char*payload){return os_->app_ipc_publish(app_id_,target,topic,payload);}bool PocketOSAppContext::read_message(uint32_t after,PocketOSIPCMessage&message){return os_->app_ipc_read(app_id_,after,message);}
 void*PocketOSAppContext::private_memory(size_t requested){return os_->app_private_memory(app_id_,requested);}
 
@@ -72,3 +92,7 @@ const Resource* PocketOSAppContext::retrieve_resource(uint32_t id) const {
 uint8_t PocketOSAppContext::open_file_handle(const char* path,uint8_t mode,void*& handle) {
     return os_->app_storage_open(app_id_,path,mode,handle);
 }
+
+
+bool PocketOSAppContext::supports_capture_pcm()const{return os_->app_supports_capture_pcm();}
+bool PocketOSAppContext::capture_pcm(void (*receive)(void*,const int16_t*,size_t,uint32_t),void* user){return os_->app_capture_pcm(receive,user);}

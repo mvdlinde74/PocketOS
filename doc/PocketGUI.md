@@ -1,0 +1,139 @@
+# PocketGUI — reusable object components
+
+The shared public classes in [pocketos/gui.h](../src/pocketos/gui.h)
+implement PocketGUIObject and draw with PocketOSAppContext RGB565
+primitives/theme tokens. Pure bounded state/geometry is in
+[gui_models.h](../src/pocketos/gui_models.h) and
+[knob_model.h](../src/pocketos/knob_model.h). No dependency on RIDDIM,
+audio drivers, Song/Player, filesystem, heap allocation or hardware clocks
+inside the four new widgets. Application controllers own state persistence,
+focus, input routing, invalidation of external changes, and actual actions.
+Use nonnegative bounds inside the display; widget coordinates are logical pixels.
+
+## Components and API quick reference
+
+| Class (namespace pocketos) | Model / data | Interaction |
+| --- | --- | --- |
+| PocketGUIKnob | Normalized 0..1, caller formats units | Tap advances 10%, horizontal drag, cancel |
+| PocketGUIWaveformView | Borrowed uniform min/max sample bins (1..4096), exact source frame count/rate | Trim range, playhead, view window, marker callback |
+| PocketGUIPianoKeyboard | MIDI range 0..127, up to 8 distinct held tokens | Press/release, glissando, focus navigation, cancel |
+| PocketGUILevelMeter | 1 or 2 independent measured integer channels, caller clock | Horizontal/vertical, segmented or solid, peak and clip display |
+| PocketGUIDataGrid | Virtual rows/columns, callbacks with stable row/column coordinates | Selection, focus, scroll, edit request/read-only, styles |
+
+### WaveformView (#25)
+
+```cpp
+PocketGUIWaveformView wave({10, 20, 300, 100});
+// Peaks must outlive the view and remain immutable while attached.
+// Each bin covers an equal fraction of the source; aggregation is bounded.
+WaveformPeak peaks[] = {{-32768, 32767}, {-8000, 10000}};
+wave.set_data(peaks, 2, 48000, 48000);
+wave.set_trim({1000, 40000});
+wave.set_view({0, 48000});
+wave.set_playhead(12000);
+wave.set_callback(on_trim_changed, user);
+```
+
+Source frame ranges are half-open with at least one frame. Invalid settings
+return false without mutation. set_data resets range/view/playhead; clear
+detaches the borrowed source. The controller produces min/max bins off the
+render thread, chooses view range for zoom/pan, and derives normalized values
+with model().normalized(frame) if needed. No decoding, allocation, sample
+playback or destructive trimming. Render aggregates bins on pixel boundaries
+and clamps marker ordering. Keyboard focus is explicitly assigned by the
+controller; no-data and disabled states do not modify trim.
+
+### PianoKeyboard (#26)
+
+```cpp
+PocketGUIPianoKeyboard keys({10, 20, 400, 120});
+keys.set_range(48, 72);
+keys.set_callback(on_note, user);
+// callback: void(void*, uint32_t token, uint8_t pitch, bool pressed)
+keys.press(101, 60); // separate mapped physical input
+keys.press(102, 60); // same pitch, separate voice identity
+keys.release(101);
+keys.cancel();        // release all, including 102
+```
+
+Black keys are drawn after white keys, with priority during hit-testing.
+Edge black keys are clipped at a range boundary; an all-black range is
+rejected. If a widget is too narrow for visible black keys, enlarge it or
+narrow the range. Key labels are optional and omitted when they do not fit.
+The vocabulary is MIDI C-4 = 60. Token 0 and the two highest uint32 tokens
+are reserved (internal touch and navigation); the model has eight held slots.
+A new pitch on the same token releases the previous pitch. Exhaustion returns
+false, without stealing. Invalid range changes preserve active held notes.
+Range changes, disable, direct derived hide, focus loss and explicit cancel
+release held notes. The controller **must** call cancel before object
+destruction, app exit, overlay takeover or hiding through a base reference;
+it must keep callback targets alive and avoid callback reentry. Release is
+not an audio command until the caller maps it to its backend. Native SILK has
+one pointer, not multitouch; additional physical input mapping is external.
+Tap-only/navigation activation is an immediate press/release pair; a consumer
+can schedule a short note for instantaneous input. See CONTROLS.md.
+
+### LevelMeter (#27)
+
+```cpp
+PocketGUILevelMeter meter({10, 20, 40, 160});
+meter.configure({-9600, 0, -1200, -300, 500, 2400, true}, 2);
+meter.set_orientation(PocketGUIOrientation::Vertical);
+meter.set_labels("-96", "0");
+meter.update(0, -1200, false, now_ms);
+meter.update(1, -300, true, now_ms);
+if (meter.tick(now_ms)) context.invalidate();
+```
+
+Each channel provides a measured scalar; integer scale units are caller
+defined (example centidBFS, not DSP). Clip is an explicit measurement flag
+latched until reset_peaks/unavailable/reconfigure. Hold and decay operate
+on supplied monotonic modulo-32-bit milliseconds, with intervals below
+2^31 ms. Zero decay holds the peak indefinitely; show_peak=false hides it.
+Peak decay is in scale units/sec, bounded below the display floor and current
+level. A saturated scale value isn't automatically a clip. No-data is
+distinct from a measured minimum. The controller invalidates after updates
+and calls tick as needed; the meter never polls hardware or sleeps. Normal,
+warning, danger colors default to theme accent/amber/red or caller overrides.
+Vertical labels are at top/bottom; horizontal labels at left/right.
+
+### DataGrid (#28)
+
+```cpp
+PocketGUIDataGrid grid({10, 20, 600, 300});
+grid.model().dimensions(256, 8);
+grid.set_geometry(70, 32, 40, 32);
+grid.set_source(read_text, on_grid_action, user);
+grid.set_style(optional_style);
+grid.model().scroll(32, 0);
+grid.set_focused(true);
+```
+
+Text callback fills an immediate 64-byte buffer (component forces NUL).
+DataGridLabel distinguishes cell, row header and column header. Invalid
+header axis uses UINT32_MAX. DataGridStyle supplies optional RGB565 ink
+and background for a cell/header. The action callback receives Select or
+Activate with exact row/column coordinates, not a row ID or application
+object; the consumer maps to stable IDs and opens an appropriate editor.
+No direct mutation of data, assumed music syntax or text input policy.
+Editing can be disabled or read-only. Complete visible cells only are
+rendered (no iteration across entire source, no data ownership); resizing
+clamps scrolling and selection is revealed on explicit keyboard/selection
+navigation. User scrolling does not force the selection back on screen.
+The application must keep its callback targets alive and invalidate when
+external content changes. Callback work must be bounded and must not
+reenter the object. App scroll buttons may call model().scroll/scroll_by
+to avoid globally reserved vertical SILK swipes.
+
+## Acceptance
+
+Run `sh tests/pocketgui.sh normal` and `sh tests/pocketgui.sh sanitize`.
+This harness links the actual gui_objects.cpp renderer and routes real
+PocketOSEvent sequences against a deterministic drawing recorder at 240,
+800 and 1280 logical pixels, plus degenerate geometry. It checks bounds,
+peak aggregation, selection limits, same-pitch token release, range
+changes, actual SILK Tap-before-DragEnd order (including the existing
+Knob regression), level clipping/hold/wrap, grid virtualization, focus,
+read-only and drag versus edit. It is not a full native renderer,
+physical hardware, visual approval, audio/latency test or RIDDIM screen.
+The Foundation CI script runs both test modes.

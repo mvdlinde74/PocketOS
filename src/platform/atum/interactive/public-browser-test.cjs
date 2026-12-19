@@ -5,6 +5,7 @@ const http=require('node:http');
 const path=require('node:path');
 const crypto=require('node:crypto');
 const {chromium,webkit}=require('playwright');
+const os=require('node:os');
 const site=process.argv[2], engine=process.argv[3]||'chromium';
 const manifest=JSON.parse(fs.readFileSync(path.join(site,'boot.json'),'utf8'));
 const html=fs.readFileSync(path.join(site,'index.html'));
@@ -13,7 +14,7 @@ const requests=[];
 const server=http.createServer((req,res)=>{
  requests.push(req.url);
  const file=new URL(req.url,'http://localhost').pathname==='/PocketOS/'?'index.html':new URL(req.url,'http://localhost').pathname.replace(/^\/PocketOS\//,'');
- if(!['index.html','protocol.html','llms.txt','boot.json','crown.svg','LICENSE','create-handoff.txt'].includes(file)){res.writeHead(404).end();return;}
+ if(!['index.html','protocol.html','llms.txt','boot.json','crown.svg','LICENSE','create-handoff.txt','ask-handoff.txt','boot-handoff.txt','info-handoff.txt','info.html','create-llms.txt','create-kit.json','create/preview.json','testers.html','llm-burner/llms.txt','llm-burner/prompt.txt'].includes(file)){res.writeHead(404).end();return;}
  res.setHeader('Content-Type',file.endsWith('.html')?'text/html':file.endsWith('.svg')?'image/svg+xml':'text/plain');
  res.end(fs.readFileSync(path.join(site,file)));
 });
@@ -26,7 +27,7 @@ const server=http.createServer((req,res)=>{
   const page=await browser.newPage(options);
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   const url='http://127.0.0.1:'+server.address().port+'/PocketOS/';
-  const waitApp=id=>page.waitForFunction(id=>document.querySelector('#status').textContent.includes(' | '+id+' | 31 apps'),id,{timeout:30000});
+  const waitApp=id=>page.waitForFunction(id=>document.querySelector('#status').textContent.includes(' | '+id+' | 33 apps'),id,{timeout:30000});
   await page.goto(url);await waitApp('LAUNCHER');
   assert.match(await page.locator('#publicStatus').textContent(),/PocketOS is running/);
   assert.equal(await page.evaluate(()=>audio.ready()),false);
@@ -47,9 +48,84 @@ const server=http.createServer((req,res)=>{
   assert.equal(await page.evaluate(()=>!!app),false);
   await page.locator('#start').click();await waitApp('LAUNCHER');
   assert.deepEqual(errors,[]);
+  // Exercise the same live-runner pixel/animation oracle on the compiled
+  // staged site, independently of any external LLM availability.
+  if(engine==='chromium'){
+    const {installSilkObserver,actualRuntime,compareAndSave}=require('../../../../acceptance/LLM-ChatGPT/run.cjs');
+    const {STAGES,CLOCK}=require('../../../../acceptance/LLM-ChatGPT/oracle.cjs');
+    const evidence=process.env.RUNNER_TEMP?path.join(process.env.RUNNER_TEMP,'pocketos-staged-oracle'):fs.mkdtempSync(path.join(os.tmpdir(),'pocketos-oracle-'));
+    fs.mkdirSync(evidence,{recursive:true});
+    try{
+      for(const stage of STAGES.slice(1)){
+        const a=await browser.newContext(options),b=await browser.newContext(options);
+        const dir=path.join(evidence,stage.id);fs.mkdirSync(dir);
+        try{
+          await installSilkObserver(a,new URL(url).origin);
+          const actual=await a.newPage(),reference=await b.newPage();
+          const target=url+(stage.id==='BURNER'?'?app=APPSTORE':'');
+          await actual.goto(target);
+          const first=await actualRuntime(actual,stage,dir,'actual',true);
+          await reference.goto(target);
+          const second=await actualRuntime(reference,stage,dir,'reference',false);
+          try{await compareAndSave(first.image,second.image,dir,CLOCK);}catch(e){throw Error(stage.id+': '+e.message);}
+          console.log(stage.id+' | deterministic staged guest pixel/animation oracle PASS (not live ChatGPT)');
+        }finally{await a.close();await b.close();}
+      }
+    }finally{if(!process.env.RUNNER_TEMP)fs.rmSync(evidence,{recursive:true,force:true});}
+  }
+  // New read-only public Store route: real guest, not a Preview Lab or mock.
+  const storePage=await browser.newPage(options);
+  const storeErrors=[];storePage.on('pageerror',e=>storeErrors.push(e.message));
+  await storePage.goto(url+'?app=APPSTORE');
+  await storePage.waitForFunction(()=>document.querySelector('#status').textContent.includes(' | APPSTORE | 33 apps'),null,{timeout:30000});
+  assert.match(await storePage.locator('#publicStatus').textContent(),/PocketOS Store is running/);
+  assert.equal(await storePage.evaluate(()=>audio.ready()),false);
+  assert.equal(await storePage.evaluate(()=>!!ac),false,'No audio before gesture');
+  assert.equal(await storePage.locator('#diagnostics').getAttribute('open'),null);
+  assert.ok(await storePage.evaluate(()=>{const d=screen.getContext('2d').getImageData(0,0,800,480).data;let color=0;for(let i=0;i<d.length;i+=4)if(d[i]||d[i+1]||d[i+2])color++;return color>1000;}));
+  assert.deepEqual(storeErrors,[]);
+  await storePage.goto(url+'?app=CONSOLE');
+  await storePage.waitForFunction(()=>document.querySelector('#status').textContent.includes(' | LAUNCHER | 33 apps'),null,{timeout:30000});
+  assert.ok(!requests.some(r=>r.includes('pocketos-api/')),'No implicit network API');
+  await storePage.close();
   // A restricted assistant may need a source attachment instead of fetching the repo.
   const protocol=await browser.newPage(options);
   await protocol.goto(url+'protocol.html');
+  assert.equal(await protocol.locator('a[href="./?app=APPSTORE"]').count(),1);
+  // Separate minimal LLM BURNER: verify exact publication and negative URL.
+  // HTTP proof alone is not vanilla LLM compliance.
+  const burnerSource=fs.readFileSync(path.join(site,'llm-burner/llms.txt'));
+  const burnerPrompt=fs.readFileSync(path.join(site,'llm-burner/prompt.txt'));
+  assert.ok(burnerSource.length<=1024 && burnerPrompt.length<=1024);
+  const challenge=burnerSource.toString().match(/^challenge: ([A-Z0-9-]+)$/m)[1];
+  const seal=burnerSource.toString().match(/^seal: ([A-Z0-9-]+)$/m)[1];
+  assert.ok(burnerSource.toString().endsWith('END POCKETOS LLM BURNER V1\n'));
+  assert.ok(!burnerPrompt.includes(challenge) && !burnerPrompt.includes(seal));
+  assert.match(burnerPrompt.toString(),/https:\/\/vincentteuben\.github\.io\/PocketOS\/llm-burner\/llms\.txt/);
+  assert.match(burnerPrompt.toString(),/BURNER_BLOCKED/);
+  for(const [name,bytes] of [['llms.txt',burnerSource],['prompt.txt',burnerPrompt]]) {
+    const result=await protocol.request.get(url+'llm-burner/'+name);
+    assert.equal(result.status(),200);
+    assert.ok((await result.body()).equals(bytes));
+  }
+  assert.equal((await protocol.request.get(url+'llm-burner/not-present.txt')).status(),404);
+  assert.equal(await protocol.locator('a[href="llm-burner/prompt.txt"]').count(),1);
+  const kit=fs.readFileSync(path.join(site,'create-llms.txt'),'utf8');
+  const kitManifest=JSON.parse(fs.readFileSync(path.join(site,'create-kit.json'),'utf8'));
+  const labManifest=JSON.parse(fs.readFileSync(path.join(site,'create/preview.json'),'utf8'));
+  assert.equal(kitManifest.store_commit,labManifest.store_commit);
+  assert.equal(kitManifest.preview_sha256,labManifest.sha256);
+  assert.equal(kitManifest.source_commit,manifest.source_commit);
+  assert.equal(kitManifest.sha256,crypto.createHash('sha256').update(kit).digest('hex'));
+  assert.ok(kit.endsWith('END DRAFT KIT\n'));
+  assert.match(kit,/gpu\.bitmapText/);
+  assert.match(kit,/gpu\.contacts/);
+  assert.match(kit,/user's own fork/);
+  assert.match(kit,/Store build\/validation NOT RUN/);
+  assert.match(kit,/Let’s create the future of personal computing together!/);
+  assert.match(kit,/#app=ENCODED/);
+  assert.equal(await protocol.locator('a[href="create-llms.txt"]').count(),1);
+  assert.equal(await (await protocol.request.get(url+'create-llms.txt')).text(),kit);
   const prompt=fs.readFileSync(path.join(site,'create-handoff.txt'),'utf8');
   assert.equal(await protocol.locator('#handoff').inputValue(),prompt);
   assert.match(prompt,/STOP before generating code/);
@@ -61,13 +137,105 @@ const server=http.createServer((req,res)=>{
   await protocol.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:()=>Promise.reject(Error('unsupported'))},configurable:true}));
   await protocol.locator('#copy').click();
   await protocol.waitForFunction(()=>document.querySelector('#copyStatus').textContent.includes('manually'));
+  const ask=fs.readFileSync(path.join(site,'ask-handoff.txt'),'utf8');
+  assert.equal(await protocol.locator('#askHandoff').inputValue(),ask);
+  assert.match(ask,/This is read-only/);
+  assert.equal(await protocol.locator('#downloadAsk').getAttribute('href'),'ask-handoff.txt');
+  assert.equal(await (await protocol.request.get(url+'ask-handoff.txt')).text(),ask);
+  await protocol.locator('#copyAsk').click();
+  await protocol.waitForFunction(()=>document.querySelector('#copyAskStatus').textContent.includes('manually'));
+  // Copy/paste must work even when GitHub/web fetch is unavailable to the LLM.
+  for(const [mode,destination] of [['Boot','https://vincentteuben.github.io/PocketOS/'],['Info','https://vincentteuben.github.io/PocketOS/info.html']]){
+    const lower=mode.toLowerCase();
+    const text=fs.readFileSync(path.join(site,lower+'-handoff.txt'),'utf8');
+    assert.match(text,/PocketOS by Vincent Teuben/);
+    assert.ok(text.includes(destination));
+    assert.match(text,/even if you cannot fetch it/);
+    assert.match(text,/Do not search GitHub/);
+    assert.equal(await protocol.locator('#'+lower+'Handoff').inputValue(),text);
+    assert.equal(await protocol.locator('#download'+mode).getAttribute('href'),lower+'-handoff.txt');
+    assert.equal(await (await protocol.request.get(url+lower+'-handoff.txt')).text(),text);
+    await protocol.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copiedHandoff=text;}},configurable:true}));
+    await protocol.locator('#copy'+mode).click();
+    await protocol.waitForFunction(mode=>document.querySelector('#copy'+mode+'Status').textContent.includes('Copied'),mode);
+    assert.equal(await protocol.evaluate(()=>window.copiedHandoff),text);
+    await protocol.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:()=>Promise.reject(Error('unsupported'))},configurable:true}));
+    await protocol.locator('#copy'+mode).click();
+    await protocol.waitForFunction(mode=>document.querySelector('#copy'+mode+'Status').textContent.includes('manually'),mode);
+  }
+  assert.equal(await protocol.locator('link[rel=canonical]').getAttribute('href'),'https://vincentteuben.github.io/PocketOS/protocol.html');
+  assert.match(await protocol.title(),/PocketOS by Vincent Teuben/);
+  await protocol.locator('#infoCard').click();
+  await protocol.waitForURL(url+'info.html');
+  assert.equal(await protocol.locator('link[rel=canonical]').getAttribute('href'),'https://vincentteuben.github.io/PocketOS/info.html');
+  assert.equal(await protocol.locator('main > img').getAttribute('src'),'crown.svg');
+  await protocol.waitForFunction(()=>document.querySelector('main > img').naturalWidth>0);
+  assert.equal(await protocol.locator('main > p').count(),3);
+  assert.equal(await protocol.locator('.slogan').textContent(),'ONE OS — ONE STYLE — EVERY DEVICE — EVERYONE');
+  assert.equal(await protocol.locator('.name').textContent(),'Vincent Teuben');
+  assert.equal(await protocol.locator('.email a').getAttribute('href'),'mailto:vincentteuben@gmail.com');
+  assert.equal(await protocol.locator('.email').textContent(),'vincentteuben@gmail.com');
+  assert.deepEqual((await protocol.locator('body').innerText()).split(/\n+/).filter(Boolean),['ONE OS — ONE STYLE — EVERY DEVICE — EVERYONE','Vincent Teuben','vincentteuben@gmail.com']);
+  assert.equal(await protocol.locator('script').count(),0);
+  assert.equal(await protocol.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(255, 255, 255)');
+  assert.ok(await protocol.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'Info has no horizontal overflow');
+  assert.ok((await (await protocol.request.get(url+'crown.svg')).body()).equals(fs.readFileSync(path.join(site,'crown.svg'))));
   await protocol.close();
+  // Tester guide: provider-specific handoff and bounded, explicitly shared feedback.
+  const tester=await browser.newPage(options);
+  const testerErrors=[];tester.on('pageerror',e=>testerErrors.push(e.message));
+  const testerRequests=[];tester.on('request',r=>testerRequests.push(r.url()));
+  await tester.goto(url+'testers.html');
+  assert.match(await tester.title(),/Try PocketOS/);
+  assert.equal(await tester.locator('a[href="llm-burner/prompt.txt"]').count(),1);
+  assert.equal(await tester.locator('#chatgpt').getAttribute('aria-pressed'),'true');
+  await tester.locator('#idea').fill('ORIGINAL_IDEA_DO_NOT_LOG');
+  assert.match(await tester.locator('#prompt').inputValue(),/ORIGINAL_IDEA_DO_NOT_LOG/);
+  assert.match(await tester.locator('#prompt').inputValue(),/create-llms\.txt.*END DRAFT KIT/);
+  assert.equal(await tester.locator('#openChat').getAttribute('href'),'https://chatgpt.com/');
+  await tester.locator('#stage-source').selectOption('pass');
+  await tester.locator('#claude').click();
+  assert.equal(await tester.locator('#stage-source').inputValue(),'unknown');
+  assert.equal(await tester.locator('#openChat').getAttribute('href'),'https://claude.ai/new');
+  assert.match(await tester.locator('#prompt').inputValue(),/web fetch reads the kit/);
+  await tester.locator('#route').selectOption('url');
+  await tester.locator('#stage-source').selectOption('pass');
+  await tester.locator('#stage-play').selectOption('blocked');
+  await tester.locator('#reason').selectOption('preview');
+  const feedback=await tester.locator('#report').inputValue();
+  const report=JSON.parse(feedback.split('\n\n')[1]);
+  assert.equal(report.provider,'claude');assert.equal(report.stages.source,'pass');
+  assert.equal(report.stages.play,'blocked');assert.equal(report.reason,'preview');
+  assert.ok(!feedback.includes('ORIGINAL_IDEA_DO_NOT_LOG'));
+  const issue=new URL(await tester.locator('#shareReport').getAttribute('href'));
+  assert.equal(issue.origin,'https://github.com');
+  assert.equal(issue.pathname,'/vincentteuben/PocketOS/issues/new');
+  assert.equal(issue.searchParams.get('body'),feedback);
+  assert.equal(await tester.locator('#downloadKit').getAttribute('href'),'create-llms.txt');
+  assert.equal(await tester.locator('#openLab').getAttribute('href'),'create/');
+  await tester.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.testerCopied=text;}},configurable:true}));
+  await tester.locator('#copyPrompt').click();
+  await tester.waitForFunction(()=>document.querySelector('#copyStatus').textContent==='Copied.');
+  assert.match(await tester.evaluate(()=>window.testerCopied),/ORIGINAL_IDEA_DO_NOT_LOG/);
+  assert.match(await tester.locator('#report').inputValue(),/"prompt_copied": 1/);
+  await tester.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:()=>Promise.reject(Error('unsupported'))},configurable:true}));
+  await tester.locator('#copyReport').click();
+  await tester.waitForFunction(()=>document.querySelector('#reportStatus').textContent.includes('manually'));
+  await tester.locator('#reset').click();
+  assert.equal(await tester.locator('#stage-play').inputValue(),'unknown');
+  assert.equal(await tester.locator('#reason').inputValue(),'none');
+  assert.match(await tester.locator('#report').inputValue(),/"prompt_copied": 0/);
+  assert.ok(await tester.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'Tester guide has no horizontal overflow');
+  assert.deepEqual(testerErrors,[]);
+  assert.ok(testerRequests.every(u=>u.startsWith(url)),'Tester guide sends no automatic external requests');
+  await tester.close();
+
   const retry=await browser.newPage(options);
   await retry.addInitScript(()=>{const original=WebAssembly.Module;let once=true;WebAssembly.Module=new Proxy(original,{construct(target,args){if(once){once=false;throw Error('test cold-boot failure');}return Reflect.construct(target,args);}});});
   await retry.goto(url);
   await retry.waitForFunction(()=>document.querySelector('#publicStatus').textContent.includes('could not start'));
   await retry.locator('#start').click();
-  await retry.waitForFunction(()=>document.querySelector('#status').textContent.includes(' | LAUNCHER | 31 apps'),null,{timeout:30000});
-  console.log(engine+' PASS | public cold auto-boot | actual guest pixels and launcher interaction | no auto-audio or API | explicit sound | reload | manual mode | failure/retry');
+  await retry.waitForFunction(()=>document.querySelector('#status').textContent.includes(' | LAUNCHER | 33 apps'),null,{timeout:30000});
+  console.log(engine+' PASS | public cold auto-boot | actual guest pixels and launcher interaction | no auto-audio or API | explicit sound | reload | manual mode | failure/retry | four command handoffs | original Info card');
  }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(e=>{console.error(e);process.exitCode=1;});

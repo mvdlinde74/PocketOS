@@ -16,7 +16,7 @@ html[data-public-boot="true"] #publicHeading[hidden],#publicStatus[hidden],#publ
 html[data-public-boot="true"] #publicStatus{margin:12px 0;font-size:15px}
 html[data-public-boot="true"] details{margin:12px 0}
 </style></head><body>
-<header id="developerHeading"><h1>PocketOS · Interactive candidate</h1><p>ATUM → RAITH → PocketOS · Original 800×480 RGB565 pixels · 31 apps · Offline-capable</p></header>
+<header id="developerHeading"><h1>PocketOS · Interactive candidate</h1><p>ATUM → RAITH → PocketOS · Original 800×480 RGB565 pixels · 33 apps · Offline-capable</p></header>
 <header id="publicHeading" hidden><img alt="" src="@public.crown@"><h1>PocketOS</h1></header>
 <noscript>PocketOS needs JavaScript and WebAssembly. Open this page in a normal browser with JavaScript enabled. <a href="https://github.com/vincentteuben/PocketOS">Official source</a>.</noscript>
 <canvas id="screen" tabindex="0" width="800" height="480" aria-label="PocketOS display"></canvas>
@@ -32,6 +32,7 @@ html[data-public-boot="true"] details{margin:12px 0}
 <p><button id="mediaTest">TEST MEDIA WAV</button><button id="mediaGuest" disabled>PLAY GUEST WAV</button><button id="mediaMode">ENABLE MEDIA MODE</button></p>
 <audio id="mediaAudio" controls preload="none"></audio><p id="mediaStatus" role="status">Independent HTML media path not tested.</p>
 <p id="audioStatus" role="status">Audio not started.</p>
+<p id="microphoneStatus" role="status">Microphone off. Record from RIDDIM Sampler.</p>
 <button id="keyboard" disabled>ENABLE KEYBOARD</button><p id="keyStatus" role="status">Keyboard not enabled.</p>
 <form id="console"><label for="command">Guest console</label><input id="command" maxlength="95" autocomplete="off" disabled><button id="submit" disabled>EXECUTE</button></form>
 <p>Use mouse or touch; tap ENABLE KEYBOARD for WASD or arrow-key movement, IJKL look, Space jump, F/E actions, R reset and 1–6 slots; swipe down for PULSE, swipe up for Home, swipe left/right on Home to change page. Storage is browser-origin local, if available; optional same-origin HTTP; motion sensors require explicit permission. Serve from localhost for reliable origin storage.</p></details>
@@ -40,6 +41,10 @@ html[data-public-boot="true"] details{margin:12px 0}
 /* HOST */
 const $=id=>document.getElementById(id);
 const publicBoot=document.documentElement.dataset.publicBoot==='true';
+// The only public application deep link is a read-only launch of the existing
+// guest Store. Never interpret URL parameters as arbitrary console commands.
+const publicStore=publicBoot&&new URLSearchParams(location.search).get('app')==='APPSTORE';
+let pendingPublicStore=false;
 const modules=['@burner.wasm@','@raith.img@','@pocketos.img@'];
 const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 let bootImages=null,bootVerified=false,bootBusy=false;
@@ -102,13 +107,13 @@ let store=null;
 try{const candidate=window.localStorage;candidate.setItem(prefix+'probe','1');candidate.removeItem(prefix+'probe');store=candidate;}catch(_){}
 const storage={ready:()=>!!store,read:p=>{const s=store.getItem(prefix+p);return s===null?null:decode(s);},
 write(p,b){try{let total=b.length;for(let i=0;i<store.length;++i){const k=store.key(i);if(k.startsWith(prefix+'apps/')&&k!==prefix+p)total+=Math.ceil(store.getItem(k).length*3/4);}if(total>262144)return false;store.setItem(prefix+p,btoa(Array.from(b,c=>String.fromCharCode(c)).join('')));return true;}catch(_){return false;}}};
-let ac,gain,volume=0.7,sources=new Set(),pcmFrames=0,audioError="",lastPCM=null,peak=0,testTones=0;
-function audioStatus(){ $("audioStatus").textContent="Audio context: "+(ac?ac.state:"not created")+" | PCM frames queued: "+pcmFrames+" | Guest peak: "+peak+" | Guest volume: "+Math.round(volume*100)+"% | Test tones: "+testTones+(audioError?" | "+audioError:""); }
+let ac,gain,volume=0.7,sources=new Set(),pcmFrames=0,streamFrames=0,streamNonSilent=false,audioError="",lastPCM=null,peak=0,testTones=0;
+function audioStatus(){ $("audioStatus").textContent="Audio context: "+(ac?ac.state:"not created")+" | PCM frames queued: "+pcmFrames+" | Stream frames: "+streamFrames+" | Guest peak: "+peak+" | Guest volume: "+Math.round(volume*100)+"% | Test tones: "+testTones+(audioError?" | "+audioError:""); }
 async function enableSound(){
  audioError="";
  let timer;
  try{
-  if(!ac||ac.state==="closed"){const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)throw Error("Web Audio unavailable");ac=new Audio();gain=ac.createGain();gain.gain.value=volume;gain.connect(ac.destination);ac.onstatechange=audioStatus;}
+  if(!ac||ac.state==="closed"){if(ac)suspendGuestAudio();const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)throw Error("Web Audio unavailable");ac=new Audio();gain=ac.createGain();gain.gain.value=volume;gain.connect(ac.destination);ac.onstatechange=()=>{audioStatus();if(ac.state!=="running"&&micCapture.active)suspendGuestAudio();};}
   if(ac.state!=="running"){
    // Call resume synchronously inside the user gesture, but do not hang boot if Safari leaves it pending.
    const resume=ac.resume();
@@ -171,7 +176,13 @@ $('mediaMode').onclick=async()=>{
  }catch(e){$('mediaStatus').textContent=e.message;}
 };
 $('mediaAudio').onerror=()=>{$('mediaStatus').textContent='Media error '+($('mediaAudio').error?.code||'unknown');};
-function stopAudio(){for(const s of sources){try{s.stop();}catch(_){}}sources.clear();}
+function stopOneShots(){for(const s of sources){try{s.stop();}catch(_){}}sources.clear();}
+const pcmTransport=new BrowserPcmTransport(()=>ac,()=>gain,(data,frames)=>{
+ pcmFrames+=frames;peak=0;for(const sample of data)peak=Math.max(peak,Math.abs(sample));audioStatus();
+},e=>{audioError=e.message||String(e);audioStatus();});
+const micCapture=new BrowserMicCapture(()=>ac,()=>window.navigator?.mediaDevices,message=>{$('microphoneStatus').textContent=message;});
+function stopAudio(){stopOneShots();pcmTransport.stop();micCapture.stop();}
+function suspendGuestAudio(){if(app)app.suspendAudio();stopAudio();}
 function attach(s){sources.add(s);s.onended=()=>sources.delete(s);s.connect(gain);s.start();}
 function playPCM(data,rate,channels){
  if(!ac||ac.state!=="running")return false;
@@ -184,14 +195,21 @@ function playPCM(data,rate,channels){
 const audio={
  ready:()=>!!ac&&ac.state==='running',
  volume(v){volume=v/100;if(gain)gain.gain.value=volume;audioStatus();},
- tone(hz,ms){if(!this.ready())return;const s=ac.createOscillator(),level=ac.createGain();s.frequency.value=hz;level.gain.value=0.12;s.connect(level);level.connect(gain);sources.add(s);s.onended=()=>sources.delete(s);s.start();s.stop(ac.currentTime+ms/1000);},
+ tone(hz,ms){if(!this.ready()||pcmTransport.mode!=='idle')return;const s=ac.createOscillator(),level=ac.createGain();s.frequency.value=hz;level.gain.value=0.12;s.connect(level);level.connect(gain);sources.add(s);s.onended=()=>sources.delete(s);s.start();s.stop(ac.currentTime+ms/1000);},
+ streamStart(start){if(start)stopOneShots();return pcmTransport.streamStart(start);},
+ streamRoom:()=>pcmTransport.room(),
+ streamWrite(data){const ok=pcmTransport.write(data);if(ok){streamFrames+=data.length/2;streamNonSilent ||= data.some(v=>v!==0);audioStatus();}return ok;},
+ loop(data,rate,channels,mode){if(mode===1)stopOneShots();return pcmTransport.loop(data,rate,channels,mode);},
+ captureStart:start=>start?micCapture.start():micCapture.stop(),
+ captureRead:n=>micCapture.read(n),
  pcm(data,rate,channels){
+  if(pcmTransport.mode!=='idle')return false;
   // Preserve the most recent guest clip even if the device context is interrupted.
   lastPCM=[data.slice(),rate,channels];peak=0;for(const sample of data)peak=Math.max(peak,Math.abs(sample));
   $("replaySound").disabled=false;$("mediaGuest").disabled=false;audioStatus();return playPCM(data,rate,channels);
  }
 };
-const clock={seconds(){const d=new Date();return d.getHours()*3600+d.getMinutes()*60+d.getSeconds();}};
+const clock={date(){const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();},seconds(){const d=new Date();return d.getHours()*3600+d.getMinutes()*60+d.getSeconds();}};
 let motionSample=null,motionTime=-Infinity,motionEnabled=false;
 const motion={sample(){return motionEnabled&&performance.now()-motionTime<1000?motionSample:null;}};
 function onMotion(e){
@@ -227,16 +245,22 @@ const network={online:()=>window.navigator?.onLine===true,async request(path,max
 let app,running=false,elapsed=0,epoch=0,generation=0,pointer=null,queue=[];
 function present(be){const out=image.data;for(let i=0,j=0;i<be.length;i+=2,j+=4){const p=be[i]<<8|be[i+1],r=p>>>11,g=p>>>5&63,b=p&31;out[j]=r<<3|r>>>2;out[j+1]=g<<2|g>>>4;out[j+2]=b<<3|b>>>2;out[j+3]=255;}ctx.putImageData(image,0,0);}
 function fail(e){$('publicStatus').textContent='PocketOS could not start. Tap Start PocketOS to retry, or open the download in a compatible browser.';$('start').textContent=publicBoot?'START POCKETOS':'IGNITE';bootVerified=false;running=false;++generation;stopAudio();$('status').textContent='FAIL | '+e.message;$('start').disabled=false;$('pause').disabled=true;$('command').disabled=$('submit').disabled=true;}
-function boot(){stopAudio();pcmFrames=0;lastPCM=null;peak=0;$('replaySound').disabled=true;$('mediaGuest').disabled=true;audioStatus();queue=[];pointer=null;keyMask=0;keyboardEnabled=true;keyEvents=0;lastKey='none';bootVerified=false;app=bootInteractive(...bootImages,{audio,storage,clock,motion,battery,network});bootVerified=true;elapsed=0;$('keyboard').disabled=false;keyStatus();bootControls();}
+function boot(){stopAudio();pcmFrames=0;streamFrames=0;streamNonSilent=false;lastPCM=null;peak=0;$('replaySound').disabled=true;$('mediaGuest').disabled=true;audioStatus();queue=[];pointer=null;keyMask=0;keyboardEnabled=true;keyEvents=0;lastKey='none';bootVerified=false;app=bootInteractive(...bootImages,{audio,storage,clock,motion,battery,network});bootVerified=true;elapsed=0;pendingPublicStore=publicStore;$('keyboard').disabled=false;keyStatus();bootControls();}
 function resume(){running=true;epoch=performance.now()-elapsed;const ticket=++generation;$('pause').textContent='PAUSE';
 function tick(now){if(!running||ticket!==generation)return;try{
  elapsed=Math.max(elapsed,Math.round(now-epoch));if(queue.length)app.touch(...queue.shift());
- present(app.frame(elapsed));if(publicBoot){const message=audio.ready()?'PocketOS is running.':'PocketOS is running. Tap Enable sound if you want audio.';if($('publicStatus').textContent!==message)$('publicStatus').textContent=message;}if(keyboardEnabled)keyStatus();if(app.reset()){boot();epoch=now;}
+ present(app.frame(elapsed));if(publicBoot){const name=app.active()==='APPSTORE'?'PocketOS Store':'PocketOS';const message=audio.ready()?name+' is running.':name+' is running. Tap Enable sound if you want audio.';if($('publicStatus').textContent!==message)$('publicStatus').textContent=message;}if(keyboardEnabled)keyStatus();if(app.reset()){boot();epoch=now;}
  $('status').textContent='ATUM → RAITH → PocketOS | '+app.active()+' | '+app.count()+' apps | '+app.blits()+' blits\nAudio '+(audio.ready()?'ready':'unavailable')+' | Storage '+(storage.ready()?'ready':'unavailable');
+ // SILK must finish normally. Run the fixed command only after a real
+ // launcher frame. The next frame presents the actual guest APPSTORE.
+ if(pendingPublicStore&&app.active()==='LAUNCHER'){
+   pendingPublicStore=false;
+   if(!app.command('app launch APPSTORE'))throw Error('Guest Store launch rejected');
+ }
  if(motionEnabled)$('motionStatus').textContent=motion.sample()?'Live IMU data':'No current IMU data';
  requestAnimationFrame(tick);
 }catch(e){fail(e);}}requestAnimationFrame(tick);}
-async function startPocketOS(userGesture){if(bootBusy)return;running=false;++generation;bootBusy=true;bootControls();$('publicStatus').textContent='Starting PocketOS…';try{
+async function startPocketOS(userGesture){if(bootBusy)return;running=false;++generation;suspendGuestAudio();bootBusy=true;bootControls();$('publicStatus').textContent='Starting PocketOS…';try{
  if(userGesture)await enableSound();$("sound").disabled=false;
  // A public cold boot needs no cache, audio activation, or host API request.
  if(publicBoot&&!userGesture){bootImages=modules.map(decode);$('bootStatus').textContent='Boot source: embedded images';}
@@ -244,7 +268,7 @@ async function startPocketOS(userGesture){if(bootBusy)return;running=false;++gen
  boot();$('start').textContent='REBOOT';$('start').disabled=false;$('pause').disabled=false;$('command').disabled=$('submit').disabled=false;resume();
 }catch(e){fail(e);}finally{bootBusy=false;bootControls();}}
 $('start').onclick=()=>startPocketOS(true);
-$('pause').onclick=()=>{if(!app)return;if(running){running=false;++generation;cancelInput();stopAudio();$('pause').textContent='RESUME';$('publicStatus').textContent='PocketOS is paused. Tap Resume.';}else resume();};
+$('pause').onclick=()=>{if(!app)return;if(running){running=false;++generation;cancelInput();suspendGuestAudio();$('pause').textContent='RESUME';$('publicStatus').textContent='PocketOS is paused. Tap Resume.';}else resume();};
 function coords(e){const r=screen.getBoundingClientRect();return [Math.max(0,Math.min(799,Math.floor((e.clientX-r.left)*800/r.width))),Math.max(0,Math.min(479,Math.floor((e.clientY-r.top)*480/r.height)))];}
 function push(d,e,move=false){const item=[d,...coords(e)];if(move&&queue.length&&queue[queue.length-1][0]&&queue[queue.length-1].move)queue.pop();item.move=move;queue.push(item);}
 screen.onpointerdown=e=>{if(!running||pointer!==null)return;screen.focus({preventScroll:true});pointer=e.pointerId;screen.setPointerCapture(pointer);push(true,e);};
@@ -285,7 +309,8 @@ document.onkeyup=e=>{
 screen.onblur=releaseKeys;
 document.onfocusin=e=>{if(editable(e.target))releaseKeys();};
 window.onblur=cancelInput;
-document.onvisibilitychange=()=>{if(document.hidden)cancelInput();};
+document.onvisibilitychange=()=>{if(document.hidden){cancelInput();suspendGuestAudio();}};
+window.addEventListener?.("pagehide",()=>suspendGuestAudio());
 $('console').onsubmit=e=>{e.preventDefault();if(app&&running){if(!app.command($('command').value))$('status').textContent='Guest command rejected';$('command').value='';}};
 if(publicBoot){
  $('publicHeading').hidden=false;$('publicStatus').hidden=false;$('publicLinks').hidden=false;

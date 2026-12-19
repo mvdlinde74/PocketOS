@@ -39,10 +39,7 @@ void print(void*,const char* text){
 }
 // Share the already initialized board I2C bus with the touch controller.
 bool rtc_read(uint8_t reg,uint8_t* data,uint8_t count){
-    Wire.beginTransmission(waveshare_rtc::address);Wire.write(reg);
-    if(Wire.endTransmission(false)!=0||Wire.requestFrom(waveshare_rtc::address,count)!=count)return false;
-    for(uint8_t i=0;i<count;++i)data[i]=uint8_t(Wire.read());
-    return true;
+    return waveshare18::read_register(Wire,waveshare_rtc::address,reg,data,count);
 }
 bool rtc_write(uint8_t reg,const uint8_t* data,uint8_t count){
     Wire.beginTransmission(waveshare_rtc::address);Wire.write(reg);

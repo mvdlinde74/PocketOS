@@ -27,8 +27,21 @@ data = data.replace(marker, b'data-public-boot="true"', 1)
 for source_path, name in (("llms.txt", "llms.txt"), ("LICENSE", "LICENSE"), ("license/crown.svg", "crown.svg")):
     (site / name).write_bytes((root / source_path).read_bytes())
 handoff = (root / "doc/create-handoff.txt").read_bytes()
-(site / "create-handoff.txt").write_bytes(handoff)
+ask_handoff = (root / "doc/ask-handoff.txt").read_bytes()
+(site / "info.html").write_bytes((root / "doc/public-info.html").read_bytes())
+(site / "testers.html").write_bytes((root / "doc/public-testers.html").read_bytes())
 protocol = (root / "doc/public-protocol.html").read_text(encoding="utf-8")
-assert protocol.count("@create.handoff@") == 1
-(site / "protocol.html").write_text(protocol.replace("@create.handoff@", html.escape(handoff.decode("utf-8"))), encoding="utf-8")
+for mode, content in (("create", handoff), ("ask", ask_handoff), ("boot", (root / "doc/boot-handoff.txt").read_bytes()), ("info", (root / "doc/info-handoff.txt").read_bytes())):
+    marker = f"@{mode}.handoff@"
+    assert protocol.count(marker) == 1
+    (site / f"{mode}-handoff.txt").write_bytes(content)
+    protocol = protocol.replace(marker, html.escape(content.decode("utf-8")))
+(site / "protocol.html").write_text(protocol, encoding="utf-8")
+# Tiny read-only LLM source-access POC, byte-for-byte, separate from Create.
+burner = site / "llm-burner"
+burner.mkdir(exist_ok=True)
+for name in ("llms.txt", "prompt.txt"):
+    content = (root / "poc" / "llm-burner" / name).read_bytes()
+    assert 0 < len(content) <= 1024, "Keep the LLM BURNER tiny"
+    (burner / name).write_bytes(content)
 (site / ".nojekyll").touch()

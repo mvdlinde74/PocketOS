@@ -34,8 +34,8 @@ def main():
             for name in ("launcher", "hello", "returned"):
                 (work / (name + ".ppm")).unlink(missing_ok=True)
             log = run("--smoke")
-            require("Silk -> LAUNCHER -> HELLO -> LAUNCHER | 25 apps | 800x480 RGB565" in log,
-                    "Runtime navigation failed")
+            require("Silk -> LAUNCHER -> HELLO -> LAUNCHER | 26 apps | 800x480 RGB565" in log,
+                    "Runtime navigation failed:\n" + log)
             require("BURNER PASS | 0x1337" in log, "Boot did not return successfully")
             frames = [(work / (name + ".ppm")).read_bytes()
                       for name in ("launcher", "hello", "returned")]
@@ -47,7 +47,7 @@ def main():
 
         smoke()
         smoke()
-        print("BURNER cold starts: 2/2 | launcher / HELLO / launcher | 25 apps", flush=True)
+        print("BURNER cold starts: 2/2 | launcher / HELLO / launcher | 26 apps", flush=True)
         for offset in (12, 20):
             damaged = bytearray(pristine)
             damaged[offset] ^= 1

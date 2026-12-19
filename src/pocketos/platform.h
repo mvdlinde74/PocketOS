@@ -2,6 +2,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include "pocketos/storage_result.h"
 
 struct Resource;
 
@@ -201,6 +202,21 @@ struct PocketOSPlatform {
     // to void*. On failure the backend returns a null handle. Kept opaque
     // here to avoid collisions with native SDKs that also declare File.
     uint8_t (*storage_open)(void* user,const char* path,uint8_t mode,void*& handle) = nullptr;
+
+    // Optional native PCM pull source, 44100 Hz stereo signed PCM16. Callback
+    // receives at most 256 frames, must overwrite both channels, never block.
+    // nullptr synchronously detaches the source; queued device frames may drain.
+    // The adapter must keep at most a bounded block if a write is partial.
+    // Source and context remain alive until successful detach.
+    bool (*audio_stream_pcm_s16)(void* user,void (*render)(void*,int16_t*,size_t),void* render_user) = nullptr;
+
+    // Optional explicit mono PCM16 capture. Callback receives borrowed samples
+    // and the actual sample rate (constant throughout one recording).
+    // Start can fail (device/permission unavailable). Null synchronously
+    // stops delivery and releases capture; no callback after detach.
+    bool (*audio_capture_pcm_s16)(void* user,void (*receive)(void*,const int16_t*,size_t,uint32_t),void* receive_user) = nullptr;
+    // Optional precise whole-file read, without changing the existing bool API.
+    PocketOSStorageReadResult (*storage_read_checked)(void*,const char*,void*,size_t,size_t*) = nullptr;
 };
 
 PocketOSPlatform pocket_os_platform_default();
@@ -232,3 +248,4 @@ struct PocketOSGTestHooks {
 void pocket_os_platform_gtest_set_hooks(const PocketOSGTestHooks& hooks);
 PocketOSPlatform pocket_os_platform_gtest();
 #endif
+

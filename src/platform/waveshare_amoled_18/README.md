@@ -8,7 +8,7 @@ native framebuffer to wire RGB565; the port scans out in internal DMA stripes.
 Two PSRAM framebuffers (329,728 bytes each), a 28-byte private RAITH wire
 metadata tail, and PSRAM Core state.
 
-Build from the candidate branch:
+Build and flash the V1 target:
 ```sh
 pio run -e waveshare_amoled_18
 pio run -e waveshare_amoled_18 -t upload
@@ -29,7 +29,7 @@ I2C bus. A valid running RTC is preserved. If the oscillator-stop flag or STOP
 bit indicates a lost clock, initialize once to the local compilation timestamp;
 no network sync is performed. If the clock cannot be read or remains invalid,
 Time shows `--:--`. Check the first minute rollover and both themes, and power
-cycle the board to confirm the clock is retained. Physical qualification pending.
+cycle the board to confirm the clock is retained. See physical first-light result below; rollover and battery retention are pending.
 
 ## Acceptance
 - ATUM-Ports and RAITH-Ports PRs must qualify before this port is accepted.
@@ -102,3 +102,22 @@ changed region. Force complete conversion and scanout on first frame and
 orientation changes. `wire_delta_us` measures the fused stage, replacing
 separate `wire_us` and `diff_us`. No frame skipping in Core; no API/contract
 change and no QSPI overclock. Runtime improvement requires board validation.
+
+
+### Physical Time first light — 2026-12-19
+PASS (owner Vincent Teuben, on real V1 hardware): firmware from PocketOS
+commit `4550ed3183544c3dfeb5702a8296de2f451a1d51` rendered fullscreen TIME
+as 05:10, centered light digits on a black AMOLED panel. The photographed
+serial console reported approximately 5.5–5.8 FPS and 155 ms draw time.
+It also contained recurring Wire requestFrom I2C error -1; error-free
+operation was not accepted. The owner photograph is retained as private
+acceptance evidence, not embedded here. This confirms visible output, not
+RTC accuracy/retention, every orientation or light theme on hardware.
+
+I2C follow-up: the shared ATUM FT3168 driver latches TP_INT on GPIO21,
+avoids idle polling and uses STOP-separated register reads; the RTC uses
+the same read protocol. Host tests cover no idle transactions, contact
+and release, short reads and register-write failure. No Wire errors are
+silenced. Physical re-test: leave TIME idle through at least two minute
+rollovers, check serial for I2C errors, test touch/drag/release and HOME,
+switch themes and power-cycle. Record the result separately from CI.
