@@ -374,3 +374,15 @@ bounds/reference validation precede scratch-to-live commit; file write
 atomicity, multiple project slots, arbitrary assets and interchange are
 not claimed. The original C++ Song and Player contracts and V1 formats
 are unchanged.
+
+### PCM input and GM-numbered provider extension
+
+The append-only native capture callback is separate from the canonical
+Microphone meter/driver contract and from Player note recording. The
+provider returns actual mono PCM16 data and a stable rate for its session.
+A null callback is a synchronous detach fence. The Workspace stops the
+Player before using the single unused import buffer, publishes the bounded
+capture length atomically, and creates a Sample/immutable asset only after
+detach. Existing asset keys and RV2P serialization remain compatible.
+Permission denial, no samples, occupied slot and unsupported hardware
+are handled without changing existing instruments.

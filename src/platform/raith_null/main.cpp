@@ -126,6 +126,9 @@ struct Adapter {
     unsigned presents=0;
     int orientation=90;
 #ifdef POCKETOS_RAITH_LINUX
+    SDL_AudioStream* microphone_capture=nullptr;
+    void (*capture_receive)(void*,const int16_t*,size_t,uint32_t)=nullptr;
+    void* capture_user=nullptr;
     bool escape_pending=false;
     bool defer_frame_sleep=false;
     uint64_t frame_sleep_until=0;
@@ -302,6 +305,19 @@ void update(void* p,PocketOSPlatformState* s) {
     float peak=0;
     for(uint32_t i=0;i<count;++i)peak=std::max(peak,std::abs(float(samples[i]))/32768.0f);
     s->microphone_level=peak;
+#ifdef POCKETOS_RAITH_LINUX
+    if(t.microphone_capture&&t.capture_receive){
+        int16_t input[512];
+        // Drain enough for a slow UI frame, without unbounded work.
+        for(unsigned block=0;block<16;++block){
+            const int got=SDL_GetAudioStreamData(t.microphone_capture,input,sizeof input);
+            if(got<=0)break;
+            const size_t frames=size_t(got)/sizeof(int16_t);
+            for(size_t j=0;j<frames;++j)s->microphone_level=std::max(s->microphone_level,std::abs(float(input[j]))/32768.f);
+            t.capture_receive(t.capture_user,input,frames,16000);
+        }
+    }
+#endif
     s->wifi_scanning=false;
     s->wifi_count=vm.network.is_connected()?1:0;
     s->wifi_rssi=vm.network.is_connected()?-40:0;
@@ -435,6 +451,19 @@ bool stream_pcm(void* p,void (*render)(void*,int16_t*,size_t),void* user){
         t.tone_left=0;t.audio_anchor=t.vm.timer.micros();}
     return true;
 }
+#ifdef POCKETOS_RAITH_LINUX
+bool capture_pcm(void* p,void (*receive)(void*,const int16_t*,size_t,uint32_t),void* user){
+    auto& t=a(p);
+    if(t.microphone_capture){SDL_DestroyAudioStream(t.microphone_capture);t.microphone_capture=nullptr;}
+    t.capture_receive=nullptr;t.capture_user=nullptr;
+    if(!receive)return true;
+    SDL_AudioSpec spec{};spec.format=SDL_AUDIO_S16;spec.channels=1;spec.freq=16000;
+    auto* stream=SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_RECORDING,&spec,nullptr,nullptr);
+    if(!stream)return false;
+    if(!SDL_ResumeAudioStreamDevice(stream)){SDL_DestroyAudioStream(stream);return false;}
+    t.microphone_capture=stream;t.capture_receive=receive;t.capture_user=user;return true;
+}
+#endif
 void tone(void* p,int hz,int ms){
     auto& t=a(p);
 #ifdef POCKETOS_RAITH_LINUX
@@ -471,6 +500,9 @@ PocketOSPlatform platform(Adapter& t){
         return static_cast<uint8_t>(result);
     };
     p.restart=restart;p.should_quit=quit;p.audio_loop_pcm_s16=loop_pcm;p.audio_queue_loop_pcm_s16=queue_loop_pcm;p.audio_stream_pcm_s16=stream_pcm;
+#ifdef POCKETOS_RAITH_LINUX
+    p.audio_capture_pcm_s16=capture_pcm;
+#endif
     return p;
 }
 

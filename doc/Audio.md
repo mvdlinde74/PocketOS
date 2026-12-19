@@ -23,3 +23,15 @@ Source audit: `c729c6b`. Implementation status is not release qualification; see
 
 RAITH NULL and hosted Linux/Windows share an optional append-only native platform PCM pull function: 44100 Hz stereo PCM16, up to 256 frames per callback. The existing RAITH audio pump supplies the callback on its own update path and retains a bounded pending block on partial writes. Detachment is synchronous; queued device frames can drain. Existing clip/tone methods and the external application ABI remain unchanged. Other targets retain the preview route; raw microphone capture, device GM/MIDI and physical latency/underrun qualification are not established. See [RIDDIM](riddim.md).
 
+
+### Extended native providers
+
+Android adds nonblocking AudioTrack pull output; legacy SDL2 adds a
+bounded queue, stereo at 44.1 kHz. RAITH desktop remains the existing
+pull adapter. The new native callback `audio_capture_pcm_s16` receives
+borrowed mono PCM16 and actual sample rate, starts only on explicit
+request, and synchronously detaches with a null receiver. Android
+AudioRecord and RAITH desktop SDL3 open capture explicitly; SDL2 forwards
+its already-open meter input only while recording. No new external
+app ABI or canonical Audio/Microphone header changes. Browser/embedded
+targets do not have a qualified RIDDIM provider in this milestone.

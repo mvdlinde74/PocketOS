@@ -276,6 +276,8 @@ public:
     bool queue_pcm_loop(const int16_t* samples,size_t frames,uint32_t rate,uint8_t channels);
     // Native built-in app extension; not an external app binary ABI change.
     bool supports_stream_pcm() const;
+    bool supports_capture_pcm() const;
+    bool capture_pcm(void (*receive)(void*,const int16_t*,size_t,uint32_t),void* receive_user);
     bool stream_pcm(void (*render)(void*,int16_t*,size_t),void* render_user);
     void alert(const char* title,const char* message,uint32_t duration_ms=3000,uint16_t accent=0);
     void animate(float& property,float target,uint32_t duration_ms,uint32_t delay_ms=0);

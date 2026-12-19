@@ -351,3 +351,21 @@ no continuous capture/streaming support is assumed.
 The Sampler's REC button is still unavailable without PCM input, the bank
 is still the internal synth bank, and the draft audition still uses its
 bounded clip loop. A physical listening/latency test is required per target.
+
+## RIDDIM V2 expanded bank and microphone (provider milestone)
+
+- Instrument Bank opens the GM-numbered **software** map (001–128 in
+  16 families). Previous/next browse families; the bank button switches
+  to the original eight internal patches. Audition and Select use the
+  same synth runtime as the tracker. GM-like labels are not a claim of
+  authentic acoustic instruments or General MIDI hardware compatibility.
+- Sampler **Record** explicitly requests microphone capture. Android may
+  require permission: grant it, then tap Record again. Stop Record commits
+  captured mono PCM and displays the actual waveform for trim/pitch/gain/
+  release and Select. Reaching 32,768 samples automatically stops.
+  Back/leave discards an unfinished take; no automatic recording on launch.
+  One user PCM asset per project (import OR take); an occupied slot refuses
+  recording rather than silently replacing other channels' sample.
+- Physical playback/capture tests remain required; unavailable backends
+  do not offer recording. Android foreground loss detaches active capture
+  and continuous playback; returning to RIDDIM can reopen V2.
