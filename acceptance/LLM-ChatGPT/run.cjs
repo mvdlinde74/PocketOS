@@ -160,7 +160,7 @@ async function confirmDocument(response,m) {
 async function actualRuntime(page,stage,dir,label,recordAnimation) {
   try {
     await page.waitForFunction(id=>document.querySelector('#status')?.textContent.includes('ATUM → RAITH → PocketOS | '+id+' |'),stage.app,{timeout:30000});
-    // The guest explicitly fades the app in for 220 ms (src/core/shell.cpp
+    // The guest explicitly fades the app in for 220 ms (src/silk/silk.cpp
     // and src/core/boot.cpp). Wait past that transition without altering
     // the clock, then require a stable final framebuffer across samples.
     await page.waitForTimeout(500);

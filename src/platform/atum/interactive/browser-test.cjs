@@ -46,7 +46,8 @@ const server=createServer({html,pkg,onRequest:url=>calls.push(url)});
  await page.evaluate(()=>document.querySelector('#mediaAudio').pause());
  await click(76,92);await waitApp('TODO');
  await launch('LAUNCHER');await click(184,92);await waitApp('GROVEGUARD');
- await launch('LAUNCHER');await click(292,92);await waitApp('CORE');
+ await launch('LAUNCHER');await click(292,92);await waitApp('SYSTEM');
+ await click(400,448);await waitApp('CORE');
  // Real compiled guest, real Web Audio timeline. No speaker claim.
  await launch('RIDDIM');await click(290,16);await click(716,25);
  await page.waitForFunction(()=>streamFrames>44100,null,{timeout:20000});
@@ -66,6 +67,22 @@ const server=createServer({html,pkg,onRequest:url=>calls.push(url)});
    const clip=(pcmTransport.pending||pcmTransport.current).buffer.getChannelData(0);
    return samples.some((sample,i)=>sample!==clip[i+200]);
  },initialAudition),'Synth knob must change real Web Audio PCM during audition');
+ await click(710,25);await page.waitForFunction(()=>pcmTransport.mode==='idle');
+ await click(48,25);
+ // Sampler audition must also accept edits while Web Audio remains in loop mode.
+ await click(530,83);await click(710,25);
+ await page.waitForFunction(()=>pcmTransport.mode==='loop'&&!!pcmTransport.current);
+ const sampleBefore=await page.evaluate(()=>Array.from(pcmTransport.current.buffer.getChannelData(0).slice(200,1000)));
+ const beforePitch=await page.evaluate(()=>pcmFrames);
+ await click(190,350);
+ await page.waitForFunction(n=>pcmTransport.mode==='loop'&&pcmFrames>n,beforePitch);
+ assert.ok(await page.evaluate(samples=>{
+   const clip=(pcmTransport.pending||pcmTransport.current).buffer.getChannelData(0);
+   return samples.some((sample,i)=>sample!==clip[i+200]);
+ },sampleBefore),'Sampler pitch must change real Web Audio PCM during audition');
+ const beforeGain=await page.evaluate(()=>pcmFrames);
+ await click(400,350);
+ await page.waitForFunction(n=>pcmTransport.mode==='loop'&&pcmFrames>n,beforeGain);
  await click(710,25);await page.waitForFunction(()=>pcmTransport.mode==='idle');
  await click(48,25);
  await launch('LAUNCHER');

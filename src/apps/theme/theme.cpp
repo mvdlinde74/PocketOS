@@ -105,7 +105,7 @@ static bool theme_event(PocketOSAppContext& c, const PocketOSEvent& event) {
 } // namespace
 
 PocketOSApp pocket_os_theme_app() {
-    return {"THEME", "Theme", pocket_os_app_icon("THEME"), nullptr, theme_update, nullptr,
-     theme_event, nullptr, 0, nullptr, 0, THEME_ACCENT, false};
+    return pocketos_app::make_descriptor("THEME", "Theme", pocket_os_app_icon("THEME"), nullptr, theme_update, nullptr,
+     theme_event, nullptr, 0, nullptr, 0, THEME_ACCENT, false);
 }
 #endif

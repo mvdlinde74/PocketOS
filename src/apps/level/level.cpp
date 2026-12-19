@@ -63,7 +63,7 @@ static void level_update(PocketOSAppContext& c) {
 } // namespace
 
 PocketOSApp pocket_os_level_app() {
-    return {"LEVEL", "Orientation level", pocket_os_app_icon("LEVEL"), nullptr, level_update, nullptr,
-     nullptr, LEVEL_Q, 1, nullptr, 0, LEVEL_ACCENT, true};
+    return pocketos_app::make_descriptor("LEVEL", "Orientation level", pocket_os_app_icon("LEVEL"), nullptr, level_update, nullptr,
+     nullptr, LEVEL_Q, 1, nullptr, 0, LEVEL_ACCENT, true);
 }
 #endif

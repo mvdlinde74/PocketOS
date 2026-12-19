@@ -1,3 +1,4 @@
+#include "apps/app_support.h"
 // TODO is a deliberately small GTD application for PocketOS.
 // Capture first. Decide later. Keep Today clean.
 
@@ -747,9 +748,9 @@ static bool todo_event(PocketOSAppContext& c, const PocketOSEvent& event) {
 } // namespace
 
 PocketOSApp pocket_os_todo_app() {
-    return {"TODO","GTD inbox, today and waiting-for",pocket_os_app_icon("TODO"),
+    return pocketos_app::make_descriptor("TODO","GTD inbox, today and waiting-for",pocket_os_app_icon("TODO"),
         todo_init,todo_update,nullptr,todo_event,nullptr,0,nullptr,0,
-        TODO_ACCENT,true,false,PocketOSPermissionStorageRead | PocketOSPermissionStorageWrite};
+        TODO_ACCENT,true,false,PocketOSPermissionStorageRead | PocketOSPermissionStorageWrite);
 }
 void pocket_os_todo_reset() {
     TODO_LOADED=false;

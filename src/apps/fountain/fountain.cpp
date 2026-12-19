@@ -130,8 +130,8 @@ static void fountain_update(PocketOSAppContext& c) {
 } // namespace
 
 PocketOSApp pocket_os_fountain_app() {
-    return {"FOUNTAIN", "Icon fountain performance demo", pocket_os_app_icon("FOUNTAIN"),
+    return pocketos_app::make_descriptor("FOUNTAIN", "Icon fountain performance demo", pocket_os_app_icon("FOUNTAIN"),
      fountain_init, fountain_update, nullptr, nullptr, nullptr, 0,
-     nullptr, 0, 0x3DD7, false};
+     nullptr, 0, 0x3DD7, false);
 }
 #endif

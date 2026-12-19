@@ -66,8 +66,8 @@ static bool console_event(PocketOSAppContext& c, const PocketOSEvent& event) {
 } // namespace
 
 PocketOSApp pocket_os_console_app() {
-    return {"CONSOLE", "Kernel command interface", pocket_os_app_icon("CONSOLE"), nullptr,
+    return pocketos_app::make_descriptor("CONSOLE", "Kernel command interface", pocket_os_app_icon("CONSOLE"), nullptr,
      console_update, nullptr, console_event, CONSOLE_Q, 2, CONSOLE_SETTINGS, 1,
-     CONSOLE_ACCENT, false};
+     CONSOLE_ACCENT, false);
 }
 #endif

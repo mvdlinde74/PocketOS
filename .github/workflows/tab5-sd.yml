@@ -8,6 +8,7 @@ on:
       - 'src/platform/tab5/**'
       - 'src/pocketos/**'
       - 'src/core/**'
+      - 'src/silk/**'
       - 'src/drivers/**'
       - 'src/services/**'
       - 'src/resources/**'

@@ -934,9 +934,9 @@ static bool riddim_event(PocketOSAppContext& c,const PocketOSEvent& e){
 } // namespace
 
 PocketOSApp pocket_os_riddim_app() {
-    return {"RIDDIM", "Eight-track groovebox preview", pocket_os_app_icon("AUDIO"), nullptr,
+    return pocketos_app::make_descriptor("RIDDIM", "Eight-track groovebox preview", pocket_os_app_icon("AUDIO"), nullptr,
      riddim_update, riddim_exit, riddim_event, nullptr, 0, nullptr, 0, 0xFFE0, true, true,
-     PocketOSPermissionStorageRead | PocketOSPermissionStorageWrite};
+     PocketOSPermissionStorageRead | PocketOSPermissionStorageWrite);
 }
 
 #if defined(POCKETOS_NATIVE_TOUCH_UI) || defined(POCKETOS_WASM_AUDIO)

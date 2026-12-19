@@ -116,7 +116,7 @@ static void video_update(PocketOSAppContext& c) {
 } // namespace
 
 PocketOSApp pocket_os_video_app() {
-    return {"VIDEO", "Video driver telemetry", pocket_os_app_icon("VIDEO"), video_init, video_update,
-     nullptr, nullptr, VIDEO_Q, 2, nullptr, 0, VIDEO_ACCENT, true};
+    return pocketos_app::make_descriptor("VIDEO", "Video driver telemetry", pocket_os_app_icon("VIDEO"), video_init, video_update,
+     nullptr, nullptr, VIDEO_Q, 2, nullptr, 0, VIDEO_ACCENT, true);
 }
 #endif

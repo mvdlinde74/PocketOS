@@ -67,8 +67,8 @@ static bool domotica_event(PocketOSAppContext& c,const PocketOSEvent&e) {
 } // namespace
 
 PocketOSApp pocket_os_domotica_app() {
-    return {"DOMOTICA", "Four-scene home lighting", pocket_os_app_icon("DOMOTICA"),
+    return pocketos_app::make_descriptor("DOMOTICA", "Four-scene home lighting", pocket_os_app_icon("DOMOTICA"),
      nullptr, domotica_update, nullptr, domotica_event, nullptr, 0, nullptr, 0,
-     DOMOTICA_ACCENT, false, false, PocketOSPermissionNetwork};
+     DOMOTICA_ACCENT, false, false, PocketOSPermissionNetwork);
 }
 #endif

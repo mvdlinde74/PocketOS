@@ -305,8 +305,8 @@ static bool launcher_event(PocketOSAppContext& c,
 } // namespace
 
 PocketOSApp pocket_os_launcher_app() {
-    return {"LAUNCHER", "Application launcher", pocket_os_app_icon("LAUNCHER"), launcher_init,
+    return pocketos_app::make_descriptor("LAUNCHER", "Application launcher", pocket_os_app_icon("LAUNCHER"), launcher_init,
      launcher_update, nullptr, launcher_event, nullptr, 0, nullptr, 0,
-     LAUNCHER_ACCENT, true};
+     LAUNCHER_ACCENT, true);
 }
 #endif

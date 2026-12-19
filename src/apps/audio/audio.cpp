@@ -79,8 +79,8 @@ static bool audio_event(PocketOSAppContext& c, const PocketOSEvent& event) {
 } // namespace
 
 PocketOSApp pocket_os_audio_app() {
-    return {"AUDIO", "Audio input and output", pocket_os_app_icon("AUDIO"), nullptr,
+    return pocketos_app::make_descriptor("AUDIO", "Audio input and output", pocket_os_app_icon("AUDIO"), nullptr,
      audio_update, nullptr, audio_event, AUDIO_Q, 3, nullptr, 0,
-     AUDIO_ACCENT, true};
+     AUDIO_ACCENT, true);
 }
 #endif

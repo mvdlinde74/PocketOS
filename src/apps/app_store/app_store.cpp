@@ -66,9 +66,9 @@ static bool appstore_event(PocketOSAppContext& c,const PocketOSEvent&e) {
 } // namespace
 
 PocketOSApp pocket_os_app_store_app() {
-    return {"APPSTORE", "Fetch bounded .pos script packages", pocket_os_app_icon("APPSTORE"),
+    return pocketos_app::make_descriptor("APPSTORE", "Fetch bounded .pos script packages", pocket_os_app_icon("APPSTORE"),
      nullptr, appstore_update, nullptr, appstore_event, nullptr, 0, nullptr, 0,
      APPSTORE_ACCENT, false, false, PocketOSPermissionNetwork |
-     PocketOSPermissionStorageRead | PocketOSPermissionStorageWrite};
+     PocketOSPermissionStorageRead | PocketOSPermissionStorageWrite);
 }
 #endif

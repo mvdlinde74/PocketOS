@@ -20,7 +20,7 @@ Purpose: know what exists, define every public contract and prove each supported
 | C10 | Logging | src/core/logging.cpp, src/services/logging.cpp | Bob | Retention, wrap, offset and instance isolation covered by Logging_RetentionWrapOffsetsAndPerInstanceSerial; physical serial acceptance separate |
 | C11 | Raster graphics, framebuffer, damage | src/core/graphics.cpp, src/pocketos/platform.h | Lotti/Bob | Golden pixels and byte order; restore format matrix |
 | C12 | PocketGUI | src/core/gui.cpp, gui_objects.cpp; src/pocketos/gui.h | Eline/Lotti | Restore widget rendering and event tests |
-| C13 | Silk shell, gestures, animation | src/core/shell.cpp, animation.cpp, boot.cpp, silk.h | Lotti/Eline/Lisa | Golden boot; restore shell tests and physical UX |
+| C13 | Silk shell, gestures, animation | src/silk/silk.cpp, silk.h, silk_input.h; Core animation.cpp, boot.cpp | Lotti/Eline/Lisa | Golden boot; restore shell tests and physical UX |
 | C14 | Resources/font/icon/image/brand audio | src/resources/, src/pocketos/resource.h | Lotti/Eline/SID | Restore resource tests; preserve assets |
 | C15 | Configuration, contracts, versioning | contracts/, src/pocketos/settings.h, version.h, per-target settings | CP/Bob | Restore contract tests; map domain contracts to actual adapters |
 | C16 | Game helper API | src/pocketos/game.h | CP/Bob | Inline World/entity API requires its own inventory and bounds tests |

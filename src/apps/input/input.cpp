@@ -56,8 +56,8 @@ static void input_update(PocketOSAppContext& c) {
 } // namespace
 
 PocketOSApp pocket_os_input_app() {
-    return {"INPUT", "Touch and button monitor", pocket_os_app_icon("INPUT"), nullptr,
+    return pocketos_app::make_descriptor("INPUT", "Touch and button monitor", pocket_os_app_icon("INPUT"), nullptr,
      input_update, nullptr, nullptr, nullptr, 0, nullptr, 0,
-     INPUT_ACCENT, true};
+     INPUT_ACCENT, true);
 }
 #endif

@@ -239,7 +239,7 @@ promised for a board merely because it exists in either Ports repository.
   tests; record actual physical observations separately. A build alone is
   not control acceptance. Do not mark a red or pending candidate verified.
 
-Implementation references: src/core/shell.cpp, src/core/pocket_os.cpp,
+Implementation references: src/silk/silk.cpp, src/core/pocket_os.cpp,
 src/apps/launcher/launcher.cpp, src/platform/raith_null/main.cpp,
 src/platform/cardputer_adv/platform.cpp, src/platform/tab5/platform.cpp,
 src/platform/linux_sdl/platform_sdl.cpp and
@@ -324,13 +324,17 @@ in RAM; opening it does not migrate or overwrite V1 banks.
 - Sampler: built-in kick or Load WAV from `apps/riddim-sample.wav` (PCM16
   mono/stereo, at most 32768 interleaved samples, bounded file size); drag
   waveform markers, select one-shot/loop, adjust pitch/gain/release, then Select.
+  All three knobs, trim markers and mode remain editable during Audition Loop
+  with the same loop-boundary PCM update as Synth. Stop before changing the
+  source sample; Record detaches audition before capture on capable targets.
+  Select and Tracker stop the audition before leaving the editor.
   REC N/A is disabled because PCM capture is not available in this adapter.
 - Mixer: previous/next channel, gain/pan knobs, mute/solo and master gain;
   meter displays measured peak of the last successful render, not live audio.
 - Song Arrangement: add the currently selected pattern, remove/move rows,
   adjust repeats. Play Loop previews an arrangement clip up to four seconds.
-- Playback: Play Loop/Stop; stop before arrangement and non-synth audition edits.
-  Synth audition supports live draft edits and stops on Apply/Tracker. Audition
+- Playback: Play Loop/Stop; stop before arrangement and bank audition edits.
+  Synth and Sampler audition support live draft edits and stop on Apply/Select/Tracker. Audition
   Loop is a repeating one-second clip; no live recording. Project is a
   nonfunctional information screen. No V2 save/load/share yet.
 

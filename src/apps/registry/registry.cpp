@@ -41,7 +41,7 @@ static bool registry_event(PocketOSAppContext& c, const PocketOSEvent& event) {
 } // namespace
 
 PocketOSApp pocket_os_registry_app() {
-    return {"REGISTRY", "Registry inspector", pocket_os_app_icon("REGISTRY"), nullptr, registry_update,
-     nullptr, registry_event, nullptr, 0, nullptr, 0, REGISTRY_ACCENT, false};
+    return pocketos_app::make_descriptor("REGISTRY", "Registry inspector", pocket_os_app_icon("REGISTRY"), nullptr, registry_update,
+     nullptr, registry_event, nullptr, 0, nullptr, 0, REGISTRY_ACCENT, false);
 }
 #endif

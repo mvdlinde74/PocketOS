@@ -27,8 +27,8 @@ static bool eventtx_event(PocketOSAppContext& c,const PocketOSEvent&e) {
 } // namespace
 
 PocketOSApp pocket_os_event_tx_app() {
-    return {"EVENTTX", "HelloEvent IPC producer", pocket_os_app_icon("EVENTTX"),
+    return pocketos_app::make_descriptor("EVENTTX", "HelloEvent IPC producer", pocket_os_app_icon("EVENTTX"),
      nullptr, eventtx_update, nullptr, eventtx_event, nullptr, 0, nullptr, 0,
-     EVENTTX_ACCENT, false, false, PocketOSPermissionSharedMemory};
+     EVENTTX_ACCENT, false, false, PocketOSPermissionSharedMemory);
 }
 #endif

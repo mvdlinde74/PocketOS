@@ -34,8 +34,8 @@ static bool flappy_event(PocketOSAppContext&c,const PocketOSEvent&e){if(e.type!=
 } // namespace
 
 PocketOSApp pocket_os_flappy_app() {
-    return {"FLAPPY", "PocketOS game-engine showcase", pocket_os_app_icon("FLAPPY"),
+    return pocketos_app::make_descriptor("FLAPPY", "PocketOS game-engine showcase", pocket_os_app_icon("FLAPPY"),
      flappy_init, flappy_update, flappy_exit, flappy_event, nullptr, 0, nullptr, 0,
-     0xFFE0, false, true};
+     0xFFE0, false, true);
 }
 #endif

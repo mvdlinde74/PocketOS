@@ -70,8 +70,8 @@ static void gyroaccel_update(PocketOSAppContext& c) {
 } // namespace
 
 PocketOSApp pocket_os_gyroaccel_app() {
-    return {"GYROACCEL", "Raw gyroscope and accelerometer", pocket_os_app_icon("GYROACCEL"),
+    return pocketos_app::make_descriptor("GYROACCEL", "Raw gyroscope and accelerometer", pocket_os_app_icon("GYROACCEL"),
      nullptr, gyroaccel_update, nullptr, nullptr, nullptr, 0, nullptr, 0,
-     GYROACCEL_ACCENT, true};
+     GYROACCEL_ACCENT, true);
 }
 #endif

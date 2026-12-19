@@ -36,7 +36,7 @@ static bool log_event(PocketOSAppContext& c, const PocketOSEvent& event) {
 } // namespace
 
 PocketOSApp pocket_os_log_app() {
-    return {"LOG", "Logging monitor", pocket_os_app_icon("LOG"), nullptr, log_update, nullptr,
-     log_event, nullptr, 0, nullptr, 0, LOG_ACCENT, false};
+    return pocketos_app::make_descriptor("LOG", "Logging monitor", pocket_os_app_icon("LOG"), nullptr, log_update, nullptr,
+     log_event, nullptr, 0, nullptr, 0, LOG_ACCENT, false);
 }
 #endif

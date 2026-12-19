@@ -35,7 +35,7 @@ static bool apps_event(PocketOSAppContext& c, const PocketOSEvent& event) {
 } // namespace
 
 PocketOSApp pocket_os_app_manager_app() {
-    return {"APPMGR", "Application manager", pocket_os_app_icon("APPMGR"), nullptr, apps_update,
-     nullptr, apps_event, nullptr, 0, nullptr, 0, APPMGR_ACCENT, false};
+    return pocketos_app::make_descriptor("APPMGR", "Application manager", pocket_os_app_icon("APPMGR"), nullptr, apps_update,
+     nullptr, apps_event, nullptr, 0, nullptr, 0, APPMGR_ACCENT, false);
 }
 #endif

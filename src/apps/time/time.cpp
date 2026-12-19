@@ -1,3 +1,4 @@
+#include "apps/app_support.h"
 // ----------------------------------------------------------------------------
 // TIME
 // ----------------------------------------------------------------------------
@@ -17,7 +18,7 @@ static void time_update(PocketOSAppContext& c) {
     });
 }
 PocketOSApp pocket_os_time_app() {
-    return {"TIME","Fullscreen time",pocket_os_app_icon("TIME"),nullptr,time_update,
-        nullptr,nullptr,nullptr,0,nullptr,0,TIME_ACCENT,true,true};
+    return pocketos_app::make_descriptor("TIME","Fullscreen time",pocket_os_app_icon("TIME"),nullptr,time_update,
+        nullptr,nullptr,nullptr,0,nullptr,0,TIME_ACCENT,true,true);
 }
 #endif

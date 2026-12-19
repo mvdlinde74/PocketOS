@@ -128,8 +128,8 @@ static bool spectacle_event(PocketOSAppContext& c,const PocketOSEvent& e) {
 } // namespace
 
 PocketOSApp pocket_os_spectacle_app() {
-    return {"SPECTACLE", "Ten-chapter RAITH demoscene", pocket_os_app_icon("SPECTACLE"),
+    return pocketos_app::make_descriptor("SPECTACLE", "Ten-chapter RAITH demoscene", pocket_os_app_icon("SPECTACLE"),
      spectacle_init, spectacle_update, spectacle_exit, spectacle_event,
-     nullptr, 0, nullptr, 0, 0xFFE0, true, true};
+     nullptr, 0, nullptr, 0, 0xFFE0, true, true);
 }
 #endif

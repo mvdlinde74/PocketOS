@@ -50,7 +50,7 @@ static void ram_update(PocketOSAppContext& c) {
 } // namespace
 
 PocketOSApp pocket_os_ram_app() {
-    return {"RAM", "Live memory chip", pocket_os_app_icon("RAM"), nullptr,
-     ram_update, nullptr, nullptr, nullptr, 0, nullptr, 0, RAM_ACCENT, false};
+    return pocketos_app::make_descriptor("RAM", "Live memory chip", pocket_os_app_icon("RAM"), nullptr,
+     ram_update, nullptr, nullptr, nullptr, 0, nullptr, 0, RAM_ACCENT, false);
 }
 #endif

@@ -51,7 +51,7 @@ static void power_update(PocketOSAppContext& c) {
 } // namespace
 
 PocketOSApp pocket_os_power_app() {
-    return {"POWER", "Battery status", pocket_os_app_icon("POWER"), nullptr, power_update, nullptr,
-     nullptr, nullptr, 0, nullptr, 0, POWER_ACCENT, true};
+    return pocketos_app::make_descriptor("POWER", "Battery status", pocket_os_app_icon("POWER"), nullptr, power_update, nullptr,
+     nullptr, nullptr, 0, nullptr, 0, POWER_ACCENT, true);
 }
 #endif

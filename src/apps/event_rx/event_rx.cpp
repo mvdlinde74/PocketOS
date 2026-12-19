@@ -26,8 +26,8 @@ static void eventrx_update(PocketOSAppContext& c) {
 } // namespace
 
 PocketOSApp pocket_os_event_rx_app() {
-    return {"EVENTRX", "HelloEvent IPC consumer", pocket_os_app_icon("EVENTRX"),
+    return pocketos_app::make_descriptor("EVENTRX", "HelloEvent IPC consumer", pocket_os_app_icon("EVENTRX"),
      nullptr, eventrx_update, nullptr, nullptr, nullptr, 0, nullptr, 0,
-     EVENTRX_ACCENT, false, false, PocketOSPermissionSharedMemory};
+     EVENTRX_ACCENT, false, false, PocketOSPermissionSharedMemory);
 }
 #endif

@@ -98,8 +98,8 @@ static bool perf_event(PocketOSAppContext& c, const PocketOSEvent& event) {
 } // namespace
 
 PocketOSApp pocket_os_performance_app() {
-    return {"PERF", "On-target benchmark suite", pocket_os_app_icon("PERF"), perf_init,
+    return pocketos_app::make_descriptor("PERF", "On-target benchmark suite", pocket_os_app_icon("PERF"), perf_init,
      perf_update, nullptr, perf_event, PERF_Q, 2, nullptr, 0,
-     PERF_ACCENT, false};
+     PERF_ACCENT, false);
 }
 #endif

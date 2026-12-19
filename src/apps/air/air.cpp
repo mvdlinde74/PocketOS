@@ -73,7 +73,7 @@ static bool air_event(PocketOSAppContext& c, const PocketOSEvent& event) {
 } // namespace
 
 PocketOSApp pocket_os_air_app() {
-    return {"AIR", "Wireless scanner", pocket_os_app_icon("AIR"), nullptr, air_update, nullptr,
-     air_event, AIR_Q, 1, nullptr, 0, AIR_ACCENT, true};
+    return pocketos_app::make_descriptor("AIR", "Wireless scanner", pocket_os_app_icon("AIR"), nullptr, air_update, nullptr,
+     air_event, AIR_Q, 1, nullptr, 0, AIR_ACCENT, true);
 }
 #endif

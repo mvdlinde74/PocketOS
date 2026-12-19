@@ -83,9 +83,9 @@ static bool animation_event(PocketOSAppContext& c,
 } // namespace
 
 PocketOSApp pocket_os_animation_app() {
-    return {"ANIMATION", "Animation modes", pocket_os_app_icon("ANIMATION"), animation_init,
+    return pocketos_app::make_descriptor("ANIMATION", "Animation modes", pocket_os_app_icon("ANIMATION"), animation_init,
      animation_update, nullptr, animation_event, nullptr, 0,
      ANIMATION_SETTINGS, 1,
-     ANIMATION_ACCENT, false};
+     ANIMATION_ACCENT, false);
 }
 #endif

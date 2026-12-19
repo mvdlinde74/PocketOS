@@ -91,7 +91,7 @@ static void core_update(PocketOSAppContext& c) {
 } // namespace
 
 PocketOSApp pocket_os_core_app() {
-    return {"CORE", "Kernel monitor and controls", pocket_os_app_icon("CORE"), nullptr,
-     core_update, nullptr, nullptr, CORE_Q, 3, nullptr, 0, CORE_ACCENT, true};
+    return pocketos_app::make_descriptor("CORE", "Kernel monitor and controls", pocket_os_app_icon("CORE"), nullptr,
+     core_update, nullptr, nullptr, CORE_Q, 3, nullptr, 0, CORE_ACCENT, true);
 }
 #endif

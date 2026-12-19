@@ -303,9 +303,9 @@ static bool alarm_event(PocketOSAppContext& c,const PocketOSEvent& e) {
 } // namespace
 
 PocketOSApp pocket_os_alarm_app() {
-    return {"ALARM", "Alarm, clock, stopwatch and timer", pocket_os_app_icon("ALARM"), nullptr,
+    return pocketos_app::make_descriptor("ALARM", "Alarm, clock, stopwatch and timer", pocket_os_app_icon("ALARM"), nullptr,
      alarm_update, nullptr, alarm_event, nullptr, 0, nullptr, 0, 0x1B3F, true, false,
-     PocketOSPermissionStorageRead | PocketOSPermissionStorageWrite};
+     PocketOSPermissionStorageRead | PocketOSPermissionStorageWrite);
 }
 
 void pocket_os_alarm_reset() { alarm_reset(); }

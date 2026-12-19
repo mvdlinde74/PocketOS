@@ -23,8 +23,8 @@ static void fullscreen_update(PocketOSAppContext& c) {
 } // namespace
 
 PocketOSApp pocket_os_fullscreen_app() {
-    return {"FULLSCREEN", "Chrome-free full-screen frame", pocket_os_app_icon("FULLSCREEN"),
+    return pocketos_app::make_descriptor("FULLSCREEN", "Chrome-free full-screen frame", pocket_os_app_icon("FULLSCREEN"),
      nullptr, fullscreen_update, nullptr, nullptr, nullptr, 0, nullptr, 0,
-     FULLSCREEN_ACCENT, false, true};
+     FULLSCREEN_ACCENT, false, true);
 }
 #endif

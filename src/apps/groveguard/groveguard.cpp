@@ -1008,8 +1008,8 @@ static bool gg_event(PocketOSAppContext& c, const PocketOSEvent& event) {
 } // namespace
 
 PocketOSApp pocket_os_groveguard_app() {
-    return {"GROVEGUARD", "Touch-first botanical tower defense", GG_ICON,
+    return pocketos_app::make_descriptor("GROVEGUARD", "Touch-first botanical tower defense", GG_ICON,
      gg_init, gg_update, gg_exit, gg_event, nullptr, 0, nullptr, 0,
-     GROVEGUARD_ACCENT, true, true};
+     GROVEGUARD_ACCENT, true, true);
 }
 #endif

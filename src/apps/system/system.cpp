@@ -1,3 +1,4 @@
+#include "apps/app_support.h"
 #include "pocketos/app.h"
 #include "apps/system/runtime.h"
 #include "apps/system/layout.h"
@@ -123,7 +124,7 @@ bool event(PocketOSAppContext& c,const PocketOSEvent& e) {
 }
 }
 PocketOSApp pocket_os_system_app() {
-    return {"SYSTEM","System diagnostics",pocket_os_app_icon("SYSTEM"),
-        init,update,nullptr,event,nullptr,0,nullptr,0,0x532f,true};
+    return pocketos_app::make_descriptor("SYSTEM","System diagnostics",pocket_os_app_icon("SYSTEM"),
+        init,update,nullptr,event,nullptr,0,nullptr,0,0x532f,true);
 }
 #endif

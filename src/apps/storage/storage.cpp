@@ -74,8 +74,8 @@ static void storage_update(PocketOSAppContext& c) {
 } // namespace
 
 PocketOSApp pocket_os_storage_app() {
-    return {"STORAGE", "Storage state", pocket_os_app_icon("STORAGE"), storage_init,
+    return pocketos_app::make_descriptor("STORAGE", "Storage state", pocket_os_app_icon("STORAGE"), storage_init,
      storage_update, storage_exit, nullptr, nullptr, 0, nullptr, 0,
-     STORAGE_ACCENT, true};
+     STORAGE_ACCENT, true);
 }
 #endif
