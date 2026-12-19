@@ -72,6 +72,43 @@ private:
     bool has_playhead_=false;
 };
 
+// A read-only document, measured a glyph at a time by the caller. The
+// immutable source is borrowed (not necessarily NUL-terminated). Only one
+// fixed-size display line is copied; no per-document line index or heap.
+using TextViewMeasureFn = int (*)(void* user, char glyph);
+class TextViewModel {
+public:
+    static constexpr size_t max_document_bytes = 128u*1024u;
+    static constexpr size_t line_capacity = 256;
+    bool set_text(const char* bytes, size_t length) {
+        if (length > max_document_bytes || (!bytes && length)) return false;
+        bytes_ = bytes;
+        length_ = length;
+        return true;
+    }
+    void clear() { bytes_ = nullptr; length_ = 0; }
+    size_t length() const { return length_; }
+    // Return the next source byte, consuming explicit CR/LF boundaries and
+    // wrap separators. Output is always terminated and fits the measured
+    // width. Unsupported Unicode is represented by one ASCII replacement.
+    size_t next_line(size_t offset, int width, TextViewMeasureFn measure,
+                     void* user, char (&line)[line_capacity]) const;
+    size_t line_start(size_t offset, int width, TextViewMeasureFn measure,
+                      void* user) const;
+    size_t previous_line(size_t offset, int width, TextViewMeasureFn measure,
+                         void* user) const;
+    // Earliest needed hard-line boundary when searching backward. A view
+    // can start from a nearer previously measured line checkpoint instead.
+    size_t previous_search_start(size_t offset) const;
+private:
+    struct Glyph { char value; size_t next; bool newline; };
+    Glyph glyph_at(size_t offset) const;
+    static char display_glyph(uint32_t codepoint);
+    size_t paragraph_start(size_t offset) const;
+    const char* bytes_ = nullptr;
+    size_t length_ = 0;
+};
+
 // MIDI-numbered piano geometry with accurate white-key spacing and
 // black-key hit-test priority. The component owns no synthesizer.
 struct PianoKeyRect { int x=0,y=0,w=0,h=0; };
