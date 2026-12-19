@@ -210,6 +210,8 @@ public:
     bool service_bool(const char* service, const char* key, bool fallback = false) const;
     int service_int(const char* service, const char* key, int fallback = 0) const;
     float service_float(const char* service, const char* key, float fallback = 0.0f) const;
+    // Borrowed per-instance scratch slot; valid until four further successful
+    // string reads on the same OS, or OS destruction. Copy for longer use.
     const char* service_string(const char* service, const char* key, const char* fallback = "") const;
     void service_set_bool(const char* service, const char* key, bool value);
     void service_set_int(const char* service, const char* key, int value);

@@ -25,15 +25,15 @@ Rows without direct evidence remain UNMAPPED. Selected mapped cases link exact r
 | API-017 (C05) | `pocket_os_target_capabilities` | [header](../../src/pocketos/app.h) | Required versus optional capabilities, version and catalogue capacity. | UNMAPPED |
 | API-018 (C05) | `pocket_os_app_compatibility` | [header](../../src/pocketos/app.h) | Required versus optional capabilities, version and catalogue capacity. | UNMAPPED |
 | API-019 (C05) | `pocket_os_default_apps` | [header](../../src/pocketos/app.h) | Required versus optional capabilities, version and catalogue capacity. | MAPPED: DefaultApps_ContainsAndRendersCompleteCatalogue ([suite](../../tests/foundation/unit.cpp)) |
-| API-020 (C02) | `PocketOSAppContext::PocketOSAppContext` | [header](../../src/pocketos/app.h) | Typed read/write, fallback, missing key and context lifetime. | UNMAPPED |
-| API-021 (C02) | `PocketOSAppContext::service_bool` | [header](../../src/pocketos/app.h) | Typed read/write, fallback, missing key and context lifetime. | UNMAPPED |
-| API-022 (C02) | `PocketOSAppContext::service_int` | [header](../../src/pocketos/app.h) | Typed read/write, fallback, missing key and context lifetime. | UNMAPPED |
-| API-023 (C02) | `PocketOSAppContext::service_float` | [header](../../src/pocketos/app.h) | Typed read/write, fallback, missing key and context lifetime. | UNMAPPED |
-| API-024 (C02) | `PocketOSAppContext::service_string` | [header](../../src/pocketos/app.h) | Typed read/write, fallback, missing key and context lifetime. | UNMAPPED |
-| API-025 (C02) | `PocketOSAppContext::service_set_bool` | [header](../../src/pocketos/app.h) | Typed read/write, fallback, missing key and context lifetime. | UNMAPPED |
-| API-026 (C02) | `PocketOSAppContext::service_set_int` | [header](../../src/pocketos/app.h) | Typed read/write, fallback, missing key and context lifetime. | UNMAPPED |
-| API-027 (C02) | `PocketOSAppContext::service_set_float` | [header](../../src/pocketos/app.h) | Typed read/write, fallback, missing key and context lifetime. | UNMAPPED |
-| API-028 (C02) | `PocketOSAppContext::service_set_string` | [header](../../src/pocketos/app.h) | Typed read/write, fallback, missing key and context lifetime. | UNMAPPED |
+| API-020 (C02) | `PocketOSAppContext::PocketOSAppContext` | [header](../../src/pocketos/app.h) | Typed read/write, fallback, missing key and context lifetime. | MAPPED: AppContext_ServiceTypesBoundsAndInstanceStrings ([suite](../../tests/foundation/unit.cpp)) |
+| API-021 (C02) | `PocketOSAppContext::service_bool` | [header](../../src/pocketos/app.h) | Typed read/write, fallback, missing key and context lifetime. | MAPPED: AppContext_ServiceTypesBoundsAndInstanceStrings ([suite](../../tests/foundation/unit.cpp)) |
+| API-022 (C02) | `PocketOSAppContext::service_int` | [header](../../src/pocketos/app.h) | Typed read/write, fallback, missing key and context lifetime. | MAPPED: AppContext_ServiceTypesBoundsAndInstanceStrings ([suite](../../tests/foundation/unit.cpp)) |
+| API-023 (C02) | `PocketOSAppContext::service_float` | [header](../../src/pocketos/app.h) | Typed read/write, fallback, missing key and context lifetime. | MAPPED: AppContext_ServiceTypesBoundsAndInstanceStrings ([suite](../../tests/foundation/unit.cpp)) |
+| API-024 (C02) | `PocketOSAppContext::service_string` | [header](../../src/pocketos/app.h) | Typed read/write, fallback, missing key and context lifetime. | MAPPED: AppContext_ServiceTypesBoundsAndInstanceStrings ([suite](../../tests/foundation/unit.cpp)) |
+| API-025 (C02) | `PocketOSAppContext::service_set_bool` | [header](../../src/pocketos/app.h) | Typed read/write, fallback, missing key and context lifetime. | MAPPED: AppContext_ServiceTypesBoundsAndInstanceStrings ([suite](../../tests/foundation/unit.cpp)) |
+| API-026 (C02) | `PocketOSAppContext::service_set_int` | [header](../../src/pocketos/app.h) | Typed read/write, fallback, missing key and context lifetime. | MAPPED: AppContext_ServiceTypesBoundsAndInstanceStrings ([suite](../../tests/foundation/unit.cpp)) |
+| API-027 (C02) | `PocketOSAppContext::service_set_float` | [header](../../src/pocketos/app.h) | Typed read/write, fallback, missing key and context lifetime. | MAPPED: AppContext_ServiceTypesBoundsAndInstanceStrings ([suite](../../tests/foundation/unit.cpp)) |
+| API-028 (C02) | `PocketOSAppContext::service_set_string` | [header](../../src/pocketos/app.h) | Typed read/write, fallback, missing key and context lifetime. | MAPPED: AppContext_ServiceTypesBoundsAndInstanceStrings ([suite](../../tests/foundation/unit.cpp)) |
 | API-029 (C04) | `PocketOSAppContext::millis` | [header](../../src/pocketos/app.h) | Clock wrap and display/font metrics. | UNMAPPED |
 | API-030 (C04) | `PocketOSAppContext::micros` | [header](../../src/pocketos/app.h) | Clock wrap and display/font metrics. | UNMAPPED |
 | API-031 (C04) | `PocketOSAppContext::width` | [header](../../src/pocketos/app.h) | Clock wrap and display/font metrics. | UNMAPPED |

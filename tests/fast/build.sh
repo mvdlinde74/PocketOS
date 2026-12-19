@@ -9,6 +9,7 @@ case "${1:-}" in
 esac
 ROOT=.
 . ./src/sources.sh
+sh tests/fast/check_contracts.sh
 # Guard the app composition boundary: new built-ins must register as a
 # separate source, not reintroduce a unity build or become unlinked.
 for app_source in src/apps/*/*.cpp; do

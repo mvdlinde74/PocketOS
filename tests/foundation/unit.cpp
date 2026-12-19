@@ -1323,6 +1323,94 @@ TEST(LauncherAndDiagnosticLists_KeepPerInstanceState) {
     }
 }
 
+TEST(Logging_RetentionWrapOffsetsAndPerInstanceSerial) {
+    TestPlatformState pa,pb;
+    auto a=make_os(pa), b=make_os(pb);
+    auto* s=a->state_;
+    s->log_head=0;s->log_count=0;s->log_serial_pending=0;s->log_write_seq=UINT32_MAX-10;
+    s->log_serial=false;
+    for(int i=0;i<32;++i) pocketos::core_log(*a,pocketos::LogLevel::Info,"TEST","entry %d",i);
+    EXPECT_EQ(s->log_count,24u);EXPECT_EQ(s->log_serial_pending,24u);
+    EXPECT_EQ(s->log_write_seq,21u);
+    EXPECT_STREQ(pocketos::log_at_age(*s,0)->message,"entry 31");
+    EXPECT_STREQ(pocketos::log_at_age(*s,23)->message,"entry 8");
+    EXPECT_TRUE(pocketos::log_at_age(*s,24)==nullptr);
+    pocketos::ServiceContext logging(a.get(),"LOG");
+    PocketOSAppContext c(a.get(),"LOG");
+    c.service_set_int("LOG","view_offset",INT32_MAX);
+    pocketos::service_logging_update(logging);
+    EXPECT_EQ(c.service_int("LOG","view_offset"),23);
+    EXPECT_STREQ(c.service_string("LOG","view0"),"entry 8");
+    EXPECT_STREQ(c.service_string("LOG","view1"),"");
+    EXPECT_STREQ(c.service_string("LOG","view1_meta"),"");
+    c.service_set_int("LOG","view_offset",INT32_MIN);
+    pocketos::service_logging_update(logging);
+    EXPECT_EQ(c.service_int("LOG","view_offset"),0);
+    EXPECT_STREQ(c.service_string("LOG","view0"),"entry 31");
+    EXPECT_STREQ(c.service_string("LOG","view6"),"entry 25");
+    EXPECT_TRUE(c.console_execute("log tail 2"));
+    EXPECT_TRUE(strstr(c.console_output_line(c.console_output_count()-1),"entry 31")!=nullptr);
+    s->log_serial=true;
+    pocketos::DriverContext sa(a.get(),"SERIAL"),sb(b.get(),"SERIAL");
+    pocketos::driver_serial_init(sa);pocketos::driver_serial_init(sb);
+    pa.serial=0;pb.serial=0;
+    pocketos::service_logging_update(logging);
+    EXPECT_EQ(s->log_serial_pending,23u);
+    pocketos::service_logging_update(logging); // undelivered mailbox must not be overwritten
+    EXPECT_EQ(s->log_serial_pending,23u);
+    pocketos::driver_serial_update(sa);
+    EXPECT_EQ(pa.serial,1);
+    // Two OS instances may publish the same sequence without suppressing one.
+    sb.push("tx",PocketOSValue::string("second"));
+    sb.push("tx_seq",PocketOSValue::integer(1));
+    pocketos::driver_serial_update(sb);EXPECT_EQ(pb.serial,1);
+    pocketos::driver_serial_update(sa);EXPECT_EQ(pa.serial,1);
+    for(int i=0;i<23;++i){pocketos::service_logging_update(logging);pocketos::driver_serial_update(sa);}
+    EXPECT_EQ(s->log_serial_pending,0u);
+    EXPECT_EQ(pa.serial,24);
+}
+
+TEST(AppContext_ServiceTypesBoundsAndInstanceStrings) {
+    TestPlatformState pa,pb;
+    auto a=make_os(pa), b=make_os(pb);
+    PocketOSAppContext ca(a.get(),"HELLO"),cb(b.get(),"HELLO");
+    EXPECT_FALSE(ca.service_bool("TEST","missing"));
+    EXPECT_EQ(ca.service_int("TEST","missing",-21),-21);
+    EXPECT_EQ(ca.service_float("TEST","missing",0.25f),0.25f);
+    EXPECT_STREQ(ca.service_string("TEST","missing","fallback"),"fallback");
+    ca.service_set_bool("TEST","bool",true);
+    ca.service_set_int("TEST","int",-42);
+    ca.service_set_float("TEST","float",12.75f);
+    ca.service_set_string("TEST","str","Vincent");
+    EXPECT_TRUE(ca.service_bool("TEST","bool"));
+    EXPECT_EQ(ca.service_int("TEST","bool"),1);
+    EXPECT_EQ(ca.service_int("TEST","int"),-42);
+    EXPECT_EQ(ca.service_float("TEST","int"),-42.0f);
+    EXPECT_EQ(ca.service_float("TEST","float"),12.75f);
+    EXPECT_EQ(ca.service_int("TEST","float"),12);
+    EXPECT_EQ(ca.service_int("TEST","str",7),7);
+    EXPECT_STREQ(ca.service_string("TEST","str"),"Vincent");
+    EXPECT_STREQ(ca.service_string("TEST","int","not text"),"not text");
+    const char* borrowed=ca.service_string("TEST","str");
+    cb.service_set_string("TEST","str","second instance");
+    for(int i=0;i<8;++i) EXPECT_STREQ(cb.service_string("TEST","str"),"second instance");
+    EXPECT_STREQ(borrowed,"Vincent");
+    ca.service_set_float("TEST","float",2147483648.0f);
+    EXPECT_EQ(ca.service_int("TEST","float",99),99);
+    ca.service_set_float("TEST","float",-2147483648.0f);
+    EXPECT_EQ(ca.service_int("TEST","float",99),INT32_MIN);
+    ca.service_set_float("TEST","float",-1.0e30f);
+    EXPECT_EQ(ca.service_int("TEST","float",99),99);
+    ca.service_set_float("TEST","float",NAN);
+    EXPECT_EQ(ca.service_int("TEST","float",99),99);
+    ca.service_set_string("TEST","str","1234567890123456789012345678901234567890EXTRA");
+    EXPECT_EQ(strlen(ca.service_string("TEST","str")),39u);
+    EXPECT_STREQ(ca.service_string("TEST","str"),"123456789012345678901234567890123456789");
+    ca.service_set_string("TOOLONGSERVICE","key","not accepted");
+    EXPECT_STREQ(ca.service_string("TOOLONGSERVICE","key","rejected"),"rejected");
+    EXPECT_STREQ(ca.service_string("TEST","str"),"123456789012345678901234567890123456789");
+}
+
 TEST(AppContext_ListCallsAndEmptySelectionAreBounded) {
     TestPlatformState platform;auto os=make_os(platform);
     PocketOSAppContext c(os.get(),"APPMGR");

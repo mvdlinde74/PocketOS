@@ -1051,16 +1051,14 @@ bool execute_command(PocketOS& os, const PocketOSConsoleCommandInfo& command,
         int count = 8;
         if (tokens.count > 2 && !parse_int(tokens.value[2], count)) return false;
         count = pocketos::clamp_int(count, 1, 24);
-        const int available = static_cast<int>(state->log_write_seq > 24
-            ? 24 : state->log_write_seq);
+        const int available = static_cast<int>(state->log_count);
         if (count > available) count = available;
         static const char* LEVELS[] = {"TRC", "DBG", "INF", "WRN", "ERR"};
         for (int age = count - 1; age >= 0; --age) {
-            const uint32_t sequence = state->log_write_seq - static_cast<uint32_t>(age);
-            const auto& record = state->logs[(sequence - 1) % 24];
-            if (record.seq == sequence) {
-                write_format(os, "%s %-8s %s", LEVELS[static_cast<int>(record.level)],
-                             record.source, record.message);
+            const auto* record = pocketos::log_at_age(*state,static_cast<unsigned>(age));
+            if (record) {
+                write_format(os, "%s %-8s %s", LEVELS[pocketos::clamp_int(static_cast<int>(record->level),0,4)],
+                             record->source, record->message);
             }
         }
         return true;

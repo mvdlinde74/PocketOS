@@ -52,7 +52,7 @@ For native development and testing:
 | Windows Full HD | `pio run -e raith_windows_xl -t pocketos_run` |
 | Browser/WASM candidate | `pio run -e atum_interactive` |
 
-Developers: run `sh build.sh fast` for incremental, device-free Foundation and Time display feedback. Use `sh build.sh fast clean` for a cold build (ten-second goal); full CI and target acceptance remain required.
+Developers: run `sh build.sh fast` for incremental, device-free Foundation, Time display and offline contract-snapshot feedback (Git required). Use `sh build.sh fast clean` for a cold build (ten-second goal); full CI and target acceptance remain required.
 
 See the [documentation](doc/README.md), [build and target guide](doc/BUILD_AND_TARGETS.md), [controls](CONTROLS.md), [hardware contracts](doc/CONTRACTS.md) and [current workflow results](https://github.com/vincentteuben/PocketOS/actions).
 

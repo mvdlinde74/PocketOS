@@ -16,13 +16,28 @@ bool PocketOSAppContext::stream_pcm(void (*render)(void*,int16_t*,size_t),void* 
 bool PocketOSAppContext::queue_pcm_loop(const int16_t* samples,size_t frames,uint32_t rate,uint8_t channels){return os_->app_queue_pcm_loop(samples,frames,rate,channels);}
 
 bool PocketOSAppContext::service_bool(const char*s,const char*k,bool fb)const{auto a=abi_for(os_,app_id_);auto v=abi_value(0);if(a.services->get(a.handle,s,text_length(s),k,text_length(k),&v)!=POCKETOS_ABI_OK)return fb;return v.type==POCKETOS_ABI_VALUE_BOOL?v.int_value!=0:(v.type==POCKETOS_ABI_VALUE_INT?v.int_value!=0:fb);}
-int PocketOSAppContext::service_int(const char*s,const char*k,int fb)const{auto a=abi_for(os_,app_id_);auto v=abi_value(0);if(a.services->get(a.handle,s,text_length(s),k,text_length(k),&v)!=POCKETOS_ABI_OK)return fb;if(v.type==POCKETOS_ABI_VALUE_INT||v.type==POCKETOS_ABI_VALUE_BOOL)return v.int_value;if(v.type==POCKETOS_ABI_VALUE_FLOAT)return static_cast<int>(v.float_value);return fb;}
+int PocketOSAppContext::service_int(const char*s,const char*k,int fb)const{auto a=abi_for(os_,app_id_);auto v=abi_value(0);if(a.services->get(a.handle,s,text_length(s),k,text_length(k),&v)!=POCKETOS_ABI_OK)return fb;if(v.type==POCKETOS_ABI_VALUE_INT||v.type==POCKETOS_ABI_VALUE_BOOL)return v.int_value;if(v.type==POCKETOS_ABI_VALUE_FLOAT&&v.float_value>=-2147483648.0f&&v.float_value<2147483648.0f)return static_cast<int>(v.float_value);return fb;}
 float PocketOSAppContext::service_float(const char*s,const char*k,float fb)const{auto a=abi_for(os_,app_id_);auto v=abi_value(0);if(a.services->get(a.handle,s,text_length(s),k,text_length(k),&v)!=POCKETOS_ABI_OK)return fb;if(v.type==POCKETOS_ABI_VALUE_FLOAT)return v.float_value;if(v.type==POCKETOS_ABI_VALUE_INT)return static_cast<float>(v.int_value);return fb;}
-const char*PocketOSAppContext::service_string(const char*s,const char*k,const char*fb)const{PocketOSValue v;if(!os_->app_service_get(s,k,v)||v.type!=PocketOSValueType::String)return fb;static char out[4][40];static int slot=0;slot=(slot+1)&3;pocketos::str_copy(out[slot],sizeof(out[slot]),v.s);return out[slot];}
+const char* PocketOSAppContext::service_string(const char* s,const char* k,const char* fb) const {
+    auto a=abi_for(os_,app_id_);
+    auto v=abi_value(0);
+    if(a.services->get(a.handle,s,text_length(s),k,text_length(k),&v)!=POCKETOS_ABI_OK ||
+       v.type!=POCKETOS_ABI_VALUE_STRING) return fb;
+    auto& state=*os_->state_;
+    state.service_string_slot=(state.service_string_slot+1)&3;
+    auto& out=state.service_string_slots[state.service_string_slot];
+    pocketos::str_copy(out,sizeof(out),v.string_value);
+    return out;
+}
 void PocketOSAppContext::service_set_bool(const char*s,const char*k,bool x){auto a=abi_for(os_,app_id_);auto v=abi_value(POCKETOS_ABI_VALUE_BOOL);v.int_value=x?1:0;a.services->set(a.handle,s,text_length(s),k,text_length(k),&v);}
 void PocketOSAppContext::service_set_int(const char*s,const char*k,int x){auto a=abi_for(os_,app_id_);auto v=abi_value(POCKETOS_ABI_VALUE_INT);v.int_value=x;a.services->set(a.handle,s,text_length(s),k,text_length(k),&v);}
 void PocketOSAppContext::service_set_float(const char*s,const char*k,float x){auto a=abi_for(os_,app_id_);auto v=abi_value(POCKETOS_ABI_VALUE_FLOAT);v.float_value=x;a.services->set(a.handle,s,text_length(s),k,text_length(k),&v);}
-void PocketOSAppContext::service_set_string(const char*s,const char*k,const char*v){os_->app_service_set(s,k,PocketOSValue::string(v));}
+void PocketOSAppContext::service_set_string(const char* s,const char* k,const char* value) {
+    auto a=abi_for(os_,app_id_);
+    auto v=abi_value(POCKETOS_ABI_VALUE_STRING);
+    pocketos::str_copy(v.string_value,sizeof(v.string_value),value);
+    a.services->set(a.handle,s,text_length(s),k,text_length(k),&v);
+}
 uint32_t PocketOSAppContext::millis()const{auto a=abi_for(os_,app_id_);return a.system->millis(a.handle);}
 uint32_t PocketOSAppContext::micros()const{auto a=abi_for(os_,app_id_);return a.system->micros(a.handle);}
 uint16_t PocketOSAppContext::width()const{auto a=abi_for(os_,app_id_);return a.system->width(a.handle);}
