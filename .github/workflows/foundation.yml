@@ -14,7 +14,9 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - run: time sh build.sh fast clean
+      - run: sudo apt-get update && sudo apt-get install -y clang
+      # GCC 13 ICEs when lowering RIDDIM ContinuousPlayer in the workspace fixture.
+      - run: time CXX=clang++ sh build.sh fast clean
   unit:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
