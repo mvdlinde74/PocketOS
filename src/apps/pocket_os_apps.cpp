@@ -28,7 +28,8 @@
 
 #if POCKET_OS_APP_RIDDIM
 #include "apps/riddim/song.h"
-#include "apps/riddim/v2/preview.h"
+#include "apps/riddim/v2/player.h"
+#include "apps/riddim/v2/project_codec.h"
 #ifdef SPECTACLE_TAB5
 #include <esp_heap_caps.h>
 #endif
@@ -208,5 +209,6 @@ void pocket_os_alarm_tick(PocketOSAppContext& c, bool ready, int year, int month
     alarm_tick(c,ready,year,month,day,hour,minute,second);
 }
 #endif
+
 
 
