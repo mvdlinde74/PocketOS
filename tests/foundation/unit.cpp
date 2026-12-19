@@ -2,6 +2,7 @@
 #include "test.h"
 #include "../silk_input_cases.h"
 #include "apps/list_state.h"
+#include "apps/ipc_state.h"
 #include "pocketos/internal.h"
 #include "pocketos/app_file.h"
 #include "abi/application.h"
@@ -1685,6 +1686,68 @@ TEST(LauncherAndDiagnosticLists_KeepPerInstanceState) {
             { pocketos_app::ScopedListState l(ca); EXPECT_TRUE(l.value.dragging); }
             { pocketos_app::ScopedListState l(cb); EXPECT_FALSE(l.value.dragging); }
         }
+    }
+}
+
+TEST(EventDemoApps_KeepCountersAndCursorPerInstance) {
+    TestPlatformState pa,pb;
+    auto a=make_os(pa), b=make_os(pb);
+    EXPECT_TRUE(a->app_launch("EVENTTX"));
+    EXPECT_TRUE(b->app_launch("EVENTTX"));
+    PocketOSAppContext ta(a.get(),"EVENTTX"),tb(b.get(),"EVENTTX");
+    auto& tx=a->state_->apps[a->state_->current_app];
+    PocketOSEvent tap{}; tap.type=PocketOSEventType::Tap; tap.x=180; tap.y=280;
+    EXPECT_TRUE(tx.event(ta,tap));
+    EXPECT_TRUE(tx.event(ta,tap));
+    EXPECT_TRUE(tx.event(tb,tap));
+    {
+        pocketos_app::ScopedEventTxState sa(ta),sb(tb);
+        EXPECT_TRUE(sa && sb);
+        EXPECT_EQ(sa.value.count,2u);
+        EXPECT_EQ(sb.value.count,1u);
+    }
+    const auto permissions=tx.permissions;
+    tx.permissions=0;
+    EXPECT_TRUE(tx.event(ta,tap));
+    tx.permissions=permissions;
+    {
+        pocketos_app::ScopedEventTxState sa(ta);
+        EXPECT_EQ(sa.value.count,2u);
+    }
+    EXPECT_EQ(a->state_->ipc_sequence,2u);
+    EXPECT_EQ(b->state_->ipc_sequence,1u);
+    EXPECT_TRUE(a->app_launch("EVENTRX"));
+    EXPECT_TRUE(b->app_launch("EVENTRX"));
+    PocketOSAppContext ra(a.get(),"EVENTRX"),rb(b.get(),"EVENTRX");
+    const auto& rx=a->state_->apps[a->state_->current_app];
+    rx.update(ra);
+    {
+        pocketos_app::ScopedEventRxState sa(ra),sb(rb);
+        EXPECT_EQ(sa.value.sequence,2u);
+        EXPECT_STREQ(sa.value.message,"HelloEvent #2");
+        EXPECT_EQ(sb.value.sequence,0u);
+        EXPECT_STREQ(sb.value.message,"Waiting for HelloEvent");
+    }
+    rx.update(rb);
+    {
+        pocketos_app::ScopedEventRxState sb(rb);
+        EXPECT_EQ(sb.value.sequence,1u);
+        EXPECT_STREQ(sb.value.message,"HelloEvent #1");
+    }
+    EXPECT_TRUE(b->app_launch("EVENTTX"));
+    EXPECT_TRUE(tx.event(tb,tap));
+    EXPECT_TRUE(b->app_launch("EVENTRX"));
+    rx.update(rb);
+    {
+        pocketos_app::ScopedEventRxState sb(rb);
+        EXPECT_EQ(sb.value.sequence,2u);
+        EXPECT_STREQ(sb.value.message,"HelloEvent #2");
+    }
+    rx.update(ra);
+    {
+        pocketos_app::ScopedEventRxState sa(ra);
+        EXPECT_EQ(sa.value.sequence,2u);
+        EXPECT_STREQ(sa.value.message,"HelloEvent #2");
     }
 }
 
