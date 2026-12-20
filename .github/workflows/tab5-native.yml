@@ -45,27 +45,25 @@ jobs:
           python-version: '3.12'
       - name: Native host and lifecycle tests
         run: sh src/platform/tab5_native/host-test.sh
-      - name: Install pinned PlatformIO Core
-        run: python -m pip install platformio==6.1.18
-      - name: Build native Tab5 via PlatformIO
-        run: pio run -e tab5
+      - name: Build native Tab5 using the same isolated pinned Core as developers
+        run: sh build.sh tab5 pio-build
       - name: Verify native profile and factory partition
         run: |
           python3 src/platform/tab5_native/check-profile.py camera-ppa-offline sdkconfig.tab5
-          test -s .pio/build/tab5/firmware.bin
-          test -s .pio/build/tab5/firmware.elf
-          test -s .pio/build/tab5/bootloader.bin
-          test -s .pio/build/tab5/partitions.bin
+          test -s .pio/tab5-core-6.1.18/workspace/build/tab5/firmware.bin
+          test -s .pio/tab5-core-6.1.18/workspace/build/tab5/firmware.elf
+          test -s .pio/tab5-core-6.1.18/workspace/build/tab5/bootloader.bin
+          test -s .pio/tab5-core-6.1.18/workspace/build/tab5/partitions.bin
       - name: Retain PlatformIO firmware
         uses: actions/upload-artifact@v4
         with:
           name: tab5-platformio
           include-hidden-files: true
           path: |
-            .pio/build/tab5/firmware.bin
-            .pio/build/tab5/firmware.elf
-            .pio/build/tab5/bootloader.bin
-            .pio/build/tab5/partitions.bin
+            .pio/tab5-core-6.1.18/workspace/build/tab5/firmware.bin
+            .pio/tab5-core-6.1.18/workspace/build/tab5/firmware.elf
+            .pio/tab5-core-6.1.18/workspace/build/tab5/bootloader.bin
+            .pio/tab5-core-6.1.18/workspace/build/tab5/partitions.bin
             sdkconfig.tab5
             dependencies.lock
           if-no-files-found: error

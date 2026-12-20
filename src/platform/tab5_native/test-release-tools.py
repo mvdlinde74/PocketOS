@@ -6,6 +6,7 @@ import shutil
 import os
 import subprocess
 import unittest
+from unittest import mock
 
 ROOT=Path(__file__).resolve().parent
 def load(name,path):
@@ -16,6 +17,7 @@ def load(name,path):
 
 profile=load("profile","check-profile.py")
 bench=load("bench","benchmark-report.py")
+tab5=load("tab5","../../../scripts/tab5.py")
 
 class Profiles(unittest.TestCase):
     def config(self,name):
@@ -134,6 +136,91 @@ class FlashProfile(unittest.TestCase):
         self.config.write_text(original)
         (self.build/"bootloader/bootloader.bin").unlink()
         self.run_wrapper("flash-profile",self.profile,"/dev/ttyTEST",ok=False)
+
+class PinnedPlatformIO(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory(prefix="tab5 toolchain ")
+        self.addCleanup(self.temp.cleanup)
+        self.root=Path(self.temp.name)
+        self.env=tab5.build_environment(self.root, {"PATH":"/usr/bin"})
+
+    def test_isolated_directories_and_pin(self):
+        original={"PATH":"/usr/bin", "PLATFORMIO_CORE_DIR":"/old/core",
+                  "PLATFORMIO_PACKAGES_DIR":"/old/packages",
+                  "PLATFORMIO_PLATFORMS_DIR":"/old/platforms",
+                  "PLATFORMIO_CACHE_DIR":"/old/cache",
+                  "PLATFORMIO_GLOBALLIB_DIR":"/old/lib",
+                  "PLATFORMIO_WORKSPACE_DIR":"/old/workspace",
+                  "PLATFORMIO_BUILD_DIR":"/old/build",
+                  "PLATFORMIO_BUILD_CACHE_DIR":"/old/build-cache",
+                  "PLATFORMIO_LIBDEPS_DIR":"/old/deps",
+                  "PYTHONPATH":"/old/python", "PYTHONHOME":"/old/python",
+                  "PLATFORMIO_UPLOAD_PORT":"/dev/ttyTEST"}
+        env=tab5.build_environment(self.root, original)
+        private=self.root/".pio/tab5-core-6.1.18"
+        self.assertEqual(env["PLATFORMIO_CORE_DIR"], str(private/"core"))
+        self.assertEqual(env["PLATFORMIO_BUILD_DIR"], str(private/"workspace/build"))
+        self.assertEqual(env["PLATFORMIO_LIBDEPS_DIR"], str(private/"workspace/libdeps"))
+        self.assertEqual(env["VIRTUAL_ENV"], str(private/"venv"))
+        self.assertEqual(env["PLATFORMIO_UPLOAD_PORT"],"/dev/ttyTEST")
+        for key in ("PLATFORMIO_PACKAGES_DIR","PLATFORMIO_PLATFORMS_DIR","PLATFORMIO_CACHE_DIR",
+                    "PLATFORMIO_GLOBALLIB_DIR","PLATFORMIO_BUILD_CACHE_DIR","PYTHONPATH","PYTHONHOME"):
+            self.assertNotIn(key,env)
+        self.assertEqual(original["PLATFORMIO_CORE_DIR"],"/old/core")
+
+    def test_exact_core_reused_without_install(self):
+        python=tab5.python_in(self.root/tab5.TOOLCHAIN/"venv")
+        python.parent.mkdir(parents=True)
+        python.touch()
+        with mock.patch.object(tab5,"installed_version",return_value=tab5.CORE_VERSION), \
+             mock.patch.object(tab5.subprocess,"run") as process:
+            self.assertEqual(tab5.ensure_core(self.root,self.env),python)
+            process.assert_not_called()
+
+    def test_bootstrap_or_repair_version_then_verify(self):
+        python=tab5.python_in(self.root/tab5.TOOLCHAIN/"venv")
+        with mock.patch.object(tab5,"installed_version",side_effect=[None,tab5.CORE_VERSION]), \
+             mock.patch.object(tab5.subprocess,"run") as process:
+            self.assertEqual(tab5.ensure_core(self.root,self.env),python)
+            commands=[call.args[0] for call in process.call_args_list]
+            self.assertEqual(commands[0][1:3],["-m","venv"])
+            self.assertEqual(commands[1], [str(python),"-m","pip","install","--force-reinstall",
+                                           "platformio==6.1.18"])
+        python.parent.mkdir(parents=True)
+        python.touch()
+        with mock.patch.object(tab5,"installed_version",return_value="6.2.0"), \
+             mock.patch.object(tab5.subprocess,"run") as process:
+            with self.assertRaises(RuntimeError):
+                tab5.ensure_core(self.root,self.env)
+            self.assertEqual(process.call_count,1)
+
+    def test_flash_and_monitor_stop_on_upload_failure(self):
+        python=tab5.python_in(self.root/tab5.TOOLCHAIN/"venv")
+        with mock.patch.object(tab5,"ensure_core",return_value=python), \
+             mock.patch.object(tab5.subprocess,"run") as process:
+            tab5.run("flash","/dev/ttyTEST",self.root)
+            self.assertEqual([call.args[0] for call in process.call_args_list],[
+                [str(python),"-m","platformio","run","-e","tab5","-t","upload",
+                 "--upload-port","/dev/ttyTEST"],
+                [str(python),"-m","platformio","device","monitor","-e","tab5",
+                 "--port","/dev/ttyTEST"]])
+            for call in process.call_args_list:
+                self.assertEqual(call.kwargs["cwd"],self.root)
+                self.assertTrue(call.kwargs["check"])
+            process.reset_mock(side_effect=True)
+            process.side_effect=subprocess.CalledProcessError(1, ["upload"])
+            with self.assertRaises(subprocess.CalledProcessError):
+                tab5.run("flash",root=self.root)
+            self.assertEqual(process.call_count,1)
+
+    def test_only_tab5_target_and_explicit_actions(self):
+        self.assertEqual(tab5.pio_commands("build"),[["run","-e","tab5"]])
+        self.assertEqual(tab5.pio_commands("clean"),[["run","-e","tab5","-t","clean"]])
+        self.assertEqual(tab5.pio_commands("upload"),[["run","-e","tab5","-t","upload"]])
+        self.assertEqual(tab5.pio_commands("monitor"),[["device","monitor","-e","tab5"]])
+        with self.assertRaises(SystemExit):
+            tab5.main(["build","--port","/dev/ttyTEST"])
+
 
 class Benchmark(unittest.TestCase):
     def capture(self):
