@@ -1,0 +1,45 @@
+# M5Stack Tab5 — native PocketOS
+
+The native target builds the same Core, SILK and launcher as the other
+PocketOS targets. ESP-IDF 5.5.2 / FreeRTOS; no RAITH, Arduino, SDL or LVGL.
+See [CONTROLS.md](../../../CONTROLS.md) for shared gestures and rotation.
+The only public PlatformIO Tab5 target is `tab5`. The old Arduino targets are retired.
+
+## Build and test
+
+From the repository root, with PlatformIO installed:
+
+```sh
+pio run -e tab5
+pio run -e tab5 -t upload
+pio device monitor -e tab5
+```
+
+The default camera-ppa-offline profile enables local hardware and avoids
+starting the ESP32-C6 hosted radio. C6 radio remains an internal qualification
+profile until compatible firmware is validated; the supported target does not
+flash it. Other direct IDF configurations are internal qualification profiles,
+not additional PlatformIO targets. The direct IDF project supports
+`sh build.sh tab5 test` (host tests), `sh build.sh tab5 profiles` and
+`sh build.sh tab5 matrix` (after exporting IDF 5.5.2).
+USB host and RS485 are mutually exclusive. The Hardware app exercises
+optional peripherals through the provider; System, Time, TODO, Alarm and
+other enabled apps use the shared Core. RIDDIM stream/loop ABI is not yet
+adapted to the native audio codec.
+
+Use the documented 16 MB factory partition layout, back up existing flash
+before changing layouts, and never format media on mount failure.
+The latest RC4 device log demonstrates repeated frame presentation and
+PPA rotation/fill/blit, plus LCD/touch/IMU/audio initialization; SD mount
+timed out and camera ISP initialization reported an error. Radio was disabled.
+This is not a full peripheral acceptance record.
+
+## Acceptance
+
+- Host tests verify all four rotation mappings and touch inverse, exact
+  RGB565 damage, CPU fallback, and mock peripheral and app lifecycles.
+- CI builds all seven direct IDF profiles and the PlatformIO default.
+- On actual Tab5: confirm portrait up/down and both landscape directions,
+  touch corners and SILK gestures, launcher and System, then exercise Hardware
+  pages with applicable media and accessories. Only the owner performs
+  physical verification.

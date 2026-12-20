@@ -72,7 +72,7 @@ static void launcher_fit_label(PocketOSAppContext& c, const char* label,
 }
 
 static pocketos_launcher_icons::Raster* launcher_icon_masks() {
-    static pocketos_launcher_icons::Raster masks[POCKETOS_LAUNCHER_ICON_CACHE_SLOTS];
+    static POCKETOS_LARGE_BSS pocketos_launcher_icons::Raster masks[POCKETOS_LAUNCHER_ICON_CACHE_SLOTS];
     return masks;
 }
 
