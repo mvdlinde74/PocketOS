@@ -2,6 +2,10 @@
 set -eu
 cd "$(dirname "$0")"
 case "${1:-build}" in
+  pio-build|pio-upload|pio-monitor|pio-flash|pio-clean)
+    mode=${1#pio-}
+    shift
+    exec python3 ../../../scripts/tab5.py "$mode" "$@";;
   test) exec sh host-test.sh;;
   profiles) exec sh profile-build.sh list;;
   matrix) exec sh profile-build.sh all;;
@@ -21,5 +25,5 @@ case "${1:-build}" in
     mode=${1%-profile}
     exec idf.py -B "$build" -D "SDKCONFIG=$PWD/$build/sdkconfig" -p "$3" "$mode";;
   flash|monitor) command -v idf.py >/dev/null || exit 2; mode=$1; shift; [ "$#" -eq 1 ] || { echo "Explicit serial port required: $mode /dev/ttyACM0"; exit 2; }; exec idf.py -p "$1" "$mode";;
-  *) echo 'Usage: build.sh [build|test|profiles|matrix|profile NAME|flash-profile PROFILE PORT|monitor-profile PROFILE PORT|flash PORT|monitor PORT]'; exit 2;;
+  *) echo 'Usage: build.sh [build|test|profiles|matrix|profile NAME|flash-profile PROFILE PORT|monitor-profile PROFILE PORT|flash PORT|monitor PORT|pio-build|pio-upload|pio-monitor|pio-flash|pio-clean]'; exit 2;;
 esac

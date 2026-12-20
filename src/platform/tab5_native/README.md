@@ -7,13 +7,27 @@ The only public PlatformIO Tab5 target is `tab5`. The old Arduino targets are re
 
 ## Build and test
 
-From the repository root, with PlatformIO installed:
+From the repository root, on Ubuntu with Python 3 and venv support
+(`sudo apt install python3-venv` if missing):
 
 ```sh
-pio run -e tab5
-pio run -e tab5 -t upload
-pio device monitor -e tab5
+sh build.sh tab5 pio-flash
 ```
+
+This builds and uploads the native `tab5` environment, then opens the serial
+monitor **only if upload succeeds**. Optionally add `--port /dev/ttyACM0`.
+Use `pio-build`, `pio-upload`, `pio-monitor` or `pio-clean` in place of
+`pio-flash` for the individual actions.
+
+The wrapper uses the CI-qualified PlatformIO Core 6.1.18 in its own virtual
+environment, package directory and build workspace under
+`.pio/tab5-core-6.1.18/`. It leaves the global PlatformIO installation,
+`~/.platformio`, other targets and old `.pio/build/tab5` intact. The first
+run downloads the pinned Core and target dependencies; later runs reuse them.
+A direct global `pio run -e tab5` is not isolated and may encounter the
+SCons `ModuleNotFoundError: SCons.Tool.FortranCommon` observed with Core
+6.2.0. If the private cache ever needs resetting, rename
+`.pio/tab5-core-6.1.18` while no build is active, then rerun the wrapper.
 
 The default camera-ppa-offline profile enables local hardware and avoids
 starting the ESP32-C6 hosted radio. C6 radio remains an internal qualification
