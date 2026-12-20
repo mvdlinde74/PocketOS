@@ -10,4 +10,4 @@ idf_component_register(SRCS ${sources} "${CMAKE_CURRENT_LIST_DIR}/platform.cpp" 
 target_compile_features(${COMPONENT_LIB} PRIVATE cxx_std_17)
 # The existing compact Core source uses single-line conditional statements.
 # Equivalent to the GCC compatibility host gate; keep all other IDF diagnostics.
-target_compile_options(${COMPONENT_LIB} PRIVATE -Wno-misleading-indentation)
+target_compile_options(${COMPONENT_LIB} PRIVATE -Wno-misleading-indentation -O3 -fno-strict-aliasing)

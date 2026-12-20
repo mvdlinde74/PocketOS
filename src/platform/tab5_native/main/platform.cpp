@@ -123,7 +123,8 @@ struct Board {
 #endif
     uint32_t full_count=0,partial_count=0;
     uint64_t full_us=0,partial_us=0;
-    uint32_t ppa_count=0;
+    uint32_t ppa_count=0,direct_count=0;
+    uint64_t prepare_us=0,submit_us=0;
     uint32_t rs_bytes=0;
 };
 Board b;
@@ -450,25 +451,38 @@ void blit(void*,int x,int y,int w,int h,const uint16_t* p,int stride){
     Rect damage{x,y,w,h},physical_damage{};
     if(b.force_full){damage={0,0,width(b.rotation),height(b.rotation)};p=b.frame;off=0;}
     const uint32_t start=us(nullptr);
-    const auto route=present(b.accelerator,b.stage,Pixels,b.rotation,damage,p,Pixels-off,stride,physical_damage);
-    if(route==PresentPath::Rejected)return;
+    const uint16_t* band=portrait_band(b.frame,Pixels,b.rotation,damage,physical_damage);
+    const bool direct=band!=nullptr;
+    auto route=PresentPath::Software;
+    if(!direct){
+        route=present(b.accelerator,b.stage,Pixels,b.rotation,damage,p,Pixels-off,stride,physical_damage);
+        if(route==PresentPath::Rejected)return;
+        band=b.stage+size_t(physical_damage.y)*PW;
+    }
     const bool full=size_t(damage.w)*damage.h==Pixels;
-    if(route==PresentPath::Accelerated)++b.ppa_count;
-    // Full-width band is contiguous; the non-DMA2D IDF path copies synchronously.
-    // Keep staging valid for the entire call and never mutate scanout ourselves.
+    // Full-width band is contiguous. Non-DMA2D IDF copies synchronously;
+    // the frame/staging source stays immutable for the duration of this call.
+    // A rotation always forces full staging rebuild before partial updates.
     const int top=physical_damage.y,bottom=top+physical_damage.h;
-    if(esp_lcd_panel_draw_bitmap(b.lcd.panel,0,top,PW,bottom,b.stage+size_t(top)*PW)!=ESP_OK){
+    const uint32_t submit_start=us(nullptr);
+    if(esp_lcd_panel_draw_bitmap(b.lcd.panel,0,top,PW,bottom,band)!=ESP_OK){
         b.video_fault=true;ESP_LOGE(TAG,"DSI present failed; restart to recover");return;
     }
     b.force_full=false;
-    const uint32_t elapsed=us(nullptr)-start;
+    const uint32_t end=us(nullptr),elapsed=end-start;
+    b.prepare_us+=submit_start-start;b.submit_us+=end-submit_start;
+    if(direct)++b.direct_count;
+    if(route==PresentPath::Accelerated)++b.ppa_count;
     if(full){++b.full_count;b.full_us+=elapsed;}
     else{++b.partial_count;b.partial_us+=elapsed;}
     if((b.full_count+b.partial_count)%120==0){
-        ESP_LOGI(TAG,"PRESENT count full=%lu partial=%lu ppa=%lu avg_full_us=%llu avg_partial_us=%llu",
+        ESP_LOGI(TAG,"PRESENT count full=%lu partial=%lu ppa=%lu avg_full_us=%llu avg_partial_us=%llu direct=%lu avg_prepare_us=%llu avg_submit_us=%llu",
           (unsigned long)b.full_count,(unsigned long)b.partial_count,(unsigned long)b.ppa_count,
           (unsigned long long)(b.full_count?b.full_us/b.full_count:0),
-          (unsigned long long)(b.partial_count?b.partial_us/b.partial_count:0));
+          (unsigned long long)(b.partial_count?b.partial_us/b.partial_count:0),
+          (unsigned long)b.direct_count,
+          (unsigned long long)(b.prepare_us/(uint64_t(b.full_count)+b.partial_count)),
+          (unsigned long long)(b.submit_us/(uint64_t(b.full_count)+b.partial_count)));
     }
 }
 void orientation(void*,int r){if(!rotation_ok(r))return;const int panel=panel_rotation(r);if(panel!=b.rotation){b.rotation=panel;b.force_full=true;}}

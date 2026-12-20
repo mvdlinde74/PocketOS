@@ -43,3 +43,18 @@ This is not a full peripheral acceptance record.
   touch corners and SILK gestures, launcher and System, then exercise Hardware
   pages with applicable media and accessories. Only the owner performs
   physical verification.
+
+## Native rendering performance
+
+The Tab5 component is compiled with `-O3` (without fast-math). Twelve
+launcher icon masks, filtered glyphs and one complete RGB565 launcher layer
+are cached in external RAM. The exact scene key includes orientation,
+page, catalogue labels and accents, theme, touch press and keyboard focus.
+SILK is rendered separately each frame; applications are still updated normally.
+
+Portrait presents read the complete damaged row band directly from the
+logical framebuffer, avoiding a staging copy. Rotated frames retain verified
+PPA rotation and the CPU fallback. On-device `VIDEO` logs provide
+`draw_us` and `blit_us`; `PRESENT` adds direct submissions and mean
+preparation and panel submission times. These are measurements, not a
+guaranteed frame rate.

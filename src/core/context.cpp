@@ -73,6 +73,13 @@ bool PocketOSAppContext::publish(const char*target,const char*topic,const char*p
 pocketos_peripheral::Result PocketOSAppContext::peripheral(const pocketos_peripheral::Request& r){return os_->app_peripheral(app_id_,r);}
 void*PocketOSAppContext::private_memory(size_t requested){return os_->app_private_memory(app_id_,requested);}
 
+bool PocketOSAppContext::copy_rgb565_frame(uint16_t w,uint16_t h,uint16_t* out,size_t pixels) const {
+    const auto& g=os_->state_->graphics;
+    if(!out||!g.ready()||g.width()!=w||g.height()!=h||pixels<size_t(w)*h)return false;
+    memmove(out,g.pixels(),size_t(w)*h*sizeof(uint16_t));
+    return true;
+}
+
 // Native full-screen app compositor: no extra framebuffer, no platform access.
 bool PocketOSAppContext::draw_rgb565_frame(uint16_t w,uint16_t h,
         bool (*render)(void*,uint16_t*),void* user) {
