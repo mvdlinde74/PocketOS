@@ -1,4 +1,6 @@
-#include "pocketos/pocket_os.h"
+#include "pocketos/internal.h"
+#include "apps/launcher/layout.h"
+#include <algorithm>
 #include "apps/launcher/catalogue.h"
 #include <cassert>
 #include <cstdio>
@@ -79,6 +81,64 @@ static void test(){
         CHECK(!pocketos_launcher::in_system(id));
     }
     CHECK(system&&hardware);
+    // Compare the restored scene pixel-for-pixel after another renderer has
+    // overwritten the framebuffer. Then exercise all mutable cache inputs.
+    auto& launcher=apps[0];
+    CHECK(!strcmp(launcher.id,"LAUNCHER"));
+    launcher.update(denied);
+    const auto initial=f.fb;
+    CHECK(denied.service_int("APPMGR","count")==int(count));
+    CHECK(!denied.copy_rgb565_frame(720,1280,f.fb.data(),f.fb.size()-1));
+    CHECK(!denied.copy_rgb565_frame(1280,720,f.fb.data(),f.fb.size()));
+    std::fill(f.fb.begin(),f.fb.end(),0x1234);
+    launcher.update(denied);
+    CHECK(f.fb==initial);
+    auto* core=pocketos::S(&os);
+    const pocketos_launcher::Layout layout(720,1280,visible.count);
+    CHECK(layout.page_size==12&&layout.page_count>1);
+    auto set=[&](const char* path,PocketOSValue value){CHECK(core->service_registry.set(path,value,f.t));};
+    set("/INPUT/touching",PocketOSValue::boolean(true));
+    set("/INPUT/x",PocketOSValue::integer(layout.x(0)+layout.tile_width/2));
+    set("/INPUT/y",PocketOSValue::integer(layout.y(0)+layout.tile_height/2));
+    launcher.update(denied);CHECK(f.fb!=initial);
+    set("/INPUT/touching",PocketOSValue::boolean(false));
+    launcher.update(denied);CHECK(f.fb==initial);
+    CHECK(launcher.event(denied,{PocketOSEventType::SwipeLeft}));
+    launcher.update(denied);CHECK(f.fb!=initial);
+    const auto second=f.fb;
+    std::fill(f.fb.begin(),f.fb.end(),0x4321);
+    launcher.update(denied);CHECK(f.fb==second);
+    CHECK(launcher.event(denied,{PocketOSEventType::SwipeRight}));
+    launcher.update(denied);CHECK(f.fb==initial);
+    CHECK(launcher.event(denied,{PocketOSEventType::KeyRight}));
+    launcher.update(denied);CHECK(f.fb!=initial);
+    launcher.init(denied);launcher.update(denied);CHECK(f.fb==initial);
+    char path[64];snprintf(path,sizeof(path),"/APPMGR/item%d_name",visible.at(1));
+    set(path,PocketOSValue::string("Updated label"));
+    launcher.update(denied);CHECK(f.fb!=initial);
+    set(path,PocketOSValue::string(apps[visible.at(1)].manifest.display_name?apps[visible.at(1)].manifest.display_name:apps[visible.at(1)].id));
+    launcher.update(denied);CHECK(f.fb==initial);
+    snprintf(path,sizeof(path),"/APPMGR/item%d_accent",visible.at(1));
+    set(path,PocketOSValue::integer(0xf800));
+    launcher.update(denied);CHECK(f.fb!=initial);
+    set(path,PocketOSValue::integer(apps[visible.at(1)].accent));
+    launcher.update(denied);CHECK(f.fb==initial);
+    core->theme_dark=!core->theme_dark;
+    launcher.update(denied);CHECK(f.fb!=initial);
+    core->theme_dark=!core->theme_dark;
+    launcher.update(denied);CHECK(f.fb==initial);
+    // Reattach the same words with landscape dimensions. A portrait cache
+    // must not be used, even though the number of pixels is unchanged.
+    os.platform_.video_width=1280;os.platform_.video_height=720;
+    core->graphics.attach(f.fb.data(),f.fb.size(),1280,720);
+    launcher.update(denied);CHECK(f.fb!=initial);
+    const auto landscape=f.fb;
+    std::fill(f.fb.begin(),f.fb.end(),0x5678);
+    launcher.update(denied);CHECK(f.fb==landscape);
+    os.platform_.video_width=720;os.platform_.video_height=1280;
+    core->graphics.attach(f.fb.data(),f.fb.size(),720,1280);
+    launcher.update(denied);CHECK(f.fb==initial);
+    puts("PocketOS launcher: exact layer restoration, input, page, catalogue, orientation PASS");
     CHECK(app&&app->event&&app->update&&app->init&&app->exit);
     CHECK(denied.launch_app("HARDWARE"));
     PocketOSAppContext c(&os,"HARDWARE");CHECK(c.peripheral(hw::read(Op::Snapshot,s)).status==Status::Ok);

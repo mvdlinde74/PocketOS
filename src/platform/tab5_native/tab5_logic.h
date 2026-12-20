@@ -64,6 +64,14 @@ inline PresentPath present(FrameAccelerator& accelerator,uint16_t* dst,size_t dn
     }
     return copy_damage(dst,dn,r,a,src,sn,stride,out)?PresentPath::Software:PresentPath::Rejected;
 }
+// Native portrait: the entire logical row is already in panel order. Submit
+// the complete band directly from the registered frame, even for narrow damage.
+// Rotated modes continue to use persistent physical staging.
+inline const uint16_t* portrait_band(const uint16_t* frame,size_t count,int r,Rect damage,Rect& out){
+    if(!frame||count<Pixels||r!=0||!logical_valid(r,damage))return nullptr;
+    out={0,damage.y,PW,damage.h};
+    return frame+size_t(damage.y)*PW;
+}
 // RTC RX8130CE: seconds, minutes, hours BCD; VLF marks invalid clock.
 struct Clock { int h,m,s; };
 inline bool bcd(uint8_t raw,int max,int& out){if((raw&15)>9||(raw>>4)>9)return false;const int n=(raw>>4)*10+(raw&15);if(n>max)return false;out=n;return true;}

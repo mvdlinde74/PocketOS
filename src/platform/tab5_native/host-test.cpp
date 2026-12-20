@@ -122,6 +122,18 @@ static void radio_gate(){
 static void board_orientation(){
     CHECK(panel_rotation(0)==0&&panel_rotation(180)==180);
     CHECK(panel_rotation(90)==270&&panel_rotation(270)==90);
+    std::vector<uint16_t> logical_frame(Pixels);
+    for(size_t i=0;i<Pixels;++i)logical_frame[i]=uint16_t(i);
+    Rect band{};
+    const auto* direct=portrait_band(logical_frame.data(),Pixels,0,{23,11,45,17},band);
+    CHECK(direct==logical_frame.data()+11*PW);
+    CHECK(band.x==0&&band.y==11&&band.w==PW&&band.h==17);
+    for(int y=0;y<17;++y)for(int x=0;x<PW;++x)
+        CHECK(direct[y*PW+x]==uint16_t((11+y)*PW+x));
+    CHECK(portrait_band(logical_frame.data(),Pixels,0,{0,0,PW,PH},band)==logical_frame.data());
+    CHECK(!portrait_band(logical_frame.data(),Pixels,90,{0,0,1,1},band));
+    CHECK(!portrait_band(logical_frame.data(),Pixels-1,0,{0,0,1,1},band));
+    CHECK(!portrait_band(logical_frame.data(),Pixels,0,{0,PH,1,1},band));
     // Manually specified raw panel corners for all user-facing orientations.
     const Point top_left[]={{0,0},{0,1279},{719,1279},{719,0}};
     const int rotations[]={0,90,180,270};

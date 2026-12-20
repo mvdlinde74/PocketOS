@@ -11,3 +11,10 @@ target_compile_features(${COMPONENT_LIB} PRIVATE cxx_std_17)
 # The existing compact Core source uses single-line conditional statements.
 # Equivalent to the GCC compatibility host gate; keep all other IDF diagnostics.
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wno-misleading-indentation)
+# Optimize the graphics hot paths, not unrelated peripheral/benchmark code.
+# The RGB565 packed span writer uses aligned 32-bit stores into 16-bit surfaces.
+set_source_files_properties(
+    "${ROOT}/src/core/graphics.cpp"
+    "${ROOT}/src/apps/launcher/launcher.cpp"
+    "${ROOT}/src/silk/silk.cpp"
+    PROPERTIES COMPILE_OPTIONS "-O3;-fno-strict-aliasing")
