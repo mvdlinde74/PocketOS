@@ -70,6 +70,7 @@ int PocketOSAppContext::http_request(const char*method,const char*url,const char
 }
 bool PocketOSAppContext::write_file(const char*p,const void*data,size_t size){return os_->app_storage_write(app_id_,p,data,size);}
 bool PocketOSAppContext::publish(const char*target,const char*topic,const char*payload){return os_->app_ipc_publish(app_id_,target,topic,payload);}bool PocketOSAppContext::read_message(uint32_t after,PocketOSIPCMessage&message){return os_->app_ipc_read(app_id_,after,message);}
+pocketos_peripheral::Result PocketOSAppContext::peripheral(const pocketos_peripheral::Request& r){return os_->app_peripheral(app_id_,r);}
 void*PocketOSAppContext::private_memory(size_t requested){return os_->app_private_memory(app_id_,requested);}
 
 // Native full-screen app compositor: no extra framebuffer, no platform access.

@@ -130,7 +130,14 @@ Do not assume SDL dummy tests certify physical window, input or audio behavior.
 
 ## 3. TAB5 / TAB5 SD
 
-Targets: tab5 and tab5_sd. 1280x720 landscape default, touch coordinates
+Native target: `tab5` (PlatformIO / ESP-IDF), 720×1280 portrait-native panel,
+1280×720 in landscape. The platform adapter swaps the panel rotation for
+logical landscape 90° and 270°; portrait 0° and 180° are unchanged. Display
+and touch share the same transform (including partial damage and PPA).
+Uses current SILK and the shared touch launcher; consult the native
+[setup and acceptance notes](src/platform/tab5_native/README.md).
+
+Legacy Arduino targets: tab5_legacy and tab5_sd. 1280x720 landscape default, touch coordinates
 adjusted to logical rotation. Common SILK touch gestures above; first pressed
 touch contact only. No desktop function keys, keyboard navigation or physical
 app-button mapping in this adapter. USB CONSOLE: 115200 baud, printable ASCII,

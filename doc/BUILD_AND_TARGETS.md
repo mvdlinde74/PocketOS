@@ -6,6 +6,14 @@ This preserves the full former root README as it existed at commit [`074e1ac`](h
 
 Create original apps with your own LLM in an isolated fork. Official core changes and Store contributions go through maintainer review; generation is funded by the user's own AI provider, not a fee from PocketOS.
 
+## Native Tab5 (current)
+
+From the repository root, `pio run -e tab5` builds the native ESP-IDF 5.5.2
+image with the current shared Core and launcher, without RAITH or Arduino.
+See [native target setup](../src/platform/tab5_native/README.md) for profiles,
+flashing and physical acceptance. The old Arduino environment is now
+`tab5_legacy`; `tab5_sd` still uses it.
+
 ## Fast developer feedback (current)
 
 `sh build.sh fast` builds and executes the Foundation synthetic-platform suite,

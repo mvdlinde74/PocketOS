@@ -2,7 +2,8 @@
 #include "pocketos/contracts/File.h"
 
 PocketOS::PocketOS(PocketOSPlatform p):platform_(p){state_=new(state_storage_)State();}
-PocketOS::~PocketOS(){if(platform_.audio_capture_pcm_s16)platform_.audio_capture_pcm_s16(platform_.user,nullptr,nullptr);if(platform_.audio_stream_pcm_s16)platform_.audio_stream_pcm_s16(platform_.user,nullptr,nullptr);if(state_){state_->~State();state_=nullptr;}}
+PocketOS::PocketOS(PocketOSPlatform p,pocketos_peripheral::Provider peripherals):PocketOS(p){state_->peripherals=peripherals;}
+PocketOS::~PocketOS(){if(platform_.audio_capture_pcm_s16)platform_.audio_capture_pcm_s16(platform_.user,nullptr,nullptr);if(platform_.audio_stream_pcm_s16)platform_.audio_stream_pcm_s16(platform_.user,nullptr,nullptr);if(state_){if(state_->peripherals.release)state_->peripherals.release(state_->peripherals.user);state_->~State();state_=nullptr;}}
 uint32_t PocketOS::clock_millis()const{return platform_.millis?platform_.millis(platform_.user):0;}
 uint32_t PocketOS::clock_micros()const{return platform_.micros?platform_.micros(platform_.user):clock_millis()*1000u;}
 void PocketOS::invalidate(){if(state_)state_->dirty=true;}
@@ -111,6 +112,11 @@ void PocketOS::set_animations_enabled(bool enabled){state_->animations=enabled;i
 int PocketOS::target_fps()const{return state_?state_->target_fps:0;}
 bool PocketOS::animations_enabled()const{return state_&&state_->animations;}
 static bool app_has_permission(PocketOS::State*s,const char*id,uint16_t bit){if(!s||!id)return false;for(size_t i=0;i<s->app_count;++i){if(pocketos::str_eq(s->apps[i].id,id))return (s->apps[i].permissions&bit)!=0;}return false;}
+pocketos_peripheral::Result PocketOS::app_peripheral(const char* id,const pocketos_peripheral::Request& r){
+    const bool allowed=app_has_permission(state_,id,PocketOSPermissionPeripherals)&&
+        (r.op!=pocketos_peripheral::Op::CameraCapture||app_has_permission(state_,id,PocketOSPermissionStorageWrite));
+    return pocketos_peripheral::dispatch(state_?state_->peripherals:pocketos_peripheral::Provider{},r,allowed);
+}
 int PocketOS::app_http_request(const char*id,const char*method,const char*url,const char*body,char*out,size_t cap){if(out&&cap)out[0]=0;if(!app_has_permission(state_,id,PocketOSPermissionNetwork))return -403;if(!platform_.network_http)return -1;const int status=platform_.network_http(platform_.user,method,url,body,out,cap);if(out&&cap)out[cap-1]=0;return status;}
 bool PocketOS::app_storage_read(const char*id,const char*path,void*out,size_t cap,size_t*size){if(size)*size=0;return app_has_permission(state_,id,PocketOSPermissionStorageRead)&&platform_.storage_read&&platform_.storage_read(platform_.user,path,out,cap,size);}
 PocketOSStorageReadResult PocketOS::app_storage_read_checked(const char* id,const char* path,void* out,size_t cap,size_t* size) {

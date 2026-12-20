@@ -200,6 +200,7 @@ struct PocketOSAbiAppHandle {
 
 struct PocketOS::State {
     PocketOSPlatformState hw={};
+    pocketos_peripheral::Provider peripherals{};
     pocketos::FixedRegistry<POCKETOS_CORE_REGISTRY_CAPACITY> core_registry;
     pocketos::FixedRegistry<POCKETOS_DRIVER_REGISTRY_CAPACITY> driver_registry;
     pocketos::FixedRegistry<POCKETOS_SERVICE_REGISTRY_CAPACITY> service_registry;

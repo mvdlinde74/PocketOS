@@ -30,7 +30,8 @@ acceptance. The historical RAITH no-argument build remains the iPad route.
 | Target | ATUM / ATUM-Ports | RAITH-Ports | PocketOS |
 | --- | --- | --- | --- |
 | Cardputer ADV | Existing port; see acceptance record | Initial port compile PASS | Existing native candidate |
-| TAB5 / ESP32-P4 | P4 bootloader not implemented | Initial port compile PASS | Direct Arduino boot; standard CI passed at prior baseline |
+| TAB5 / ESP32-P4 native | Not required | Not required | PlatformIO `tab5` / ESP-IDF 5.5.2; shared Core and SILK; [target notes](../src/platform/tab5_native/README.md) |
+| TAB5 Arduino legacy | P4 bootloader not implemented | Initial port compile PASS | `tab5_legacy` / `tab5_sd`; previous acceptance retained |
 | CrowPanel / ESP32-S3 | Existing ATUM S3 reference compatibility | Initial port compile PASS | No claim of OS qualification |
 | ATmega328P | Existing port | Initial port compile PASS | Not qualified |
 | Arduino Due | No port verified here | Initial port compile PASS | Not qualified |

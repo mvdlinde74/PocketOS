@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "pocketos/resource.h"
+#include "pocketos/peripheral.h"
 #include "pocketos/storage_result.h"
 #include "pocketos/resource_ids.h"
 #include "pocketos/settings.h"
@@ -191,7 +192,8 @@ enum PocketOSPermission : uint16_t {
     PocketOSPermissionNetwork = 1u << 0,
     PocketOSPermissionStorageRead = 1u << 1,
     PocketOSPermissionStorageWrite = 1u << 2,
-    PocketOSPermissionSharedMemory = 1u << 3
+    PocketOSPermissionSharedMemory = 1u << 3,
+    PocketOSPermissionPeripherals = 1u << 4
 };
 struct PocketOSIPCMessage {
     uint32_t sequence = 0;
@@ -300,6 +302,7 @@ public:
     const Resource* retrieve_resource(uint32_t id) const;
     // Low-level bridge for pocketos/app_file.h; use the typed helper there.
     uint8_t open_file_handle(const char* path,uint8_t mode,void*& handle);
+    pocketos_peripheral::Result peripheral(const pocketos_peripheral::Request& request);
     bool read_file(const char* path,void* output,size_t capacity,size_t& size);
     PocketOSStorageReadResult read_file_checked(const char* path,void* output,size_t capacity,size_t& size);
     bool write_file(const char* path,const void* data,size_t size);

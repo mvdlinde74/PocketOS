@@ -384,6 +384,8 @@ void switch_app(PocketOS& os, SilkState& silk, int next) {
     if (state->apps[state->current_app].exit) {
         state->apps[state->current_app].exit(old_context);
     }
+    if ((state->apps[state->current_app].permissions & PocketOSPermissionPeripherals) && state->peripherals.release)
+        state->peripherals.release(state->peripherals.user);
     os.app_service_set("INPUT", "text_focus", PocketOSValue::boolean(false));
     silk.quick_actions_open = false;
     silk.quick_actions_progress = 0.0f;

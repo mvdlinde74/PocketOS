@@ -1,3 +1,5 @@
+> Legacy Arduino target. The current native ESP-IDF default is [tab5](../tab5_native/README.md).
+
 # PocketOS Tab5 native first-light candidate
 
 M5Stack Tab5 (ESP32-P4), 1280x720 landscape RGB565, real PocketOS Core and
@@ -11,8 +13,8 @@ not an ATUM BURNER acceptance claim. The Cardputer ADV ATUM target is unchanged.
 
 From the repository root, with PlatformIO and Git:
 ```sh
-pio run -e tab5
-pio run -e tab5 -t upload
+pio run -e tab5_legacy
+pio run -e tab5_legacy -t upload
 pio device monitor -b 115200
 ```
 Only flash after CI/build passes. Flashing replaces existing device firmware;
@@ -144,7 +146,7 @@ physical display artifacts and actual speed remain acceptance gates.
 
 ## Experimental SD resource candidate
 
-Default `tab5` firmware is unchanged. The separate `tab5_sd` environment
+Legacy `tab5_legacy` firmware is unchanged. The separate `tab5_sd` environment
 adds read-only FAT32 media access and the STORAGE preview. Build it with
 `pio run -e tab5_sd`; the separate [TAB5 SD qualification workflow](../../../.github/workflows/tab5-sd.yml)
 builds this candidate when relevant sources change or on manual request.
