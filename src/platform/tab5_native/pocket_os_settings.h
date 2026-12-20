@@ -64,6 +64,16 @@
 #define POCKET_OS_APP_TODO 1
 #define POCKET_OS_APP_ALARM 1
 #define POCKETOS_NATIVE_TOUCH_UI 1
+// Keep the full native-density vector caches out of scarce internal SRAM.
+// Host integration tests use ordinary static storage.
+#ifdef ESP_PLATFORM
+#include "sdkconfig.h"
+#include "esp_attr.h"
+#if !CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY
+#error "Tab5 native requires external BSS for the launcher and SILK caches"
+#endif
+#define POCKETOS_LARGE_BSS EXT_RAM_BSS_ATTR
+#endif
 #define POCKETOS_LAUNCHER_ICON_CACHE_SLOTS 9
 #define POCKETOS_SERVICE_REGISTRY_CAPACITY 384
 #define POCKETOS_STATE_STORAGE_BYTES 131072

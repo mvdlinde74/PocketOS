@@ -31,7 +31,6 @@ acceptance. The historical RAITH no-argument build remains the iPad route.
 | --- | --- | --- | --- |
 | Cardputer ADV | Existing port; see acceptance record | Initial port compile PASS | Existing native candidate |
 | TAB5 / ESP32-P4 native | Not required | Not required | PlatformIO `tab5` / ESP-IDF 5.5.2; shared Core and SILK; [target notes](../src/platform/tab5_native/README.md) |
-| TAB5 Arduino legacy | P4 bootloader not implemented | Initial port compile PASS | `tab5_legacy` / `tab5_sd`; previous acceptance retained |
 | CrowPanel / ESP32-S3 | Existing ATUM S3 reference compatibility | Initial port compile PASS | No claim of OS qualification |
 | ATmega328P | Existing port | Initial port compile PASS | Not qualified |
 | Arduino Due | No port verified here | Initial port compile PASS | Not qualified |
@@ -55,6 +54,6 @@ RAITH reference dispatcher: `e74eb1bb0f2991e993a92414dff0fb367ec238c5`.
    corresponding port and downstream acceptance are green.
 5. Physical qualification requires device observations, not CI alone.
 
-Next hardware task: the TAB5 read-only SD candidate has a dedicated compile
-workflow, then requires physical mount, preview, fallback and restart acceptance.
+Next hardware task: native TAB5 SD support has host contract qualification and
+requires physical mount, preview, fallback and restart acceptance.
 No automatic flash or formatting. Other platforms remain unaffected.

@@ -28,6 +28,7 @@ def mismatches(profile, actual):
     want["CONFIG_BSP_SD_FORMAT_ON_MOUNT_FAIL"] = "n"
     want["CONFIG_BSP_LCD_USE_DMA2D"] = "n"
     want["CONFIG_SPIRAM"] = "y"
+    want["CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY"] = "y"
     want["CONFIG_FATFS_LFN_HEAP"] = "y"
     want["CONFIG_ESP_HOSTED_AUTO_CALL_INIT_BEFORE_APP_MAIN"] = "n"
     want["CONFIG_ESP_HOSTED_HOST_TRANSPORT_RESTART_ON_FAILURE"] = "n"

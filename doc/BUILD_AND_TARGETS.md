@@ -10,9 +10,9 @@ Create original apps with your own LLM in an isolated fork. Official core change
 
 From the repository root, `pio run -e tab5` builds the native ESP-IDF 5.5.2
 image with the current shared Core and launcher, without RAITH or Arduino.
-See [native target setup](../src/platform/tab5_native/README.md) for profiles,
-flashing and physical acceptance. The old Arduino environment is now
-`tab5_legacy`; `tab5_sd` still uses it.
+See [native target setup](../src/platform/tab5_native/README.md) for flashing
+and physical acceptance. `tab5` is the only supported PlatformIO Tab5 target;
+its internal IDF profiles are CI qualification configurations.
 
 ## Fast developer feedback (current)
 

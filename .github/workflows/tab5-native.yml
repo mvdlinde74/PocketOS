@@ -60,6 +60,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: tab5-platformio
+          include-hidden-files: true
+          if-no-files-found: error
           path: |
             .pio/build/tab5/firmware.bin
             .pio/build/tab5/firmware.elf

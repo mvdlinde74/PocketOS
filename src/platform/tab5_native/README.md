@@ -3,7 +3,7 @@
 The native target builds the same Core, SILK and launcher as the other
 PocketOS targets. ESP-IDF 5.5.2 / FreeRTOS; no RAITH, Arduino, SDL or LVGL.
 See [CONTROLS.md](../../../CONTROLS.md) for shared gestures and rotation.
-The Arduino adapter remains available as `tab5_legacy` and `tab5_sd`.
+The only public PlatformIO Tab5 target is `tab5`. The old Arduino targets are retired.
 
 ## Build and test
 
@@ -16,9 +16,10 @@ pio device monitor -e tab5
 ```
 
 The default camera-ppa-offline profile enables local hardware and avoids
-starting the ESP32-C6 hosted radio. The radio profile (`tab5_radio`) requires
-compatible C6 firmware; this target does not flash it. Other PlatformIO
-profiles are listed in platformio.ini. The direct IDF project supports
+starting the ESP32-C6 hosted radio. C6 radio remains an internal qualification
+profile until compatible firmware is validated; the supported target does not
+flash it. Other direct IDF configurations are internal qualification profiles,
+not additional PlatformIO targets. The direct IDF project supports
 `sh build.sh tab5 test` (host tests), `sh build.sh tab5 profiles` and
 `sh build.sh tab5 matrix` (after exporting IDF 5.5.2).
 USB host and RS485 are mutually exclusive. The Hardware app exercises

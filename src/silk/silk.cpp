@@ -579,7 +579,7 @@ void render_notification(PocketOS& os, SilkState& silk, bool below_actions) {
 // rerasterizing the status icons whenever the app icon changes.
 bool title_vector_icon(Graphics& g,int slot,const char* id,int x,int y,int size,uint16_t ink) {
 #if !defined(POCKET_OS_FREESTANDING)
-    static pocketos_launcher_icons::Raster cache[4];
+    static POCKETOS_LARGE_BSS pocketos_launcher_icons::Raster cache[4];
     auto& mask=cache[slot];
     if(!mask.render(id,size))return false;
     const PocketOSSurface surface{PocketOSSurfaceFormat::Mask4Bpp,
@@ -596,7 +596,7 @@ bool title_vector_icon(Graphics& g,int slot,const char* id,int x,int y,int size,
 bool title_crown(Graphics& g,int x,int y,int size,uint16_t gold) {
 #if !defined(POCKET_OS_FREESTANDING)
     (void)gold;
-    static pocketos_crown::Cache cache;
+    static POCKETOS_LARGE_BSS pocketos_crown::Cache cache;
     if(!cache.render(size))return false;
     const uint16_t colors[]={rgb565(0,0,0),rgb565(147,22,22),rgb565(153,99,41),rgb565(56,133,34)};
     for(int i=0;i<4;++i){

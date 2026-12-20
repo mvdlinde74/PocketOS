@@ -1,4 +1,6 @@
-> Legacy Arduino target. The current native ESP-IDF default is [tab5](../tab5_native/README.md).
+> Archived Arduino port: historical evidence only. This adapter is no longer a
+> PlatformIO target on current main. Use the single native ESP-IDF
+> [tab5](../tab5_native/README.md) target instead. Commands below apply only to historical revisions.
 
 # PocketOS Tab5 native first-light candidate
 

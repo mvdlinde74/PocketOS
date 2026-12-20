@@ -558,7 +558,8 @@ void peripheral_release(void*){
     b.camera_requested=false;
     expansion_release();
 #if CONFIG_POCKETOS_TAB5_BLE && CONFIG_BT_NIMBLE_ENABLED
-    if(b.radio.failed())return result(Status::NotReady);if(b.ble_scanning)ble_gap_disc_cancel();b.ble_scanning=false;
+    if(b.radio.failed())return;
+    if(b.ble_scanning)ble_gap_disc_cancel();b.ble_scanning=false;
     if(b.ble_connecting)ble_gap_conn_cancel();if(b.ble_conn!=0xffff)ble_gap_terminate(b.ble_conn,BLE_ERR_REM_USER_CONN_TERM);
 #endif
 }

@@ -48,6 +48,7 @@ class Profiles(unittest.TestCase):
                     self.assertTrue(profile.mismatches(name,dict(actual,**{key:"y"})))
                 self.assertTrue(profile.mismatches(name,dict(actual,CONFIG_ESP_HOSTED_HOST_CP_BRINGUP_ON_TIMEOUT_NONE="n")))
                 self.assertTrue(profile.mismatches(name,dict(actual,CONFIG_FATFS_LFN_HEAP="n")))
+                self.assertTrue(profile.mismatches(name,dict(actual,CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY="n")))
                 for port in profile.PORTS:
                     actual2=actual.copy()
                     sym=profile.P+port
@@ -66,6 +67,15 @@ class Profiles(unittest.TestCase):
         self.assertEqual({k:v for k,v in original.items() if k != profile.P+"WIFI"},
                          {k:v for k,v in offline.items() if k != profile.P+"WIFI"})
         self.assertTrue(profile.mismatches("camera-ppa-offline",original))
+
+    def test_single_public_platformio_target(self):
+        import configparser
+        config=configparser.ConfigParser(interpolation=None)
+        config.read(ROOT.parents[2]/"platformio.ini")
+        self.assertEqual([s for s in config.sections() if s.startswith("env:tab5")],["env:tab5"])
+        tab5=config["env:tab5"]
+        self.assertEqual(tab5["framework"],"espidf")
+        self.assertEqual(tab5["board_build.cmake_extra_args"],"-DPOCKETOS_TAB5_PROFILE=camera-ppa-offline")
 
     def test_kconfig_comments(self):
         with tempfile.TemporaryDirectory() as d:

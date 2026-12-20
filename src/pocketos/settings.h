@@ -27,6 +27,11 @@
 #define POCKET_OS_TARGET_NAME "unknown"
 #endif
 
+// A target may place large zero-initialized graphics caches in external RAM.
+#ifndef POCKETOS_LARGE_BSS
+#define POCKETOS_LARGE_BSS
+#endif
+
 // Launcher icon mask cache: desktop targets may opt into one mask per tile.
 #ifndef POCKETOS_LAUNCHER_ICON_CACHE_SLOTS
 #define POCKETOS_LAUNCHER_ICON_CACHE_SLOTS 1
