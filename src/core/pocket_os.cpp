@@ -71,9 +71,24 @@ void PocketOS::loop(){
     const uint32_t loop_start=platform_.micros?platform_.micros(platform_.user):0;
     const uint32_t now=clock_millis();
     if(platform_.update)platform_.update(platform_.user,&state_->hw);
+#if defined(POCKETOS_VIDEO_PROFILE_DRAW) && POCKETOS_VIDEO_PROFILE_DRAW
+    const auto tick=[&](){return platform_.micros?platform_.micros(platform_.user):0u;};
+    const uint32_t platform_end=tick();
+    uint32_t app_us=0,silk_us=0,pre_draw_us=0;
+    bool rendered=false;
+#endif
     pocketos::update_console(*this);
+#if defined(POCKETOS_VIDEO_PROFILE_DRAW) && POCKETOS_VIDEO_PROFILE_DRAW
+    const uint32_t console_end=tick();
+#endif
     for(size_t i=0;i<state_->driver_count;++i){auto&d=state_->drivers[i];if(now-d.last_ms>=d.period_ms){d.last_ms=now;pocketos::DriverContext c(this,d.id);if(d.update)d.update(c);}}
+#if defined(POCKETOS_VIDEO_PROFILE_DRAW) && POCKETOS_VIDEO_PROFILE_DRAW
+    const uint32_t driver_end=tick();
+#endif
     for(size_t i=0;i<state_->service_count;++i){auto&s=state_->services[i];if(now-s.last_ms>=s.period_ms){s.last_ms=now;pocketos::ServiceContext c(this,s.id);if(s.update)s.update(c);}}
+#if defined(POCKETOS_VIDEO_PROFILE_DRAW) && POCKETOS_VIDEO_PROFILE_DRAW
+    const uint32_t service_end=tick();
+#endif
     pocketos::update_animations(*this);
 
     if(state_->graphics.ready()&&state_->apps&&state_->app_count){
@@ -83,7 +98,25 @@ void PocketOS::loop(){
         if(state_->core_mode==PocketOSCoreMode::NoBrakes||state_->dirty||now-state_->last_frame_ms>=interval){
             const uint32_t draw_start=platform_.micros?platform_.micros(platform_.user):0;
             state_->graphics.begin_frame();
-            if(state_->boot_active){pocketos::render_boot(*this);}else{PocketOSAppContext c(this,state_->apps[state_->current_app].id);if(state_->apps[state_->current_app].update)state_->apps[state_->current_app].update(c);state_->silk.render(*this);}
+#if defined(POCKETOS_VIDEO_PROFILE_DRAW) && POCKETOS_VIDEO_PROFILE_DRAW
+            rendered=true;pre_draw_us=draw_start-service_end;
+#endif
+            if(state_->boot_active){
+                pocketos::render_boot(*this);
+#if defined(POCKETOS_VIDEO_PROFILE_DRAW) && POCKETOS_VIDEO_PROFILE_DRAW
+                app_us=tick()-draw_start;
+#endif
+            }else{
+                PocketOSAppContext c(this,state_->apps[state_->current_app].id);
+                if(state_->apps[state_->current_app].update)state_->apps[state_->current_app].update(c);
+#if defined(POCKETOS_VIDEO_PROFILE_DRAW) && POCKETOS_VIDEO_PROFILE_DRAW
+                const uint32_t silk_start=tick();app_us=silk_start-draw_start;
+#endif
+                state_->silk.render(*this);
+#if defined(POCKETOS_VIDEO_PROFILE_DRAW) && POCKETOS_VIDEO_PROFILE_DRAW
+                silk_us=tick()-silk_start;
+#endif
+            }
             const uint32_t draw_end=platform_.micros?platform_.micros(platform_.user):draw_start;
             state_->draw_us=draw_end-draw_start;
 #if POCKET_OS_DRIVER_VIDEO
@@ -99,6 +132,18 @@ void PocketOS::loop(){
     const uint32_t loop_end=platform_.micros?platform_.micros(platform_.user):loop_start;
     state_->loop_us=loop_end-loop_start;
     if(now-state_->last_bridge_ms>=50){state_->last_bridge_ms=now;pocketos::publish_core_bridge(*this);}
+#if defined(POCKETOS_VIDEO_PROFILE_DRAW) && POCKETOS_VIDEO_PROFILE_DRAW
+    const uint32_t bridge_end=tick();
+    if(rendered&&now-state_->last_profile_ms>=1000){
+        state_->last_profile_ms=now;
+        pocketos::core_log(*this,pocketos::LogLevel::Debug,"PERF","platform_us %lu console_us %lu drv_us %lu",
+            (unsigned long)(platform_end-loop_start),(unsigned long)(console_end-platform_end),(unsigned long)(driver_end-console_end));
+        pocketos::core_log(*this,pocketos::LogLevel::Debug,"PERF","svc_us %lu pre_draw_us %lu app_us %lu",
+            (unsigned long)(service_end-driver_end),(unsigned long)pre_draw_us,(unsigned long)app_us);
+        pocketos::core_log(*this,pocketos::LogLevel::Debug,"PERF","silk_us %lu bridge_us %lu total_us %lu",
+            (unsigned long)silk_us,(unsigned long)(bridge_end-loop_end),(unsigned long)(bridge_end-loop_start));
+    }
+#endif
     if(state_->core_mode==PocketOSCoreMode::SleepyCore&&platform_.delay_ms){
         const uint32_t budget=1000000u/(uint32_t)pocketos::clamp_int(state_->target_fps,10,60);
         if(state_->loop_us+1000u<budget)platform_.delay_ms(platform_.user,(budget-state_->loop_us)/1000u);

@@ -12,6 +12,47 @@ namespace hw=pocketos_peripheral;
 using hw::Op;using hw::Status;
 static int checks=0;
 #define CHECK(x) do{++checks;if(!(x)){fprintf(stderr,"FAIL line %d: %s\n",__LINE__,#x);abort();}}while(0)
+// Exercise the real Tab5 registry configuration, including a deliberate
+// full-width FNV-1a collision, saturation and stable dense iteration order.
+static void registry_index(){
+    using namespace pocketos;
+    static_assert(POCKETOS_REGISTRY_HASH_INDEX==1,"native test must exercise the index");
+    FixedRegistry<384> r;
+    const char* a="/COLLIDE/112789";
+    const char* b="/COLLIDE/349192";
+    CHECK(registry_hash(a)==registry_hash(b));
+    CHECK(r.set(a,PocketOSValue::integer(11),1));
+    CHECK(r.set(b,PocketOSValue::integer(22),2));
+    CHECK(r.get_int(a)==11&&r.get_int(b)==22);
+    CHECK(r.set(a,PocketOSValue::integer(11),3));
+    CHECK(r.nth(0)->changed_ms==1);
+    CHECK(r.set(a,PocketOSValue::integer(33),4));
+    CHECK(r.nth(0)->changed_ms==4&&r.get_int(b)==22);
+    for(unsigned i=2;i<384;++i){
+        char path[64];snprintf(path,sizeof(path),"/APPMGR/test%u",i);
+        CHECK(r.set(path,PocketOSValue::integer(i),i));
+    }
+    CHECK(r.size()==384&&r.nth(384)==nullptr);
+    CHECK(!r.set("/overflow",PocketOSValue::integer(0),1000));
+    CHECK(!r.set(nullptr,PocketOSValue::integer(0),1000));
+    char too_long[65];memset(too_long,'x',sizeof(too_long)-1);too_long[64]=0;
+    CHECK(!r.set(too_long,PocketOSValue::integer(0),1000));
+    CHECK(r.rejected_writes()==3);
+    PocketOSValue out;
+    CHECK(!r.get("/missing",out)&&!r.get(nullptr,out));
+    for(unsigned i=2;i<384;++i){
+        char path[64];snprintf(path,sizeof(path),"/APPMGR/test%u",i);
+        CHECK(r.get_int(path,-1)==int(i));
+        CHECK(r.nth(i)&&str_eq(r.nth(i)->path,path));
+        CHECK(r.set(path,PocketOSValue::integer(-int(i)),1000));
+        CHECK(r.get_int(path)==-int(i)&&r.nth(i)->changed_ms==1000);
+    }
+    CHECK(r.get_int(a)==33&&r.get_int(b)==22);
+    CHECK(r.nth(0)&&r.nth(1)&&str_eq(r.nth(0)->path,a)&&str_eq(r.nth(1)->path,b));
+    CHECK(r.size()==384&&r.rejected_writes()==3);
+    puts("Tab5 indexed registry: collision, saturation, values, timestamps and order PASS");
+}
+
 struct Fixture{
     std::vector<uint16_t> fb=std::vector<uint16_t>(720u*1280u);
     std::vector<uint8_t> file;std::string path;unsigned calls[256]={};
@@ -168,4 +209,4 @@ static void test(){
     CHECK(c.peripheral(hw::read(Op::Snapshot,s)).status==Status::Ok); // native permission, not process isolation
     puts("PocketOS Hardware app: complete simulated gesture -> service -> provider -> file/render lifecycle PASS");
 }
-int main(){test();printf("Integration assertions: %d\n",checks);}
+int main(){registry_index();test();printf("Integration assertions: %d\n",checks);}
