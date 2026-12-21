@@ -28,6 +28,7 @@
 #define RASTA_SYSTEM_FONT_STORAGE
 #endif
 
+namespace pocketos_graphics { namespace native {
 #define F8PX_SIZE_DATA   448
 #define F8PX_NOF_CHARS   95
 #define F8PX_HEIGHT      8
@@ -68,3 +69,5 @@ static const Font font_system = {
 #endif
 };
 #undef RASTA_SYSTEM_FONT_STORAGE
+
+} } // namespace pocketos_graphics::native

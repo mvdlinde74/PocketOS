@@ -6,6 +6,7 @@
 // RASTA speaks native RGB565; KEHMRA sees opaque straight RGBA8888 on the
 // very same words. Neither adapter allocates a framebuffer.
 namespace pocketos_graphics {
+using native::Display;
 class RGB565Display final : public Display {
 public:
     RGB565Display(uint16_t* pixels,size_t capacity,int w,int h,int stride,bool rgba=false)

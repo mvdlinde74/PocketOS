@@ -2,6 +2,7 @@
 
 #include <stdint.h>
 
+namespace pocketos_graphics { namespace native {
 class Display
 {
 public:
@@ -60,3 +61,5 @@ private:
     const int res_y_;
     const PixelFormat pf_;
 };
+
+} } // namespace pocketos_graphics::native

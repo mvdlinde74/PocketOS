@@ -10,6 +10,7 @@
 #include <fstream>
 #include <string>
 
+using namespace pocketos_graphics::native;
 constexpr uint16_t B=0x0000,R=0xf800,G=0x07e0,W=0xffff,Guard=0xa55a;
 static void raster_fixture(){
     uint16_t storage[22];for(auto& x:storage)x=Guard;

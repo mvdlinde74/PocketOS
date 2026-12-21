@@ -3,6 +3,7 @@
 #include <stdint.h>
 #include "../../rasta/include/display.h"
 
+namespace pocketos_graphics { namespace native {
 enum class KehmraStatus { ok, invalid_argument, invalid_path, out_of_memory, limit, invalid_svg, unsupported };
 enum class FillRule { nonzero, evenodd };
 
@@ -47,3 +48,5 @@ private:
     Display& display_;
     KehmraContext* context_;
 };
+
+} } // namespace pocketos_graphics::native

@@ -25,6 +25,7 @@
 #include "tinyxml2.h"
 #endif
 
+namespace pocketos_graphics { namespace native {
 #if FLT_RADIX != 2 || FLT_MANT_DIG != 24 || FLT_MAX_EXP != 128
 #error KEHMRA requires binary32 float
 #endif
@@ -717,5 +718,7 @@ KehmraStatus Kehmra::text(float,float,const char*,float,uint32_t){return KehmraS
 #if defined(__GNUC__)
 #pragma GCC diagnostic pop
 #endif
+
+} } // namespace pocketos_graphics::native
 
 #endif // POCKETOS_ENGINE_BUILD

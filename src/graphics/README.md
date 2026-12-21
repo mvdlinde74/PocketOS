@@ -13,7 +13,9 @@ and the selected original FENIX crown cube assets inside PocketOS.
 KEHMRA retains its upstream MIT license and NOTICE. No other original
 archive assets, build products or Tisnatos code are included.
 
-RASTA and KEHMRA keep the original engine APIs. The PocketOS build uses
+RASTA and KEHMRA keep the original engine APIs inside the
+`pocketos_graphics::native` namespace, to avoid ODR/linker collisions with
+Spectacle’s independently pinned external logo library. The PocketOS build uses
 the programmatic KEHMRA path kernel (no runtime SVG/XML parser or vector
 font parser; optional parser source remains present, but full standalone
 integration requires upstream dependencies and the separately licensed font asset). The shared RGB565 display adapter converts KEHMRA straight

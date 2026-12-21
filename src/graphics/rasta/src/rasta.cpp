@@ -15,6 +15,7 @@
 #include <avr/pgmspace.h>
 #endif
 
+namespace pocketos_graphics { namespace native {
 namespace
 {
 template <class T> T minimum(T a, T b) { return a < b ? a : b; }
@@ -576,5 +577,7 @@ int Rasta::text_height(const Font& font, int scale) const
     if (scale <= 0 || !valid_font(font)) return 0;
     return int(minimum<Coord>(INT_MAX, Coord(font.height) * scale));
 }
+
+} } // namespace pocketos_graphics::native
 
 #endif // POCKETOS_ENGINE_BUILD

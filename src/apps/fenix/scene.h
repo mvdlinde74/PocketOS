@@ -5,6 +5,10 @@
 #include "graphics/kehmra/include/kehmra.h"
 
 namespace pocketos_fenix {
+using pocketos_graphics::native::Rasta;
+using pocketos_graphics::native::Kehmra;
+using pocketos_graphics::native::KehmraPaint;
+using pocketos_graphics::native::KehmraStatus;
 struct Scene {int w,h;float angle_x,angle_y;bool paths;};
 inline bool render(void* user,uint16_t* pixels){
     auto& scene=*static_cast<Scene*>(user);

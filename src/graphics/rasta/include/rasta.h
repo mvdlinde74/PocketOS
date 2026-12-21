@@ -3,6 +3,7 @@
 #include "display.h"
 #include "font.h"
 
+namespace pocketos_graphics { namespace native {
 class Rasta
 {
 public:
@@ -30,3 +31,5 @@ public:
 private:
     Display& display_;
 };
+
+} } // namespace pocketos_graphics::native
