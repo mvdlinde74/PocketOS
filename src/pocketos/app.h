@@ -255,6 +255,10 @@ public:
     void fill_rect(int x,int y,int w,int h,int radius,uint16_t color);
     void circle(int x,int y,int radius,uint16_t color);
     void fill_circle(int x,int y,int radius,uint16_t color);
+    // Quality rendering for UI geometry; legacy pixel primitives stay unchanged.
+    void ui_round_rect(int x,int y,int w,int h,int radius,uint16_t color);
+    void ui_fill_circle(int x,int y,int radius,uint16_t color);
+    void ui_line(int x0,int y0,int x1,int y1,uint16_t color);
     void triangle(int x0,int y0,int x1,int y1,int x2,int y2,uint16_t color);
     void fill_triangle(int x0,int y0,int x1,int y1,int x2,int y2,uint16_t color);
     void text(int x,int y,PocketOSTextSize size,uint16_t color,const char* value);

@@ -226,7 +226,7 @@ static void launcher_update(PocketOSAppContext& c) {
         const uint16_t accent=base?base:c.theme_color(ACC1);
         const uint16_t tile_color=slot==pressed_slot?
             static_cast<uint16_t>(((accent&0xF7DEu)>>1)+((accent&0xE79Cu)>>2)):accent;
-        c.fill_rect(tile_x, tile_y, tile_width, tile_height, radius, tile_color);
+        c.ui_round_rect(tile_x, tile_y, tile_width, tile_height, radius, tile_color);
         if (state[Keyboard] && slot == state[Focus])
             c.rect(tile_x, tile_y, tile_width, tile_height, c.theme_color(STD1));
         // Rasterize paths at the final physical size; no bitmap enlargement.

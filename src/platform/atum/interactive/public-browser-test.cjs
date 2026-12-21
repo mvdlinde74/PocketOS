@@ -14,7 +14,7 @@ const requests=[];
 const server=http.createServer((req,res)=>{
  requests.push(req.url);
  const file=new URL(req.url,'http://localhost').pathname==='/PocketOS/'?'index.html':new URL(req.url,'http://localhost').pathname.replace(/^\/PocketOS\//,'');
- if(!['index.html','protocol.html','llms.txt','boot.json','crown.svg','LICENSE','create-handoff.txt','ask-handoff.txt','boot-handoff.txt','info-handoff.txt','info.html','create-llms.txt','create-kit.json','create/preview.json','testers.html','llm-burner/llms.txt','llm-burner/prompt.txt'].includes(file)){res.writeHead(404).end();return;}
+ if(!['index.html','hidpi.html','hidpi.json','protocol.html','llms.txt','boot.json','crown.svg','LICENSE','create-handoff.txt','ask-handoff.txt','boot-handoff.txt','info-handoff.txt','info.html','create-llms.txt','create-kit.json','create/preview.json','testers.html','llm-burner/llms.txt','llm-burner/prompt.txt'].includes(file)){res.writeHead(404).end();return;}
  res.setHeader('Content-Type',file.endsWith('.html')?'text/html':file.endsWith('.svg')?'image/svg+xml':'text/plain');
  res.end(fs.readFileSync(path.join(site,file)));
 });
@@ -48,6 +48,25 @@ const server=http.createServer((req,res)=>{
   assert.equal(await page.evaluate(()=>!!app),false);
   await page.locator('#start').click();await waitApp('LAUNCHER');
   assert.deepEqual(errors,[]);
+  await page.close();
+  // Separate compiled XL guest and real browser pointer-to-guest mapping.
+  const hiManifest=JSON.parse(fs.readFileSync(path.join(site,'hidpi.json'),'utf8'));
+  const hiHtml=fs.readFileSync(path.join(site,'hidpi.html'));
+  assert.equal(hiManifest.source_commit,manifest.source_commit);
+  assert.equal(crypto.createHash('sha256').update(hiHtml).digest('hex'),hiManifest.sha256);
+  const hi=await browser.newPage(options);
+  const hiErrors=[];hi.on('pageerror',e=>hiErrors.push(e.message));
+  await hi.goto(url+'hidpi.html');
+  await hi.waitForFunction(()=>document.querySelector('#status').textContent.includes(' | LAUNCHER | 33 apps'),null,{timeout:30000});
+  assert.deepEqual(await hi.evaluate(()=>[screen.width,screen.height,app.nativePixels().length]),[1600,960,1536000]);
+  assert.ok(await hi.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+  const hb=await hi.locator('#screen').boundingBox();
+  const hx=hb.x+144*hb.width/1600,hy=hb.y+140*hb.height/960;
+  if(engine==='webkit')await hi.touchscreen.tap(hx,hy);else await hi.mouse.click(hx,hy,{delay:100});
+  await hi.waitForFunction(()=>document.querySelector('#status').textContent.includes(' | TODO | 33 apps'),null,{timeout:30000});
+  assert.deepEqual(hiErrors,[]);
+  await hi.close();
+  console.log(engine+' PASS | native 1600x960 guest and RAITH | scaled CSS pointer reaches TODO');
   // Exercise the same live-runner pixel/animation oracle on the compiled
   // staged site, independently of any external LLM availability.
   if(engine==='chromium'){

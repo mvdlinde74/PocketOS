@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bounded cold-boot acceptance against the frozen PocketOS SPARK oracles."""
+"""Bounded cold-boot acceptance against the independently reviewed PocketOS SPARK oracles."""
 import hashlib
 import pathlib
 import shutil
@@ -9,8 +9,9 @@ import tempfile
 import time
 
 BOOTS = 32
-RAW = "9624b55d659d9892a4ab8534e0a39ddfab2c66b4fc7a5ad60c34b92356b9aed6"
-PPM = "52223a10b571d166357a29513dc833dd0cbf476f6881238ccd7a0f578036fe0b"
+# Reviewed historical Linux-filter hero; provenance in target README.
+RAW = "47d03472fab6bdaea7d6c823a40c00444ff34f82424a711bc3c3c3e4f3c75bc7"
+PPM = "1440e9e2750fa03745dd296fc6bdc37d9dbdaa72132064f563c1820a06ecfc02"
 
 
 def require(condition, message):

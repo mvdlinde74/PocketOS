@@ -45,7 +45,13 @@ struct Workspace {
     PocketGUIWaveformView waveform;
     PocketGUIKnob knobs[6];
     PocketGUILevelMeter meter;
-    WaveformPeak bins[128]{};
+    // One min/max bin per native plot column, capped at 2048 (8 KiB).
+    // Desktop/HiDPI 1920/1600 and the embedded 800px design stay pixel-exact.
+    static constexpr size_t max_wave_bins = 2048;
+    static_assert(max_wave_bins <= WaveformModel::max_peaks, "Waveform capacity");
+    WaveformPeak bins[max_wave_bins]{};
+    size_t wave_bin_count = 0;
+    PcmAsset wave_source{};
     char knob_text[6][24]{};
     Button buttons[40]{};
     unsigned button_count=0,knob_count=0;
@@ -167,18 +173,28 @@ struct Workspace {
         PcmAsset a{};if(!resolve(this,id,a))return;
         draft.sample.sample=id;draft.sample.start_frame=0;draft.sample.end_frame=a.frames;
         Sample s{};if(findSample(song,id,s)==Result::Ok)draft.name=s.name;
-        refreshWave();
+        refreshWave(true);
     }
-    void refreshWave(){
-        PcmAsset a{};if(!resolve(this,draft.sample.sample,a)){waveform.clear();return;}
-        const unsigned n=a.frames<128?a.frames:128;
-        for(unsigned b=0;b<n;++b){
-            int16_t lo=32767,hi=-32768;
-            for(unsigned f=unsigned(uint64_t(b)*a.frames/n);f<unsigned(uint64_t(b+1)*a.frames/n);++f)
-                for(unsigned ch=0;ch<a.channels;++ch){auto v=a.samples[f*a.channels+ch];if(v<lo)lo=v;if(v>hi)hi=v;}
-            bins[b]={lo,hi};
+    void refreshWave(bool force = false){
+        PcmAsset a{};
+        if(!resolve(this,draft.sample.sample,a)){
+            waveform.clear();wave_bin_count=0;wave_source={};return;
         }
-        waveform.set_data(bins,n,a.frames,a.rate);waveform.set_trim({draft.sample.start_frame,draft.sample.end_frame});
+        // The plot uses the same native-width geometry as rendering.
+        // Recompute only on sample selection/change or a different bin count.
+        size_t n = unsigned(rect(8,108,784,148).w);
+        if(n>max_wave_bins)n=max_wave_bins;
+        if(n>a.frames)n=a.frames;
+        if(!force && n==wave_bin_count && a.samples==wave_source.samples &&
+           a.frames==wave_source.frames && a.rate==wave_source.rate &&
+           a.channels==wave_source.channels)return;
+        if(!build_waveform_peaks(a.samples,size_t(a.frames)*a.channels,
+                                 a.frames,a.channels,bins,n) ||
+           !waveform.set_data(bins,n,a.frames,a.rate)){
+            waveform.clear();wave_bin_count=0;wave_source={};return;
+        }
+        wave_bin_count=n;wave_source=a;
+        waveform.set_trim({draft.sample.start_frame,draft.sample.end_frame});
     }
     void load(PocketOSAppContext& c){
         if(import_id){selectSample(import_id);status="IMPORTED WAV SELECTED";return;}
@@ -239,6 +255,7 @@ struct Workspace {
         // full integrity and reference validation, preserving old session on failure.
         ProjectCodec::copyPcm(project_data,a,imported);song=project_scratch;kick_id=a.kick;import_id=a.import;
         import_asset=a.import?PcmAsset{imported,a.frames,a.rate,a.channels}:PcmAsset{};
+        wave_bin_count=0;wave_source={};waveform.clear();
         Pattern p{};song.patternAt(0,p);pattern_id=p.id;pattern_index=order_index=0;
         grid.model().dimensions(p.steps,uint32_t(song.channelCount()));grid.model().select({0,0});
         dirty_song=true;has_report=false;status="PROJECT LOADED";
@@ -367,16 +384,16 @@ struct Workspace {
         }
         screen=type==InstrumentType::Synth?SynthScreen:type==InstrumentType::Bank?BankScreen:SampleScreen;
         if(screen==BankScreen)bank_page=draft.bank.program/8;
-        if(screen==SampleScreen)refreshWave();
+        if(screen==SampleScreen)refreshWave(existing);
         status="AUDITION OR APPLY";
     }
     PocketGUIRect rect(int x,int y,int w,int h)const{return {int(x*width/800),int(y*height/480),int(w*width/800),int(h*height/480)};}
     void label(PocketOSAppContext& c,int x,int y,int w,int h,const char* s,uint16_t ink=0x18e3){
         auto r=rect(x,y,w,h);riddim_label(c,r.x,r.y,r.w,r.h,s,ink);
     }
-    void panel(PocketOSAppContext& c,int x,int y,int w,int h){auto r=rect(x,y,w,h);c.fill_rect(r.x,r.y,r.w,r.h,8,0xe75d);}
+    void panel(PocketOSAppContext& c,int x,int y,int w,int h){auto r=rect(x,y,w,h);c.ui_round_rect(r.x,r.y,r.w,r.h,8,0xe75d);}
     void button(PocketOSAppContext& c,int x,int y,int w,int h,const char* s,int a,uint16_t color=0xe75d,uint16_t ink=0x18e3){
-        auto r=rect(x,y,w,h);c.fill_rect(r.x,r.y,r.w,r.h,7,color);riddim_label(c,r.x,r.y,r.w,r.h,s,ink);
+        auto r=rect(x,y,w,h);c.ui_round_rect(r.x,r.y,r.w,r.h,7,color);riddim_label(c,r.x,r.y,r.w,r.h,s,ink);
         if(a&&button_count<40)buttons[button_count++]={r,a};
     }
     void knob(PocketOSAppContext& c,unsigned i,int x,int y,int w,int h,const char* name,float value,const char* fmt,int display){
@@ -458,7 +475,7 @@ struct Workspace {
         }else if(screen==SampleScreen){
             panel(c,8,52,784,48);label(c,12,52,264,48,draft.name.value);
             button(c,280,56,144,40,"BUILT-IN KICK",Builtin,0xffff);button(c,432,56,184,40,"LOAD WAV",Load,0xffff);button(c,624,56,164,40,capturing?"STOP REC":c.supports_capture_pcm()?"RECORD":"REC N/A",c.supports_capture_pcm()?CaptureToggle:0,capturing?0xf9aa:0xe75d);
-            waveform.set_bounds(rect(8,108,784,148));waveform.render(c);
+            waveform.set_bounds(rect(8,108,784,148));refreshWave();waveform.render(c);
             button(c,8,264,784,34,draft.sample.mode==SampleMode::Loop?"MODE: LOOP":"MODE: ONE SHOT",Mode);
             auto& p=draft.sample;panel(c,8,306,784,94);
             knob(c,0,28,308,224,90,"PITCH",(p.pitch_semitones+24)/48.f,"%d st",p.pitch_semitones);

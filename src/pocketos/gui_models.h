@@ -8,6 +8,27 @@ namespace pocketos {
 // The caller owns the bin data. No audio backend or sample decoding.
 struct WaveformPeak { int16_t low=0, high=0; };
 struct WaveformRange { uint32_t start=0,end=0; };
+// Build uniform, exact min/max bins over [0,frames). Fixed caller-owned
+// output, one pass over the interleaved audio (all channels are included).
+inline bool build_waveform_peaks(const int16_t* samples, size_t sample_count,
+                                 uint32_t frames, uint8_t channels,
+                                 WaveformPeak* bins, size_t count) {
+    if (!samples || !bins || !frames || !channels || !count || count > frames ||
+        uint64_t(frames) * channels > sample_count) return false;
+    uint32_t start = 0;
+    for (size_t b = 0; b < count; ++b) {
+        const auto end = uint32_t(uint64_t(b + 1) * frames / count);
+        int16_t lo = 32767, hi = -32768;
+        for (size_t i = size_t(start) * channels; i < size_t(end) * channels; ++i) {
+            const auto v = samples[i];
+            if (v < lo) lo = v;
+            if (v > hi) hi = v;
+        }
+        bins[b] = {lo, hi};
+        start = end;
+    }
+    return true;
+}
 class WaveformModel {
 public:
     static constexpr size_t max_peaks=4096;
@@ -20,6 +41,7 @@ public:
     void clear(){*this=WaveformModel{};}
     bool available()const{return bins_!=nullptr;}
     uint32_t frames()const{return frames_;}
+    size_t peak_count()const{return count_;}
     uint32_t rate()const{return rate_;}
     float normalized(uint32_t frame)const{return frames_?float(frame>frames_?frames_:frame)/float(frames_):0;}
     WaveformRange trim()const{return trim_;}
@@ -49,10 +71,18 @@ public:
     }
     bool peak_at(int x,int width,WaveformPeak& out)const{
         if(!available()||width<=0||x<0||x>=width)return false;
+        // A full view with one bin per pixel is already raster-resolution
+        // min/max data. No divisions, no adjacent-bin smearing.
+        if (view_.start == 0 && view_.end == frames_ && size_t(width) == count_) {
+            out = bins_[x];
+            return true;
+        }
         const uint64_t span=view_.end-view_.start;
         const uint64_t a=view_.start+span*unsigned(x)/unsigned(width);
         const uint64_t b=view_.start+span*unsigned(x+1)/unsigned(width);
-        size_t first=size_t(a*count_/frames_);
+        // The source bins use floor(i*frames/count) boundaries, so find
+        // the first bin whose *end* exceeds the pixel's first frame.
+        size_t first=size_t(((a+1)*count_-1)/frames_);
         size_t last=size_t((b*count_+frames_-1)/frames_);
         if(first>=count_)first=count_-1;
         if(last<=first)last=first+1;

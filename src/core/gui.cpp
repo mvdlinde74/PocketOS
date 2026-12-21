@@ -109,7 +109,7 @@ void gui_panel(PocketOS& os, int x, int y, int w, int h, int radius,
         ? color(os, ThemeBackgroundHigh)
         : mix565(color(os, ThemeBackgroundLow),
                  color(os, ThemeBackgroundHigh), 200);
-    target.round_rect(x, y, w, h, radius, base, true);
+    target.ui_round_rect(x, y, w, h, radius, base);
 }
 
 void gui_button(PocketOS& os, int x, int y, int w, int h, const char* label,
@@ -119,7 +119,7 @@ void gui_button(PocketOS& os, int x, int y, int w, int h, const char* label,
         ? color(os, ThemeAccentLow)
         : (pressed ? color(os, ThemeAccentHigh)
                    : color(os, ThemeBackgroundHigh));
-    target.round_rect(x, y, w, h, 12, fill, true);
+    target.ui_round_rect(x, y, w, h, 12, fill);
 
     char fitted[40];
     fit_text(target, label, TEXT_NORMAL, w - 20, fitted,
@@ -147,13 +147,13 @@ void gui_progress(PocketOS& os, int x, int y, int w, float value,
     Graphics& target = graphics(os);
     value = clamp_float(value, 0.0f, 1.0f);
     if (!accent) accent = color(os, ThemeAccentHigh);
-    target.round_rect(x, y, w, 14, 7, color(os, ThemeBackgroundHigh), true);
+    target.ui_round_rect(x, y, w, 14, 7, color(os, ThemeBackgroundHigh));
     const int filled_width = static_cast<int>(w * value);
     if (filled_width > 0) {
-        target.round_rect(x, y, filled_width, 14, 7, accent, true);
+        target.ui_round_rect(x, y, filled_width, 14, 7, accent);
     }
     if (knob) {
-        target.fill_circle(x + clamp_int(filled_width, 7, w - 7), y + 7,
+        target.ui_fill_circle(x + clamp_int(filled_width, 7, w - 7), y + 7,
                            12, accent);
     }
 }
@@ -191,7 +191,7 @@ void gui_list_row(PocketOS& os, int x, int y, int w, const char* left,
     const uint16_t secondary = selected
         ? rgb565(255, 255, 255)
         : color(os, ThemeStandardLow);
-    target.round_rect(x, y, w, height, 16, background, true);
+    target.ui_round_rect(x, y, w, height, 16, background);
 
     const int text_y = y + (height - target.text_height(TEXT_NORMAL)) / 2;
     int left_width = w - 28;

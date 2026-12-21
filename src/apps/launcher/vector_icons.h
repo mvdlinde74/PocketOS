@@ -1,9 +1,10 @@
 #pragma once
 #include "pocketos/resource.h"
+#include "pocketos/render_quality.h"
 
 // PocketOS Design Language: a 24-unit vector grid, consistent 1.7-unit
 // round strokes. M/L/Q/C/Z are absolute SVG-style path commands.
-// Portable native/freestanding rasterizer; KEHMRA is not a GUI dependency yet.
+// Native/freestanding mask raster with bounded KEHMRA-adapted curve flattening.
 namespace pocketos_launcher_icons {
 struct IconPath { const char* id; const char* path; };
 inline constexpr IconPath paths[] = {
@@ -62,7 +63,7 @@ inline constexpr int max_size = 120;
 #endif
 inline constexpr int capacity = (max_size * max_size + 1) / 2;
 
-struct Point { float x, y; };
+using Point=pocketos::render_quality::Point;
 inline Point lerp(Point a, Point b, float t) {
     return {a.x+(b.x-a.x)*t, a.y+(b.y-a.y)*t};
 }
@@ -120,13 +121,22 @@ public:
                 const Point a=point(p,scale);
                 const Point b=point(p,scale);
                 const Point end=command=='C' ? point(p,scale) : b;
-                Point previous=current;
-                for (int i=1;i<=16;++i) {
-                    const float t=i/16.0f;
-                    const Point ab=lerp(current,a,t), bc=lerp(a,b,t);
-                    Point q=lerp(ab,bc,t);
-                    if (command=='C') q=lerp(q,lerp(bc,lerp(b,end,t),t),t);
-                    stroke(previous,q); previous=q;
+                if(size>=48) {
+                    // The pinned KEHMRA flatness rule requests only as many
+                    // segments as physical curvature needs (subpixel error).
+                    const auto emit=[this](Point p0,Point p1){stroke(p0,p1);};
+                    if(command=='C')pocketos::render_quality::cubic(current,a,b,end,emit);
+                    else pocketos::render_quality::quadratic(current,a,end,emit);
+                } else {
+                    // Keep the accepted compact-display raster byte-for-byte.
+                    Point previous=current;
+                    for (int i=1;i<=16;++i) {
+                        const float t=i/16.0f;
+                        const Point ab=lerp(current,a,t), bc=lerp(a,b,t);
+                        Point q=lerp(ab,bc,t);
+                        if (command=='C') q=lerp(q,lerp(bc,lerp(b,end,t),t),t);
+                        stroke(previous,q); previous=q;
+                    }
                 }
                 current=end;
             } else return false;

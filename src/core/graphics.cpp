@@ -3,6 +3,7 @@
 #include "resources/fonts/clock_outlines.h"
 #endif
 #include "pocketos/display_profile.h"
+#include "pocketos/render_quality.h"
 
 namespace {
 
@@ -538,6 +539,165 @@ void Graphics::fill_circle(int cx, int cy, int r, uint16_t c) {
         }
     }
     damage(cx - r, cy - r, r * 2 + 1, r * 2 + 1);
+}
+
+namespace {
+using namespace render_quality;
+struct SmoothTarget {
+    uint16_t* pixels;
+    int width,height;
+    void blend(int64_t x,int64_t y,uint16_t color,unsigned count) const {
+        if(!count || x<0 || y<0 || x>=width || y>=height) return;
+        auto& dst=pixels[static_cast<size_t>(y)*width+static_cast<size_t>(x)];
+        dst=count==64?color:blend64(dst,color,count);
+    }
+    void span(int64_t x0,int64_t x1,int64_t y,uint16_t color) const {
+        if(y<0||y>=height||x1<x0||x1<0||x0>=width)return;
+        const int lo=x0<0?0:static_cast<int>(x0);
+        const int hi=x1>=width?width-1:static_cast<int>(x1);
+        span_fill(pixels+static_cast<size_t>(y)*width+lo,hi-lo+1,color);
+    }
+
+    // One monotonically shrinking disk quadrant: full interior spans use
+    // the existing pair-store/hardware-independent fast path. Visit only
+    // fractional boundary pixels with the RASTA sample grid. For rounded
+    // rectangles, bridge the two circle centers with a solid span.
+    void cap_rows(int64_t left,int64_t right,int64_t top,int64_t bottom,
+                  int radius,int radius16,int first_dy,uint16_t color) const {
+        const int limit=square(radius16);
+        int outer=radius,full=radius;
+        for(int dy=first_dy;dy<=radius;++dy) {
+            const int near_y=square(near16(dy)),far_y=square(far16(dy));
+            while(outer>=0&&square(near16(outer))+near_y>limit)--outer;
+            while(full>=0&&square(far16(full))+far_y>limit)--full;
+            const int64_t yt=top-dy,yb=bottom+dy;
+            if((yt<0||yt>=height)&&(yb<0||yb>=height))continue;
+            if(full>=0||left<right) {
+                // In the non-full axis case (e.g. r=1 disc's top and
+                // bottom) leave the two axis pixels for exact blending.
+                const int64_t a=full>=0?left-full:left+1;
+                const int64_t b=full>=0?right+full:right-1;
+                span(a,b,yt,color);
+                if(yb!=yt)span(a,b,yb,color);
+            }
+            for(int dx=full+1;dx<=outer;++dx) {
+                const unsigned count=disk_samples(dx,dy,radius16);
+                blend(left-dx,yt,color,count);
+                if(left!=right||dx!=0)blend(right+dx,yt,color,count);
+                if(yb!=yt) {
+                    blend(left-dx,yb,color,count);
+                    if(left!=right||dx!=0)blend(right+dx,yb,color,count);
+                }
+            }
+        }
+    }
+};
+}
+
+void Graphics::round_rect_aa(int x,int y,int w,int h,int radius,uint16_t color) {
+    if(!ready()||w<=0||h<=0)return;
+    const int64_t right=int64_t(x)+w-1,bottom=int64_t(y)+h-1;
+    if(right<0||bottom<0||x>=width_||y>=height_)return;
+    const int maximum=((w<h?w:h)-1)/2;
+    const int r=clamp_int(radius,0,maximum);
+    if(right>INT32_MAX-1||bottom>INT32_MAX-1)return;
+    if(r==0) {fill_rect(x,y,w,h,color);return;}
+    if(r>render_quality::maximum_radius) {
+        // The shared fixed-point kernel is deliberately bounded. Unusually
+        // large (desktop) UI radii retain the original renderer.
+        if(r<=16384)round_rect(x,y,w,h,r,color,true);
+        return;
+    }
+    const SmoothTarget out{pixels_,width_,height_};
+    const int64_t left_center=int64_t(x)+r,right_center=right-r;
+    const int64_t top_center=int64_t(y)+r,bottom_center=bottom-r;
+    const int64_t first=top_center<0?0:top_center;
+    const int64_t last=bottom_center>=height_?height_-1:bottom_center;
+    for(int64_t row=first;row<=last;++row)out.span(x,right,row,color);
+    // Outer radius extends to the edge of the bounding pixel, so the
+    // curved cap meets the fully covered straight side without a dark seam.
+    out.cap_rows(left_center,right_center,top_center,bottom_center,r,16*r+8,1,color);
+    damage(x,y,w,h);
+}
+
+void Graphics::fill_circle_aa(int cx,int cy,int r,uint16_t color) {
+    if(!ready()||r<0)return;
+    if(r==0){pixel(cx,cy,color);return;}
+    if(int64_t(cx)+r<0||int64_t(cy)+r<0||
+       int64_t(cx)-r>=width_||int64_t(cy)-r>=height_)return;
+    if(r>render_quality::maximum_radius) {
+        if(r<=16384&&cx>=INT32_MIN+r&&cy>=INT32_MIN+r&&
+           cx<=INT32_MAX-1-r&&cy<=INT32_MAX-1-r)fill_circle(cx,cy,r,color);
+        return;
+    }
+    const SmoothTarget out{pixels_,width_,height_};
+    out.cap_rows(cx,cx,cy,cy,r,16*r,0,color);
+    // Clip in the wide domain before exporting a damage rectangle.
+    const int64_t x0=int64_t(cx)-r,y0=int64_t(cy)-r;
+    const int64_t x1=int64_t(cx)+r+1,y1=int64_t(cy)+r+1;
+    const int lo_x=x0<0?0:static_cast<int>(x0),lo_y=y0<0?0:static_cast<int>(y0);
+    const int hi_x=x1>width_?width_:static_cast<int>(x1);
+    const int hi_y=y1>height_?height_:static_cast<int>(y1);
+    damage(lo_x,lo_y,hi_x-lo_x,hi_y-lo_y);
+}
+
+void Graphics::line_aa(int x0,int y0,int x1,int y1,uint16_t color) {
+    if(!ready())return;
+    int64_t dx=int64_t(x1)-x0,dy=int64_t(y1)-y0;
+    const auto abs64=[](int64_t v){return v<0?-v:v;};
+    const bool steep=abs64(dy)>abs64(dx);
+    const auto swap=[](int& a,int& b){const int t=a;a=b;b=t;};
+    if(steep){swap(x0,y0);swap(x1,y1);}
+    if(x1<x0){swap(x0,x1);swap(y0,y1);}
+    dx=int64_t(x1)-x0;dy=int64_t(y1)-y0;
+    const int w=steep?height_:width_,h=steep?width_:height_;
+    if(x1<0||x0>=w||(y0<0&&y1<0)||(y0>=h&&y1>=h))return;
+    if(dx>render_quality::maximum_line_length){
+        // Bounded vector strokes are intended for short UI details, not
+        // long raster lines. Preserve hardware-friendly legacy fallback.
+        if(abs64(dx)<=32767&&abs64(dy)<=32767) {
+            if(steep)line(y0,x0,y1,x1,color);else line(x0,y0,x1,y1,color);
+        }
+        return;
+    }
+    const int first=x0<0?0:x0,last=x1>=w?w-1:x1;
+    const SmoothTarget out{pixels_,width_,height_};
+    int left=width_,right=-1,top=height_,bottom=-1;
+    for(int x=first;x<=last;++x){
+        const int u=x-x0;
+        const int64_t num=int64_t(u)*dy;
+        const int64_t step=dx?num/dx-(num%dx<0?1:0):0;
+        const int64_t center=int64_t(y0)+step;
+        const int64_t lo=center-1<0?0:center-1,hi=center+2>=h?h-1:center+2;
+        for(int64_t y=lo;y<=hi;++y){
+            const int v=static_cast<int>(y-y0);
+            const int64_t cross=int64_t(u)*dy-int64_t(v)*dx;
+            // RASTA's conservative 1.25 pixel center rejection.
+            if(16*cross*cross>25*(dx*dx+dy*dy))continue;
+            const unsigned count=render_quality::line_samples(u,v,static_cast<int>(dx),static_cast<int>(dy));
+            if(!count)continue;
+            const int tx=steep?static_cast<int>(y):x,ty=steep?x:static_cast<int>(y);
+            out.blend(tx,ty,color,count);
+            if(tx<left)left=tx;
+            if(tx>right)right=tx;
+            if(ty<top)top=ty;
+            if(ty>bottom)bottom=ty;
+        }
+    }
+    if(right>=left&&bottom>=top)damage(left,top,right-left+1,bottom-top+1);
+}
+
+void Graphics::ui_round_rect(int x,int y,int w,int h,int r,uint16_t color) {
+    if(render_quality::ui_enabled(width_,height_))round_rect_aa(x,y,w,h,r,color);
+    else round_rect(x,y,w,h,r,color,true);
+}
+void Graphics::ui_fill_circle(int x,int y,int r,uint16_t color) {
+    if(render_quality::ui_enabled(width_,height_))fill_circle_aa(x,y,r,color);
+    else fill_circle(x,y,r,color);
+}
+void Graphics::ui_line(int x0,int y0,int x1,int y1,uint16_t color) {
+    if(render_quality::ui_enabled(width_,height_))line_aa(x0,y0,x1,y1,color);
+    else line(x0,y0,x1,y1,color);
 }
 
 void Graphics::triangle(int x0, int y0, int x1, int y1, int x2, int y2, uint16_t c) {

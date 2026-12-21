@@ -33,9 +33,12 @@ int PocketOSAppContext::text_width(const char* s,PocketOSTextSize)const{return s
 int PocketOSAppContext::text_height(PocketOSTextSize)const{return 8;}
 void PocketOSAppContext::text(int x,int y,PocketOSTextSize z,uint16_t ink,const char* s){box(x,y,text_width(s,z),text_height(z),ink);}
 void PocketOSAppContext::fill_rect(int x,int y,int w,int h,int,uint16_t ink){box(x,y,w,h,ink);}
+void PocketOSAppContext::ui_round_rect(int x,int y,int w,int h,int,uint16_t ink){box(x,y,w,h,ink);}
 void PocketOSAppContext::rect(int x,int y,int w,int h,uint16_t ink){if(w&&h){box(x,y,w,1,ink);box(x,y+h-1,w,1,ink);box(x,y,1,h,ink);box(x+w-1,y,1,h,ink);}}
 void PocketOSAppContext::line(int x,int y,int x1,int y1,uint16_t color){++draws;point(x,y,color);point(x1,y1,color);}
 void PocketOSAppContext::fill_circle(int x,int y,int r,uint16_t color){box(x-r,y-r,2*r+1,2*r+1,color);}
+void PocketOSAppContext::ui_fill_circle(int x,int y,int r,uint16_t color){fill_circle(x,y,r,color);}
+void PocketOSAppContext::ui_line(int x0,int y0,int x1,int y1,uint16_t color){line(x0,y0,x1,y1,color);}
 void PocketOSAppContext::gui_button(int x,int y,int w,int h,const char*,bool,bool){box(x,y,w,h,0x2222);}
 void PocketOSAppContext::pixel(int x,int y,uint16_t ink){point(x,y,ink);}
 bool PocketOSAppContext::animations_enabled()const{return true;}
@@ -176,6 +179,35 @@ int main(){
     tap(c,120,70);assert(bankCount(w.draft.bank)==8);tap(c,120,70);assert(bankCount(w.draft.bank)==128);
     tap(c,400,423);assert(w.song.channelCount()==5);
     tap(c,530,83);assert(w.screen==SampleScreen&&w.waveform.model().available());
+    // Actual plot width is 784 pixels at M, 1254 at L, 1568 at 2x M.
+    // The sample (7680 frames) is large enough to have one exact bin per pixel.
+    assert(w.waveform.model().peak_count()==784);
+    static_assert(sizeof w.bins<=8192,"bounded peak cache");
+    auto verify_peaks=[&](size_t expected){
+        assert(w.waveform.model().peak_count()==expected);
+        for(size_t x=0;x<expected;++x){
+            int16_t lo=32767,hi=-32768;
+            for(size_t f=x*7680/expected;f<(x+1)*7680/expected;++f){
+                lo=std::min(lo,w.kick[f]);hi=std::max(hi,w.kick[f]);
+            }
+            WaveformPeak peak{};
+            assert(w.waveform.model().peak_at(int(x),int(expected),peak));
+            assert(peak.low==lo&&peak.high==hi);
+        }
+    };
+    verify_peaks(784);
+    screen(1280,720);w.render(c);verify_peaks(1254);
+    screen(1600,960);w.render(c);verify_peaks(1568);
+    // Very large geometry is deliberately capped (no heap growth).
+    w.width=3200;w.refreshWave();verify_peaks(Workspace::max_wave_bins);
+    screen(800,480);w.render(c);verify_peaks(784);
+    // Geometry unchanged: refresh does not rebuild bins (or cancel an active
+    // trim gesture); the original sample remains available for transport.
+    PocketOSEvent drag{};drag.type=PocketOSEventType::DragStart;
+    drag.x=8;drag.y=170;assert(w.waveform.event(c,drag));
+    w.render(c);
+    drag.type=PocketOSEventType::DragEnd;
+    assert(w.waveform.event(c,drag));
     tap(c,710,25);assert(w.playing&&nonzero()>0);
     const auto* sampleOriginal=borrowed;
     const std::vector<int16_t> sampleInitial(borrowed,borrowed+2*borrowed_frames);
@@ -199,7 +231,7 @@ int main(){
     stop_available=false;tap(c,400,423);assert(w.screen==SampleScreen&&w.playing);
     stop_available=true;tap(c,48,25);assert(w.screen==Tracker&&!w.playing&&!borrowed);
     tap(c,530,83);assert(w.screen==SampleScreen);
-    tap(c,520,75);assert(w.import_id&&w.draft.sample.end_frame==2);
+    tap(c,520,75);assert(w.import_id&&w.draft.sample.end_frame==2&&w.waveform.model().peak_count()==2);
     tap(c,400,280);assert(w.draft.sample.mode==SampleMode::Loop);
     tap(c,400,423);assert(w.song.channelCount()==6);
     tap(c,660,420);assert(w.screen==Keyboard);

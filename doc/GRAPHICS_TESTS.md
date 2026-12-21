@@ -88,3 +88,40 @@ Fast is hardware-free and incremental; it is not the full launch/port suite.
 The pinned ATUM, RAITH and contract revisions remain unchanged. This policy
 governs their use inside PocketOS; separate upstream repositories require their
 own reviewed changes.
+
+### Boot wordmark performance
+
+The shared filtered RLE compositor uses two source rows (1024 bytes), decodes
+each source row at most once per slice, and samples only visible destination
+pixels. Fast verifies exact small RGB565 fixtures, all approved slice lengths,
+clipping and these deterministic work limits. Native-size/downscaled artwork
+continues using the original span renderer.
+
+To reproduce the non-gating host parity and timing diagnostic, run:
+
+```sh
+c++ -std=c++17 -O2 -Isrc -Isrc/platform/raith_null \
+  src/core/graphics.cpp src/resources/resources.cpp tests/boot_wordmark_benchmark.cpp \
+  -o /tmp/pocketos-wordmark-bench
+/tmp/pocketos-wordmark-bench
+```
+
+This compares the original Linux-only algorithm and the new bounded filter
+over 150 frames at 800×480 and 1600×960, requiring exact equality at both
+resolutions. Report the timings as host diagnostics, not hardware acceptance
+or a wall-clock CI threshold.
+
+### Shared RASTA / KEHMRA quality path
+
+`src/pocketos/render_quality.h` records the upstream revisions and implements
+bounded, native RGB565 adaptations: RASTA coverage blending and KEHMRA adaptive
+curve flattening. No full upstream engine, RGBA framebuffer or runtime SVG
+parser is linked. The original integer drawing API remains available for pixel
+art and existing exact fixtures; shared UI primitives opt in on displays with
+both dimensions at least 320 pixels. Smaller targets retain legacy geometry.
+`tests/foundation/render_quality_cases.h` checks independent complete RGB565
+fixtures, clipping, damage, canaries, compact fallback, bounded subdivision
+and launcher icon-mask caching. `fast` also exercises the filtered glyph cache
+and RIDDIM resolution/trim behavior. The optional native 1600×960 browser
+profile has separate guest/RAITH transport and browser input acceptance;
+physical display performance still requires device testing.

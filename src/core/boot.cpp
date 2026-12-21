@@ -1,6 +1,6 @@
 #include "pocketos/internal.h"
 
-#include "resources/images/pocketos_boot_logo_rle.h"
+#include "core/boot_logo_filter.h"
 #if defined(POCKETOS_NATIVE_BOOT_SVG)
 #include "pocketos_boot_native.h"
 #endif
@@ -127,41 +127,11 @@ void draw_logo_slice(Graphics& graphics, const boot_logo::Slice& slice,
                                fade_to_white);
     }
 
-#if defined(POCKETOS_RAITH_LINUX)
-    // Preserve the approved wordmark and its animation, but interpolate
-    // palette coverage against the actual background at native resolution.
-    if(scale>1.0f && graphics.ready()){
-        static uint8_t decoded[boot_logo::WIDTH*boot_logo::HEIGHT];
-        size_t pos=0;
-        const size_t count=static_cast<size_t>(source_width)*boot_logo::HEIGHT;
-        for(size_t i=0;i<slice.run_count && pos<count;++i){
-            const auto run=slice.runs[i];
-            for(int j=0;j<(run>>4)&&pos<count;++j)decoded[pos++]=run&15;
-        }
-        if(pos==count){
-            const int x0=clamp_int(left,0,graphics.width());
-            const int x1=clamp_int(left+draw_width,0,graphics.width());
-            const int y0=clamp_int(top,0,graphics.height());
-            const int y1=clamp_int(top+draw_height,0,graphics.height());
-            for(int y=y0;y<y1;++y){
-                const int fy=clamp_int(((y-top)*256+128)*boot_logo::HEIGHT/draw_height-128,0,(boot_logo::HEIGHT-1)*256);
-                const int ay=fy/256,by=clamp_int(ay+1,0,boot_logo::HEIGHT-1);
-                for(int x=x0;x<x1;++x){
-                    const int fx=clamp_int(((x-left)*256+128)*source_width/draw_width-128,0,(source_width-1)*256);
-                    const int ax=fx/256,bx=clamp_int(ax+1,0,source_width-1);
-                    const uint8_t a=decoded[ay*source_width+ax],b=decoded[ay*source_width+bx];
-                    const uint8_t c=decoded[by*source_width+ax],d=decoded[by*source_width+bx];
-                    if(!(a|b|c|d))continue;
-                    const uint16_t bg=graphics.pixels()[static_cast<size_t>(y)*graphics.stride()+x];
-                    const uint16_t upper=mix565(a?colors[a]:bg,b?colors[b]:bg,static_cast<uint8_t>(fx%256));
-                    const uint16_t lower=mix565(c?colors[c]:bg,d?colors[d]:bg,static_cast<uint8_t>(fx%256));
-                    graphics.pixel(x,y,mix565(upper,lower,static_cast<uint8_t>(fy%256)));
-                }
-            }
-            return;
-        }
-    }
-#endif
+    // Enlarging the original wordmark must use the same filtered RGB565
+    // palette on every target, not a Linux-only special case.
+    if (scale > 1.0f && boot_logo::draw_filtered(graphics, slice.runs,
+            slice.run_count, source_width, boot_logo::HEIGHT,
+            left, top, draw_width, draw_height, colors)) return;
     size_t source_position = 0;
     for (size_t run_index = 0; run_index < slice.run_count; ++run_index) {
         const uint16_t packed = slice.runs[run_index];

@@ -46,7 +46,11 @@ extern "C" double fmod(double x,double y){return host_fmod(x,y);}
 void pocket_os_riddim_reset_transport();
 
 namespace {
+#if defined(POCKETOS_WEB_HIDPI)
+constexpr int W=1600,H=960;
+#else
 constexpr int W=800,H=480;
+#endif
 uint16_t pixels[W*H];
 uint32_t time_ms=0,blits=0;
 bool down=false,reset=false;
@@ -204,6 +208,8 @@ extern "C" int pocket_input_probe(unsigned field){
     }
 }
 extern "C" uint16_t* pocket_pixels(){return pixels;}
+extern "C" int pocket_width(){return W;}
+extern "C" int pocket_height(){return H;}
 extern "C" uint32_t pocket_blits(){return blits;}
 extern "C" uint32_t pocket_count(){return os?pocketos::S(os)->app_count:0;}
 extern "C" const char* pocket_active(){
