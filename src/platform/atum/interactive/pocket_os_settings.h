@@ -71,3 +71,5 @@
 // repeated UI draw. 64 x 48 x 48 bytes, plus tags; browser target only.
 #define POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS 64
 #define POCKETOS_GRAPHICS_GLYPH_CACHE_EDGE 48
+
+#define POCKET_OS_APP_FENIX 1

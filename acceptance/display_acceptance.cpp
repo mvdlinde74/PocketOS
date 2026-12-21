@@ -353,7 +353,7 @@ bool run(Profile p,const std::string& directory){
     bool ok=check(!os.state_->boot_active,"boot finishes");
     for(int i=0;i<12;++i){a.ms+=20;os.loop();}
     auto* s=os.state_;
-    ok&=check(s->driver_count==7&&s->service_count==10&&s->app_count==32,"full desktop catalogue");
+    ok&=check(s->driver_count==7&&s->service_count==10&&s->app_count==32+POCKET_OS_APP_FENIX,"full desktop catalogue");
     ok&=check(s->driver_registry.get_int("/VIDEO/format")==int(p.format),"native format");
     ok&=check(s->service_registry.get_int("/INPUT/button_count")==p.buttons,"button count");
     ok&=check(s->hw.buttons_ready&&s->hw.video_ready,"video and buttons");

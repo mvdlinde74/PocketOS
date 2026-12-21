@@ -35,3 +35,5 @@ Technical documentation should be added here, not in a second root-level documen
 
 
 - [Waveshare ESP32-S3-Touch-AMOLED-1.8 V1 native port](../src/platform/waveshare_amoled_18/README.md)
+
+- [Native graphics engines and FENIX demo](NATIVE_GRAPHICS.md)

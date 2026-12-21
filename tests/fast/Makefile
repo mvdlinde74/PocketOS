@@ -5,7 +5,7 @@ OUT := build/fast
 FLAGS := -std=c++17 -O1 -DPOCKET_OS_APP_ALARM=1 -DPOCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS=64 -DPOCKETOS_GRAPHICS_GLYPH_CACHE_EDGE=48 -Wall -Wextra -Werror -pedantic -Isrc -Isrc/platform/linux_sdl
 OBJECTS := $(patsubst ./%,%,$(SOURCES))
 OBJECTS := $(addprefix $(OUT)/,$(OBJECTS:.cpp=.o))
-GRAPHICS_TESTS := time_display clock_outlines pocketgui_components pocketgui_riddim_workspace
+GRAPHICS_TESTS := native_graphics time_display clock_outlines pocketgui_components pocketgui_riddim_workspace
 GRAPHICS_OBJECTS := $(addprefix $(OUT)/tests/,$(addsuffix .o,$(GRAPHICS_TESTS)))
 
 .PHONY: all
@@ -28,6 +28,9 @@ $(OUT)/pocketgui_components: $(OUT)/tests/pocketgui_components.o $(OUT)/src/core
 	$(CXX) $^ -o $@
 
 $(OUT)/pocketgui_riddim_workspace: $(OUT)/tests/pocketgui_riddim_workspace.o $(OUT)/src/core/gui_objects.o
+	$(CXX) $^ -o $@
+
+$(OUT)/native_graphics: $(OUT)/tests/native_graphics.o $(OUT)/src/graphics/rasta/src/rasta.o $(OUT)/src/graphics/kehmra/src/kehmra.o $(OUT)/src/graphics/fenix/fenix3d.o
 	$(CXX) $^ -o $@
 
 -include $(OBJECTS:.o=.d) $(GRAPHICS_OBJECTS:.o=.d)

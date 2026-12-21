@@ -462,3 +462,11 @@ ASCII/LF/Backspace as on TAB5. No physical button navigation or desktop
 function keys. Geometry and touch decoding have host regression coverage;
 actual gesture, panel and touch acceptance requires the physical V1 board.
 See [target README](src/platform/waveshare_amoled_18/README.md).
+
+### FENIX native graphics demo
+
+FENIX starts with the original rotating crown cube. Tap the scene or press
+the shared Activate key to switch between the 3D cube and native RASTA /
+KEHMRA 2D verification; repeat to return. Standard SILK Home/Back controls
+still leave the fullscreen app. Initial rollout: desktop/RAITH, interactive
+WASM, Android and native Tab5; compact hardware qualification is separate.

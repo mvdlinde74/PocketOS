@@ -33,7 +33,7 @@ function exact(){
 }
 function tap(x,y){app.touch(true,x,y);tick(2);app.touch(false,x,y);tick(3);}
 function launch(id){assert.ok(app.command('app launch '+id));tick(7,50);assert.equal(app.active(),id);exact();}
-tick(60,100);assert.equal(app.active(),'LAUNCHER');assert.equal(app.count(),33);exact();
+tick(60,100);assert.equal(app.active(),'LAUNCHER');assert.equal(app.count(),34);exact();
 // XL profile first tile: side 144, gap 20, centered 9-column grid.
 tap(144,140);assert.equal(app.active(),'TODO');
 app.keyboardPresent(true);
