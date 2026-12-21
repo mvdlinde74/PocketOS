@@ -61,7 +61,8 @@ with open('kernel.img', 'wb') as f:
 PY
 ./PocketOS-ATUM
 [ "$(wc -c < frame.rgb565)" -eq 768000 ]
-printf '%s  %s\n' 52223a10b571d166357a29513dc833dd0cbf476f6881238ccd7a0f578036fe0b screenshot.ppm | sha256sum -c -
+# Reviewed independent historical Linux-filter hero; see README provenance.
+printf '%s  %s\n' 47d03472fab6bdaea7d6c823a40c00444ff34f82424a711bc3c3c3e4f3c75bc7 frame.rgb565 1440e9e2750fa03745dd296fc6bdc37d9dbdaa72132064f563c1820a06ecfc02 screenshot.ppm | sha256sum -c -
 echo 'Golden image: PASS'
 if [ "$MODE" = flame ]; then
     python3 "$TARGET/flame.py" "$BUILD/PocketOS-ATUM" "$BUILD/storage.bin"

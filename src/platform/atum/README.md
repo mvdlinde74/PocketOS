@@ -20,7 +20,7 @@ interactive device, or browser target. No public network TX.
 
 Acceptance: storage write/read across reopening, CRC corruption rejection
 without invoking PocketOS, one successful entry returning 0x1337, at least
-one blit, exact RGB565 byte count, original independent PPM golden SHA-256.
+one blit, exact RGB565 byte count, independent raw and PPM golden SHA-256.
 Artifacts under src/platform/atum/build: kernel.img, frame.rgb565 (LE),
 screenshot.ppm (RGB888 preview), storage.bin, PocketOS-ATUM.
 
@@ -40,13 +40,43 @@ whose only differences were whitespace/comments. The three ATUM source
 blobs matched upstream exactly. Fresh clone and CI are not yet qualified.
 Protect the pixels.
 
+### 2026-12-21 shared-filter golden review (800×480)
+
+The 2050 ms SPARK capture now uses the same RGB565 wordmark filter as the
+other targets. The original source artwork, scale, placement, background,
+status rail and timeline are unchanged. The earlier hashes above are kept
+as historical evidence of the original unfiltered rendering.
+
+An independent expected frame was obtained from the pre-rendering main
+commit `eeb4d42066c8494b527ed196bd6db21dd613c7a7` using the pinned ATUM loader
+in `build.sh`. The baseline unmodified build first reproduced both historical
+hashes. In a separate temporary checkout, only the old `#if defined(POCKETOS_RAITH_LINUX)`
+guard inside `draw_logo_slice` in `src/core/boot.cpp` was changed to `#if 1`.
+No other code, asset, target setting or compiler flag was changed. That
+historical Linux algorithm, not the new renderer under test, produced the
+new exact expected hashes:
+
+- Raw RGB565: `47d03472fab6bdaea7d6c823a40c00444ff34f82424a711bc3c3c3e4f3c75bc7`
+- PPM RGB888: `1440e9e2750fa03745dd296fc6bdc37d9dbdaa72132064f563c1820a06ecfc02`
+
+Local Linux x86_64 `g++ -O2` comparison: candidate and independent historical
+filter frames are byte-identical in both formats (768000 raw bytes).
+Baseline versus filtered frame: 11,741 of 384,000 pixels differ, all inside
+x=80..719, y=168..311 inclusive (the original logo rectangle); zero pixels
+outside it differ. Visual review confirms the same mark and wordmark with
+smoother edges. Both builds report 98 blits. The full-frame hashes are
+integration oracles; the small independent RGB565 coverage fixtures in
+`tests/foundation/boot_wordmark_cases.h` remain separate unit oracles.
+Neither the test's capture time, dimensions, 32 cold boots, corruption
+rejections, nor storage-integrity/recovery assertions have been relaxed.
+
 ## FLAME — repeatable cold boot
 
     sh build.sh atum flame
 
 Builds and installs the trusted SPARK image once, then starts 32 independent
 native processes from the same persistent storage without kernel.img or
-reinstallation. Every run checks both the frozen raw RGB565 and original PPM
+reinstallation. Every run checks both the reviewed raw RGB565 and PPM
 SHA-256 and all 1 MiB of storage for mutation. Seven contract-invalid images
 (magic, version, machine, length, out-of-bounds entry, CRC, payload) must be
 rejected before the PocketOS callback, with no output frame or storage
