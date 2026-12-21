@@ -253,9 +253,24 @@ window and F10 handling in include/raith_linux.h at the pinned revision.
 ### TODO
 
 When enabled, TODO occupies the first launcher tile. In Inbox, tap **+ New task**.
-Tap Shift for uppercase, 123 or ABC to switch layouts, DEL to erase, Space to
-insert a space, Cancel to discard or Done to submit. Tap an inbox row to
-process it. Delegation uses the same keyboard and 1, 3, 7 or 14 day presets.
+The shared Silk text edit session opens on capture or delegation. Without a
+reported hardware text keyboard, PocketGUI renders Vincent's scaled QWERTY
+layout in the current light/dark theme. Tap Shift, 123/ABC, the smiley
+(symbol page; not an emoji font), the top-right backspace, Space, the L-shaped
+Enter, or Cancel in the suggestion band. A pressed letter has a blue preview.
+Suggestions are reserved, not predictive. Hardware text mode renders only the
+field/cursor; printable ASCII, left/right, Backspace, Enter and Escape edit,
+submit or cancel. HOME, app changes and PULSE discard the active draft; text
+input is isolated from CONSOLE and game navigation. Tap an inbox row to
+process it. Delegation uses the same editor and 1, 3, 7 or 14 day presets.
+
+RAITH SDL3 reports keyboard presence; its HID fallback and native Tab5 boot
+USB keyboard use US-layout ASCII. Android reports non-virtual alphabetic
+devices. Legacy SDL2 desktop assumes a keyboard. Web starts with the software
+keyboard until a keyboard event is observed; browser APIs cannot reliably
+report physical attachment/detachment, and blur/visibility loss resets the
+hint. Cardputer ADV navigation-only input is unchanged, and BLE keyboard
+text input is not implemented. Physical acceptance remains pending.
 Tap a finished task to choose **Delete** or **Re-open**. Re-open returns it to Inbox.
 
 

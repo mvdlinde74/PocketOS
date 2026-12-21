@@ -103,7 +103,7 @@ struct Board {
     i2c_master_bus_handle_t grove=nullptr;
     uint32_t sd_mib=0,rs_tx=0;
     int battery_mv=-1,shunt_uv=0;bool rtc_valid=false;
-    std::atomic<int> mouse_dx{0},mouse_dy{0};std::atomic<bool> mouse_active{false},mouse_down{false};int mouse_x=360,mouse_y=640;
+    std::atomic<int> mouse_dx{0},mouse_dy{0};std::atomic<bool> mouse_active{false},mouse_down{false},keyboard_attached{false};int mouse_x=360,mouse_y=640;
     int8_t headphones=-1,charge_pin=-1,charge_enabled=-1,expansion_enabled=-1,antenna_external=-1;
     hw::PpaBenchmark ppa_bench{};
     std::atomic<bool> ble_ready{false},ble_scanning{false},hid_ready{false},msc_ready{false};

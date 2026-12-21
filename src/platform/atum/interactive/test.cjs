@@ -49,12 +49,19 @@ launch('LAUNCHER');tap(292,92);assert.equal(app.active(),'SYSTEM','Third launche
 tap(400,448);assert.equal(app.active(),'CORE','System Details must open the original Core diagnostics');
 launch('HELLO');tap(400,270);assert.ok(app.alert(),'Original HELLO did not receive tap');
 // Capture a task through the current centered add button and keyboard.
-launch('TODO');tap(400,440);tap(44,189);tap(716,435);
+launch('TODO');tap(400,440);tap(40,232);tap(716,435);
 const stored=files.get('apps/todo.dat');assert.ok(stored&&stored[8]===1&&stored[16]===81&&stored[17]===0,'TODO Q not stored in first item');
 const expected=stored.slice(), writesBefore=writes;
 cold();launch('TODO');
 assert.equal(writes,writesBefore,'TODO did not load the saved database');
 assert.deepEqual(files.get('apps/todo.dat'),expected,'TODO data changed after fresh boot');
+// A known hardware keyboard suppresses the software layout while the draft survives.
+app.keyboardPresent(true);tap(400,440);assert.ok(app.textFocus());
+assert.ok(app.textKey(72));assert.ok(app.textKey(73));tick(2);
+app.keyboardPresent(false);tick(2);assert.ok(app.textFocus());
+app.keyboardPresent(true);assert.ok(app.textKey(257));tick(3);assert.equal(app.textFocus(),false);
+assert.ok(files.get('apps/todo.dat').includes(72),'hardware text capture was not stored');
+app.keyboardPresent(false);
 assert.ok(pcmFrames>0,'No original PCM delivered to test sink');
 assert.ok(nonSilent,'Startup PCM contains no non-zero samples');
 for(const id of ['SYSTEM','CORE','VIDEO','INPUT','AUDIO','RIDDIM','STORAGE','THEME','FOUNTAIN','HELLO','TODO','ANIMATION','FULLSCREEN','CONSOLE','RAM','REGISTRY','LOG','APPMGR','FLAPPY','GROVEGUARD','EVENTTX','EVENTRX','TIME','POCKETCUBE','PERF','LEVEL','GYROACCEL','ORIENTATION','POWER','AIR','DOMOTICA','APPSTORE','LAUNCHER'])launch(id);

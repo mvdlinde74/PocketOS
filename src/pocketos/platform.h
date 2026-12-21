@@ -26,6 +26,20 @@ enum class PocketOSPixelFormat : uint8_t {
     RGB888 = 24
 };
 
+// Ordered text keys, independent of the CONSOLE and navigation queues.
+// Printable ASCII uses its character value.
+enum PocketOSTextKey : uint16_t { TextKeyErase=256, TextKeySubmit, TextKeyCancel, TextKeyLeft, TextKeyRight };
+
+// US boot keyboard fallback for HID/scancode transports. Layout-aware hosts
+// should supply their translated printable characters instead.
+inline uint16_t pocket_os_hid_text_key(uint16_t usage,bool shift=false) {
+    if(usage>=4&&usage<=29)return uint16_t((shift?'A':'a')+usage-4);
+    if(usage>=30&&usage<=39)return (shift?"!@#$%^&*()":"1234567890")[usage-30];
+    if(usage>=45&&usage<=56)return (shift?"_+{}|~:\"~<>?":"-=[]\\#;'`,./")[usage-45];
+    switch(usage){case 40:return TextKeySubmit;case 41:return TextKeyCancel;case 42:return TextKeyErase;
+    case 44:return ' ';case 79:return TextKeyRight;case 80:return TextKeyLeft;default:return 0;}
+}
+
 struct PocketOSPlatformState {
     bool video_ready = false;
     bool touch_ready = false;
@@ -116,6 +130,16 @@ struct PocketOSPlatformState {
     uint8_t rtc_alarm_hour = 0;
     uint8_t rtc_alarm_minute = 0;
     uint8_t rtc_alarm_second = 0;
+
+    // Report a usable hardware text keyboard, not merely navigation buttons.
+    bool hardware_keyboard = false;
+    bool field_text_focus = false;
+    uint16_t text_keys[32] = {};
+    uint8_t text_key_count = 0;
+    bool enqueue_text_key(uint16_t key) {
+        if(text_key_count >= sizeof(text_keys)/sizeof(text_keys[0])) return false;
+        text_keys[text_key_count++] = key; return true;
+    }
 };
 
 struct PocketOSPlatform {

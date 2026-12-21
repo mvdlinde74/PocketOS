@@ -298,6 +298,14 @@ $('keyboard').onclick=()=>{keyboardEnabled=true;releaseKeys();screen.focus();key
 document.onkeydown=e=>{
  if(!running||!app||!keyboardEnabled||editable(e.target)||e.altKey||e.ctrlKey||e.metaKey)return;
  const code=keyName(e);++keyEvents;lastKey=code||'(unknown)';
+ app.keyboardPresent(true);
+ if(app.textFocus()){
+   const edit={Backspace:256,Enter:257,Escape:258,ArrowLeft:259,ArrowRight:260};
+   const ascii=e.key.length===1?e.key.charCodeAt(0):0;
+   const key=Object.hasOwn(edit,e.key)?edit[e.key]:(ascii>=32&&ascii<=126?ascii:0);
+   if(key>=32&&key<=260){e.preventDefault();app.textKey(key);}
+   keyMask=0;app.keys(0);keyStatus();return;
+ }
  if(Object.hasOwn(keyBits,code)){e.preventDefault();keyMask|=keyBits[code];app.keys(keyMask);}
  else if(Object.hasOwn(actionKeys,code)){e.preventDefault();if(!e.repeat)app.action(actionKeys[code]);}
  keyStatus();
@@ -308,8 +316,8 @@ document.onkeyup=e=>{
 };
 screen.onblur=releaseKeys;
 document.onfocusin=e=>{if(editable(e.target))releaseKeys();};
-window.onblur=cancelInput;
-document.onvisibilitychange=()=>{if(document.hidden){cancelInput();suspendGuestAudio();}};
+window.onblur=()=>{cancelInput();if(app)app.keyboardPresent(false);};
+document.onvisibilitychange=()=>{if(document.hidden){cancelInput();if(app)app.keyboardPresent(false);suspendGuestAudio();}};
 window.addEventListener?.("pagehide",()=>suspendGuestAudio());
 $('console').onsubmit=e=>{e.preventDefault();if(app&&running){if(!app.command($('command').value))$('status').textContent='Guest command rejected';$('command').value='';}};
 if(publicBoot){

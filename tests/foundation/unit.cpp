@@ -1707,6 +1707,102 @@ struct SilkDispatchFixture {
 };
 }
 
+TEST(PocketGUITextField_BoundedCursorAndExactPixels) {
+    using namespace pocketos;
+    PocketGUITextField edit({1,1,10,6});
+    edit.begin("ab","",4);
+    EXPECT_TRUE(edit.move(-1));EXPECT_TRUE(edit.insert('X'));EXPECT_STREQ(edit.value(),"aXb");
+    EXPECT_FALSE(edit.insert('!'));EXPECT_TRUE(edit.erase());EXPECT_STREQ(edit.value(),"ab");
+    EXPECT_FALSE(edit.insert(0x20ac));EXPECT_TRUE(edit.move(-1));EXPECT_FALSE(edit.erase());
+    TestPlatformState hooks;auto os=make_os(hooks);
+    PocketOSAppContext c(os.get(),"SILK");os->set_animations_enabled(false);
+    // Hand-authored 12x8 image: rounded field, two-pixel cursor, untouched border.
+    constexpr uint16_t B=0x1234,C=0x12d2;
+    const uint16_t S=c.theme_color(PocketOSThemeColor::Surface);
+    const uint16_t expected[]={
+        B,B,B,B,B,B,B,B,B,B,B,B,
+        B,B,S,S,S,S,S,S,S,S,B,B,
+        B,S,S,C,C,S,S,S,S,S,S,B,
+        B,S,S,C,C,S,S,S,S,S,S,B,
+        B,S,S,C,C,S,S,S,S,S,S,B,
+        B,S,S,S,S,S,S,S,S,S,S,B,
+        B,B,S,S,S,S,S,S,S,S,B,B,
+        B,B,B,B,B,B,B,B,B,B,B,B
+    };
+    auto& g=os->state_->graphics;
+    uint16_t pixels[98]={};pixels[0]=0xbeef;pixels[97]=0xcafe;
+    g.attach(pixels+1,96,12,8);g.clear(B);g.begin_frame();edit.begin("","",4);edit.render(c);
+    EXPECT_TRUE(graphics_test::matches_rgb565(pixels+1,96,12,8,12,expected));
+    EXPECT_EQ(pixels[0],0xbeef);EXPECT_EQ(pixels[97],0xcafe);
+    EXPECT_TRUE(g.damage().valid);
+    g.attach(hooks.fb.data(),hooks.fb.size(),368,448);
+}
+TEST(PocketGUIOnScreenKeyboard_LayoutAndPreview) {
+    using namespace pocketos;
+    TestPlatformState hooks;auto os=make_os(hooks);PocketOSAppContext c(os.get(),"SILK");
+    PocketGUIOnScreenKeyboard keyboard;PocketGUITextField edit;edit.begin("","",12);
+    const PocketGUIRect b{0,56,368,392};
+    auto event=[&](PocketOSEventType type,int x,int y){PocketOSEvent e{};e.type=type;e.x=x;e.y=y;return e;};
+    EXPECT_EQ(keyboard.hit(b,18,219).code,'Q');
+    EXPECT_EQ(keyboard.hit(b,349,350).code,PocketGUIOnScreenKeyboard::Submit);
+    EXPECT_EQ(keyboard.hit(b,331,425).code,PocketGUIOnScreenKeyboard::Submit);
+    EXPECT_EQ(keyboard.event(b,event(PocketOSEventType::Tap,18,219),0),'Q');
+    EXPECT_FALSE(keyboard.shifted());EXPECT_EQ(keyboard.hit(b,18,219).code,'q');
+    keyboard.event(b,event(PocketOSEventType::Tap,15,350),0);EXPECT_TRUE(keyboard.shifted());
+    keyboard.event(b,event(PocketOSEventType::Tap,15,425),0);EXPECT_TRUE(keyboard.numbers());
+    EXPECT_EQ(keyboard.hit(b,18,219).code,'1');keyboard.reset();
+    keyboard.event(b,event(PocketOSEventType::DragStart,312,219),c.millis());
+    EXPECT_EQ(keyboard.preview_percent(c.millis(),true),75u);
+    EXPECT_EQ(keyboard.preview_percent(c.millis()+75,true),100u);
+    EXPECT_EQ(keyboard.preview_percent(c.millis(),false),100u);
+    os->set_animations_enabled(false);
+    for(bool dark:{false,true}){
+        os->state_->theme_dark=dark;auto& g=os->state_->graphics;
+        g.clear(0xabcd);g.begin_frame();keyboard.render(c,b,edit);
+        const auto blue=c.rgb565(36,143,226);
+        EXPECT_EQ(g.pixels()[219*g.stride()+312],blue);
+        EXPECT_EQ(g.pixels()[156*g.stride()+300],blue);
+        EXPECT_EQ(g.pixels()[55*g.stride()+312],0xabcd);
+        // Entire key and popup remain inside the keyboard overlay.
+        EXPECT_TRUE(g.damage().valid);
+        EXPECT_EQ(g.pixels()[130*g.stride()+312],c.theme_color(PocketOSThemeColor::Background));
+    }
+    keyboard.event(b,event(PocketOSEventType::DragEnd,312,219),c.millis());
+    EXPECT_EQ(keyboard.preview_percent(c.millis()+65,true),50u);
+    EXPECT_EQ(keyboard.preview_percent(c.millis()+130,true),0u);
+    EXPECT_EQ(keyboard.preview_percent(c.millis(),false),0u);
+    for(auto bounds:{PocketGUIRect{0,0,240,135},PocketGUIRect{0,0,800,480},
+                     PocketGUIRect{0,0,1280,720},PocketGUIRect{0,0,1920,1080}}){
+        EXPECT_EQ(keyboard.hit(bounds,bounds.w/20,bounds.h*5/12).code,'Q');
+        EXPECT_EQ(keyboard.hit(bounds,bounds.w*9/10,bounds.h*9/12).code,PocketGUIOnScreenKeyboard::Submit);
+        EXPECT_EQ(keyboard.hit(bounds,bounds.w*9/10,bounds.h*11/12).code,PocketGUIOnScreenKeyboard::Submit);
+        EXPECT_EQ(keyboard.hit(bounds,-1,0).code,PocketGUIOnScreenKeyboard::None);
+    }
+}
+TEST(Silk_SystemTextFocusHardwareAndTouchRouting) {
+    using namespace pocketos;using Type=PocketOSEventType;
+    SilkDispatchFixture f;auto& os=*f.os;auto* s=os.state_;auto& silk=s->silk;
+    PocketOSAppContext c(&os,"SAMPLE");PocketOSAppContext other(&os,"LAUNCHER");
+    EXPECT_FALSE(other.begin_text_edit(8,76,200,40,"","",8));
+    EXPECT_TRUE(c.begin_text_edit(8,76,200,40,"","hint",8));EXPECT_TRUE(silk.onscreen_keyboard(os));
+    const auto b=silk.keyboard_bounds(os);
+    PocketOSEvent tap{Type::Tap};tap.x=b.w/20;tap.y=b.y+b.h*5/12;
+    EXPECT_EQ(silk.dispatch(os,tap),SilkDispatchResult::Handled);EXPECT_STREQ(c.text_edit_value(),"Q");
+    s->hw.hardware_keyboard=true;silk.update(os);EXPECT_FALSE(silk.onscreen_keyboard(os));
+    for(auto key:{uint16_t('a'),uint16_t('b'),uint16_t(TextKeyErase),uint16_t('c'),uint16_t(TextKeyLeft),uint16_t('d')})
+        EXPECT_TRUE(s->hw.enqueue_text_key(key));
+    silk.update(os);EXPECT_STREQ(c.text_edit_value(),"Qadc");
+    EXPECT_STREQ(pocket_os_console_input(os),"");
+    s->hw.hardware_keyboard=false;silk.update(os);EXPECT_TRUE(silk.onscreen_keyboard(os));
+    s->hw.enqueue_text_key(TextKeySubmit);silk.update(os);EXPECT_FALSE(silk.text_editing());
+    EXPECT_EQ(f.events.back().type,Type::TextSubmit);EXPECT_STREQ(c.text_edit_value(),"Qadc");
+    EXPECT_TRUE(c.begin_text_edit(8,76,200,40,"draft","",8));silk.dispatch(os,{Type::KeyEscape});
+    EXPECT_EQ(f.events.back().type,Type::TextCancel);EXPECT_FALSE(s->hw.field_text_focus);EXPECT_STREQ(c.text_edit_value(),"");
+    EXPECT_TRUE(c.begin_text_edit(8,76,200,40,"secret","",8));silk.home(os);
+    EXPECT_FALSE(silk.text_editing());EXPECT_STREQ(other.text_edit_value(),"");
+    EXPECT_EQ(pocket_os_hid_text_key(4,true),'A');EXPECT_EQ(pocket_os_hid_text_key(40),TextKeySubmit);
+}
+
 TEST(Silk_DispatchAllEventTypesAndResults) {
     using Result = pocketos::SilkDispatchResult;
     using Type = PocketOSEventType;
@@ -1999,19 +2095,21 @@ TEST(Launcher_UsesProfileSquareTilesAndLaunchesSelectedApplication) {
     EXPECT_STREQ(state->apps[state->current_app].id, "TODO");
     PocketOSAppContext todo(os.get(), "TODO");
     auto& app = state->apps[state->current_app];
-    const int w = todo.width(), h = todo.height(), pitch = (h-66)/5;
+    const int w = todo.width(), h = todo.height();
+    const auto kb=state->silk.keyboard_bounds(*os);
+    auto center=[&](int row){return kb.y+kb.h*(2*row+1)/12;};
     auto press = [&](int x, int y) {
         tap.x = x;
         tap.y = y;
-        EXPECT_TRUE(app.event(todo,tap));
+        EXPECT_EQ(pocketos::dispatch_shell_event(*os,tap),pocketos::SilkDispatchResult::Handled);
     };
     app.update(todo);
     press(w/2,h-30);
     app.update(todo);
-    press(w/20,h-4*pitch+pitch/2);  // Q
-    press(9*w/10,h-5*pitch+pitch/2); // Delete
-    press(w/10,h-3*pitch+pitch/2);  // A
-    press(9*w/10,h-pitch/2);        // Done
+    press(w/20,center(2));  // Q
+    press(9*w/10,center(0)); // Delete
+    press(w/10,center(3));  // A
+    press(9*w/10,center(5));        // Done
     app.update(todo);
     EXPECT_EQ(pixels[(h-12)*state->graphics.stride()+w/2],0x35DF);
     press(w/2,67+(h>=640 ? 63 : h>=460 ? 48 : 33)+18);
@@ -3175,17 +3273,19 @@ TEST(TODO_CorruptDatabaseIsNotOverwritten) {
     };
     PocketOS os(platform);
     EXPECT_TRUE(os.init());
-    EXPECT_TRUE(os.app_launch("TODO"));
+    EXPECT_TRUE(os.app_launch("TODO"));os.state_->boot_active=false;
     EXPECT_EQ(hooks.restarts,0);
     auto& app=os.state_->apps[os.state_->current_app];
     PocketOSAppContext todo(&os,"TODO");
-    const int w=todo.width(),h=todo.height(),pitch=(h-66)/5;
+    const int w=todo.width(),h=todo.height();
+    const auto kb=os.state_->silk.keyboard_bounds(os);
+    auto center=[&](int row){return kb.y+kb.h*(2*row+1)/12;};
     PocketOSEvent tap{};tap.type=PocketOSEventType::Tap;
-    auto press=[&](int x,int y){tap.x=x;tap.y=y;EXPECT_TRUE(app.event(todo,tap));};
+    auto press=[&](int x,int y){tap.x=x;tap.y=y;EXPECT_EQ(pocketos::dispatch_shell_event(os,tap),pocketos::SilkDispatchResult::Handled);};
     app.update(todo);
     press(w/2,h-30);app.update(todo);
-    press(w/20,h-4*pitch+pitch/2);  // Q
-    press(9*w/10,h-pitch/2);        // Done
+    press(w/20,center(2));  // Q
+    press(9*w/10,center(5));        // Done
     EXPECT_EQ(hooks.restarts,0);
 }
 
@@ -3252,12 +3352,14 @@ TEST(TODO_AmbiguousReadFailureNeverOverwrites) {
     PocketOSPlatform platform=make_platform(hooks);
     platform.storage_read=[](void*,const char*,void*,size_t,size_t* n){*n=0;return false;};
     platform.storage_write=[](void* u,const char*,const void*,size_t){++fixture(u).restarts;return true;};
-    PocketOS os(platform);EXPECT_TRUE(os.init());EXPECT_TRUE(os.app_launch("TODO"));
+    PocketOS os(platform);EXPECT_TRUE(os.init());EXPECT_TRUE(os.app_launch("TODO"));os.state_->boot_active=false;
     auto& app=os.state_->apps[os.state_->current_app];PocketOSAppContext todo(&os,"TODO");
-    const int w=todo.width(),h=todo.height(),pitch=(h-66)/5;
+    const int w=todo.width(),h=todo.height();
+    const auto kb=os.state_->silk.keyboard_bounds(os);
+    auto center=[&](int row){return kb.y+kb.h*(2*row+1)/12;};
     PocketOSEvent tap{};tap.type=PocketOSEventType::Tap;
-    auto press=[&](int x,int y){tap.x=x;tap.y=y;EXPECT_TRUE(app.event(todo,tap));};
-    app.update(todo);press(w/2,h-30);app.update(todo);press(w/20,h-4*pitch+pitch/2);press(9*w/10,h-pitch/2);
+    auto press=[&](int x,int y){tap.x=x;tap.y=y;EXPECT_EQ(pocketos::dispatch_shell_event(os,tap),pocketos::SilkDispatchResult::Handled);};
+    app.update(todo);press(w/2,h-30);app.update(todo);press(w/20,center(2));press(9*w/10,center(5));
     EXPECT_EQ(hooks.restarts,0);
     size_t n=0;EXPECT_EQ(todo.read_file_checked("apps/todo.dat",&tap,sizeof(tap),n),PocketOSStorageReadResult::IoError);
 }

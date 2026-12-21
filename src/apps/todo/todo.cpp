@@ -33,7 +33,6 @@ enum class TodoView : uint8_t {
     ProcessRemember,
     ProcessByMe,
     ProcessFinished,
-    DelegateWho,
     DelegateDays,
     Keyboard,
 };
@@ -51,10 +50,6 @@ static TodoBucket TODO_TAB = TodoBucket::Inbox;
 static int TODO_SCROLL[5] = {};
 static int TODO_PROCESS_INDEX = -1;
 static int TODO_REMINDER_DAYS = 3;
-static char TODO_EDIT[TODO_TEXT_BYTES] = {};
-static int TODO_EDIT_LEN = 0;
-static bool TODO_SHIFT = true;
-static bool TODO_NUMBERS = false;
 static bool TODO_STORAGE_OK = true;
 static bool TODO_STORAGE_READ_ONLY = false;
 static bool TODO_DUE_ALERTED[TODO_MAX_ITEMS] = {};
@@ -147,26 +142,14 @@ static int todo_days_remaining(const PocketOSAppContext& c,const TodoItem& item)
     return pocketos_todo::remaining(item,todo_calendar_day(c));
 }
 
-static void todo_begin_input(TodoInput input, const char* initial = "") {
-    TODO_INPUT = input;
-    TODO_VIEW = TodoView::Keyboard;
-    todo_copy(TODO_EDIT, sizeof(TODO_EDIT), initial);
-    TODO_EDIT_LEN = static_cast<int>(strlen(TODO_EDIT));
-    TODO_SHIFT = TODO_EDIT_LEN == 0;
-    TODO_NUMBERS = false;
-}
-
-static void todo_append_char(char value) {
-    if (TODO_EDIT_LEN < 0) TODO_EDIT_LEN = 0;
-    if (TODO_EDIT_LEN + 1 >= static_cast<int>(sizeof(TODO_EDIT))) return;
-    TODO_EDIT[TODO_EDIT_LEN++] = value;
-    TODO_EDIT[TODO_EDIT_LEN] = 0;
-    if (value != ' ') TODO_SHIFT = false;
-}
-
-static void todo_backspace() {
-    if (TODO_EDIT_LEN <= 0) return;
-    TODO_EDIT[--TODO_EDIT_LEN] = 0;
+static void todo_begin_input(PocketOSAppContext& c,TodoInput input) {
+    const char* hint=input==TodoInput::Capture?"What popped up?":"Name / team";
+    const int h=c.height()>200?64:c.height()/4;
+    const int y=c.height()>200?76:56;
+    if(c.begin_text_edit(8,y,c.width()-16,h,"",hint,input==TodoInput::Capture?TODO_TEXT_BYTES:TODO_WHO_BYTES)){
+        TODO_INPUT=input;
+        TODO_VIEW=TodoView::Keyboard;
+    }
 }
 
 static const char* todo_tab_name(TodoBucket bucket, bool compact) {
@@ -377,98 +360,6 @@ static void todo_draw_delegate_days(PocketOSAppContext& c) {
     todo_button(c,{12,70+4*h,w,h-5},"Save",true);
 }
 
-static const char* todo_alpha_row(int row) {
-    static const char* rows[] = {"QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"};
-    return rows[row];
-}
-
-static const char* todo_number_row(int row) {
-    static const char* rows[] = {"1234567890", "-/:;()$&@", ".,?!'_"};
-    return rows[row];
-}
-
-static int todo_row_length(const char* row) {
-    return static_cast<int>(strlen(row));
-}
-
-// Special keys use control codes outside the printable keyboard range.
-enum TodoKey { Shift=1, Mode, Cancel, Erase, Submit };
-static TodoBox TODO_PRESSED_KEY{};
-static float TODO_KEY_SCALE = 0.0f;
-static bool TODO_KEY_GROWING = false;
-
-static int todo_keyboard(PocketOSAppContext& c, const PocketOSEvent* tap) {
-    const int width = c.width();
-    const int gap = width >= 800 ? 8 : 4;
-    const int pitch = (c.height()-66)/5;
-    const int h = pitch-gap;
-    const int top = c.height()-5*pitch;
-    const int unit = (width-gap)/10;
-    auto key = [&](TodoBox r, const char* label, int code, bool blue) {
-        const int letter = unit < 64 ? unit*2/3 : 42;
-        if (tap) {
-            if (!r.contains(*tap)) return false;
-            if (c.animations_enabled()) {
-                TODO_PRESSED_KEY = r;
-                TODO_KEY_GROWING = true;
-                c.animate(TODO_KEY_SCALE, 0.0f, 0);
-                c.animate(TODO_KEY_SCALE, 1.0f, 75);
-            }
-            return true;
-        }
-
-        int height = code > 32 ? letter : (unit < 64 ? 20 : 32);
-        if (c.animations_enabled() && r.x == TODO_PRESSED_KEY.x &&
-            r.y == TODO_PRESSED_KEY.y && r.w == TODO_PRESSED_KEY.w) {
-            if (TODO_KEY_GROWING && TODO_KEY_SCALE >= 1.0f) {
-                TODO_KEY_GROWING = false;
-                c.animate(TODO_KEY_SCALE, 0.0f, 130);
-            }
-            const int grow = static_cast<int>((gap - 1) * TODO_KEY_SCALE + 0.5f);
-            r.x -= grow / 2;
-            r.y -= grow / 2;
-            r.w += grow;
-            r.h += grow;
-            height += grow;
-        }
-        todo_button(c, r, label, blue, height);
-        return false;
-    };
-    if (!tap) {
-        c.gui_page(TODO_INPUT==TodoInput::Capture ? "CAPTURE" : "WAITING FOR","");
-        TodoBox field{gap,top,width-2*unit-2*gap,h};
-        c.fill_rect(field.x,field.y,field.w,h,h/5,c.theme_color(PocketOSThemeColor::Surface));
-        field.x += gap;
-        field.w -= 2*gap;
-        const char* text = TODO_EDIT;
-        const int size = h>60 ? 42 : h/2;
-        while (*text && c.text_width_at_height(text,PocketOSTextSize::Normal,size)>field.w-6) ++text;
-        if (!TODO_EDIT_LEN) text = TODO_INPUT==TodoInput::Capture ? "What popped up?" : "Name / team";
-        todo_label(c,field,text,size,c.theme_color(TODO_EDIT_LEN ? PocketOSThemeColor::Text :
-                                                   PocketOSThemeColor::TextMuted),true);
-    }
-    if (key({width-2*unit,top,2*unit-gap,h},"DEL",Erase,true)) return Erase;
-    for (int row=0; row<3; ++row) {
-        const char* keys = TODO_NUMBERS ? todo_number_row(row) : todo_alpha_row(row);
-        const int n = todo_row_length(keys);
-        const int start = (width-n*unit+gap)/2;
-        const int y = top+(row+1)*pitch;
-        if (row==2 && !TODO_NUMBERS &&
-            key({gap,y,start-2*gap,h},"Shift",Shift,TODO_SHIFT)) return Shift;
-        for (int i=0; i<n; ++i) {
-            char label[2] = {keys[i],0};
-            if (!TODO_NUMBERS && !TODO_SHIFT) label[0] += 'a'-'A';
-            if (key({start+i*unit,y,unit-gap,h},label,label[0],false)) return label[0];
-        }
-    }
-    const int y = top+4*pitch;
-    if (key({gap,y,2*unit-gap,h},TODO_NUMBERS ? "ABC" : "123",Mode,true)) return Mode;
-    if (key({gap+2*unit,y,2*unit-gap,h},"Cancel",Cancel,false)) return Cancel;
-    if (key({gap+4*unit,y,4*unit-gap,h},"Space",' ',false)) return ' ';
-    if (key({gap+8*unit,y,width-8*unit-2*gap,h},"Done",Submit,true)) return Submit;
-    return 0;
-}
-
 static void todo_alert_due(PocketOSAppContext& c) {
     todo_load(c);
     bool changed=false;
@@ -490,8 +381,6 @@ static void todo_alert_due(PocketOSAppContext& c) {
 }
 
 static void todo_init(PocketOSAppContext& c) {
-    c.animate(TODO_KEY_SCALE, 0.0f, 0);
-    TODO_KEY_GROWING = false;
     TODO_VIEW = TodoView::Tabs;
     TODO_TAB = TodoBucket::Inbox;
     TODO_PROCESS_INDEX = -1;
@@ -518,15 +407,11 @@ static void todo_update(PocketOSAppContext& c) {
         case TodoView::ProcessFinished:
             todo_draw_question(c, "FINISHED TASK", "What next?", "Delete", "Re-open");
             break;
-        case TodoView::DelegateWho:
-            todo_begin_input(TodoInput::WaitingFor);
-            todo_keyboard(c,nullptr);
-            break;
         case TodoView::DelegateDays:
             todo_draw_delegate_days(c);
             break;
         case TodoView::Keyboard:
-            todo_keyboard(c,nullptr);
+            c.gui_page(TODO_INPUT==TodoInput::Capture?"CAPTURE":"WAITING FOR","");
             break;
     }
 }
@@ -560,7 +445,7 @@ static bool todo_tab_event(PocketOSAppContext& c, const PocketOSEvent& event) {
         }
     }
     if (TODO_TAB == TodoBucket::Inbox && todo_add(c).contains(event)) {
-        todo_begin_input(TodoInput::Capture);
+        todo_begin_input(c,TodoInput::Capture);
         c.invalidate();
         return true;
     }
@@ -632,7 +517,7 @@ static bool todo_question_event(PocketOSAppContext& c, const PocketOSEvent& even
         }
     } else if (TODO_VIEW == TodoView::ProcessByMe) {
         if (left) {
-            TODO_VIEW = TodoView::DelegateWho;
+            todo_begin_input(c,TodoInput::WaitingFor);
         } else {
             todo_move(TODO_PROCESS_INDEX, TodoBucket::Today);
             todo_finish_processing(c, "TODAY", "Next action added");
@@ -677,24 +562,17 @@ static bool todo_delegate_days_event(PocketOSAppContext& c,
 }
 
 static bool todo_keyboard_key(PocketOSAppContext& c, const PocketOSEvent& event) {
-    if (event.type != PocketOSEventType::Tap) return false;
-    const int key = todo_keyboard(c,&event);
-    if (!key) return false;
-    if (key != Submit) {
-        if (key == Mode) TODO_NUMBERS = !TODO_NUMBERS;
-        else if (key == Shift) TODO_SHIFT = !TODO_SHIFT;
-        else if (key == Erase) todo_backspace();
-        else if (key == Cancel) {
-            TODO_VIEW = TODO_INPUT == TodoInput::Capture ? TodoView::Tabs : TodoView::ProcessByMe;
-            TODO_INPUT = TodoInput::None;
-        } else todo_append_char(static_cast<char>(key));
-        c.invalidate();
-        return true;
+    if(event.type==PocketOSEventType::TextCancel){
+        TODO_VIEW=TODO_INPUT==TodoInput::Capture?TodoView::Tabs:TodoView::ProcessByMe;
+        TODO_INPUT=TodoInput::None;c.invalidate();return true;
     }
+    if(event.type!=PocketOSEventType::TextSubmit)return false;
+    const char* value=c.text_edit_value();
     {
-        if (TODO_EDIT_LEN <= 0) {
+        if (!value[0]) {
             c.beep(220, 40);
             c.alert("EMPTY", "Type something first", 1500, TODO_ACCENT);
+            todo_begin_input(c,TODO_INPUT);
             return true;
         }
         if (TODO_INPUT == TodoInput::Capture) {
@@ -704,17 +582,17 @@ static bool todo_keyboard_key(PocketOSAppContext& c, const PocketOSEvent& event)
             } else {
                 TodoItem& item = TODO_DB.items[index];
                 item.bucket = TodoBucket::Inbox;
-                todo_copy(item.text, sizeof(item.text), TODO_EDIT);
+                todo_copy(item.text, sizeof(item.text), value);
                 todo_save(c);
                 c.beep(760, 20);
-                c.alert("INBOX", TODO_EDIT, 1600, TODO_ACCENT);
+                c.alert("INBOX", value, 1600, TODO_ACCENT);
             }
             TODO_VIEW = TodoView::Tabs;
             TODO_TAB = TodoBucket::Inbox;
             TODO_INPUT = TodoInput::None;
         } else if (TODO_INPUT == TodoInput::WaitingFor && TODO_PROCESS_INDEX >= 0) {
             todo_copy(TODO_DB.items[TODO_PROCESS_INDEX].waiting_for,
-                      sizeof(TODO_DB.items[TODO_PROCESS_INDEX].waiting_for), TODO_EDIT);
+                      sizeof(TODO_DB.items[TODO_PROCESS_INDEX].waiting_for), value);
             TODO_REMINDER_DAYS = 3;
             TODO_VIEW = TodoView::DelegateDays;
             TODO_INPUT = TodoInput::None;
@@ -733,10 +611,6 @@ static bool todo_event(PocketOSAppContext& c, const PocketOSEvent& event) {
         case TodoView::ProcessByMe:
         case TodoView::ProcessFinished:
             return todo_question_event(c, event);
-        case TodoView::DelegateWho:
-            TODO_VIEW = TodoView::Keyboard;
-            TODO_INPUT = TodoInput::WaitingFor;
-            return true;
         case TodoView::DelegateDays:
             return todo_delegate_days_event(c, event);
         case TodoView::Keyboard:

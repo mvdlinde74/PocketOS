@@ -227,6 +227,7 @@ void msc_event(const msc_host_event_t* event,void*){
     if(event->event==msc_host_event_t::MSC_DEVICE_DISCONNECTED){UsbNotice n{4,nullptr,0,event->device.handle};if(xQueueSend(usb_notices,&n,0)!=pdTRUE)b.usb_mib=0;}
 }
 void usb_worker(void*){
+    hid_host_device_handle_t keyboards[8]={};
     UsbNotice n{};
     for(;;){
         if(xQueueReceive(usb_notices,&n,portMAX_DELAY)!=pdTRUE)continue;
@@ -237,8 +238,16 @@ void usb_worker(void*){
                 if(hid_host_device_get_params(n.hid,&p)==ESP_OK&&p.sub_class==HID_SUBCLASS_BOOT_INTERFACE)
                     hid_class_request_set_protocol(n.hid,HID_REPORT_PROTOCOL_BOOT);
                 if(hid_host_device_start(n.hid)!=ESP_OK)hid_host_device_close(n.hid);
+                else if(p.proto==HID_PROTOCOL_KEYBOARD){
+                    for(auto& keyboard:keyboards)if(!keyboard){keyboard=n.hid;break;}
+                    b.keyboard_attached=true;
+                }
             }
-        }else if(n.type==2){hid_host_device_close(n.hid);memset(previous_keys,0,sizeof(previous_keys));b.mouse_active=false;b.mouse_down=false;}
+        }else if(n.type==2){
+            hid_host_device_close(n.hid);memset(previous_keys,0,sizeof(previous_keys));b.mouse_active=false;b.mouse_down=false;
+            bool attached=false;for(auto& keyboard:keyboards){if(keyboard==n.hid)keyboard=nullptr;if(keyboard)attached=true;}
+            b.keyboard_attached=attached;
+        }
         else if(n.type==3&&xSemaphoreTake(b.usb_lock,portMAX_DELAY)==pdTRUE){
             if(!usb_disk&&msc_host_install_device(n.address,&usb_disk)==ESP_OK){
                 esp_vfs_fat_mount_config_t cfg{};cfg.format_if_mount_failed=false;cfg.max_files=4;cfg.allocation_unit_size=4096;
@@ -341,11 +350,16 @@ void extended_update(PocketOSPlatformState* s){
         // Physical touch takes priority; a boot mouse's left button is a touch.
         if(!s->touching&&b.mouse_down){s->touch_ready=true;s->touching=true;s->touch_x=b.mouse_x;s->touch_y=b.mouse_y;}
     }
+    s->hardware_keyboard=b.keyboard_attached;
     if(b.hid_keys){
         char ch;
         for(int i=0;i<8&&xQueueReceive(b.hid_keys,&ch,0)==pdTRUE;++i){
+            if(s->field_text_focus){
+                s->enqueue_text_key(ch=='\n'?uint16_t(TextKeySubmit):ch=='\b'?uint16_t(TextKeyErase):ch==27?uint16_t(TextKeyCancel):ch==1?uint16_t(TextKeyLeft):ch==2?uint16_t(TextKeyRight):uint16_t(uint8_t(ch)));
+                continue;
+            }
             if(ch=='\n')++s->console_submit_count;else if(ch=='\b')++s->console_backspace_count;
-            else if(s->console_text_length<sizeof(s->console_text)-1){s->console_text[s->console_text_length++]=ch;s->console_text[s->console_text_length]=0;}
+            else if(ch>=32&&s->console_text_length<sizeof(s->console_text)-1){s->console_text[s->console_text_length++]=ch;s->console_text[s->console_text_length]=0;}
         }
     }
 }

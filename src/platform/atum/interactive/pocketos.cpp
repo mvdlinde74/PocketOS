@@ -173,6 +173,14 @@ extern "C" void pocket_touch(int pressed,int px,int py){
     x=static_cast<uint16_t>(pocketos::clamp_int(px,0,W-1));
     y=static_cast<uint16_t>(pocketos::clamp_int(py,0,H-1));
 }
+extern "C" void pocket_keyboard_present(int present){
+    if(os)pocketos::S(os)->hw.hardware_keyboard=present!=0;
+}
+extern "C" int pocket_text_focus(){return os&&pocketos::S(os)->hw.field_text_focus;}
+extern "C" int pocket_text_key(unsigned code){
+    if(!pocket_text_focus()||code>TextKeyRight)return 0;
+    return pocketos::S(os)->hw.enqueue_text_key(static_cast<uint16_t>(code));
+}
 extern "C" void pocket_keys(unsigned mask){keys=mask&255u;}
 extern "C" void pocket_action(unsigned action){
     switch(action){case 0:++jump;break;case 1:++primary;break;case 2:++secondary;break;case 3:++reset_action;break;

@@ -106,7 +106,8 @@ struct PocketOSSetting {
 enum class PocketOSEventType : uint8_t {
     Tap, SwipeLeft, SwipeRight, SwipeUp, SwipeDown,
     DragStart, Drag, DragEnd,
-    KeyLeft, KeyRight, KeyUp, KeyDown, KeyActivate, KeyNextPage, KeyPreviousPage, KeyEscape
+    KeyLeft, KeyRight, KeyUp, KeyDown, KeyActivate, KeyNextPage, KeyPreviousPage, KeyEscape,
+    TextInsert, TextErase, TextSubmit, TextCancel
 };
 struct PocketOSEvent {
     PocketOSEventType type = PocketOSEventType::Tap;
@@ -115,6 +116,7 @@ struct PocketOSEvent {
     int16_t dx = 0;
     int16_t dy = 0;
     uint32_t duration_ms = 0;
+    uint32_t character = 0; // TextInsert: printable ASCII in the current font repertoire.
 };
 
 struct PocketOSListViewState {
@@ -324,6 +326,10 @@ public:
     void console_write(const char* line);
     size_t console_output_count() const;
     const char* console_output_line(size_t index) const;
+    // Start a system-owned single-line edit. Bounds describe the hardware-keyboard field.
+    // TextSubmit/TextCancel arrive via the app event callback; read the draft during TextSubmit.
+    bool begin_text_edit(int x,int y,int w,int h,const char* initial,const char* placeholder,size_t capacity);
+    const char* text_edit_value() const;
     const char* console_input() const;
     void console_clear();
 
