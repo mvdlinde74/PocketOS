@@ -534,48 +534,6 @@ bool dispatch_quick_action_event(PocketOS& os, SilkState& silk, const PocketOSEv
     return root.event(context, event);
 }
 
-void render_notification(PocketOS& os, SilkState& silk, bool below_actions) {
-    auto* state = S(&os);
-    if (!silk.alert_active) return;
-    const uint32_t age = os.clock_millis() - silk.alert_start;
-    if (age >= silk.alert_duration) {
-        silk.alert_active = false;
-        return;
-    }
-
-    const uint32_t fade_length = silk.alert_duration < 1000
-        ? silk.alert_duration : 1000;
-    const uint32_t fade_start = silk.alert_duration - fade_length;
-    float opacity = 1.0f;
-    if (age > fade_start && fade_length) {
-        opacity = 1.0f - (age - fade_start) / static_cast<float>(fade_length);
-    }
-    Graphics& graphics = state->graphics;
-    const int height = 58;
-    const int y = below_actions ? graphics.height() - height - 8
-                                : (graphics.height() - height) / 2;
-    const uint16_t base = os.theme_color(ThemeBackgroundHigh);
-    const uint16_t accent = silk.alert_accent
-        ? silk.alert_accent : os.theme_color(ThemeAccentHigh);
-    const uint8_t strength = static_cast<uint8_t>(
-        clamp_float(opacity, 0.0f, 1.0f) * 150.0f);
-    graphics.round_rect(18, y, graphics.width() - 36, height, height / 2,
-                        mix565(base, accent, strength), true);
-    char message[64];
-    fit_shell_text(graphics, silk.alert_message, graphics.width() - 76,
-                   message, sizeof(message));
-    const uint16_t text_color = mix565(base,
-        os.theme_color(ThemeStandardHigh),
-        static_cast<uint8_t>(opacity * 255.0f));
-    graphics.text((graphics.width() - graphics.text_width(
-                      message, PocketOSTextSize::Normal)) / 2,
-                  y + (height - graphics.text_height(
-                      PocketOSTextSize::Normal)) / 2,
-                  PocketOSTextSize::Normal,
-                  text_color, message);
-    os.invalidate();
-}
-
 // Reuse the launcher design language; four independent slots avoid
 // rerasterizing the status icons whenever the app icon changes.
 bool title_vector_icon(Graphics& g,int slot,const char* id,int x,int y,int size,uint16_t ink) {
@@ -756,10 +714,14 @@ bool Silk::escape(PocketOS& os) {
     return dispatch(os, event) == SilkDispatchResult::ExitHost;
 }
 
-SilkDispatchResult Silk::dispatch(PocketOS& os, const PocketOSEvent& event) {
+SilkDispatchResult Silk::dispatch(PocketOS& os, const PocketOSEvent& event,
+                                  const SilkNotification* notification) {
     auto& silk = state_;
     auto* state = S(&os);
     using Result = SilkDispatchResult;
+    // System notifications are handled before boot, modal and app routing.
+    if (event.type == PocketOSEventType::Notification)
+        return notification ? enqueue_notification(os, *notification) : Result::Ignored;
     if (event.type > PocketOSEventType::TextCancel) return Result::Ignored;
     using Type=PocketOSEventType;
     if(text_editing()&&event.type==Type::KeyEscape)return dispatch(os,{Type::TextCancel});
@@ -949,7 +911,14 @@ void Silk::render(PocketOS& os) {
         if(onscreen_keyboard(os))keyboard_.render(keyboard_context,keyboard_bounds(os),text_field_);
         else text_field_.render(keyboard_context);
     }
-    render_notification(os, silk, controls_visible);
+    advance_notification(os);
+    if (silk.alert_active) {
+        PocketOSAppContext context(&os, "SILK");
+        toast_.render(context, PocketGUIToast::screen_bounds(context.width(), context.height(), controls_visible),
+                      silk.alert_message, silk.alert_accent,
+                      os.clock_millis() - silk.alert_start, silk.alert_duration);
+        os.invalidate();
+    }
 #ifdef POCKETOS_RAITH_LINUX
     if (state->host_perf_visible) {
         auto& g=state->graphics;
@@ -975,16 +944,52 @@ void Silk::begin_transition(PocketOS& os) {
     animate(os, &state_.app_transition, 1.0f, 220);
 }
 
-void Silk::notify(PocketOS& os, const char* source, const char* title,
-                  const char* message, uint32_t duration, uint16_t accent) {
-    str_copy(state_.alert_source, sizeof(state_.alert_source), source);
-    str_copy(state_.alert_title, sizeof(state_.alert_title), title);
-    str_copy(state_.alert_message, sizeof(state_.alert_message), message);
+void Silk::start_notification(PocketOS& os, const QueuedNotification& item) {
+    str_copy(state_.alert_source, sizeof(state_.alert_source), item.source);
+    str_copy(state_.alert_title, sizeof(state_.alert_title), item.title);
+    str_copy(state_.alert_message, sizeof(state_.alert_message), item.message);
     state_.alert_start = os.clock_millis();
-    state_.alert_duration = duration ? duration : 1;
-    state_.alert_accent = accent ? accent : os.theme_color(ThemeAccentHigh);
+    state_.alert_duration = item.duration;
+    state_.alert_accent = item.accent;
     state_.alert_active = true;
     os.invalidate();
+}
+
+void Silk::advance_notification(PocketOS& os) {
+    if (state_.alert_active && os.clock_millis() - state_.alert_start < state_.alert_duration)
+        return;
+    if (state_.alert_pending) {
+        // Start the next display interval now, not at the previous deadline:
+        // a slow frame must not consume the next notification's display time.
+        start_notification(os, notifications_[notification_head_]);
+        notification_head_ = (notification_head_ + 1) % notification_capacity;
+        --state_.alert_pending;
+    } else if (state_.alert_active) {
+        state_.alert_active = false;
+        os.invalidate();
+    }
+}
+
+SilkDispatchResult Silk::enqueue_notification(PocketOS& os, const SilkNotification& request) {
+    if (state_.alert_active && state_.alert_pending == notification_capacity) {
+        // Drop the newest request; never overwrite a visible or queued toast.
+        if (state_.alert_dropped != UINT32_MAX) ++state_.alert_dropped;
+        return SilkDispatchResult::Ignored;
+    }
+    QueuedNotification item{};
+    str_copy(item.source, sizeof(item.source), request.source);
+    str_copy(item.title, sizeof(item.title), request.title);
+    str_copy(item.message, sizeof(item.message), request.message);
+    item.duration = request.duration ? request.duration : 1;
+    item.accent = request.accent ? request.accent : os.theme_color(ThemeAccentHigh);
+    if (!state_.alert_active) {
+        start_notification(os, item);
+    } else {
+        const auto tail = (notification_head_ + state_.alert_pending) % notification_capacity;
+        notifications_[tail] = item;
+        ++state_.alert_pending;
+    }
+    return SilkDispatchResult::Handled;
 }
 
 // Existing internal platform/acceptance entry points use the same instance.

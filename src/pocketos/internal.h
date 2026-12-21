@@ -1,6 +1,7 @@
 #pragma once
 
 #include "pocketos/settings.h"
+#include "pocketos/color.h"
 // The active target contributes pocket_os_settings.h through its include path.
 // Core code consumes feature flags only; it never names the concrete target.
 
@@ -49,11 +50,6 @@ inline int str_len(const char*s){int n=0;while(s&&*s++){++n;}return n;}
 inline bool str_eq(const char*a,const char*b){if(!a)a="";if(!b)b="";while(*a&&*b&&*a==*b){++a;++b;}return *a==*b;}
 inline void str_copy(char*d,size_t n,const char*s){if(!d||!n)return;if(!s)s="";size_t i=0;for(;i+1<n&&s[i];++i)d[i]=s[i];d[i]=0;}
 inline uint16_t rgb565(uint8_t r,uint8_t g,uint8_t b){return (uint16_t)(((r&0xF8u)<<8)|((g&0xFCu)<<3)|(b>>3));}
-inline uint16_t mix565(uint16_t a,uint16_t b,uint8_t n){
-    const int ar=(a>>11)&31,ag=(a>>5)&63,ab=a&31;
-    const int br=(b>>11)&31,bg=(b>>5)&63,bb=b&31;
-    return (uint16_t)((((ar*(255-n)+br*n)/255)<<11)|(((ag*(255-n)+bg*n)/255)<<5)|((ab*(255-n)+bb*n)/255));
-}
 inline void make_path(char*out,size_t n,const char*owner,const char*key){snprintf(out,n,"/%s/%s",owner?owner:"",key?key:"");}
 
 struct RegistryEntry {

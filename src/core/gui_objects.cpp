@@ -1,4 +1,5 @@
 #include "pocketos/gui.h"
+#include "pocketos/color.h"
 
 #if defined(POCKET_OS_FREESTANDING)
 #include "pocketos/freestanding_runtime.h"
@@ -35,6 +36,34 @@ void fit_label(PocketOSAppContext& context, const char* text,
 }
 
 } // namespace
+
+PocketGUIRect PocketGUIToast::screen_bounds(int width, int height, bool below_actions) {
+    constexpr int h = 58;
+    return {18, below_actions ? height - h - 8 : (height - h) / 2, width - 36, h};
+}
+
+void PocketGUIToast::render(PocketOSAppContext& c, PocketGUIRect r,
+                           const char* message, uint16_t accent, uint32_t age,
+                           uint32_t duration) const {
+    if (r.w <= 0 || r.h <= 0 || age >= duration) return;
+    const uint32_t fade = duration < 1000 ? duration : 1000;
+    const uint32_t start = duration - fade;
+    const float opacity = age > start ? 1.0f - (age - start) / static_cast<float>(fade) : 1.0f;
+    const auto base = c.theme_color(PocketOSThemeColor::Surface);
+    if (!accent) accent = c.theme_color(PocketOSThemeColor::AccentBright);
+    c.fill_rect(r.x, r.y, r.w, r.h, r.h / 2,
+                mix565(base, accent, static_cast<uint8_t>(opacity * 150.0f)));
+    // Deliberately retain original Small fitting / Normal painting metrics.
+    // The title and source are metadata, not visible text in the original UI.
+    char fitted[64];
+    fit_label(c, message, PocketOSTextSize::Small, r.w - 40, fitted, sizeof(fitted));
+    constexpr auto size = PocketOSTextSize::Normal;
+    if (*fitted)
+        c.text(r.x + (r.w - c.text_width(fitted, size)) / 2,
+               r.y + (r.h - c.text_height(size)) / 2, size,
+               mix565(base, c.theme_color(PocketOSThemeColor::Text),
+                      static_cast<uint8_t>(opacity * 255.0f)), fitted);
+}
 
 char TextViewModel::display_glyph(uint32_t cp) {
     if(cp>=32&&cp<=126)return static_cast<char>(cp);

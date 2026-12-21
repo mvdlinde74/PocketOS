@@ -1610,6 +1610,105 @@ TEST(Silk_InstancesOwnShellStateAndRouteRepeatedEvents) {
     EXPECT_FALSE(silk_b.view().alert_active);
 }
 
+TEST(Silk_NotificationDispatchFIFOOwnsPayloadAndNeverReplacesActive) {
+    using namespace pocketos;
+    using R=SilkDispatchResult; using E=PocketOSEventType;
+    TestPlatformState hooks, other_hooks;
+    auto os=make_os(hooks), other=make_os(other_hooks);
+    auto& silk=os->state_->silk;
+    EXPECT_TRUE(silk.launch(*os,"HELLO"));
+    EXPECT_EQ(silk.dispatch(*os,{E::Notification}),R::Ignored);
+    hooks.ms=UINT32_MAX-40; // cross the uint32_t clock boundary
+    PocketOSAppContext app(os.get(),"HELLO");
+    app.alert("First","visible",100,0xF800);
+    EXPECT_STREQ(silk.view().alert_message,"visible");
+    EXPECT_EQ(silk.view().alert_start,hooks.ms);
+    EXPECT_EQ(silk.view().alert_accent,0xF800);
+    char source[]="SOURCE", title[]="TITLE", message[]="queued stack data";
+    const SilkNotification second{source,title,message,50,0x07E0};
+    EXPECT_EQ(silk.dispatch(*os,{E::Notification},&second),R::Handled);
+    source[0]=title[0]=message[0]='X';
+    EXPECT_EQ(silk.view().alert_pending,1);
+    EXPECT_STREQ(silk.view().alert_message,"visible");
+    for(unsigned i=1;i<Silk::notification_capacity;++i) {
+        char label[32];snprintf(label,sizeof(label),"queued %u",i);
+        app.alert("pending",label,30,0x001F);
+    }
+    EXPECT_EQ(silk.view().alert_pending,Silk::notification_capacity);
+    EXPECT_FALSE(other->state_->silk.view().alert_active);
+    EXPECT_EQ(other->state_->silk.view().alert_pending,0);
+    const SilkNotification overflow{"DROP","DROP","DO NOT SHOW",500,0};
+    EXPECT_EQ(silk.dispatch(*os,{E::Notification},&overflow),R::Ignored);
+    EXPECT_EQ(silk.view().alert_dropped,1u);
+    EXPECT_EQ(silk.view().alert_pending,Silk::notification_capacity);
+    // App switch and PULSE do not discard or intercept notifications.
+    EXPECT_TRUE(silk.launch(*os,"CORE"));
+    silk.dispatch(*os,{E::SwipeDown});
+    EXPECT_TRUE(silk.view().quick_actions_open);
+    hooks.ms+=99;silk.render(*os);
+    EXPECT_STREQ(silk.view().alert_message,"visible");
+    hooks.ms+=1;silk.render(*os);
+    EXPECT_STREQ(silk.view().alert_source,"SOURCE");
+    EXPECT_STREQ(silk.view().alert_title,"TITLE");
+    EXPECT_STREQ(silk.view().alert_message,"queued stack data");
+    EXPECT_EQ(silk.view().alert_accent,0x07E0);
+    EXPECT_EQ(silk.view().alert_duration,50u);
+    EXPECT_EQ(silk.view().alert_start,hooks.ms);
+    // One slot is free. Tail wraps to the initial ring slot.
+    app.alert("last","wrapped",0,0);
+    EXPECT_EQ(silk.view().alert_pending,Silk::notification_capacity);
+    hooks.ms+=10000;silk.render(*os); // very late frame: next toast gets full time
+    for(unsigned i=1;i<Silk::notification_capacity;++i) {
+        char label[32];snprintf(label,sizeof(label),"queued %u",i);
+        EXPECT_STREQ(silk.view().alert_message,label);
+        EXPECT_EQ(silk.view().alert_duration,30u);
+        EXPECT_EQ(silk.view().alert_start,hooks.ms);
+        hooks.ms+=29;silk.render(*os);
+        EXPECT_STREQ(silk.view().alert_message,label);
+        hooks.ms+=1;silk.render(*os);
+    }
+    EXPECT_STREQ(silk.view().alert_message,"wrapped");
+    EXPECT_EQ(silk.view().alert_duration,1u);
+    EXPECT_EQ(silk.view().alert_accent,os->theme_color(ThemeAccentHigh));
+    EXPECT_EQ(silk.view().alert_pending,0);
+    hooks.ms+=1;silk.render(*os);
+    EXPECT_FALSE(silk.view().alert_active);
+    EXPECT_EQ(silk.view().alert_dropped,1u);
+    // Reuse after drain, with null and overlong input safely copied.
+    char long_message[100];memset(long_message,'A',99);long_message[99]=0;
+    const SilkNotification last{nullptr,nullptr,long_message,100,0};
+    EXPECT_EQ(silk.dispatch(*os,{E::Notification},&last),R::Handled);
+    EXPECT_STREQ(silk.view().alert_source,"");
+    EXPECT_STREQ(silk.view().alert_title,"");
+    EXPECT_EQ(strlen(silk.view().alert_message),63u);
+    EXPECT_EQ(silk.view().alert_message[63],0);
+}
+
+TEST(Silk_NotificationDoesNotLeakIntoAppsOrTextEditing) {
+    using namespace pocketos;
+    using E=PocketOSEventType;
+    TestPlatformState hooks;auto os=make_os(hooks);
+    auto& silk=os->state_->silk;
+    PocketOSApp apps[1]{};
+    strcpy(apps[0].id,"HELLO");
+    static unsigned calls=0;calls=0;
+    apps[0].event=[](PocketOSAppContext&,const PocketOSEvent&){++calls;return true;};
+    auto* s=os->state_;
+    s->apps=apps;s->app_count=1;s->current_app=0;
+    EXPECT_TRUE(silk.begin_text_edit(*os,{1,60,200,40},"initial","",24));
+    const SilkNotification n{"CORE","notice","during edit",100,0};
+    EXPECT_EQ(silk.dispatch(*os,{E::Notification},&n),SilkDispatchResult::Handled);
+    EXPECT_TRUE(silk.text_editing());EXPECT_STREQ(silk.text_edit_value(),"initial");
+    EXPECT_EQ(calls,0u);
+    s->boot_active=true;
+    EXPECT_EQ(silk.dispatch(*os,{E::Notification},&n),SilkDispatchResult::Handled);
+    EXPECT_EQ(silk.view().alert_pending,1);
+    EXPECT_EQ(calls,0u);
+    s->boot_active=false;
+    EXPECT_EQ(silk.dispatch(*os,{E::TextInsert,0,0,0,0,0,'X'}),SilkDispatchResult::Handled);
+    EXPECT_STREQ(silk.text_edit_value(),"initialX");
+}
+
 TEST(Silk_RiddimKeepsVerticalGesturesAndExplicitHome) {
     // Linux SDL's Foundation catalogue intentionally excludes RIDDIM. Use
     // two mock apps to prove actual Silk dispatch without a workstation build.
@@ -1737,6 +1836,102 @@ TEST(PocketGUITextField_BoundedCursorAndExactPixels) {
     EXPECT_TRUE(g.damage().valid);
     g.attach(hooks.fb.data(),hooks.fb.size(),368,448);
 }
+TEST(PocketGUIToast_ExactThemeFadeClippingAndGuards) {
+    using namespace pocketos;
+    TestPlatformState hooks;auto os=make_os(hooks);
+    PocketOSAppContext c(os.get(),"SILK");
+    PocketGUIToast toast;
+    auto& g=os->state_->graphics;
+    // 7x5 fixture, one-pixel radius, original truncating RGB565 channel blend.
+    // Black+red @150/255 = 0x9000, @75/255 = 0x4800.
+    // White+blue @150/255 = 0x633f, @75/255 = 0xad9f.
+    constexpr uint16_t B=0x1234;
+    uint16_t p[37]={};p[0]=0xbeef;p[36]=0xcafe;
+    g.attach(p+1,35,7,5);
+    for(bool dark : {false,true}) {
+        os->state_->theme_dark=dark;
+        auto& theme=dark?os->state_->dark:os->state_->light;
+        theme.color[ThemeBackgroundHigh]=dark?0x0000:0xffff;
+        theme.color[ThemeAccentHigh]=dark?0xf800:0x001f;
+        for(bool faded : {false,true}) {
+            const uint16_t C=dark?(faded?0x4800:0x9000):(faded?0xad9f:0x633f);
+            const uint16_t expected[]={
+                B,B,B,B,B,B,B,
+                B,B,C,C,C,B,B,
+                B,C,C,C,C,C,B,
+                B,B,C,C,C,B,B,
+                B,B,B,B,B,B,B
+            };
+            g.clear(B);g.begin_frame();toast.render(c,{1,1,5,3},"",0,faded?1500:999,2000);
+            EXPECT_TRUE(graphics_test::matches_rgb565(p+1,35,7,5,7,expected));
+            EXPECT_TRUE(g.damage().valid);
+            EXPECT_EQ(p[0],0xbeef);EXPECT_EQ(p[36],0xcafe);
+            const uint16_t clipped[]={
+                B,B,B,B,B,B,B,
+                C,C,B,B,B,B,B,
+                C,C,C,B,B,B,B,
+                C,C,B,B,B,B,B,
+                B,B,B,B,B,B,B
+            };
+            g.clear(B);g.begin_frame();toast.render(c,{-2,1,5,3},"",0,faded?1500:999,2000);
+            EXPECT_TRUE(graphics_test::matches_rgb565(p+1,35,7,5,7,clipped));
+            EXPECT_EQ(p[0],0xbeef);EXPECT_EQ(p[36],0xcafe);
+        }
+    }
+    const uint16_t untouched[]={
+        B,B,B,B,B,B,B, B,B,B,B,B,B,B, B,B,B,B,B,B,B,
+        B,B,B,B,B,B,B, B,B,B,B,B,B,B
+    };
+    g.clear(B);g.begin_frame();
+    toast.render(c,{1,1,5,3},"",0,2000,2000);
+    toast.render(c,{1,1,0,3},"",0,0,2000);
+    toast.render(c,{1,1,5,3},"",0,0,0);
+    EXPECT_TRUE(graphics_test::matches_rgb565(p+1,35,7,5,7,untouched));
+    EXPECT_FALSE(g.damage().valid);
+    EXPECT_EQ(p[0],0xbeef);EXPECT_EQ(p[36],0xcafe);
+    auto r=PocketGUIToast::screen_bounds(368,448,false);
+    EXPECT_EQ(r.x,18);EXPECT_EQ(r.y,195);EXPECT_EQ(r.w,332);EXPECT_EQ(r.h,58);
+    EXPECT_EQ(PocketGUIToast::screen_bounds(368,448,true).y,382);
+    g.attach(hooks.fb.data(),hooks.fb.size(),368,448);
+}
+
+TEST(PocketGUIToast_OriginalHelloCompositionBothThemesAndPulsePlacement) {
+    using namespace pocketos;
+    TestPlatformState hooks;auto os=make_os(hooks);
+    PocketOSAppContext c(os.get(),"SILK");
+    PocketGUIToast toast;
+    auto& actual=os->state_->graphics;
+    constexpr int W=368,H=448;
+    constexpr uint16_t B=0x1234;
+    std::vector<uint16_t> reference(W*H,B);
+    Graphics original;original.attach(reference.data(),reference.size(),W,H);
+    // Exact forwarding/composition regression against the original drawing
+    // primitives, with explicit coordinates and hand-computed color endpoints.
+    // The small independent raster oracle above covers the shape itself.
+    for(bool dark : {false,true}) {
+        os->state_->theme_dark=dark;
+        auto& theme=dark?os->state_->dark:os->state_->light;
+        theme.color[ThemeBackgroundHigh]=dark?0x0000:0xffff;
+        theme.color[ThemeStandardHigh]=dark?0xffff:0x0000;
+        for(bool pulse : {false,true}) for(bool fade : {false,true}) {
+            const int y=pulse?382:195;
+            // Black or white surface + original explicit red test accent.
+            const uint16_t fill=dark?(fade?0x4800:0x9000):(fade?0xfd95:0xfb2c);
+            const uint16_t ink=dark?(fade?0x7bef:0xffff):(fade?0x7bef:0x0000);
+            original.clear(B);
+            original.round_rect(18,y,332,58,29,fill,true);
+            constexpr auto size=PocketOSTextSize::Normal;
+            const char* text="Hello World!";
+            original.text((W-original.text_width(text,size))/2,
+                          y+(58-original.text_height(size))/2,size,ink,text);
+            actual.clear(B);actual.begin_frame();
+            toast.render(c,toast.screen_bounds(W,H,pulse),text,0xf800,fade?1500:999,2000);
+            EXPECT_TRUE(graphics_test::matches_rgb565(actual.pixels(),W*H,W,H,W,reference.data(),reference.size()));
+            EXPECT_TRUE(actual.damage().valid);
+        }
+    }
+}
+
 TEST(PocketGUIOnScreenKeyboard_LayoutAndPreview) {
     using namespace pocketos;
     TestPlatformState hooks;auto os=make_os(hooks);PocketOSAppContext c(os.get(),"SILK");
