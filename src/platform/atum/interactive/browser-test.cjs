@@ -25,7 +25,7 @@ const server=createServer({html,pkg,onRequest:url=>calls.push(url)});
  assert.equal((await page.request.post(url)).status(),405);
  assert.equal((await page.request.get(url.replace('/pocketos.html','/unknown'))).status(),404);
  calls.length=0;
- const waitApp=id=>page.waitForFunction(id=>document.querySelector('#status').textContent.includes(' | '+id+' | 33 apps'),id,{timeout:30000});
+ const waitApp=id=>page.waitForFunction(id=>document.querySelector('#status').textContent.includes(' | '+id+' | 34 apps'),id,{timeout:30000});
  const launch=async id=>{await page.locator('#command').fill('app launch '+id);await page.locator('#submit').click();await waitApp(id);};
  // Use locator actionability checks (stable canvas, receives events) rather than
  // viewport coordinates captured before WebKit finishes bringing it into view.

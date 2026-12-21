@@ -846,7 +846,7 @@ TEST(CoreLoop_SchedulesAndPresents){
     for(int i=0;i<80;++i){st.ms+=20;st.us=st.ms*1000;os->loop();}
     EXPECT_TRUE(st.blits>0);
     EXPECT_TRUE(os->state_->fps>0);
-    EXPECT_EQ(os->state_->service_registry.get_int("/APPMGR/count"),32 + POCKET_OS_APP_ALARM);
+    EXPECT_EQ(os->state_->service_registry.get_int("/APPMGR/count"),32 + POCKET_OS_APP_ALARM + POCKET_OS_APP_FENIX);
     EXPECT_EQ(os->state_->service_registry.get_int("/SYSINFO/driver_count"),7);
     EXPECT_EQ(os->state_->service_registry.get_int("/SYSINFO/service_count"),10);
     EXPECT_TRUE(os->state_->service_registry.get_int("/SYSINFO/state_bytes")>0);
@@ -3067,7 +3067,7 @@ TEST(CoreQuickActions_ControlKernelTelemetrySettings) {
     os->state_->graphics.begin_frame();
     app.update(context);
     EXPECT_TRUE(os->state_->graphics.damage().valid);
-    EXPECT_EQ(os->state_->service_registry.get_int("/SYSINFO/app_count"), 32 + POCKET_OS_APP_ALARM);
+    EXPECT_EQ(os->state_->service_registry.get_int("/SYSINFO/app_count"), 32 + POCKET_OS_APP_ALARM + POCKET_OS_APP_FENIX);
 }
 TEST(AudioQuickActions_RouteMuteVolumeAndTone) {
     TestPlatformState platform;
@@ -3217,7 +3217,9 @@ TEST(CONSOLE_RoutesVideoAndApplicationControls) {
     EXPECT_STREQ(os->state_->apps[os->state_->current_app].id, "CONSOLE");
 
     EXPECT_TRUE(pocket_os_console_execute(*os, "core status"));
-    EXPECT_TRUE(console_has(*os, POCKET_OS_APP_ALARM ? "drivers 7, services 10, apps 33" : "drivers 7, services 10, apps 32"));
+    char counts[64];
+    snprintf(counts,sizeof(counts),"drivers 7, services 10, apps %d",32+POCKET_OS_APP_ALARM+POCKET_OS_APP_FENIX);
+    EXPECT_TRUE(console_has(*os,counts));
 }
 
 
@@ -3280,7 +3282,11 @@ TEST(DefaultApps_ContainsAndRendersCompleteCatalogue) {
         "LEVEL", "GYROACCEL", "ORIENTATION", "POWER", "AIR", "PERF",
         "REGISTRY", "LOG", "APPMGR", "THEME", "ANIMATION", "FOUNTAIN",
         "CONSOLE", "HELLO", "RAM", "FULLSCREEN", "DOMOTICA", "APPSTORE",
-        "FLAPPY", "POCKETCUBE", "TODO", "EVENTTX", "EVENTRX", "SYSTEM"
+        "FLAPPY", "POCKETCUBE",
+#if POCKET_OS_APP_FENIX
+        "FENIX",
+#endif
+        "TODO", "EVENTTX", "EVENTRX", "SYSTEM"
     };
     constexpr size_t expected_count = sizeof(EXPECTED_IDS) / sizeof(EXPECTED_IDS[0]);
     EXPECT_EQ(count, expected_count);

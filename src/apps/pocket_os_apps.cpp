@@ -11,6 +11,7 @@
 #include "apps/event_rx/runtime.h"
 #include "apps/event_tx/runtime.h"
 #include "apps/flappy/runtime.h"
+#include "apps/fenix/runtime.h"
 #include "apps/fountain/runtime.h"
 #include "apps/fullscreen/runtime.h"
 #include "apps/groveguard/runtime.h"
@@ -180,6 +181,9 @@ PocketOSApp* pocket_os_default_apps(size_t& count) {
 #endif
 #if POCKET_OS_APP_POCKETCUBE
         pocket_os_pocket_cube_app(),
+#endif
+#if POCKET_OS_APP_FENIX
+        pocket_os_fenix_app(),
 #endif
 #if POCKET_OS_APP_TODO
         pocket_os_todo_app(),

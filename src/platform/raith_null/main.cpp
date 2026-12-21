@@ -797,7 +797,7 @@ int32_t run(void* opaque){
 #endif
     auto* s=pocketos::S(os.get());
     // Keep an exact baseline and account explicitly for opt-in applications.
-    constexpr size_t expected_apps=31+(POCKET_OS_APP_SYSTEM?1u:0u)+(POCKET_OS_APP_RIDDIM?1u:0u)+(POCKET_OS_APP_SPECTACLE?1u:0u)+(POCKET_OS_APP_ALARM?1u:0u);
+    constexpr size_t expected_apps=31+(POCKET_OS_APP_SYSTEM?1u:0u)+(POCKET_OS_APP_RIDDIM?1u:0u)+(POCKET_OS_APP_SPECTACLE?1u:0u)+(POCKET_OS_APP_ALARM?1u:0u)+(POCKET_OS_APP_FENIX?1u:0u);
     if(s->app_count!=expected_apps){
         std::fprintf(stderr,"App count mismatch: expected %zu, got %zu\n",expected_apps,s->app_count);
         return -2;

@@ -30,7 +30,7 @@ const devices={
         pcm:(b,r,c)=>{assert.ok(b instanceof Int16Array);assert.ok(r>=8000&&r<=192000);assert.ok(c===1||c===2);assert.equal(b.length%c,0);pcmFrames+=b.length/c;nonSilent ||= b.some(sample=>sample!==0);return true;}}
 };
 let app,ms;
-function cold(){app=bootInteractive(...inputs,devices);ms=0;assert.equal(app.count(),33);tick(300);assert.equal(app.active(),'LAUNCHER');}
+function cold(){app=bootInteractive(...inputs,devices);ms=0;assert.equal(app.count(),34);tick(300);assert.equal(app.active(),'LAUNCHER');}
 function tick(n=1){
     for(let i=0;i<n;++i){
         const be=app.frame(ms); ms+=16;
@@ -64,7 +64,14 @@ assert.ok(files.get('apps/todo.dat').includes(72),'hardware text capture was not
 app.keyboardPresent(false);
 assert.ok(pcmFrames>0,'No original PCM delivered to test sink');
 assert.ok(nonSilent,'Startup PCM contains no non-zero samples');
-for(const id of ['SYSTEM','CORE','VIDEO','INPUT','AUDIO','RIDDIM','STORAGE','THEME','FOUNTAIN','HELLO','TODO','ANIMATION','FULLSCREEN','CONSOLE','RAM','REGISTRY','LOG','APPMGR','FLAPPY','GROVEGUARD','EVENTTX','EVENTRX','TIME','POCKETCUBE','PERF','LEVEL','GYROACCEL','ORIENTATION','POWER','AIR','DOMOTICA','APPSTORE','LAUNCHER'])launch(id);
+for(const id of ['SYSTEM','CORE','VIDEO','INPUT','AUDIO','RIDDIM','STORAGE','THEME','FOUNTAIN','HELLO','TODO','ANIMATION','FULLSCREEN','CONSOLE','RAM','REGISTRY','LOG','APPMGR','FLAPPY','GROVEGUARD','EVENTTX','EVENTRX','TIME','POCKETCUBE','FENIX','PERF','LEVEL','GYROACCEL','ORIENTATION','POWER','AIR','DOMOTICA','APPSTORE','LAUNCHER'])launch(id);
+launch('FENIX');
+const cubeFrame=app.nativePixels().slice();tick(5);
+assert.ok(app.nativePixels().some((p,i)=>p!==cubeFrame[i]),'FENIX crown cube must rotate');
+tap(400,220);
+const pathFrame=app.nativePixels();
+assert.ok(pathFrame.includes(0xf800)&&pathFrame.includes(0x07e0)&&pathFrame.includes(0xfea0),'Native RASTA/KEHMRA verification colors');
+tap(400,220);assert.equal(app.active(),'FENIX');
 launch('INPUT');app.keys(1|8|16|64);app.action(0);app.action(5);tick(24);
 assert.deepEqual([0,1,2,3,4,8,9].map(i=>app.inputProbe(i)),[1,1,-1,-1,1,1,1]);
 app.keys(0);tick(24);assert.deepEqual([0,1,2,3].map(i=>app.inputProbe(i)),[0,0,0,0]);
@@ -123,7 +130,7 @@ tap(400,423);tap(68,83);tap(160,300);
 const project=files.get('apps/riddim-v2.project');assert.ok(project&&project.length>65536,'recorded project was not written through extended bounded storage');
 cold();launch('RIDDIM');tap(290,16);tap(68,83);tap(600,300);tap(48,25);tap(716,25);tick(3);
 assert.ok(streaming);app.suspendAudio();assert.equal(streaming,false);assert.equal(capturing,false);
-console.log('Interactive candidate PASS | 33 apps launched | RIDDIM V2 stream, bank loop, captured project and detach | browser connection status | battery valid/unavailable | IMU valid/unavailable | PERF 31 cases | PocketCube save | RTC and IPC payload | launcher and HELLO touch | TODO storage | startup PCM | RGB565 exact | two cold boots | CRC rejection');
+console.log('Interactive candidate PASS | 34 apps launched | RIDDIM V2 stream, bank loop, captured project and detach | browser connection status | battery valid/unavailable | IMU valid/unavailable | PERF 31 cases | PocketCube save | RTC and IPC payload | launcher and HELLO touch | TODO storage | startup PCM | RGB565 exact | two cold boots | CRC rejection');
 
 // Exercise the actual browser audio lifecycle with a controlled host double.
 // This does not claim that a real device speaker produced sound.

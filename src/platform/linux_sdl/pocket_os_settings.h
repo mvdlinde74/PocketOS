@@ -79,3 +79,5 @@
 // service telemetry. Match the RAITH desktop registry/state budget.
 #define POCKETOS_SERVICE_REGISTRY_CAPACITY 384
 #define POCKETOS_STATE_STORAGE_BYTES 114688
+
+#define POCKET_OS_APP_FENIX 1
