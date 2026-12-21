@@ -19,7 +19,28 @@ Use nonnegative bounds inside the display; widget coordinates are logical pixels
 | PocketGUIPianoKeyboard | MIDI range 0..127, up to 8 distinct held tokens | Press/release, glissando, focus navigation, cancel |
 | PocketGUILevelMeter | 1 or 2 independent measured integer channels, caller clock | Horizontal/vertical, segmented or solid, peak and clip display |
 | PocketGUIDataGrid | Virtual rows/columns, callbacks with stable row/column coordinates | Selection, focus, scroll, edit request/read-only, styles |
+| PocketGUIToast | Caller-provided message, age and duration | Non-interactive timed notification pill |
 | PocketGUITextView | Borrowed bounded plain-text bytes, measured line wrapping | Line scroll, page navigation, focus, font size and theme |
+
+### Toast
+
+Applications continue to call `context.alert(title, message, duration_ms, accent)`.
+The native core wraps the request as a synchronous `PocketOSEventType::Notification`
+and routes it through `Silk::dispatch` before app, PULSE or text-edit handling.
+Silk copies source, title and message into bounded storage (11, 31 and 63
+characters, plus terminators) and owns the active toast and FIFO ring of eight
+waiting items. There is no allocation or borrowed string lifetime after dispatch.
+If full, the newest request is rejected (internal saturating drop counter);
+the visible and queued notifications keep their order. A queued toast starts its
+own full duration when promoted at render time. No public alert signature changed.
+
+`PocketGUIToast::render(context, bounds, message, accent, age, duration)` owns
+the original native RGB565 drawing, including the 58-pixel pill, 18-pixel side
+margins, original text fitting and centering, theme surface/text colors, and
+last-1000-ms fade (or the entire duration for shorter toasts). It draws nothing
+at expiry. Silk selects the centered or bottom placement when PULSE is open.
+Source and title remain metadata, not visible additional text. This is a timed
+notification queue, not a persistent notification history.
 
 ### Toggle
 

@@ -113,6 +113,17 @@ private:
 void gui_rounded_fill(PocketOSAppContext& context, PocketGUIRect bounds,
                       int radius, uint16_t ink, uint16_t behind);
 
+// Original Silk notification pill. Timing and queue ownership stay with the
+// caller; this reusable component only paints the current presentation.
+class PocketGUIToast final {
+public:
+    static PocketGUIRect screen_bounds(int width, int height, bool below_actions);
+    // Expired/invalid presentations paint nothing. Pass age in milliseconds.
+    void render(PocketOSAppContext& context, PocketGUIRect bounds,
+                const char* message, uint16_t accent, uint32_t age,
+                uint32_t duration) const;
+};
+
 class PocketGUIToggle final : public PocketGUIObject {
 public:
     PocketGUIToggle(PocketGUIRect bounds = {}, bool value = false,

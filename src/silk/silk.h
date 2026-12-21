@@ -8,6 +8,16 @@ class PocketOS;
 
 namespace pocketos {
 
+// Borrowed only for the synchronous Notification dispatch call. Silk copies
+// strings before returning; this payload must never enter a raw input queue.
+struct SilkNotification {
+    const char* source;
+    const char* title;
+    const char* message;
+    uint32_t duration;
+    uint16_t accent;
+};
+
 // Internal, per-instance shell state. Read-only inspection is available to
 // the core's acceptance/diagnostic adapters; all writes belong to Silk.
 struct SilkState {
@@ -23,6 +33,8 @@ struct SilkState {
     uint32_t alert_start = 0, alert_duration = 0;
     uint16_t alert_accent = 0;
     bool alert_active = false;
+    uint8_t alert_pending = 0;
+    uint32_t alert_dropped = 0;
 };
 
 // Only the host adapter may act on ExitHost; dispatch never shuts down PocketOS.
@@ -41,15 +53,15 @@ public:
     Silk& operator=(const Silk&) = delete;
 
     void update(PocketOS& os);
-    SilkDispatchResult dispatch(PocketOS& os, const PocketOSEvent& event);
+    SilkDispatchResult dispatch(PocketOS& os, const PocketOSEvent& event,
+                                const SilkNotification* notification = nullptr);
+    static constexpr uint8_t notification_capacity = 8; // waiting, plus the active toast
     void render(PocketOS& os);
     bool launch(PocketOS& os, const char* app_id);
     bool escape(PocketOS& os);
     void home(PocketOS& os);
     void toggle_pulse(PocketOS& os);
     void begin_transition(PocketOS& os);
-    void notify(PocketOS& os, const char* source, const char* title,
-                const char* message, uint32_t duration, uint16_t accent);
     const SilkState& view() const { return state_; }
     bool begin_text_edit(PocketOS& os,PocketGUIRect bounds,const char* initial,const char* placeholder,size_t capacity);
     void forget_text_edit(PocketOS& os);
@@ -59,7 +71,19 @@ public:
     PocketGUIRect keyboard_bounds(PocketOS& os)const;
 
 private:
+    struct QueuedNotification {
+        char source[12] = {}, title[32] = {}, message[64] = {};
+        uint32_t duration = 0;
+        uint16_t accent = 0;
+    };
+    void start_notification(PocketOS& os, const QueuedNotification& item);
+    void advance_notification(PocketOS& os);
+    SilkDispatchResult enqueue_notification(PocketOS& os, const SilkNotification& request);
+
     SilkState state_{};
+    QueuedNotification notifications_[notification_capacity]{};
+    uint8_t notification_head_ = 0;
+    PocketGUIToast toast_{};
     SilkInput input_{};
     PocketGUITextField text_field_{};
     PocketGUIOnScreenKeyboard keyboard_{};

@@ -107,7 +107,8 @@ enum class PocketOSEventType : uint8_t {
     Tap, SwipeLeft, SwipeRight, SwipeUp, SwipeDown,
     DragStart, Drag, DragEnd,
     KeyLeft, KeyRight, KeyUp, KeyDown, KeyActivate, KeyNextPage, KeyPreviousPage, KeyEscape,
-    TextInsert, TextErase, TextSubmit, TextCancel
+    TextInsert, TextErase, TextSubmit, TextCancel,
+    Notification // Silk-only synchronous system event, never delivered to an app.
 };
 struct PocketOSEvent {
     PocketOSEventType type = PocketOSEventType::Tap;
