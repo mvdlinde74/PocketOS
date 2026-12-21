@@ -145,6 +145,8 @@ public:
 
     void begin_frame();
     DamageRect damage()const{return damage_;}
+    // Native RGB565 compositors writing through pixels() must report their clipped bounds.
+    void mark_damage(int x,int y,int w,int h){damage(x,y,w,h);}
     void clear(uint16_t c);
     void pixel(int x,int y,uint16_t c);
     void line(int x0,int y0,int x1,int y1,uint16_t c);
@@ -153,6 +155,13 @@ public:
     void round_rect(int x,int y,int w,int h,int r,uint16_t c,bool fill);
     void circle(int cx,int cy,int r,uint16_t c);
     void fill_circle(int cx,int cy,int r,uint16_t c);
+    // Opt-in rounded UI primitives; the integer raster methods above remain exact.
+    void round_rect_aa(int x,int y,int w,int h,int r,uint16_t c);
+    void fill_circle_aa(int cx,int cy,int r,uint16_t c);
+    void line_aa(int x0,int y0,int x1,int y1,uint16_t c);
+    void ui_round_rect(int x,int y,int w,int h,int r,uint16_t c);
+    void ui_fill_circle(int cx,int cy,int r,uint16_t c);
+    void ui_line(int x0,int y0,int x1,int y1,uint16_t c);
     void triangle(int x0,int y0,int x1,int y1,int x2,int y2,uint16_t c);
     void fill_triangle(int x0,int y0,int x1,int y1,int x2,int y2,uint16_t c);
     void text(int x,int y,PocketOSTextSize size,uint16_t c,const char*text);

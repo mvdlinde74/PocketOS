@@ -65,3 +65,9 @@
 // service telemetry. Match the RAITH desktop registry/state budget.
 #define POCKETOS_SERVICE_REGISTRY_CAPACITY 384
 #define POCKETOS_STATE_STORAGE_BYTES 114688
+
+
+// A bounded coverage cache avoids resampling the approved font atlases on each
+// repeated UI draw. 64 x 48 x 48 bytes, plus tags; browser target only.
+#define POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS 64
+#define POCKETOS_GRAPHICS_GLYPH_CACHE_EDGE 48

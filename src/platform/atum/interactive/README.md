@@ -82,3 +82,19 @@ stream, loop audition, fixture capture, larger project save/reload and
 detach. Real-browser tests exercise scheduled non-silent PCM and Stop.
 Physical sound quality, microphone permission/recording, iPad Safari and
 latency/underrun behavior remain manual acceptance tasks.
+
+## Native high-density browser candidate
+
+The regular runner remains 800×480 RGB565. The same interactive builder also
+compiles a separate 1600×960 PocketOS guest and the exact pinned RAITH web
+kernel with only target dimensions changed. `hidpi/pocketos.html` is standalone;
+Pages staging publishes it as `hidpi.html` with independent `hidpi.json` provenance.
+No browser-side bitmap enlargement is used to manufacture the extra pixels.
+The host rejects guest/RAITH dimension mismatches, uses actual canvas dimensions
+for touch mapping and separates boot cache entries. App data remains shared on
+the same origin. Browser RAM and scanout traffic increase: the guest RGB565
+framebuffer is 3,072,000 bytes instead of 768,000; all full-resolution copies
+are four times larger. The standard runner and embedded framebuffer budgets
+are unchanged. Node tests use the real compiled pair, verify exact full-frame
+transport, launcher touch, TODO hardware input and TIME/RIDDIM; device FPS,
+visual acceptance and app-by-app HiDPI layout qualification remain separate.

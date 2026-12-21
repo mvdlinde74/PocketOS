@@ -1,0 +1,122 @@
+#pragma once
+#include "pocketos/render_quality.h"
+#include "apps/launcher/vector_icons.h"
+
+// Independently calculated 8x8 coverage counts, blended to RGB565 red.
+TEST(Graphics_RastaCircleExactPixelsAndClip) {
+    PrimitiveFrame<5,5> f;
+    auto& g=f.graphics;
+    constexpr uint16_t AXIS=0x7800, CORNER=0x1800;
+    const uint16_t disk[]={
+        BLACK,BLACK,BLACK,BLACK,BLACK,
+        BLACK,CORNER,AXIS,CORNER,BLACK,
+        BLACK,AXIS,RED,AXIS,BLACK,
+        BLACK,CORNER,AXIS,CORNER,BLACK,
+        BLACK,BLACK,BLACK,BLACK,BLACK
+    };
+    g.fill_circle_aa(2,2,1,RED);f.expect(disk);
+    EXPECT_TRUE(g.damage().valid);EXPECT_EQ(g.damage().x,1);EXPECT_EQ(g.damage().y,1);
+    EXPECT_EQ(g.damage().w,3);EXPECT_EQ(g.damage().h,3);
+    f.reset();
+    const uint16_t clipped[]={
+        RED,AXIS,BLACK,BLACK,BLACK,
+        AXIS,CORNER,BLACK,BLACK,BLACK,
+        BLACK,BLACK,BLACK,BLACK,BLACK,
+        BLACK,BLACK,BLACK,BLACK,BLACK,
+        BLACK,BLACK,BLACK,BLACK,BLACK
+    };
+    g.fill_circle_aa(0,0,1,RED);f.expect(clipped);
+    EXPECT_EQ(g.damage().w,2);EXPECT_EQ(g.damage().h,2);
+    g.fill_circle_aa(-100,0,1,RED);g.fill_circle_aa(2,2,-1,RED);f.expect(clipped);
+    EXPECT_EQ(pocketos::render_quality::blend64(0x001f,0xf800,32),0x8010u);
+    EXPECT_EQ(pocketos::render_quality::blend64(0x001f,0x07e0,32),0x0410u);
+}
+
+TEST(Graphics_RastaRoundedTileAndLineExactPixels) {
+    PrimitiveFrame<7,7> f;
+    auto& g=f.graphics;
+    constexpr uint16_t EDGE=0xc000,CORNER=0x2800;
+    const uint16_t rounded[]={
+        BLACK,BLACK,BLACK,BLACK,BLACK,BLACK,BLACK,
+        BLACK,CORNER,EDGE,RED,EDGE,CORNER,BLACK,
+        BLACK,EDGE,RED,RED,RED,EDGE,BLACK,
+        BLACK,RED,RED,RED,RED,RED,BLACK,
+        BLACK,EDGE,RED,RED,RED,EDGE,BLACK,
+        BLACK,CORNER,EDGE,RED,EDGE,CORNER,BLACK,
+        BLACK,BLACK,BLACK,BLACK,BLACK,BLACK,BLACK
+    };
+    g.round_rect_aa(1,1,5,5,2,RED);f.expect(rounded);
+    EXPECT_EQ(g.damage().x,1);EXPECT_EQ(g.damage().w,5);EXPECT_EQ(g.damage().h,5);
+    f.reset();
+    constexpr uint16_t CAP=0xe000;
+    const uint16_t stroke[]={
+        BLACK,BLACK,BLACK,BLACK,BLACK,BLACK,BLACK,
+        BLACK,BLACK,BLACK,BLACK,BLACK,BLACK,BLACK,
+        BLACK,CAP,RED,CAP,BLACK,BLACK,BLACK,
+        BLACK,BLACK,BLACK,BLACK,BLACK,BLACK,BLACK,
+        BLACK,BLACK,BLACK,BLACK,BLACK,BLACK,BLACK,
+        BLACK,BLACK,BLACK,BLACK,BLACK,BLACK,BLACK,
+        BLACK,BLACK,BLACK,BLACK,BLACK,BLACK,BLACK
+    };
+    g.line_aa(1,2,3,2,RED);f.expect(stroke);
+    EXPECT_EQ(g.damage().x,1);EXPECT_EQ(g.damage().y,2);
+    EXPECT_EQ(g.damage().w,3);EXPECT_EQ(g.damage().h,1);
+    f.reset();g.line_aa(3,2,1,2,RED);f.expect(stroke);
+}
+
+TEST(Graphics_SmoothPolicyPreservesCompactPrimitives) {
+    PrimitiveFrame<48,32> a,b;
+    a.graphics.ui_round_rect(1,1,16,16,4,BLUE);
+    b.graphics.round_rect(1,1,16,16,4,BLUE,true);
+    a.graphics.ui_fill_circle(30,10,6,GREEN);
+    b.graphics.fill_circle(30,10,6,GREEN);
+    a.graphics.ui_line(10,18,26,27,RED);
+    b.graphics.line(10,18,26,27,RED);
+    for(size_t i=0;i<sizeof a.storage/sizeof *a.storage;++i)EXPECT_EQ(a.storage[i],b.storage[i]);
+    EXPECT_FALSE(pocketos::render_quality::ui_enabled(319,480));
+    EXPECT_TRUE(pocketos::render_quality::ui_enabled(800,480));
+    EXPECT_TRUE(pocketos::render_quality::ui_enabled(1600,960));
+}
+
+TEST(Graphics_KehmraAdaptiveCurveIndependentEndpoints) {
+    using namespace pocketos::render_quality;
+    Point ends[8]{};
+    unsigned n=0;
+    const auto emit=[&](Point a,Point b){
+        if(n){EXPECT_EQ(a.x,ends[n-1].x);EXPECT_EQ(a.y,ends[n-1].y);}
+        if(n<8)ends[n++]=b;
+    };
+    quadratic({0,0},{1,1},{2,0},emit);
+    // Hand-calculated Bernstein endpoints at t=1/4,1/2,3/4,1.
+    EXPECT_EQ(n,4u);
+    EXPECT_EQ(ends[0].x,0.5f);EXPECT_EQ(ends[0].y,0.375f);
+    EXPECT_EQ(ends[1].x,1.0f);EXPECT_EQ(ends[1].y,0.5f);
+    EXPECT_EQ(ends[2].x,1.5f);EXPECT_EQ(ends[2].y,0.375f);
+    EXPECT_EQ(ends[3].x,2.0f);EXPECT_EQ(ends[3].y,0.0f);
+    n=0;cubic({0,0},{1,0},{2,0},{3,0},emit);EXPECT_EQ(n,1u);EXPECT_EQ(ends[0].x,3.0f);
+    EXPECT_FALSE(flat({0,0},{1,0},{2,0})); // finite chord, not infinite line
+    n=0;
+    cubic({0,0},{0,10000},{10000,10000},{10000,0},[&](Point,Point){++n;});
+    EXPECT_TRUE(n>16&&n<=(1u<<max_curve_depth));
+}
+
+TEST(Graphics_KehmraIconMaskCacheAndEdges) {
+    pocketos_launcher_icons::Raster mask;
+    bool hit=false;
+    EXPECT_TRUE(mask.render("TIME",62,&hit));EXPECT_FALSE(hit);
+    unsigned empty=0,partial=0,solid=0;
+    uint8_t expected[62*62/2];
+    for(size_t i=0;i<sizeof expected;++i){
+        expected[i]=mask.pixels[i];
+        for(unsigned shift:{0u,4u}){
+            const unsigned v=(mask.pixels[i]>>shift)&15u;
+            if(!v)++empty;else if(v==15)++solid;else ++partial;
+        }
+    }
+    EXPECT_TRUE(empty>0&&partial>0&&solid>0);
+    EXPECT_TRUE(mask.render("TIME",62,&hit));EXPECT_TRUE(hit);
+    EXPECT_TRUE(mask.render("THEME",62,&hit));EXPECT_FALSE(hit);
+    EXPECT_TRUE(mask.render("TIME",62,&hit));EXPECT_FALSE(hit);
+    for(size_t i=0;i<sizeof expected;++i)EXPECT_EQ(mask.pixels[i],expected[i]);
+    EXPECT_FALSE(mask.render("TIME",pocketos_launcher_icons::max_size+1));
+}

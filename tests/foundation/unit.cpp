@@ -3819,3 +3819,34 @@ TEST(Store_DisabledCreateAndReadOnlyNativeChronicles) {
     os->state_->dark.color[pocketos::ThemeBackgroundLow]=0x1234;
     const auto custom=render();EXPECT_EQ(custom[0],0x1234u);
 }
+
+#include "boot_wordmark_cases.h"
+
+TEST(Graphics_FilteredGlyphCacheEvictionPreservesCompleteFrame) {
+    using namespace pocketos;
+    constexpr int W=240,H=120;
+    constexpr uint16_t BG=0x9d73,INK=0x18e3;
+    uint16_t first[W*H]={},again[W*H]={};
+    Graphics g;
+    g.attach(first,W*H,W,H);
+    g.clear(BG);
+    g.text_at_height(2,2,PocketOSTextSize::Normal,16,INK,"PocketOS 800x480");
+    g.text_at_height(3,27,PocketOSTextSize::Normal,24,INK,"Hello World!");
+    g.text_at_height(3,55,PocketOSTextSize::Big,40,INK,"123");
+    g.attach(again,W*H,W,H);
+    // Exercise cache eviction and cross-height/font key collisions first.
+    for(int h:{12,16,20,24,40,48}) {
+        g.clear(BG);
+        g.text_at_height(0,0,PocketOSTextSize::Small,h,INK,
+                         "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789");
+    }
+    g.clear(BG);
+    g.text_at_height(2,2,PocketOSTextSize::Normal,16,INK,"PocketOS 800x480");
+    g.text_at_height(3,27,PocketOSTextSize::Normal,24,INK,"Hello World!");
+    g.text_at_height(3,55,PocketOSTextSize::Big,40,INK,"123");
+    // This is a cache consistency integration check, not an independent glyph
+    // oracle; exact raster tests above separately verify the renderer.
+    EXPECT_TRUE(graphics_test::matches_rgb565(again,W*H,W,H,W,first));
+}
+
+#include "render_quality_cases.h"

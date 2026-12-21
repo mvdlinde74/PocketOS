@@ -171,6 +171,11 @@ No generic keyboard text-entry, PULSE hotkey or unsupported keys are promised.
 
 Target: atum_interactive. The [public browser runner](https://vincentteuben.github.io/PocketOS/) starts automatically without audio; Start PocketOS retries and Enable sound requests audio. Additional controls are in the diagnostics disclosure. The developer candidate retains manual IGNITE. Browser host buttons IGNITE, PAUSE/RESUME,
 REBOOT, ENABLE KEYBOARD and ENABLE SOUND; separate audio diagnostics.
+The optional [native HiDPI page](https://vincentteuben.github.io/PocketOS/hidpi.html)
+uses a separate 1600×960 guest framebuffer and matching RAITH kernel; it retains
+the same input actions and maps CSS pointer coordinates to actual guest pixels.
+The default runner remains 800×480. HiDPI uses four times the pixels per frame,
+and is a browser candidate, not an embedded resolution or physical iPad claim.
 Pointer/touch on guest canvas uses common SILK gestures. Keyboard when
 enabled and not typing in a host input field:
 

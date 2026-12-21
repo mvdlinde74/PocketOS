@@ -1,5 +1,8 @@
 // The browser supplies transport and device services, never guest graphics.
-function bootInteractive(burner, raithImage, pocketImage, devices) {
+function bootInteractive(burner, raithImage, pocketImage, devices, width=800, height=480) {
+    if(!((width===800&&height===480)||(width===1600&&height===960)))
+        throw Error('Unsupported PocketOS framebuffer dimensions');
+    const pixelCount=width*height;
     const memory = new Uint8Array(1024 * 1024);
     const pocketAddress = 4096;
     if (raithImage.length > pocketAddress || pocketImage.length > memory.length - pocketAddress)
@@ -115,16 +118,18 @@ function bootInteractive(burner, raithImage, pocketImage, devices) {
                     const required=WebAssembly.Module.imports(module);
                     if(required.length!==1||required[0].module!=='raith'||required[0].name!=='render'||required[0].kind!=='function') throw Error('RAITH ABI');
                     raith=new WebAssembly.Instance(module,{raith:{render(seconds,output,count){
-                        if(!pocket||count!==384000||pocket.pocket_frame(Math.round(seconds*1000)))return 1;
+                        if(!pocket||count!==pixelCount||pocket.pocket_frame(Math.round(seconds*1000)))return 1;
                         new Uint16Array(raith.memory.buffer,output,count).set(new Uint16Array(pocket.memory.buffer,pocket.pocket_pixels(),count));
                         return 0;
                     }}}).exports;
                     result=raith.kernel();
-                    if(result!==0||raith.raith_width()!==800||raith.raith_height()!==480)return 0;
+                    if(result!==0||raith.raith_width()!==width||raith.raith_height()!==height)return 0;
                 } else if (which === 'pocket') {
                     const required=WebAssembly.Module.imports(module);
                     if(required.some(i=>i.module!=='pocket_host'||i.kind!=='function'||!Object.hasOwn(device,i.name)))throw Error('PocketOS ABI');
                     pocket=new WebAssembly.Instance(module,{pocket_host:device}).exports;
+                    if(pocket.pocket_width()!==width||pocket.pocket_height()!==height)
+                        throw Error('PocketOS framebuffer dimensions do not match RAITH');
                     pocket.__wasm_call_ctors(); result=pocket.kernel();
                     if(result!==0x1337)return 0;
                 } else return 0;
@@ -146,9 +151,9 @@ function bootInteractive(burner, raithImage, pocketImage, devices) {
     return {
         frame(ms) {
             if(raith.raith_frame(ms/1000))throw Error('RAITH frame failed');
-            return new Uint8Array(raith.memory.buffer,raith.raith_pixels(),768000);
+            return new Uint8Array(raith.memory.buffer,raith.raith_pixels(),pixelCount*2);
         },
-        nativePixels:()=>new Uint16Array(pocket.memory.buffer,pocket.pocket_pixels(),384000),
+        nativePixels:()=>new Uint16Array(pocket.memory.buffer,pocket.pocket_pixels(),pixelCount),
         active:()=>string(pocket.pocket_active()),
         count:()=>pocket.pocket_count(),
         alert:()=>!!pocket.pocket_alert(),

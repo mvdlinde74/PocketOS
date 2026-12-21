@@ -17,6 +17,24 @@ assert data.count(marker) == 1
 assert all(token not in data for token in (b'@burner.wasm@', b'@raith.img@', b'@pocketos.img@', b'@public.crown@'))
 data = data.replace(marker, b'data-public-boot="true"', 1)
 (site / "index.html").write_bytes(data)
+# Independently compiled and qualified optional native high-resolution page.
+# Fail closed rather than accidentally publishing an upscaled M framebuffer.
+hi_source = source.parent / "hidpi" / source.name
+if hi_source.is_file():
+    hi = hi_source.read_bytes()
+    assert hi.count(marker) == 1
+    assert b'width="1600" height="960"' in hi
+    assert all(token not in hi for token in (b'@burner.wasm@', b'@raith.img@', b'@pocketos.img@', b'@public.crown@'))
+    hi = hi.replace(marker, b'data-public-boot="true"', 1)
+    (site / "hidpi.html").write_bytes(hi)
+    (site / "hidpi.json").write_text(json.dumps({
+        "schema": "pocketos.public-boot.v1",
+        "url": "https://vincentteuben.github.io/PocketOS/hidpi.html",
+        "source_commit": os.environ["GITHUB_SHA"],
+        "workflow_run": os.environ["GITHUB_RUN_ID"],
+        "sha256": hashlib.sha256(hi).hexdigest(),
+    }, indent=2) + "\n")
+
 (site / "boot.json").write_text(json.dumps({
     "schema": "pocketos.public-boot.v1",
     "url": "https://vincentteuben.github.io/PocketOS/",

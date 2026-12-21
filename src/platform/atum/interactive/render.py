@@ -7,6 +7,12 @@ out = pathlib.Path(sys.argv[1])
 here = pathlib.Path(__file__).parent
 html = (here / "pocketos.html").read_text()
 html = html.replace("/* HOST */", (here / "host.js").read_text())
+if "--hidpi" in sys.argv:
+    # Render only real high-resolution guest/RAITH pixels; do not upscale an M
+    # framebuffer in JavaScript. Public/default M remains an exact 800x480 build.
+    html = html.replace('width="800" height="480"', 'width="1600" height="960"')
+    html = html.replace('Original 800×480', 'Native 1600×960')
+    html = html.replace('href="./hidpi.html">Native HiDPI (1600×960)', 'href="./index.html">Standard (800×480)')
 crown = here.parents[3] / "license" / "crown.svg"
 html = html.replace("@public.crown@", "data:image/svg+xml;base64," + base64.b64encode(crown.read_bytes()).decode("ascii"))
 for name in ("burner.wasm", "raith.img", "pocketos.img"):

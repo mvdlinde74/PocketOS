@@ -79,6 +79,7 @@ jobs:
           name: PocketOS-interactive-candidate
           path: |
             src/platform/atum/build/interactive/pocketos.html
+            src/platform/atum/build/interactive/hidpi/pocketos.html
             src/platform/atum/build/interactive/serve.cjs
             src/platform/atum/build/interactive/hello.pos
           if-no-files-found: error

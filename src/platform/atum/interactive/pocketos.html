@@ -36,7 +36,7 @@ html[data-public-boot="true"] details{margin:12px 0}
 <button id="keyboard" disabled>ENABLE KEYBOARD</button><p id="keyStatus" role="status">Keyboard not enabled.</p>
 <form id="console"><label for="command">Guest console</label><input id="command" maxlength="95" autocomplete="off" disabled><button id="submit" disabled>EXECUTE</button></form>
 <p>Use mouse or touch; tap ENABLE KEYBOARD for WASD or arrow-key movement, IJKL look, Space jump, F/E actions, R reset and 1–6 slots; swipe down for PULSE, swipe up for Home, swipe left/right on Home to change page. Storage is browser-origin local, if available; optional same-origin HTTP; motion sensors require explicit permission. Serve from localhost for reliable origin storage.</p></details>
-<p id="publicLinks" hidden><a href="./index.html" download="PocketOS.html">Download PocketOS</a> · <a href="./protocol.html">Boot / Create instructions</a> · <a href="https://github.com/vincentteuben/PocketOS">Source</a></p>
+<p id="publicLinks" hidden><a href="./index.html" download="PocketOS.html">Download PocketOS</a> · <a href="./hidpi.html">Native HiDPI (1600×960)</a> · <a href="./protocol.html">Boot / Create instructions</a> · <a href="https://github.com/vincentteuben/PocketOS">Source</a></p>
 <script>
 /* HOST */
 const $=id=>document.getElementById(id);
@@ -48,7 +48,7 @@ let pendingPublicStore=false;
 const modules=['@burner.wasm@','@raith.img@','@pocketos.img@'];
 const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 let bootImages=null,bootVerified=false,bootBusy=false;
-const bootDB='pocketos.boot.v1',bootKey='trusted-bundle';
+const bootDB='pocketos.boot.v1',bootKey='trusted-bundle'+(document.getElementById('screen').width===1600?'-hidpi':'');
 function openBootDB(){
  return new Promise((resolve,reject)=>{
   if(!window.indexedDB){reject(Error('IndexedDB unavailable'));return;}
@@ -101,7 +101,7 @@ $('clearBoot').onclick=async()=>{
  catch(e){$('bootStatus').textContent='Clear failed: '+e.message;}
  finally{bootBusy=false;bootControls();}
 };
-const screen=$('screen'),ctx=screen.getContext('2d'),image=ctx.createImageData(800,480);
+const screen=$('screen'),ctx=screen.getContext('2d'),image=ctx.createImageData(screen.width,screen.height);
 const prefix='pocketos.interactive.v1:';
 let store=null;
 try{const candidate=window.localStorage;candidate.setItem(prefix+'probe','1');candidate.removeItem(prefix+'probe');store=candidate;}catch(_){}
@@ -245,7 +245,7 @@ const network={online:()=>window.navigator?.onLine===true,async request(path,max
 let app,running=false,elapsed=0,epoch=0,generation=0,pointer=null,queue=[];
 function present(be){const out=image.data;for(let i=0,j=0;i<be.length;i+=2,j+=4){const p=be[i]<<8|be[i+1],r=p>>>11,g=p>>>5&63,b=p&31;out[j]=r<<3|r>>>2;out[j+1]=g<<2|g>>>4;out[j+2]=b<<3|b>>>2;out[j+3]=255;}ctx.putImageData(image,0,0);}
 function fail(e){$('publicStatus').textContent='PocketOS could not start. Tap Start PocketOS to retry, or open the download in a compatible browser.';$('start').textContent=publicBoot?'START POCKETOS':'IGNITE';bootVerified=false;running=false;++generation;stopAudio();$('status').textContent='FAIL | '+e.message;$('start').disabled=false;$('pause').disabled=true;$('command').disabled=$('submit').disabled=true;}
-function boot(){stopAudio();pcmFrames=0;streamFrames=0;streamNonSilent=false;lastPCM=null;peak=0;$('replaySound').disabled=true;$('mediaGuest').disabled=true;audioStatus();queue=[];pointer=null;keyMask=0;keyboardEnabled=true;keyEvents=0;lastKey='none';bootVerified=false;app=bootInteractive(...bootImages,{audio,storage,clock,motion,battery,network});bootVerified=true;elapsed=0;pendingPublicStore=publicStore;$('keyboard').disabled=false;keyStatus();bootControls();}
+function boot(){stopAudio();pcmFrames=0;streamFrames=0;streamNonSilent=false;lastPCM=null;peak=0;$('replaySound').disabled=true;$('mediaGuest').disabled=true;audioStatus();queue=[];pointer=null;keyMask=0;keyboardEnabled=true;keyEvents=0;lastKey='none';bootVerified=false;app=bootInteractive(...bootImages,{audio,storage,clock,motion,battery,network},screen.width,screen.height);bootVerified=true;elapsed=0;pendingPublicStore=publicStore;$('keyboard').disabled=false;keyStatus();bootControls();}
 function resume(){running=true;epoch=performance.now()-elapsed;const ticket=++generation;$('pause').textContent='PAUSE';
 function tick(now){if(!running||ticket!==generation)return;try{
  elapsed=Math.max(elapsed,Math.round(now-epoch));if(queue.length)app.touch(...queue.shift());
@@ -269,7 +269,7 @@ async function startPocketOS(userGesture){if(bootBusy)return;running=false;++gen
 }catch(e){fail(e);}finally{bootBusy=false;bootControls();}}
 $('start').onclick=()=>startPocketOS(true);
 $('pause').onclick=()=>{if(!app)return;if(running){running=false;++generation;cancelInput();suspendGuestAudio();$('pause').textContent='RESUME';$('publicStatus').textContent='PocketOS is paused. Tap Resume.';}else resume();};
-function coords(e){const r=screen.getBoundingClientRect();return [Math.max(0,Math.min(799,Math.floor((e.clientX-r.left)*800/r.width))),Math.max(0,Math.min(479,Math.floor((e.clientY-r.top)*480/r.height)))];}
+function coords(e){const r=screen.getBoundingClientRect();return [Math.max(0,Math.min(screen.width-1,Math.floor((e.clientX-r.left)*screen.width/r.width))),Math.max(0,Math.min(screen.height-1,Math.floor((e.clientY-r.top)*screen.height/r.height)))];}
 function push(d,e,move=false){const item=[d,...coords(e)];if(move&&queue.length&&queue[queue.length-1][0]&&queue[queue.length-1].move)queue.pop();item.move=move;queue.push(item);}
 screen.onpointerdown=e=>{if(!running||pointer!==null)return;screen.focus({preventScroll:true});pointer=e.pointerId;screen.setPointerCapture(pointer);push(true,e);};
 screen.onpointermove=e=>{if(running&&e.pointerId===pointer)push(true,e,true);};

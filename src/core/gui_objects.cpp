@@ -631,25 +631,28 @@ void PocketGUIKnob::render(PocketOSAppContext& c) {
     const auto background=c.theme_color(PocketOSThemeColor::Background);
     const auto accent=c.theme_color(PocketOSThemeColor::AccentBright);
     const int th=c.text_height(PocketOSTextSize::Small);
-    int r=(bounds_.h-2*th-10)/2;
-    if(r>bounds_.w/2-4)r=bounds_.w/2-4;
-    if(r>40)r=40;
-    const int cx=bounds_.x+bounds_.w/2,cy=bounds_.y+4+r;
-    if(r>=8){
-        c.fill_circle(cx,cy,r,muted);
-        c.fill_circle(cx,cy,r-3,background);
+    // Scale geometry from the shared size token while preserving 800x480
+    // and compact-target dimensions. The cap bounds raster work on large screens.
+    const int unit=th>=30?3:(th>=18?2:1);
+    int r=(bounds_.h-2*th-10*unit)/2;
+    if(r>bounds_.w/2-4*unit)r=bounds_.w/2-4*unit;
+    if(r>40*unit)r=40*unit;
+    const int cx=bounds_.x+bounds_.w/2,cy=bounds_.y+4*unit+r;
+    if(r>=8*unit){
+        c.ui_fill_circle(cx,cy,r,muted);
+        c.ui_fill_circle(cx,cy,r-3*unit,background);
         for(int i=0;i<=24;++i){
             const float a=(135.0f+270.0f*i/24)*0.01745329252f;
             const float x=cosf(a),y=sinf(a);
-            c.line(cx+int(x*(r-3)),cy+int(y*(r-3)),cx+int(x*r),cy+int(y*r),
+            c.ui_line(cx+int(x*(r-3*unit)),cy+int(y*(r-3*unit)),cx+int(x*r),cy+int(y*r),
                    i<=int(model_.value()*24)?accent:muted);
         }
         const float a=(135.0f+270.0f*model_.value())*0.01745329252f;
-        c.line(cx,cy,cx+int(cosf(a)*(r-5)),cy+int(sinf(a)*(r-5)),accent);
+        c.ui_line(cx,cy,cx+int(cosf(a)*(r-5*unit)),cy+int(sinf(a)*(r-5*unit)),accent);
     }else{
         c.fill_rect(bounds_.x,bounds_.y,bounds_.w,bounds_.h,5,surface);
     }
-    const int y=r>=8?cy+r+2:bounds_.y;
+    const int y=r>=8*unit?cy+r+2*unit:bounds_.y;
     if(y+th<=bounds_.y+bounds_.h){
         PocketGUILabel name({bounds_.x,y,bounds_.w,th},label_,PocketOSTextSize::Small,text,PocketGUITextAlign::Center);
         name.render(c);

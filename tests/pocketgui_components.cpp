@@ -40,6 +40,9 @@ void PocketOSAppContext::fill_rect(int x,int y,int w,int h,int,uint16_t ink){box
 void PocketOSAppContext::rect(int x,int y,int w,int h,uint16_t ink){if(w&&h){box(x,y,w,1,ink);box(x,y+h-1,w,1,ink);box(x,y,1,h,ink);box(x+w-1,y,1,h,ink);}}
 void PocketOSAppContext::line(int x,int y,int x1,int y1,uint16_t color){++draws;point(x,y,color);point(x1,y1,color);}
 void PocketOSAppContext::fill_circle(int x,int y,int r,uint16_t color){box(x-r,y-r,2*r+1,2*r+1,color);}
+void PocketOSAppContext::ui_round_rect(int x,int y,int w,int h,int r,uint16_t ink){fill_rect(x,y,w,h,r,ink);}
+void PocketOSAppContext::ui_fill_circle(int x,int y,int r,uint16_t ink){fill_circle(x,y,r,ink);}
+void PocketOSAppContext::ui_line(int x,int y,int x1,int y1,uint16_t ink){line(x,y,x1,y1,ink);}
 void PocketOSAppContext::gui_button(int x,int y,int w,int h,const char*,bool,bool){box(x,y,w,h,0x2222);}
 void PocketOSAppContext::pixel(int x,int y,uint16_t ink){point(x,y,ink);}
 uint32_t PocketOSAppContext::millis()const{return clock_ms;}
@@ -76,6 +79,22 @@ static void grid_action(void* user,DataGridAction kind,DataGridCell cell){
     if(kind==DataGridAction::Select)++l.selects;else ++l.activates;
 }
 static void test_waveform(PocketOSAppContext& c){
+    // Uneven stereo input: exact floor-partition boundaries [0,2), [2,4),
+    // [4,7). Adjacent extrema must not bleed across a one-bin-per-pixel view.
+    const int16_t stereo[]={1,-7,8,2, -20,4,5,9, -99,3,7,10,26,12};
+    WaveformPeak native[3]{};
+    assert(!build_waveform_peaks(stereo,13,7,2,native,3));
+    assert(!build_waveform_peaks(stereo,14,7,2,native,8));
+    assert(build_waveform_peaks(stereo,14,7,2,native,3));
+    assert(native[0].low==-7&&native[0].high==8);
+    assert(native[1].low==-20&&native[1].high==9);
+    assert(native[2].low==-99&&native[2].high==26);
+    WaveformModel exact;
+    assert(exact.set_data(native,3,7,1000)&&exact.peak_count()==3);
+    WaveformPeak p{};
+    assert(exact.peak_at(1,3,p)&&p.low==-20&&p.high==9);
+    assert(exact.set_view({2,4})&&exact.peak_at(0,1,p)&&p.low==-20&&p.high==9);
+    assert(exact.set_view({4,7})&&exact.peak_at(0,1,p)&&p.low==-99&&p.high==26);
     WaveformPeak bins[]={{-32768,32767},{-200,400},{-10000,5000},{0,0}};
     WaveformModel m;
     assert(!m.available());assert(!m.set_trim({0,1}));WaveformPeak out{};
