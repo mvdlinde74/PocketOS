@@ -2,6 +2,7 @@
 
 #include <stdint.h>
 #include "silk/silk_input.h"
+#include "pocketos/keyboard.h"
 
 class PocketOS;
 
@@ -50,10 +51,19 @@ public:
     void notify(PocketOS& os, const char* source, const char* title,
                 const char* message, uint32_t duration, uint16_t accent);
     const SilkState& view() const { return state_; }
+    bool begin_text_edit(PocketOS& os,PocketGUIRect bounds,const char* initial,const char* placeholder,size_t capacity);
+    void forget_text_edit(PocketOS& os);
+    bool text_editing()const{return text_field_.focused();}
+    bool onscreen_keyboard(PocketOS& os)const;
+    const char* text_edit_value()const{return text_field_.value();}
+    PocketGUIRect keyboard_bounds(PocketOS& os)const;
 
 private:
     SilkState state_{};
     SilkInput input_{};
+    PocketGUITextField text_field_{};
+    PocketGUIOnScreenKeyboard keyboard_{};
+    bool previous_hardware_keyboard_=false;
     uint32_t old_left_count_ = 0, old_right_count_ = 0;
 };
 

@@ -380,6 +380,7 @@ void switch_app(PocketOS& os, SilkState& silk, int next) {
     if (next < 0) next = static_cast<int>(state->app_count) - 1;
     if (next >= static_cast<int>(state->app_count)) next = 0;
     if (next == state->current_app) return;
+    state->silk.forget_text_edit(os);
     PocketOSAppContext old_context(&os, state->apps[state->current_app].id);
     if (state->apps[state->current_app].exit) {
         state->apps[state->current_app].exit(old_context);
@@ -698,6 +699,30 @@ void render_title_bar(PocketOS& os, const SilkState& silk) {
 
 } // namespace
 
+bool Silk::begin_text_edit(PocketOS& os,PocketGUIRect bounds,const char* initial,const char* placeholder,size_t capacity) {
+    auto* s=S(&os);
+    if(text_editing()||s->boot_active||state_.quick_actions_open||!capacity||bounds.x<0||bounds.y<0||
+       bounds.w<8||bounds.h<6||bounds.x>s->graphics.width()-bounds.w||bounds.y>s->graphics.height()-bounds.h)return false;
+    text_field_.set_bounds(bounds);
+    text_field_.begin(initial,placeholder,capacity);
+    keyboard_.reset(!text_field_.value()[0]);
+    s->hw.field_text_focus=true;
+    previous_hardware_keyboard_=s->hw.hardware_keyboard;
+    os.invalidate();return true;
+}
+void Silk::forget_text_edit(PocketOS& os){
+    text_field_.begin("","",1);text_field_.finish();keyboard_.reset();
+    S(&os)->hw.field_text_focus=false;
+}
+bool Silk::onscreen_keyboard(PocketOS& os)const{
+    return text_editing()&&!S(&os)->hw.hardware_keyboard;
+}
+PocketGUIRect Silk::keyboard_bounds(PocketOS& os)const{
+    auto& g=S(&os)->graphics;
+    const int top=g.height()>200?56:0;
+    return {0,top,g.width(),g.height()-top};
+}
+
 bool Silk::launch(PocketOS& os, const char* app_id) {
     auto& silk = state_;
     auto* state = S(&os);
@@ -720,6 +745,7 @@ void Silk::home(PocketOS& os) {
 void Silk::toggle_pulse(PocketOS& os) {
     auto& silk = state_;
     auto* state = S(&os);
+    if(text_editing())dispatch(os,{PocketOSEventType::TextCancel});
     if (state->app_count && !state->boot_active)
         set_quick_actions_open(os, silk, !silk.quick_actions_open);
 }
@@ -734,7 +760,47 @@ SilkDispatchResult Silk::dispatch(PocketOS& os, const PocketOSEvent& event) {
     auto& silk = state_;
     auto* state = S(&os);
     using Result = SilkDispatchResult;
-    if (event.type > PocketOSEventType::KeyEscape) return Result::Ignored;
+    if (event.type > PocketOSEventType::TextCancel) return Result::Ignored;
+    using Type=PocketOSEventType;
+    if(text_editing()&&event.type==Type::KeyEscape)return dispatch(os,{Type::TextCancel});
+    if(event.type>=Type::TextInsert){
+        if(!text_editing()||state->boot_active||silk.quick_actions_open||!state->app_count)return Result::Ignored;
+        PocketOSApp& app=state->apps[state->current_app];
+        PocketOSAppContext context(&os,app.id);
+        if(event.type==Type::TextSubmit||event.type==Type::TextCancel){
+            if(event.type==Type::TextCancel)text_field_.begin("","",1);
+            text_field_.finish();
+            keyboard_.reset();
+            state->hw.field_text_focus=false;
+            if(app.event)app.event(context,event);
+            os.invalidate();return Result::Handled;
+        }
+        text_field_.event(context,event);return Result::Handled;
+    }
+    if(text_editing()&&(event.type==Type::KeyLeft||event.type==Type::KeyRight)){
+        PocketOSAppContext context(&os,state->apps[state->current_app].id);
+        text_field_.event(context,event);return Result::Handled;
+    }
+    if(text_editing()&&event.type==Type::Tap){
+        PocketOSAppContext context(&os,"SILK");
+        const auto rect=onscreen_keyboard(os)?keyboard_.field(keyboard_bounds(os)):text_field_.bounds();
+        if(text_field_.move_cursor_to(context,rect,event.x,event.y))return Result::Handled;
+    }
+    if(onscreen_keyboard(os)&&(event.type==Type::Tap||event.type==Type::DragStart||
+       event.type==Type::Drag||event.type==Type::DragEnd)){
+        const auto bounds=keyboard_bounds(os);
+        if(bounds.contains(event.x,event.y)||event.type==Type::DragEnd){
+            const auto code=keyboard_.event(bounds,event,os.clock_millis());
+            os.invalidate();
+            PocketOSEvent generated{};
+            if(code==PocketGUIOnScreenKeyboard::Erase)generated.type=Type::TextErase;
+            else if(code==PocketGUIOnScreenKeyboard::Submit)generated.type=Type::TextSubmit;
+            else if(code==PocketGUIOnScreenKeyboard::Cancel)generated.type=Type::TextCancel;
+            else if(code>=32&&code<=126){generated.type=Type::TextInsert;generated.character=code;}
+            else return Result::Handled;
+            return dispatch(os,generated);
+        }
+    }
     // Escape is a system event even during boot or while PULSE is open.
     // Only the desktop host consumes ExitHost; queued device input cannot quit.
     if (event.type == PocketOSEventType::KeyEscape) {
@@ -788,7 +854,7 @@ SilkDispatchResult Silk::dispatch(PocketOS& os, const PocketOSEvent& event) {
     const int action = key ? state->service_registry.get_int(key, fallback) : 0;
     switch (silk_route(event.type, at_home, action, app_owns_vertical)) {
         case SilkRoute::Home: return launch(os, "LAUNCHER") ? Result::Handled : Result::Ignored;
-        case SilkRoute::Pulse: set_quick_actions_open(os, silk, true); return Result::Handled;
+        case SilkRoute::Pulse: if(text_editing())dispatch(os,{Type::TextCancel}); set_quick_actions_open(os, silk, true); return Result::Handled;
         case SilkRoute::ActiveApp: break;
     }
 
@@ -803,6 +869,23 @@ SilkDispatchResult Silk::dispatch(PocketOS& os, const PocketOSEvent& event) {
 
 void Silk::update(PocketOS& os) {
     auto* state = S(&os);
+    if(previous_hardware_keyboard_!=state->hw.hardware_keyboard){
+        previous_hardware_keyboard_=state->hw.hardware_keyboard;keyboard_.reset(!text_field_.value()[0]);os.invalidate();
+    }
+    const unsigned text_count=state->hw.text_key_count<32?state->hw.text_key_count:32;
+    state->hw.text_key_count=0;
+    for(unsigned i=0;i<text_count&&text_editing();++i){
+        PocketOSEvent e{};const auto key=state->hw.text_keys[i];
+        if(key>=32&&key<=126){e.type=PocketOSEventType::TextInsert;e.character=key;}
+        else if(key==TextKeyErase)e.type=PocketOSEventType::TextErase;
+        else if(key==TextKeySubmit)e.type=PocketOSEventType::TextSubmit;
+        else if(key==TextKeyCancel)e.type=PocketOSEventType::TextCancel;
+        else if(key==TextKeyLeft)e.type=PocketOSEventType::KeyLeft;
+        else if(key==TextKeyRight)e.type=PocketOSEventType::KeyRight;
+        else continue;
+        dispatch(os,e);
+        if(e.type==PocketOSEventType::TextSubmit||e.type==PocketOSEventType::TextCancel)break;
+    }
     const auto batch = input_.sample(state->hw.touching, state->hw.touch_x,
                                      state->hw.touch_y, os.clock_millis(),
                                      state->boot_active);
@@ -860,6 +943,11 @@ void Silk::render(PocketOS& os) {
             static_cast<uint8_t>(silk.control_feedback * 255.0f));
         state->graphics.circle(silk.feedback_x, silk.feedback_y,
                                radius, feedback);
+    }
+    if(text_editing()&&!controls_visible){
+        PocketOSAppContext keyboard_context(&os,"SILK");
+        if(onscreen_keyboard(os))keyboard_.render(keyboard_context,keyboard_bounds(os),text_field_);
+        else text_field_.render(keyboard_context);
     }
     render_notification(os, silk, controls_visible);
 #ifdef POCKETOS_RAITH_LINUX

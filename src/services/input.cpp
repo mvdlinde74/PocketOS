@@ -3,6 +3,7 @@
 namespace pocketos {
 
 static void publish_input(ServiceContext& c) {
+    c.push("hardware_keyboard",PocketOSValue::boolean(c.hw().hardware_keyboard));
     c.push("touch_ready", PocketOSValue::boolean(
         c.driver_bool("INPUT", "touch_ready")));
     c.push("buttons_ready", PocketOSValue::boolean(

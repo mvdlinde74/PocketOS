@@ -249,9 +249,17 @@ void update(void* p,PocketOSPlatformState* s) {
         s->touch_x=static_cast<uint16_t>(std::clamp(x,0,(t.orientation%180?W:H)-1));
         s->touch_y=static_cast<uint16_t>(std::clamp(y,0,(t.orientation%180?H:W)-1));
     }
+#ifdef POCKETOS_RAITH_LINUX
+    s->hardware_keyboard=SDL_HasKeyboard();
+#endif
     Keyboard::Event key{};
     while(vm.keyboard.read(key)){
         if(!key.pressed)continue;
+        if(s->field_text_focus){
+            const auto code=pocket_os_hid_text_key(key.key,vm.keyboard.is_down(225)||vm.keyboard.is_down(229));
+            if(code)s->enqueue_text_key(code);
+            continue;
+        }
 #ifdef POCKETOS_RAITH_LINUX
         // USB HID / SDL scancode 41: Escape (host-only).
         if(key.key==41){t.escape_pending=true;continue;}

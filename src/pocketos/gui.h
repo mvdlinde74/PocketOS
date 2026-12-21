@@ -372,3 +372,5 @@ private:
 
 } // namespace pocketos
 
+
+#include "pocketos/keyboard.h"

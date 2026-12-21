@@ -75,6 +75,7 @@ int main(){
     report[2]=6;report[0]=2;CHECK(tab5::fresh_keys(report,8,prev,keys,sizeof(keys))==1&&keys[0]=='C');
     report[2]=1;CHECK(tab5::fresh_keys(report,8,prev,keys,sizeof(keys))==0);
     CHECK(tab5::boot_key(40,0)=='\n'&&tab5::boot_key(42,0)=='\b'&&tab5::boot_key(4,1)==0);
+    CHECK(tab5::boot_key(41,0)==27&&tab5::boot_key(80,0)==1&&tab5::boot_key(79,0)==2);
     // Exhaustively check Tab5 user expansion GPIO whitelist and conflict rules.
     for(unsigned i=0;i<256;++i){const bool expected=i==2||i==3||i==4||i==16||i==35||i==45||i==47||i==48||i==51;CHECK(tab5::expansion_gpio(i)==expected);}
     CHECK(tab5::expansion_spi(tab5::SharedPort::Idle));CHECK(tab5::expansion_spi(tab5::SharedPort::Rs485));CHECK(!tab5::expansion_spi(tab5::SharedPort::UsbHost));

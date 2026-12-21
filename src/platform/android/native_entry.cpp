@@ -12,7 +12,7 @@
 #include "ui_size.h"
 #include <memory>
 #include <new>
-#include "pocketos/pocket_os.h"
+#include "pocketos/internal.h"
 #include "native_window.h"
 #include "touch.h"
 
@@ -254,6 +254,16 @@ extern "C" JNIEXPORT void JNICALL Java_org_pocketos_nativeapp_MainActivity_frame
 extern "C" JNIEXPORT void JNICALL Java_org_pocketos_nativeapp_MainActivity_touch(JNIEnv*,jclass,jlong handle,jfloat x,jfloat y,jint width,jint height,jboolean down){
     auto* h=from(handle);if(!h)return;
     h->touching=down&&pocketos_android::map_touch(x,y,width,height,h->W,h->H,h->contact);
+}
+extern "C" JNIEXPORT void JNICALL Java_org_pocketos_nativeapp_MainActivity_keyboardPresent(JNIEnv*,jclass,jlong handle,jboolean present){
+    if(auto* h=from(handle))pocketos::S(h->os.get())->hw.hardware_keyboard=present;
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_org_pocketos_nativeapp_MainActivity_textKey(JNIEnv*,jclass,jlong handle,jint code){
+    if(auto* h=from(handle)){
+        auto& hw=pocketos::S(h->os.get())->hw;
+        if(hw.field_text_focus&&code>=32&&code<=TextKeyRight)return hw.enqueue_text_key(static_cast<uint16_t>(code));
+    }
+    return false;
 }
 extern "C" JNIEXPORT void JNICALL Java_org_pocketos_nativeapp_MainActivity_redraw(JNIEnv*,jclass,jlong handle){if(auto* h=from(handle))h->dirty=true;}
 

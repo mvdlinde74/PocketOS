@@ -572,6 +572,7 @@ void pump_stream(){
 }
 void platform_update(void*,PocketOSPlatformState*state){
     auto&s=PLATFORM;
+    state->hardware_keyboard=true; // desktop SDL2 backend has no presence API
     state->console_text_length=0;
     state->console_text[0]=0;
     state->console_backspace_count=0;
@@ -620,6 +621,17 @@ void platform_update(void*,PocketOSPlatformState*state){
                 set_touch(*state,(int)(e.tfinger.x*(device_width(s.orientation))),(int)(e.tfinger.y*(device_height(s.orientation))),false);
                 break;
             case SDL_KEYDOWN:
+                if(e.key.windowID==s.window_id&&state->field_text_focus){
+                    switch(e.key.keysym.sym){
+                    case SDLK_BACKSPACE:state->enqueue_text_key(TextKeyErase);break;
+                    case SDLK_RETURN:state->enqueue_text_key(TextKeySubmit);break;
+                    case SDLK_ESCAPE:state->enqueue_text_key(TextKeyCancel);break;
+                    case SDLK_LEFT:state->enqueue_text_key(TextKeyLeft);break;
+                    case SDLK_RIGHT:state->enqueue_text_key(TextKeyRight);break;
+                    default:break;
+                    }
+                    break;
+                }
                 if(e.key.repeat)break;
                 if(e.key.windowID==s.console_window_id||state->text_input_focus){
                     if(e.key.keysym.sym==SDLK_BACKSPACE&&state->console_backspace_count<255)++state->console_backspace_count;
@@ -650,6 +662,10 @@ void platform_update(void*,PocketOSPlatformState*state){
                 }
                 break;
             case SDL_TEXTINPUT:
+                if(e.text.windowID==s.window_id&&state->field_text_focus){
+                    for(size_t i=0;e.text.text[i];++i)if(e.text.text[i]>=32&&e.text.text[i]<=126)state->enqueue_text_key(e.text.text[i]);
+                    break;
+                }
                 if(e.text.windowID==s.console_window_id||state->text_input_focus){
                     for(size_t i=0;e.text.text[i]&&static_cast<size_t>(state->console_text_length)+1<sizeof(state->console_text);++i){
                         state->console_text[state->console_text_length++]=e.text.text[i];

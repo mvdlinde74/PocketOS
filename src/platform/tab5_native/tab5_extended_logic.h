@@ -38,6 +38,7 @@ inline char boot_key(uint8_t key,uint8_t mod){
     if(key>=4&&key<=29)return char((shift?'A':'a')+key-4);
     if(key>=30&&key<=39)return (shift?"!@#$%^&*()":"1234567890")[key-30];
     if(key==40)return '\n';if(key==42)return '\b';if(key==44)return ' ';
+    if(key==41)return 27;if(key==80)return 1;if(key==79)return 2;
     if(key>=45&&key<=56)return (shift?"_+{}|~:\"~<>?":"-=[]\\#;'\x60,./")[key-45];
     return 0;
 }

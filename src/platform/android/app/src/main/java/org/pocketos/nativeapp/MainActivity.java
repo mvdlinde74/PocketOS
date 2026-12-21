@@ -11,6 +11,9 @@ import android.Manifest;
 import android.content.pm.PackageManager;
 import android.view.Choreographer;
 import android.view.MotionEvent;
+import android.view.InputDevice;
+import android.view.KeyEvent;
+import android.hardware.input.InputManager;
 import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
@@ -25,6 +28,40 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private static native void touch(long handle,float x,float y,int width,int height,boolean down);
     private static native void redraw(long handle);
     private static native void suspendAudio(long handle);
+    private static native void keyboardPresent(long handle,boolean present);
+    private static native boolean textKey(long handle,int code);
+    private InputManager inputManager;
+    private void updateKeyboard(){
+        if(handle==0)return;
+        boolean present=false;
+        for(int id:InputDevice.getDeviceIds()){
+            InputDevice device=InputDevice.getDevice(id);
+            if(device!=null&&!device.isVirtual()&&device.getKeyboardType()==InputDevice.KEYBOARD_TYPE_ALPHABETIC){present=true;break;}
+        }
+        keyboardPresent(handle,present);
+    }
+    private final InputManager.InputDeviceListener keyboardListener=new InputManager.InputDeviceListener(){
+        public void onInputDeviceAdded(int id){updateKeyboard();}
+        public void onInputDeviceChanged(int id){updateKeyboard();}
+        public void onInputDeviceRemoved(int id){updateKeyboard();}
+    };
+    @Override public boolean dispatchKeyEvent(KeyEvent event){
+        InputDevice device=event.getDevice();
+        if(resumed&&handle!=0&&event.getAction()==KeyEvent.ACTION_DOWN&&device!=null&&!device.isVirtual()&&
+           device.getKeyboardType()==InputDevice.KEYBOARD_TYPE_ALPHABETIC){
+            int code;
+            switch(event.getKeyCode()){
+                case KeyEvent.KEYCODE_DEL:code=256;break;
+                case KeyEvent.KEYCODE_ENTER:code=257;break;
+                case KeyEvent.KEYCODE_ESCAPE:code=258;break;
+                case KeyEvent.KEYCODE_DPAD_LEFT:code=259;break;
+                case KeyEvent.KEYCODE_DPAD_RIGHT:code=260;break;
+                default:code=event.getUnicodeChar();if(code<32||code>126)code=0;break;
+            }
+            if(code>=32&&code<=260&&textKey(handle,code))return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
     private SurfaceView view;
     private AudioTrack tone, stream;
     private AudioRecord microphone;
@@ -129,6 +166,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        inputManager=(InputManager)getSystemService(INPUT_SERVICE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if(android.os.Build.VERSION.SDK_INT>=28){
             WindowManager.LayoutParams attrs=getWindow().getAttributes();
@@ -181,7 +219,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if(handle==0){
             handle=create(holder.getSurface(),width,height,getFilesDir().getAbsolutePath());
             if(handle==0){android.util.Log.e("PocketOSNative","Native Core creation failed");finish();return;}
-            frameWidth=width;frameHeight=height;
+            frameWidth=width;frameHeight=height;updateKeyboard();
         }
         redraw(handle);schedule();
     }
@@ -191,7 +229,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         unschedule();releaseTouch();stopTone();pcmTransport.close();
         if(handle!=0){destroy(handle);handle=0;}
     }
-    @Override protected void onResume(){super.onResume();resumed=true;pcmTransport.setPaused(false);immersive();if(handle!=0)redraw(handle);schedule();}
-    @Override protected void onPause(){resumed=false;unschedule();releaseTouch();stopTone();pcmTransport.setPaused(true);if(handle!=0)suspendAudio(handle);super.onPause();}
+    @Override protected void onResume(){super.onResume();resumed=true;if(inputManager!=null)inputManager.registerInputDeviceListener(keyboardListener,null);updateKeyboard();pcmTransport.setPaused(false);immersive();if(handle!=0)redraw(handle);schedule();}
+    @Override protected void onPause(){resumed=false;if(inputManager!=null)inputManager.unregisterInputDeviceListener(keyboardListener);unschedule();releaseTouch();stopTone();pcmTransport.setPaused(true);if(handle!=0)suspendAudio(handle);super.onPause();}
     @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus)immersive();else releaseTouch();}
 }
