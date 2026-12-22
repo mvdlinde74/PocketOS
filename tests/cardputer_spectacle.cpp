@@ -20,6 +20,10 @@ void blit(void*,int x,int y,int w,int h,const uint16_t* p,int stride){
 }
 bool active(PocketOS& os,const char* id){auto* s=pocketos::S(&os);return !s->boot_active&&!std::strcmp(s->apps[s->current_app].id,id);}
 void step(PocketOS& os,unsigned n){while(n--){now+=100;os.loop();}}
+void settle(PocketOS& os){
+    for(unsigned i=0;i<20&&pocketos::S(&os)->silk.transition_active();++i)step(os,1);
+    assert(!pocketos::S(&os)->silk.transition_active());
+}
 uint64_t hash(){uint64_t h=1469598103934665603ull;for(auto p:fb)h=(h^p)*1099511628211ull;return h;}
 }
 int main(){
@@ -65,13 +69,13 @@ int main(){
     }
     assert(hashes.size()==10);
     PocketOSEvent home{};home.type=PocketOSEventType::SwipeUp;
-    pocketos::dispatch_shell_event(os,home);step(os,5);assert(active(os,"LAUNCHER"));
+    pocketos::dispatch_shell_event(os,home);settle(os);assert(active(os,"LAUNCHER"));
     pocketos::dispatch_shell_event(os,activate);step(os,5);assert(active(os,"SPECTACLE"));
-    pocketos::dispatch_shell_event(os,home);step(os,5);assert(active(os,"LAUNCHER"));
+    pocketos::dispatch_shell_event(os,home);settle(os);assert(active(os,"LAUNCHER"));
     assert(pocketos::shell_launch_app(os,"FOUNTAIN"));step(os,5);
     assert(active(os,"FOUNTAIN"));
     const auto before=presents;step(os,5);assert(presents>before);
-    pocketos::dispatch_shell_event(os,home);step(os,5);assert(active(os,"LAUNCHER"));
+    pocketos::dispatch_shell_event(os,home);settle(os);assert(active(os,"LAUNCHER"));
     assert(pocketos::shell_launch_app(os,"FENIX"));step(os,3);
     assert(active(os,"FENIX"));const auto cube=hash();step(os,2);assert(hash()!=cube);
     pocketos::dispatch_shell_event(os,activate);step(os,1);
@@ -79,6 +83,6 @@ int main(){
     for(auto color:fb){red|=color==0xf800;green|=color==0x07e0;gold|=color==0xfea0;}
     assert(red&&green&&gold);const auto paths=hash();step(os,2);assert(hash()==paths);
     pocketos::dispatch_shell_event(os,activate);step(os,2);assert(hash()!=paths);
-    pocketos::dispatch_shell_event(os,home);step(os,5);assert(active(os,"LAUNCHER"));
+    pocketos::dispatch_shell_event(os,home);settle(os);assert(active(os,"LAUNCHER"));
     std::printf("PASS | ten apps | FENIX cube and 2D modes | ten distinct chapters | return/relaunch | FOUNTAIN resources | RAITH alias | %u presents\n",presents);
 }

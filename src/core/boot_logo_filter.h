@@ -1,10 +1,18 @@
 #pragma once
 
 #include "pocketos/internal.h"
+#if defined(POCKETOS_COMPACT_BOOT_LOGO)
+#include "resources/images/pocketos_boot_logo_compact_rle.h"
+#else
 #include "resources/images/pocketos_boot_logo_rle.h"
+#endif
 
 namespace pocketos {
 namespace boot_logo {
+
+#if defined(POCKETOS_COMPACT_BOOT_LOGO)
+using namespace boot_logo_compact;
+#endif
 
 // Optional deterministic work counters; timing is deliberately not a test gate.
 struct FilterWork {
@@ -14,7 +22,7 @@ struct FilterWork {
 inline constexpr size_t filter_scratch_bytes = 2 * WIDTH;
 
 // The source asset is a palette-indexed RLE wordmark with transparent index
-// zero. Decode only a pair of rows (1024 bytes), never an RGBA framebuffer.
+// zero. Decode only a pair of source rows, never an RGBA framebuffer.
 // Keep native-size/downscaled RLE rendering and the boot animation unchanged.
 inline bool draw_filtered(Graphics& graphics, const uint16_t* runs,
                           size_t run_count, int source_width, int source_height,
