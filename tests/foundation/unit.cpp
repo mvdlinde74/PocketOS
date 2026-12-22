@@ -15,6 +15,7 @@
 #include "apps/time/display.h"
 #include "pocketos/performance.h"
 #include "platform/raith_null/host_png.h"
+#include "platform/raith_null/audio_fill.h"
 #include "apps/todo/model.h"
 #include "pocketos/calendar.h"
 #include "apps/launcher/catalogue.h"
@@ -4495,3 +4496,27 @@ TEST(Graphics_FullFrameImageCopiesFromOverlappingPixels) {
 }
 
 #include "render_quality_cases.h"
+
+TEST(DesktopAudio_PrimesAndRefillsRatherThanLosingElapsedFrames){
+    using namespace pocketos;
+    // Model an initially empty 4096-frame device queue. Scheduler jitter
+    // under the queue horizon never leaves it empty after a refill.
+    uint32_t queued=0;
+    EXPECT_EQ(desktop_audio_fill(desktop_audio_capacity-queued),4096u);
+    queued+=desktop_audio_fill(desktop_audio_capacity-queued);
+    for(const uint32_t consumed:{89u,882u,1764u,3000u,132u,4095u}){
+        EXPECT_TRUE(queued>=consumed);queued-=consumed;
+        EXPECT_EQ(desktop_audio_fill(desktop_audio_capacity-queued),consumed);
+        queued+=desktop_audio_fill(desktop_audio_capacity-queued);
+        EXPECT_EQ(queued,4096u);
+    }
+    EXPECT_EQ(desktop_audio_fill(0),0u);EXPECT_EQ(desktop_audio_fill(UINT32_MAX),4096u);
+    PcmEdgeRamp ramp;ramp.begin(16000,-16000);
+    int16_t left=-16000,right=16000;ramp.apply(left,right);
+    EXPECT_EQ(left,15750);EXPECT_EQ(right,-15750);
+    for(int i=1;i<64;++i){left=-16000;right=16000;ramp.apply(left,right);}
+    EXPECT_EQ(left,0);EXPECT_EQ(right,0);
+    for(int i=64;i<128;++i){left=-16000;right=16000;ramp.apply(left,right);}
+    EXPECT_EQ(left,-16000);EXPECT_EQ(right,16000);
+    left=123;right=-234;ramp.apply(left,right);EXPECT_EQ(left,123);EXPECT_EQ(right,-234);
+}

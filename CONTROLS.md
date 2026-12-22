@@ -395,12 +395,20 @@ in RAM; opening it does not migrate or overwrite V1 banks.
   loop boundary on compatible providers (otherwise immediate safe replacement
   where supported). Apply stops audition and assigns the draft to the song;
   Tracker stops audition and discards an unapplied draft.
-- Bank: choose one of eight local synth presets, Audition Loop, Select.
-  No General MIDI hardware/soundfont is claimed.
+- Bank: choose a local synth preset or browse the 128-program mapped synth
+  bank. During Audition Loop, tap another instrument to immediately replace
+  the repeating preview without pressing Stop (already queued device audio
+  may drain; providers that reject direct replacement use the next loop).
+  Page and bank controls stay available during audition. Select/Tracker stop
+  the audition. No General MIDI hardware/soundfont is claimed.
 - Sampler: built-in kick or Load WAV from `apps/riddim-sample.wav` (PCM16
   mono/stereo, at most 32768 interleaved samples, bounded file size); drag
   waveform markers, select one-shot/loop, adjust pitch/gain/release, then Select.
-  All three knobs, trim markers and mode remain editable during Audition Loop
+  Gain is a non-destructive sample-patch control, with boost limited by the
+  selected PCM peak. **NORMALIZE** sets that gain to approximately -1 dBFS
+  peak over the marker interval (all channels); silence stays unchanged.
+  The waveform displays gained PCM without altering the recorded samples.
+  Gain, Normalize, trim markers, mode and the other knobs remain editable during Audition Loop
   with the same loop-boundary PCM update as Synth. Stop before changing the
   source sample; Record detaches audition before capture on capable targets.
   Select and Tracker stop the audition before leaving the editor.
@@ -409,8 +417,8 @@ in RAM; opening it does not migrate or overwrite V1 banks.
   meter displays measured peak of the last successful render, not live audio.
 - Song Arrangement: add the currently selected pattern, remove/move rows,
   adjust repeats. Play Loop previews an arrangement clip up to four seconds.
-- Playback: Play Loop/Stop; stop before arrangement and bank audition edits.
-  Synth and Sampler audition support live draft edits and stop on Apply/Select/Tracker. Audition
+- Playback: Play Loop/Stop; stop before arrangement edits.
+  Synth, Bank and Sampler audition support live draft edits and stop on Apply/Select/Tracker. Audition
   Loop is a repeating one-second clip; no live recording. Project is a
   nonfunctional information screen. No V2 save/load/share yet.
 

@@ -94,6 +94,10 @@ struct BankPatch {
     bool percussion = false;
 };
 enum class SampleMode : uint8_t { OneShot, Loop };
+// Sample-only amplification must cover a quiet PCM16 microphone recording.
+// Mixer/master keep their original +12 dB limit. The project wire field is
+// still the existing signed centidB integer; no extra PCM copy is required.
+constexpr int16_t sample_gain_min=-9600, sample_gain_max=9000;
 struct SamplePatch {
     SampleId sample{};
     uint32_t start_frame = 0;
