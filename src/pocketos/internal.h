@@ -145,10 +145,17 @@ class Graphics {
 public:
     Graphics() = default;
     void attach(uint16_t*buffer,size_t capacity,int width,int height);
+    // A provider-owned back page may still hold the previous image. Keep the
+    // displayed page read-only until a partial draw needs its pixels.
+    void attach_next(uint16_t*buffer,size_t capacity);
     bool ready()const{return pixels_&&capacity_>=(size_t)width_*height_;}
     int width()const{return width_;} int height()const{return height_;}
-    const uint16_t* pixels()const{return pixels_;}
-    uint16_t* pixels(){return pixels_;}
+    const uint16_t* pixels()const{return previous_?previous_:pixels_;}
+    uint16_t* pixels(){preserve();invalidate_retained();return pixels_;}
+    // The provider reads the complete writable page, never modifies it.
+    const uint16_t* present_pixels(){preserve();return pixels_;}
+    // For a compositor which explicitly promises to replace every pixel.
+    uint16_t* overwrite_pixels(){previous_=nullptr;invalidate_retained();return pixels_;}
     int stride()const{return width_;}
 
     void begin_frame();
@@ -156,8 +163,44 @@ public:
     // Native RGB565 compositors writing through pixels() must report their clipped bounds.
     void mark_damage(int x,int y,int w,int h){damage(x,y,w,h);}
     void clear(uint16_t c);
+    // Exact, page-local opaque region reuse. The caller must draw that region
+    // over a known background and use a key covering all visual inputs.
+    // On a miss nothing is modified. On a hit all pixels outside it are cleared.
+    bool clear_retaining(int x,int y,int w,int h,uint16_t bg,const void* key,size_t bytes);
+    // Reuse a region with identical geometry and immutable key prefix.
+    // Copies the previous full key out for a caller that can patch the region.
+    bool clear_retaining_prefix(int x,int y,int w,int h,uint16_t bg,const void* key,
+                                size_t bytes,size_t prefix,void* previous_key);
+    void remember_region(int x,int y,int w,int h,const void* key,size_t bytes);
+    uint32_t retained_hits()const{
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+        return retained_hits_;
+#else
+        return 0;
+#endif
+    }
     void pixel(int x,int y,uint16_t c);
     void line(int x0,int y0,int x1,int y1,uint16_t c);
+    void graph_gradient(int x0,int y0,int x1,int y1,int floor,const uint16_t (&palette)[71]);
+    // Replace only pixels whose exact column raster differs. Preconditions:
+    // a retained graph over an opaque panel, unique x positions, fully in bounds.
+    void update_graph_delta(int left,int right,int bottom,const uint16_t* old_heights,
+                            const uint16_t* new_heights,int count,uint16_t panel,
+                            uint16_t accent,const uint16_t (&palette)[71]);
+    uint32_t graph_delta_updates()const{
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+        return graph_delta_updates_;
+#else
+        return 0;
+#endif
+    }
+    uint32_t graph_delta_pixels()const{
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+        return graph_delta_pixels_;
+#else
+        return 0;
+#endif
+    }
     void rect(int x,int y,int w,int h,uint16_t c);
     void fill_rect(int x,int y,int w,int h,uint16_t c);
     void round_rect(int x,int y,int w,int h,int r,uint16_t c,bool fill);
@@ -187,10 +230,27 @@ public:
                         int rotation_degrees=0);
     void fade_to(uint16_t color,uint8_t amount);
 private:
+    void preserve(){if(previous_)restore_previous();}
+    void restore_previous();
+    void bind_surface(uint16_t*,size_t,int,int);
+    void invalidate_retained();
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+    static constexpr size_t RetainedKeyBytes=128;
+    struct RetainedRegion {
+        uint16_t* page=nullptr;
+        DamageRect rect{};
+        size_t bytes=0;
+        uint8_t key[RetainedKeyBytes]{};
+    };
+    RetainedRegion retained_[2]{};
+    unsigned next_retained_=0;
+    uint32_t retained_hits_=0,graph_delta_updates_=0,graph_delta_pixels_=0;
+    RetainedRegion* retained_page();
+#endif
     void damage(int x,int y,int w,int h);
     void glyph(const PocketOSFont&font,int x,int y,int scale,uint16_t c,uint8_t ch);
     static uint8_t mask_sample(const PocketOSSurface&surface,int x,int y);
-    uint16_t*pixels_=nullptr;size_t capacity_=0;int width_=0,height_=0;DamageRect damage_={};
+    uint16_t*pixels_=nullptr;const uint16_t* previous_=nullptr;size_t capacity_=0;int width_=0,height_=0;DamageRect damage_={};
 #if defined(POCKETOS_GRAPHICS_PRESERVED_CLEAR) && POCKETOS_GRAPHICS_PRESERVED_CLEAR
     // Opt-in history for page-flipped framebuffers. It lets clear() restore
     // only regions changed on that particular page's previous use.
@@ -320,6 +380,7 @@ inline PocketOSPlatform&P(PocketOS*os){return os->platform_;}
 
 // GUI implementation.
 void gui_page(PocketOS&os,const char*title,const char*subtitle);
+void gui_page_header(PocketOS&os,const char*title,const char*subtitle);
 void gui_panel(PocketOS&os,int x,int y,int w,int h,int radius,bool elevated);
 void gui_button(PocketOS&os,int x,int y,int w,int h,const char*label,bool pressed,bool selected);
 void gui_toggle(PocketOS&os,int x,int y,int w,bool on);
@@ -329,6 +390,8 @@ void gui_list_row(PocketOS&os,int x,int y,int w,const char*left,const char*right
 void gui_status_chip(PocketOS&os,int x,int y,const char*text,bool good);
 void gui_sparkline(PocketOS&os,int x,int y,int w,int h,const float*values,int count,uint16_t accent);
 void gui_line_graph(PocketOS&os,int x,int y,int w,int h,const float*values,int count,uint16_t accent);
+bool gui_retain_line_graph(PocketOS&os,int x,int y,int w,int h,const float*values,int count,uint16_t accent);
+void gui_remember_line_graph(PocketOS&os,int x,int y,int w,int h,const float*values,int count,uint16_t accent);
 void gui_gauge(PocketOS&os,int cx,int cy,int radius,float value,uint16_t accent);
 PocketOSListViewLayout gui_list_begin(PocketOS&os,PocketOSListViewState&state,const char*title,const char*subtitle,int count,int row_height);
 void gui_list_item(PocketOS&os,const PocketOSListViewLayout&layout,int index,const char*primary,const char*secondary,const char*badge,bool warning,const PocketOSListViewState*state=nullptr);

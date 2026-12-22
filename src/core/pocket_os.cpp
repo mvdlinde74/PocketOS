@@ -137,12 +137,22 @@ void PocketOS::loop(){
     const uint32_t bridge_end=tick();
     if(rendered&&now-state_->last_profile_ms>=1000){
         state_->last_profile_ms=now;
-        pocketos::core_log(*this,pocketos::LogLevel::Debug,"PERF","platform_us %lu console_us %lu drv_us %lu",
-            (unsigned long)(platform_end-loop_start),(unsigned long)(console_end-platform_end),(unsigned long)(driver_end-console_end));
-        pocketos::core_log(*this,pocketos::LogLevel::Debug,"PERF","svc_us %lu pre_draw_us %lu app_us %lu",
-            (unsigned long)(service_end-driver_end),(unsigned long)pre_draw_us,(unsigned long)app_us);
-        pocketos::core_log(*this,pocketos::LogLevel::Debug,"PERF","silk_us %lu bridge_us %lu total_us %lu",
-            (unsigned long)silk_us,(unsigned long)(bridge_end-loop_end),(unsigned long)(bridge_end-loop_start));
+        pocketos::core_log(*this,pocketos::LogLevel::Debug,"PERF","platform_us %lu",(unsigned long)(platform_end-loop_start));
+        pocketos::core_log(*this,pocketos::LogLevel::Debug,"PERF","console_us %lu drv_us %lu",
+            (unsigned long)(console_end-platform_end),(unsigned long)(driver_end-console_end));
+        pocketos::core_log(*this,pocketos::LogLevel::Debug,"PERF","svc_us %lu pre_draw_us %lu",
+            (unsigned long)(service_end-driver_end),(unsigned long)pre_draw_us);
+        pocketos::core_log(*this,pocketos::LogLevel::Debug,"PERF","app_us %lu silk_us %lu",(unsigned long)app_us,(unsigned long)silk_us);
+        pocketos::core_log(*this,pocketos::LogLevel::Debug,"PERF","bridge_us %lu total_us %lu",
+            (unsigned long)(bridge_end-loop_end),(unsigned long)(bridge_end-loop_start));
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+        pocketos::core_log(*this,pocketos::LogLevel::Debug,"PERF","retained_hits %lu",
+            (unsigned long)state_->graphics.retained_hits());
+        pocketos::core_log(*this,pocketos::LogLevel::Debug,"PERF","graph_deltas %lu",
+            (unsigned long)state_->graphics.graph_delta_updates());
+        pocketos::core_log(*this,pocketos::LogLevel::Debug,"PERF","graph_pixels %lu",
+            (unsigned long)state_->graphics.graph_delta_pixels());
+#endif
     }
 #endif
     if(state_->core_mode==PocketOSCoreMode::SleepyCore&&platform_.delay_ms){

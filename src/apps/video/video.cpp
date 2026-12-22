@@ -61,8 +61,6 @@ static void video_update(PocketOSAppContext& c) {
         snprintf(line,sizeof(line),"%d x %d",c.width(),c.height()); row(line,2);
         return;
     }
-    c.gui_page("VIDEO", "DRIVER");
-
     const float fps = c.service_float("VIDEO", "fps");
     const float frame_ms = c.service_float("VIDEO", "frame_ms");
     ScopedAppState<VideoHistory> history(c);
@@ -73,6 +71,16 @@ static void video_update(PocketOSAppContext& c) {
         const float sample = history.value.at(i);
         graph[i] = fmaxf(0.0f, fminf(1.0f, sample / VIDEO_GRAPH_MAX_MS));
     }
+
+    const int graph_x=18,graph_y=194,graph_w=c.width()-36,graph_h=c.height()-214;
+    // All dynamic labels are above the opaque graph; other layouts use
+    // the original full-render ordering. PocketGUI owns the delta logic.
+    const bool retainable=c.text_height(PocketOSTextSize::Small)<=30&&
+        c.text_height(PocketOSTextSize::Big)<=graph_y-66;
+    const bool retained=retainable&&c.gui_retain_line_graph(graph_x,graph_y,graph_w,graph_h,
+        graph,VideoHistory::size,VIDEO_ACCENT);
+    if(retained)c.gui_page_header("VIDEO","DRIVER");
+    else c.gui_page("VIDEO","DRIVER");
 
     char fps_text[16];
     char frame_text[16];
@@ -101,8 +109,10 @@ static void video_update(PocketOSAppContext& c) {
     captions.add_child(max_label, 0, 0,
                        pocketos::PocketGUIAlign::NorthEast);
     captions.render(c);
-    c.gui_line_graph(18, 194, c.width() - 36, c.height() - 214,
-                    graph, VideoHistory::size, VIDEO_ACCENT);
+    if(!retained){
+        c.gui_line_graph(graph_x,graph_y,graph_w,graph_h,graph,VideoHistory::size,VIDEO_ACCENT);
+        if(retainable)c.gui_remember_line_graph(graph_x,graph_y,graph_w,graph_h,graph,VideoHistory::size,VIDEO_ACCENT);
+    }
 }
 
 } // namespace
