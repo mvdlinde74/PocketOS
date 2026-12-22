@@ -3916,4 +3916,45 @@ TEST(Graphics_FilteredGlyphCacheEvictionPreservesCompleteFrame) {
     EXPECT_TRUE(graphics_test::matches_rgb565(again,W*H,W,H,W,first));
 }
 
+TEST(Graphics_FullFrameImageCopiesFromOverlappingPixels) {
+    using namespace pocketos;
+    // A full-frame RGB565 image may lie over the frame it is drawn into. The
+    // frame must receive the pixels the image held before the copy began.
+    constexpr int W=3,H=2,N=W*H;
+    const uint16_t original[N+2]={0x1111,0x2222,0x3333,0x4444,0x5555,0x6666,0x7777,0x8888};
+    uint16_t memory[N+2];
+    const auto reload=[&] { for(int i=0;i<N+2;++i)memory[i]=original[i]; };
+    const auto draw=[&](uint16_t* frame,const uint16_t* pixels) {
+        Graphics g;
+        g.attach(frame,N,W,H);
+        g.begin_frame();
+        const PocketOSSurface surface{PocketOSSurfaceFormat::RGB565,W,H,N*sizeof(uint16_t),pixels};
+        const PocketOSImage image{PocketOSImageType::RGB565,&surface};
+        g.image(image,0,0,1,0);
+        EXPECT_TRUE(g.damage().valid);
+        EXPECT_EQ(g.damage().x,0);EXPECT_EQ(g.damage().y,0);
+        EXPECT_EQ(g.damage().w,W);EXPECT_EQ(g.damage().h,H);
+    };
+    // The image begins two pixels before the frame.
+    reload();
+    draw(memory+2,memory);
+    const uint16_t moved_up[N+2]={0x1111,0x2222, 0x1111,0x2222,0x3333,0x4444,0x5555,0x6666};
+    EXPECT_TRUE(graphics_test::matches_rgb565(memory,N+2,N+2,1,N+2,moved_up));
+    // The image begins two pixels after the frame.
+    reload();
+    draw(memory,memory+2);
+    const uint16_t moved_down[N+2]={0x3333,0x4444,0x5555,0x6666,0x7777,0x8888, 0x7777,0x8888};
+    EXPECT_TRUE(graphics_test::matches_rgb565(memory,N+2,N+2,1,N+2,moved_down));
+    // The image is the frame.
+    reload();
+    draw(memory+1,memory+1);
+    EXPECT_TRUE(graphics_test::matches_rgb565(memory,N+2,N+2,1,N+2,original));
+    // The image is elsewhere; the words around the frame stay as they were.
+    reload();
+    const uint16_t pixels[N]={RED,GREEN,BLUE,WHITE,BLACK,0x1234};
+    draw(memory+1,pixels);
+    const uint16_t copied[N+2]={0x1111, RED,GREEN,BLUE,WHITE,BLACK,0x1234, 0x8888};
+    EXPECT_TRUE(graphics_test::matches_rgb565(memory,N+2,N+2,1,N+2,copied));
+}
+
 #include "render_quality_cases.h"

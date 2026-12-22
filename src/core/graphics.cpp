@@ -987,7 +987,7 @@ void Graphics::image(const PocketOSImage& img, int x, int y, int scale, uint16_t
         const uint16_t* source = static_cast<const uint16_t*>(surface->data);
         if (scale == 1) {
             if (x==0 && y==0 && surface->width==width_ && surface->height==height_) {
-                memmove(pixels_,source,required);
+                copy_pixels(pixels_,source,required/sizeof(uint16_t));
                 damage(0,0,width_,height_);
                 return;
             }
