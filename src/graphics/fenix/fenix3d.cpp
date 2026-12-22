@@ -115,6 +115,16 @@ struct Plane {
     void set_row(float dy){row=origin+ddy*dy;}
     float at(float dx)const{return row+ddx*dx;}
 };
+// Everything is far away. A frame in bands clears its whole depth, so eight
+// floats are stored in one step.
+void clear_far(float* depth,size_t count){
+    float* const end=depth+count;
+    for(;end-depth>=8;depth+=8){
+        depth[0]=FLT_MAX;depth[1]=FLT_MAX;depth[2]=FLT_MAX;depth[3]=FLT_MAX;
+        depth[4]=FLT_MAX;depth[5]=FLT_MAX;depth[6]=FLT_MAX;depth[7]=FLT_MAX;
+    }
+    while(depth<end)*depth++=FLT_MAX;
+}
 bool draw_textured_triangle_face(const config_t& cfg,surface_t s,const triangle_face_t& tf,
                                  const texture_t* tex,float* depth,uint32_t light){
     const auto a=tf.v0.pos,b=tf.v1.pos,c=tf.v2.pos;
@@ -223,7 +233,7 @@ bool fenix3d_render_model(const config_t& cfg,surface_t s,const model_t& model,c
     if(!s.view_height)s.view_height=s.height;
     if(tex&&(!tex->data||tex->width<=0||tex->height<=0||tex->width>1<<24||tex->height>1<<24||size_t(tex->height)>tex->capacity/size_t(tex->width)))return false;
     size_t pixels=size_t(s.width)*s.height;
-    if(depth){if(capacity<pixels)return false;if(cfg.clear_depth)for(size_t i=0;i<pixels;++i)depth[i]=FLT_MAX;}
+    if(depth){if(capacity<pixels)return false;if(cfg.clear_depth)clear_far(depth,pixels);}
     const Rotation rotation(model.trans.rotate),camera(cam.rotate);
     // Scale by the largest component first: squares can overflow or vanish.
     vertex_3d_t light_direction=cfg.light;
