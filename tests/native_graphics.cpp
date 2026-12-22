@@ -2,6 +2,7 @@
 #include "graphics/rasta/include/rasta.h"
 #include "graphics/kehmra/include/kehmra.h"
 #include "apps/fenix/scene.h"
+#include "apps/fenix/island.h"
 #include "graphics_fixture.h"
 #include <algorithm>
 #include <assert.h>
@@ -331,6 +332,14 @@ static void fenix_seam_property(){
         for(const auto p:pixels)assert(p!=B);
     }
 }
+static void write_ppm(const char* path,const uint16_t* pixels,int w,int h){
+    std::ofstream out(path,std::ios::binary);out<<"P6\n"<<w<<" "<<h<<"\n255\n";
+    for(size_t i=0;i<size_t(w)*h;++i){
+        const unsigned r=pixels[i]>>11,g=(pixels[i]>>5)&63,b=pixels[i]&31;
+        const char rgb[]={char(r<<3|r>>2),char(g<<2|g>>4),char(b<<3|b>>2)};
+        out.write(rgb,3);
+    }
+}
 static void crown_scene(int w,int h,const char* image){
     const size_t n=size_t(w)*h;
     std::vector<uint16_t> pixels(n+2,Guard);
@@ -343,15 +352,7 @@ static void crown_scene(int w,int h,const char* image){
     for(size_t i=1;i<=n;++i){if(pixels[i]==0x8410)++background;else ++painted;}
     assert(background>n/3&&painted>n/100);
     assert(pixels.front()==Guard&&pixels.back()==Guard);
-    if(image){
-        std::ofstream out(image,std::ios::binary);out<<"P6\n"<<w<<" "<<h<<"\n255\n";
-        for(size_t i=1;i<=n;++i){
-            const auto p=pixels[i];
-            unsigned r=p>>11,g=(p>>5)&63,b=p&31;
-            const char rgb[]={char(r<<3|r>>2),char(g<<2|g>>4),char(b<<3|b>>2)};
-            out.write(rgb,3);
-        }
-    }
+    if(image)write_ppm(image,pixels.data()+1,w,h);
     scene.angle_x+=.5f;scene.angle_y+=.3f;
     assert(pocketos_fenix::render(&scene,pixels.data()+1));assert(pixels!=first);
     scene.paths=true;assert(pocketos_fenix::render(&scene,pixels.data()+1));
@@ -360,11 +361,35 @@ static void crown_scene(int w,int h,const char* image){
     assert(red&&green&&gold);assert(pixels.front()==Guard&&pixels.back()==Guard);
     printf("FENIX %dx%d: %.2f ms/frame (host only), RASTA + KEHMRA verification PASS\n",w,h,elapsed);
 }
+static void island_scene(int w,int h,const char* image){
+    static pocketos_fenix::Island island;
+    const size_t n=size_t(w)*h;
+    std::vector<uint16_t> pixels(n+2,Guard),bands(n+2,Guard);
+    island.yaw=.6f;island.restart(5);
+    const auto start=std::chrono::steady_clock::now();
+    for(int i=0;i<10;++i)assert(island.render(pixels.data()+1,w,h));
+    const auto elapsed=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count()/10;
+    assert(pixels.front()==Guard&&pixels.back()==Guard);
+    if(image)write_ppm(image,pixels.data()+1,w,h);
+    // The amount of depth storage changes the bands, never the picture.
+    assert(island.render(bands.data()+1,w,h,size_t(w)*7));assert(pixels==bands);
+    assert(!island.render(bands.data()+1,w,h,size_t(w)-1));
+    // Morning, dusk and midnight are different pictures.
+    island.restart(33);assert(island.render(bands.data()+1,w,h));assert(pixels!=bands);
+    island.restart(55);assert(island.render(pixels.data()+1,w,h));assert(pixels!=bands);
+    // The clock wraps after half an hour without a jump.
+    island.restart(1799.999f);assert(island.render(pixels.data()+1,w,h));
+    island.advance(.002f);assert(island.render(bands.data()+1,w,h));
+    size_t changed=0;for(size_t i=1;i<=n;++i)changed+=pixels[i]!=bands[i];
+    assert(changed<n/50);
+    printf("FENIX island %dx%d: %.2f ms/frame (host only), bands PASS\n",w,h,elapsed);
+}
 int main(int argc,char** argv){
     raster_fixture();raster_coverage_fixture();vector_fixture();fenix_fixture();fenix_near_clip_fixture();
     fenix_camera_fixture();fenix_light_fixture();fenix_shared_depth_fixture(1);fenix_shared_depth_fixture(3);
     fenix_last_pixel_fixture();fenix_band_fixture();fenix_perspective_step_fixture();fenix_seam_property();
     crown_scene(800,480,argc>1?argv[1]:nullptr);
     crown_scene(480,800,nullptr);crown_scene(1600,960,nullptr);crown_scene(240,135,nullptr);crown_scene(368,448,nullptr);
+    island_scene(800,480,argc>2?argv[2]:nullptr);island_scene(480,800,nullptr);island_scene(1600,960,nullptr);island_scene(240,135,nullptr);
     puts("Native graphics: exact RGB565 fixtures, depth, clipping, guards and animation PASS");
 }

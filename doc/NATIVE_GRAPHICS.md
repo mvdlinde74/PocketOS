@@ -44,7 +44,10 @@ sh build.sh
 
 Open **FENIX** on the launcher (or console `app launch FENIX`). The original
 crown cube rotates; tap or use Activate to switch to the native RASTA and
-KEHMRA verification scene. Tap again to restore the cube. Home/Back keep
+KEHMRA verification scene. Where `POCKET_OS_FENIX_ISLAND` is on (desktop and
+interactive WASM), the next tap shows an original low-poly island by Team
+Dushi: four models, one shared band depth buffer and a day/night light.
+Tap again to restore the cube. Home/Back keep
 their existing meanings.
 
 For native desktop RAITH use `sh build.sh raith-linux build`; for Tab5 use

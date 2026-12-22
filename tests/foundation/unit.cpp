@@ -894,10 +894,49 @@ TEST(Fenix_SilkLifecycleOnNativePortrait){
     const auto paths=platform.fb;step();EXPECT_TRUE(platform.fb==paths);
     activate.type=PocketOSEventType::Tap;activate.x=180;activate.y=220;
     pocketos::dispatch_shell_event(*os,activate);step();EXPECT_TRUE(platform.fb!=paths);
+#if POCKET_OS_FENIX_ISLAND
+    const auto island=platform.fb;
+    step();EXPECT_TRUE(platform.fb!=island);
+    pocketos::dispatch_shell_event(*os,activate);step();
+    // Back at the cube: its flat backdrop fills the corner again.
+    EXPECT_EQ(platform.fb[0],0x8410);
+#endif
     activate.type=PocketOSEventType::SwipeUp;
     pocketos::dispatch_shell_event(*os,activate);step();
     EXPECT_STREQ(os->state_->apps[os->state_->current_app].id,"LAUNCHER");
 }
+
+#if POCKET_OS_FENIX_ISLAND
+TEST(Fenix_IslandTurnsWithTheFinger){
+    // Every run starts the app again and replays the same clock.
+    const auto run=[](int distance){
+        TestPlatformState platform;auto os=make_os(platform);
+        const auto step=[&](){platform.ms+=90;platform.us=platform.ms*1000;os->loop();};
+        const auto send=[&](PocketOSEventType type,int dx=0){
+            PocketOSEvent e{};e.type=type;e.x=int16_t(180+dx);e.y=220;e.dx=int16_t(dx);
+            pocketos::dispatch_shell_event(*os,e);
+        };
+        EXPECT_TRUE(pocketos::shell_launch_app(*os,"FENIX"));step();step();
+        send(PocketOSEventType::KeyActivate);send(PocketOSEventType::KeyActivate);step();
+        EXPECT_TRUE(platform.fb[0]!=0x8410);
+        // The order SILK uses: the gesture arrives before DragEnd.
+        send(PocketOSEventType::DragStart);
+        if(distance)send(PocketOSEventType::Drag,distance);
+        const int size=distance<0?-distance:distance;
+        send(size<35?PocketOSEventType::Tap:distance<0?PocketOSEventType::SwipeLeft:PocketOSEventType::SwipeRight,distance);
+        send(PocketOSEventType::DragEnd);step();
+        EXPECT_STREQ(os->state_->apps[os->state_->current_app].id,"FENIX");
+        return platform.fb;
+    };
+    const auto left=run(-60),right=run(60);
+    EXPECT_TRUE(left!=right);
+    EXPECT_TRUE(run(60)==right);
+    // A short drag turns the island and stays there; a still tap moves on.
+    EXPECT_TRUE(run(20)[0]!=0x8410);
+    EXPECT_TRUE(run(20)!=run(-20));
+    EXPECT_EQ(run(0)[0],0x8410);
+}
+#endif
 #endif
 
 // RC1 tests/pocket_os_loop.cpp: catalogue count updated from 28 to 31

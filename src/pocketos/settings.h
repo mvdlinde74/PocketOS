@@ -278,6 +278,10 @@
 #ifndef POCKET_OS_APP_FENIX
 #define POCKET_OS_APP_FENIX 0
 #endif
+// Low-poly island scene in FENIX. Needs about 310 KB of static memory.
+#ifndef POCKET_OS_FENIX_ISLAND
+#define POCKET_OS_FENIX_ISLAND 0
+#endif
 
 #ifndef POCKET_OS_APP_POCKETCUBE
 #define POCKET_OS_APP_POCKETCUBE 0
