@@ -264,6 +264,51 @@ TEST(Graphics_FillRectClipsAndPreservesUntouchedPixels) {
     f.expect(clipped);
 }
 
+TEST(Graphics_FillsEverySpanLengthAtBothAlignments) {
+    using namespace pocketos;
+    // A fill writes two pixels per store and four stores per step once the
+    // address is on a four-byte boundary. Every span from 0 to 27 pixels at
+    // every offset, in a row that starts on such a boundary and in one that
+    // starts two bytes after it: the span holds the ink, every other pixel
+    // keeps its own value, and the guard words on both sides survive. The
+    // ink has two different bytes, so clear() takes the same path.
+    constexpr int N=27;
+    constexpr uint16_t FRONT=0xA55A,BACK=0x5AA5,INK=0x1234;
+    alignas(4) uint16_t memory[N+4];
+    for(int shift=1;shift<=2;++shift)for(int x=0;x<=N;++x)for(int w=0;x+w<=N;++w){
+        uint16_t* row=memory+shift;
+        row[-1]=FRONT;row[N]=BACK;
+        for(int i=0;i<N;++i)row[i]=uint16_t(0x0841*(i+1));
+        Graphics g;
+        g.attach(row,N,N,1);
+        g.begin_frame();
+        g.fill_rect(x,0,w,1,INK);
+        bool same=row[-1]==FRONT&&row[N]==BACK&&g.damage().valid==(w>0);
+        for(int i=0;i<N&&same;++i)same=row[i]==((i>=x&&i<x+w)?INK:uint16_t(0x0841*(i+1)));
+        if(!same){
+            std::fprintf(stderr,"fill_rect: shift %d, span of %d at %d\n",shift,w,x);
+            EXPECT_TRUE(same);
+            return;
+        }
+    }
+    for(int shift=1;shift<=2;++shift)for(int size=1;size<=N;++size){
+        uint16_t* row=memory+shift;
+        row[-1]=FRONT;row[size]=BACK;
+        for(int i=0;i<size;++i)row[i]=uint16_t(0x0841*(i+1));
+        Graphics g;
+        g.attach(row,size,size,1);
+        g.begin_frame();
+        g.clear(INK);
+        bool same=row[-1]==FRONT&&row[size]==BACK;
+        for(int i=0;i<size&&same;++i)same=row[i]==INK;
+        if(!same){
+            std::fprintf(stderr,"clear: shift %d, frame of %d\n",shift,size);
+            EXPECT_TRUE(same);
+            return;
+        }
+    }
+}
+
 TEST(Graphics_CircleAndFillCircleHaveExactRasterFootprints) {
     PrimitiveFrame<7,7> f;
     auto& g=f.graphics;
