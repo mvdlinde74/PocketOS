@@ -91,15 +91,19 @@ static void appstore_crown(PocketOSAppContext& c,int x,int y,int size, bool dark
     static uint8_t masks[4][N*N/2]={};
     static bool ready=false;
     if(!ready){
-        for(int py=0;py<N;++py)for(int px=0;px<N;++px){
-            unsigned counts[5]={};
-            for(int sy=0;sy<2;++sy)for(int sx=0;sx<2;++sx)
-                ++counts[pocketos_crown::sample(px+(sx+.5f)/2,py+(sy+.5f)/2)];
-            unsigned total=4-counts[0];
-            unsigned a[4]={total*15/4,0,0,0};
-            for(int k=1;k<4;++k)a[k]=total?counts[k+1]*15/total:0;
-            const int pos=py*N+px;
-            for(int k=0;k<4;++k)masks[k][pos/2]|=uint8_t(a[k]<<((pos%2)?0:4));
+        for(int py=0;py<N;++py){
+            // The two sample rows of this row of cells.
+            const pocketos_crown::Row rows[2]={pocketos_crown::Row(py+(0+.5f)/2),pocketos_crown::Row(py+(1+.5f)/2)};
+            for(int px=0;px<N;++px){
+                unsigned counts[5]={};
+                for(int sy=0;sy<2;++sy)for(int sx=0;sx<2;++sx)
+                    ++counts[rows[sy].sample(px+(sx+.5f)/2)];
+                unsigned total=4-counts[0];
+                unsigned a[4]={total*15/4,0,0,0};
+                for(int k=1;k<4;++k)a[k]=total?counts[k+1]*15/total:0;
+                const int pos=py*N+px;
+                for(int k=0;k<4;++k)masks[k][pos/2]|=uint8_t(a[k]<<((pos%2)?0:4));
+            }
         }
         ready=true;
     }

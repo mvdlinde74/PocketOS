@@ -72,7 +72,9 @@ unsigned clip_near(const triangle_face_t& face,float near_z,triangle_point_t (&o
     return n;
 }
 // NaN becomes low, so the result is always safe to convert to an integer.
-float clamp(float x,float low,float high){return x>low?(x<high?x:high):low;}
+// The largest and the smallest of two floats are one instruction each on the
+// P4 and leave a NaN out, so no pixel waits for a compare and a branch.
+float clamp(float x,float low,float high){return fminf(fmaxf(x,low),high);}
 // 16.16 light level. 65536 leaves every channel unchanged.
 uint16_t modulate_color(uint16_t c,uint32_t light){
     const uint32_t r=c>>11,g=(c>>5)&63,b=c&31;
@@ -223,6 +225,16 @@ bool draw_textured_triangle_face(const config_t& cfg,surface_t s,const triangle_
 }
 }
 namespace {
+// Everything is far away. A frame in bands clears its whole depth, so eight
+// floats are stored in one step.
+void clear_far(float* depth,size_t count){
+    float* const end=depth+count;
+    for(;end-depth>=8;depth+=8){
+        depth[0]=FLT_MAX;depth[1]=FLT_MAX;depth[2]=FLT_MAX;depth[3]=FLT_MAX;
+        depth[4]=FLT_MAX;depth[5]=FLT_MAX;depth[6]=FLT_MAX;depth[7]=FLT_MAX;
+    }
+    while(depth<end)*depth++=FLT_MAX;
+}
 constexpr int view_limit=1<<20;
 bool valid_view(int w,int h){return w>0&&h>0&&w<=view_limit&&h<=view_limit;}
 bool valid_model(const config_t& cfg,const model_t& model,const camera_t& cam){
@@ -241,7 +253,7 @@ bool prepare_surface(surface_t& s,const texture_t* tex,float* depth,size_t capac
     if(tex&&(!tex->data||tex->width<=0||tex->height<=0||tex->width>1<<24||tex->height>1<<24||
        size_t(tex->height)>tex->capacity/size_t(tex->width)))return false;
     const size_t pixels=size_t(s.width)*s.height;
-    if(depth){if(capacity<pixels)return false;if(clear)for(size_t i=0;i<pixels;++i)depth[i]=FLT_MAX;}
+    if(depth){if(capacity<pixels)return false;if(clear)clear_far(depth,pixels);}
     return true;
 }
 bool draw_polygon(const config_t& cfg,surface_t s,const triangle_point_t* points,
