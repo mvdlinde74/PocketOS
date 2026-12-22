@@ -4192,6 +4192,63 @@ TEST(Graphics_EnlargedGlyphIsTheBilinearBlendOfItsCell) {
     }
 }
 
+TEST(Graphics_GlyphThatTakesOverACacheSlotIsDrawnWhole) {
+    using namespace pocketos;
+    // A glyph cache slot notes which part of its glyph holds ink, and only
+    // that part is drawn. When another glyph takes the slot over, the note
+    // must become that of the new glyph. A small '`' and a big '@' at the
+    // height of their atlas cells have the same usual slot in a cache of 64
+    // or of 128 slots, and a glyph gives its slot up once it has been idle
+    // for two frames. So the '@' takes the slot of the '`', whose ink is a
+    // corner of its cell, and after that the '`' takes it back. At the height
+    // of its cell a glyph is the packed atlas samples themselves. Without a
+    // cache, and with one that has no slot this large, the drawings are held
+    // to the same pixels.
+    struct Glyph { PocketOSTextSize size; char character; };
+    const Glyph order[]={{PocketOSTextSize::Small,'`'},{PocketOSTextSize::Big,'@'},
+                         {PocketOSTextSize::Big,'@'},{PocketOSTextSize::Small,'`'},
+                         {PocketOSTextSize::Small,'`'}};
+    const auto& small=pocket_os_system_font(PocketOSTextSize::Small);
+    const auto& big=pocket_os_system_font(PocketOSTextSize::Big);
+    // The usual slot of a glyph follows from its character, its height and
+    // the height of its cell: here the last two are the same number.
+    EXPECT_EQ(('`'*37+small.cell_height*18)%128,('@'*37+big.cell_height*18)%128);
+    constexpr uint16_t BG=0x1234, INK=0xFFFF;
+    constexpr int X=2, Y=1;
+    const int W=big.cell_width+5, H=big.cell_height+3;
+    GuardedFrame frame(W,H,1);
+    auto& g=frame.graphics;
+    for(const auto& glyph : order) {
+        const auto& font=pocket_os_system_font(glyph.size);
+        EXPECT_EQ(font.atlas->format==PocketOSSurfaceFormat::Mask2Bpp,true);
+        const int cw=font.cell_width, ch=font.cell_height;
+        const int index=glyph.character-font.char_start;
+        const int ax=(index%font.atlas_columns)*cw, ay=(index/font.atlas_columns)*ch;
+        const auto* atlas=static_cast<const uint8_t*>(font.atlas->data);
+        std::vector<uint16_t> expected(static_cast<size_t>(W)*H,BG);
+        bool ink_at_the_cell_edge=false;
+        for(int dy=0;dy<ch;++dy) for(int dx=0;dx<cw;++dx) {
+            const size_t p=static_cast<size_t>(ay+dy)*font.atlas->width+ax+dx;
+            const unsigned alpha=((atlas[p/4]>>(6-2*(p%4)))&3u)*85u;
+            ink_at_the_cell_edge|=alpha && (dx==0 || dx==cw-1);
+            expected[static_cast<size_t>(Y+dy)*W+X+dx]=reference_blend_rgb565(BG,INK,alpha);
+        }
+        // Each of the two has ink where the other has none: the '`' in the
+        // first column of its cell, the '@' in the last column of its own.
+        EXPECT_TRUE(ink_at_the_cell_edge);
+        const char text[]={glyph.character,0};
+        g.clear(BG);
+        g.begin_frame();
+        g.begin_frame();
+        g.text_at_height(X,Y,glyph.size,ch,INK,text);
+        EXPECT_TRUE(frame.shows(expected));
+        const auto damage=g.damage();
+        EXPECT_TRUE(damage.valid);
+        EXPECT_EQ(damage.x,X);EXPECT_EQ(damage.y,Y);
+        EXPECT_EQ(damage.w,cw);EXPECT_EQ(damage.h,ch);
+    }
+}
+
 TEST(Graphics_FadeToBlendsRunsAndSinglePixelsAlike) {
     // Equal neighbours, lone pixels, a run over a row end and a run that
     // ends the frame: every pixel receives the blend of its own value.

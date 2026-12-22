@@ -917,12 +917,16 @@ void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c
                   "bounded filtered glyph cache");
 #endif
     // The keys are small and are searched, so they stay out of external RAM.
-    // used is the frame that last drew the glyph.
+    // used is the frame that last drew the glyph. The ink fields bound the
+    // part of the coverage that is not empty: the columns from ink_left up
+    // to ink_right and the rows from ink_top up to ink_bottom. Only that part
+    // is drawn. A slot is at most 64 pixels wide and high, so each fits a byte.
     struct FilteredGlyph {
         const PocketOSFont* font=nullptr;
-        int height=0;
         uint32_t used=0;
+        uint8_t height=0;
         uint8_t character=0;
+        uint8_t ink_left=0, ink_top=0, ink_right=0, ink_bottom=0;
     };
     static FilteredGlyph glyph_cache[cache_slots];
     static POCKETOS_LARGE_BSS uint8_t glyph_alpha[cache_slots][cache_edge*cache_edge];
@@ -941,11 +945,12 @@ void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c
             uint8_t* coverage=nullptr;
             bool hit=false;
 #if defined(POCKETOS_RAITH_LINUX) || (defined(POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS) && POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS > 0)
+            FilteredGlyph* cached=nullptr;
             if(w<=int(cache_edge) && h<=int(cache_edge)){
                 const auto holds=[&](const FilteredGlyph& glyph){
                     return glyph.font==&f && glyph.height==h && glyph.character==ch;
                 };
-                FilteredGlyph* cached=&glyph_cache[(unsigned(ch)*37u+unsigned(h)*17u+unsigned(f.cell_height))%cache_slots];
+                cached=&glyph_cache[(unsigned(ch)*37u+unsigned(h)*17u+unsigned(f.cell_height))%cache_slots];
                 hit=holds(*cached);
                 if(!hit){
                     // Another glyph has the usual slot. This one may have
@@ -966,7 +971,7 @@ void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c
                         for(auto& other:glyph_cache) if(idle(other)>idle(*longest))longest=&other;
                         if(idle(*longest)>=2)cached=longest;
                     }
-                    cached->font=&f;cached->height=h;cached->character=ch;
+                    cached->font=&f;cached->height=static_cast<uint8_t>(h);cached->character=ch;
                 }
                 cached->used=frames_begun;
                 coverage=glyph_alpha[cached-glyph_cache];
@@ -1034,11 +1039,32 @@ void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c
                     dst=alpha==255 ? c : pocketos::mix565(dst,c,alpha);
                 }
             }
+#if defined(POCKETOS_RAITH_LINUX) || (defined(POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS) && POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS > 0)
             if(coverage){
-                for(int dy=clip_top;dy<clip_bottom;++dy){
+                if(!hit){
+                    // A new entry: find the columns and rows that hold ink.
+                    // An empty glyph has none: left stays past right, and
+                    // nothing of it is drawn.
+                    int left=w, top=h, right=0, bottom=0;
+                    for(int dy=0;dy<h;++dy) for(int dx=0;dx<w;++dx) {
+                        if(!coverage[dy*w+dx])continue;
+                        if(dx<left)left=dx;
+                        if(dx>=right)right=dx+1;
+                        if(dy<top)top=dy;
+                        bottom=dy+1;
+                    }
+                    cached->ink_left=static_cast<uint8_t>(left);cached->ink_top=static_cast<uint8_t>(top);
+                    cached->ink_right=static_cast<uint8_t>(right);cached->ink_bottom=static_cast<uint8_t>(bottom);
+                }
+                // Only what holds ink and lies in the frame is drawn.
+                const int ink_left=cached->ink_left>clip_left?cached->ink_left:clip_left;
+                const int ink_right=cached->ink_right<clip_right?cached->ink_right:clip_right;
+                const int ink_top=cached->ink_top>clip_top?cached->ink_top:clip_top;
+                const int ink_bottom=cached->ink_bottom<clip_bottom?cached->ink_bottom:clip_bottom;
+                for(int dy=ink_top;dy<ink_bottom;++dy){
                     const uint8_t* line=coverage+dy*w;
                     uint16_t* row=pixels_+static_cast<size_t>(y+dy)*width_;
-                    for(int dx=clip_left;dx<clip_right;++dx){
+                    for(int dx=ink_left;dx<ink_right;++dx){
                         const uint8_t alpha=line[dx];
                         if(alpha) {
                             auto& dst=row[x+dx];
@@ -1047,6 +1073,7 @@ void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c
                     }
                 }
             }
+#endif
             damage(x,y,w,h);
         }
         x+=profile_advance(f,ch,h);
