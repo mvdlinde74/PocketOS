@@ -836,13 +836,17 @@ void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c
     static_assert(cache_slots <= 128 && cache_edge > 0 && cache_edge <= 64,
                   "bounded filtered glyph cache");
 #endif
+    // The keys are small and are searched, so they stay out of external RAM.
+    // used is the count of drawn glyphs at the last use: the oldest is replaced.
     struct FilteredGlyph {
         const PocketOSFont* font=nullptr;
         int height=0;
+        uint32_t used=0;
         uint8_t character=0;
-        uint8_t alpha[cache_edge*cache_edge]={};
     };
-    static POCKETOS_LARGE_BSS FilteredGlyph glyph_cache[cache_slots];
+    static FilteredGlyph glyph_cache[cache_slots];
+    static POCKETOS_LARGE_BSS uint8_t glyph_alpha[cache_slots][cache_edge*cache_edge];
+    static uint32_t glyph_uses=0;
 #endif
     const int bpp = static_cast<int>(f.atlas->format);
     const auto* data = static_cast<const uint8_t*>(f.atlas->data);
@@ -854,24 +858,37 @@ void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c
         if (i < f.atlas_columns*f.atlas_rows && sx+f.cell_width<=f.atlas->width &&
             sy+f.cell_height<=f.atlas->height) {
 #if defined(POCKETOS_RAITH_LINUX) || (defined(POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS) && POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS > 0)
-            FilteredGlyph* cached=nullptr;
+            // A glyph that fits in a slot is drawn from its cached coverage.
+            uint8_t* coverage=nullptr;
             bool hit=false;
             if(w<=int(cache_edge) && h<=int(cache_edge)){
-                const unsigned key=(unsigned(ch)*37u+unsigned(h)*17u+unsigned(f.cell_height))%cache_slots;
-                cached=&glyph_cache[key];
-                hit=cached->font==&f && cached->height==h && cached->character==ch;
+                const auto holds=[&](const FilteredGlyph& glyph){
+                    return glyph.font==&f && glyph.height==h && glyph.character==ch;
+                };
+                FilteredGlyph* cached=&glyph_cache[(unsigned(ch)*37u+unsigned(h)*17u+unsigned(f.cell_height))%cache_slots];
+                hit=holds(*cached);
                 if(!hit){
-                    cached->font=&f;cached->height=h;cached->character=ch;
+                    // Another glyph has the usual slot. Search the rest before
+                    // filtering again, and replace the one unused for longest,
+                    // so that two glyphs of one screen never evict each other.
+                    FilteredGlyph* oldest=cached;
+                    for(auto& other:glyph_cache){
+                        if(holds(other)){cached=&other;hit=true;break;}
+                        if(other.used<oldest->used)oldest=&other;
+                    }
+                    if(!hit){
+                        cached=oldest;
+                        cached->font=&f;cached->height=h;cached->character=ch;
+                    }
                 }
+                cached->used=++glyph_uses;
+                coverage=glyph_alpha[cached-glyph_cache];
             }
+            if(!hit)
 #endif
             for(int dy=0;dy<h;++dy) for(int dx=0;dx<w;++dx) {
                 const int px=x+dx, py=y+dy;
                 uint8_t alpha=0;
-#if defined(POCKETOS_RAITH_LINUX) || (defined(POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS) && POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS > 0)
-                if(hit)alpha=cached->alpha[dy*w+dx];
-                else {
-#endif
                 const int xx=dx*f.cell_width/w, yy=dy*f.cell_height/h;
                 alpha=mask_alpha(data,f.atlas->width,sx+xx,sy+yy,bpp);
                 // Area-filter coverage when shrinking a glyph atlas. Nearest
@@ -902,8 +919,8 @@ void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c
                     alpha=static_cast<uint8_t>((top*(256-wy)+bottom*wy+32768)/65536);
                 }
 #if defined(POCKETOS_RAITH_LINUX) || (defined(POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS) && POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS > 0)
-                    if(cached)cached->alpha[dy*w+dx]=alpha;
-                }
+                // A new cache entry is filled here and drawn below.
+                if(coverage){coverage[dy*w+dx]=alpha;continue;}
 #endif
                 if(px<0 || py<0 || px>=width_ || py>=height_) continue;
                 if(alpha) {
@@ -911,6 +928,24 @@ void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c
                     dst=alpha==255 ? c : pocketos::mix565(dst,c,alpha);
                 }
             }
+#if defined(POCKETOS_RAITH_LINUX) || (defined(POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS) && POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS > 0)
+            if(coverage){
+                // The glyph box is clipped once, not per pixel.
+                const int left=x<0?-x:0, right=x+w>width_?width_-x:w;
+                const int top=y<0?-y:0, bottom=y+h>height_?height_-y:h;
+                for(int dy=top;dy<bottom;++dy){
+                    const uint8_t* line=coverage+dy*w;
+                    uint16_t* row=pixels_+static_cast<size_t>(y+dy)*width_;
+                    for(int dx=left;dx<right;++dx){
+                        const uint8_t alpha=line[dx];
+                        if(alpha) {
+                            auto& dst=row[x+dx];
+                            dst=alpha==255 ? c : pocketos::mix565(dst,c,alpha);
+                        }
+                    }
+                }
+            }
+#endif
             damage(x,y,w,h);
         }
         x+=profile_advance(f,ch,h);
