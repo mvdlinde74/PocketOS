@@ -81,7 +81,7 @@ void gui_page(PocketOS& os, const char* title, const char* subtitle) {
     target.clear(color(os, ThemeBackgroundLow));
     gui_page_header(os,title,subtitle);
 }
-void gui_page_header(PocketOS& os,const char* title,const char* subtitle) {
+void gui_page_header(PocketOS& os,const char* title,const char* subtitle,int y_offset) {
     Graphics& target=graphics(os);
     int title_max_width = target.width() - PAGE_MARGIN * 2;
     if (subtitle && subtitle[0]) {
@@ -91,16 +91,16 @@ void gui_page_header(PocketOS& os,const char* title,const char* subtitle) {
         const int subtitle_width = target.text_width(fitted_subtitle,
                                                      TEXT_SMALL);
         const int subtitle_x = target.width() - PAGE_MARGIN - subtitle_width;
-        const int subtitle_y = PAGE_HEADER_Y +
+        const int subtitle_y = y_offset + PAGE_HEADER_Y +
             (target.text_height(TEXT_NORMAL) - target.text_height(TEXT_SMALL)) / 2;
         target.text(subtitle_x, subtitle_y, TEXT_SMALL,
                     color(os, ThemeStandardLow), fitted_subtitle);
         title_max_width = subtitle_x - PAGE_MARGIN - 10;
     }
-    draw_fitted(target, PAGE_MARGIN, PAGE_HEADER_Y, title_max_width,
+    draw_fitted(target, PAGE_MARGIN, y_offset + PAGE_HEADER_Y, title_max_width,
                 color(os, ThemeStandardHigh), title);
 
-    target.fill_rect(PAGE_MARGIN, PAGE_SEPARATOR_Y,
+    target.fill_rect(PAGE_MARGIN, y_offset + PAGE_SEPARATOR_Y,
                      target.width() - PAGE_MARGIN * 2, 1,
                      color(os, ThemeStandardLow));
 }

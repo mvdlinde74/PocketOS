@@ -24,6 +24,9 @@ struct SilkNotification {
 struct SilkState {
     float app_transition = 1.0f;
     float quick_actions_progress = 0.0f;
+    OverlaySlide pulse_slide{};
+    bool home_reveal = false;
+    uint32_t home_started_ms = 0;
     float control_feedback = 1.0f;
     int feedback_x = 0, feedback_y = 0;
     bool quick_actions_open = false;
@@ -93,6 +96,7 @@ private:
     PocketGUITextField text_field_{};
     PocketGUIOnScreenKeyboard keyboard_{};
     bool previous_hardware_keyboard_=false;
+    bool transition_touch_=false;
     uint32_t old_left_count_ = 0, old_right_count_ = 0;
 };
 

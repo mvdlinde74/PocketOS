@@ -42,7 +42,18 @@ Page keys and footer selection use the same transition. Disabling animations
 makes paging instant. Tiles cannot be activated during the slide, including
 a touch that starts while moving and ends after the slide. Rapid navigation
 starts a new slide from the previous logical destination; it never queues
-stale pages. HOME/PULSE gesture routing is unchanged.
+stale pages.
+
+PULSE slides down over the live app and retracts up (240 ms eased motion).
+A reversal resumes from the visible position, without queuing a transition.
+An unobstructed return from an app to HOME reveals the live launcher beneath
+a themed PocketOS crown and wordmark (320 ms, including a short recognition
+hold). No extra framebuffers are allocated. During these transitions, taps
+and activation of moving controls are suppressed, including touches begun
+while moving; a swipe or F3 can still reverse PULSE. Horizontal PULSE pages
+and sliders accept input when the overlay is settled. Turning animations off
+snaps both effects to their destination; the gestures themselves are unchanged.
+
 
 RIDDIM exception: both vertical swipes go to the workstation (including
 its legacy and V2 editors), irrespective of the configured SILK action.

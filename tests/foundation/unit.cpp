@@ -2502,6 +2502,145 @@ TEST(Silk_PageSlideUsesFixedDurationAndExactClippedPixels) {
     EXPECT_FALSE(slide.sample(1,true,4,2,8,1).active());
 }
 
+TEST(Silk_OverlaySlideReversesAndClipsExactPixels) {
+    pocketos::OverlaySlide slide,other;
+    slide.set(100,true,true);
+    EXPECT_EQ(slide.sample(100,true),0u);EXPECT_TRUE(slide.moving());
+    EXPECT_EQ(other.sample(220,true),0u);
+    EXPECT_EQ(slide.sample(220,true),512u);
+    const int y=pocketos::motion_pixels(4,slide.position())-4;
+    EXPECT_EQ(y,-2);
+    PrimitiveFrame<2,4> f;
+    const uint16_t source[]={RED,GREEN,GREEN,RED,BLUE,WHITE,WHITE,BLUE};
+    const uint16_t panel[]={BLACK,WHITE,WHITE,BLACK,0xffe0,0x07ff,0xf81f,0x07ff};
+    for(int row=0;row<4;++row)for(int x=0;x<2;++x)f.graphics.pixel(x,row,source[row*2+x]);
+    for(int row=0;row<4;++row)for(int x=0;x<2;++x)f.graphics.pixel(x,row+y,panel[row*2+x]);
+    const uint16_t expected[]={0xffe0,0x07ff,0xf81f,0x07ff,BLUE,WHITE,WHITE,BLUE};
+    f.expect(expected);
+    slide.set(220,true,false);
+    EXPECT_EQ(slide.sample(220,true),512u);EXPECT_EQ(slide.sample(280,true),256u);
+    slide.set(280,true,true);
+    EXPECT_EQ(slide.sample(280,true),256u);EXPECT_EQ(slide.sample(460,true),1024u);
+    EXPECT_FALSE(slide.moving());
+    slide.set(UINT32_MAX-59,true,false);
+    EXPECT_EQ(slide.sample(60,true),512u);
+    EXPECT_EQ(slide.sample(61,false),0u);EXPECT_FALSE(slide.moving());
+    slide.set(1000,false,true);EXPECT_EQ(slide.position(),1024u);
+    slide.reset();EXPECT_EQ(slide.position(),0u);
+    EXPECT_EQ(pocketos::home_panel_height(4,0),4);
+    EXPECT_EQ(pocketos::home_panel_height(4,60),4);
+    EXPECT_EQ(pocketos::home_panel_height(4,190),2);
+    EXPECT_EQ(pocketos::home_panel_height(4,320),0);
+}
+
+TEST(Silk_PulseSlidesBothWaysAndProtectsMovingControls) {
+    TestPlatformState platform;auto os=make_os(platform);
+    auto* s=os->state_;auto& silk=s->silk;
+    using E=PocketOSEventType;
+    const int w=s->graphics.width(),h=s->graphics.height();
+    auto paint=[&]{
+        s->graphics.begin_frame();s->graphics.clear(BLUE);
+        pocketos::update_animations(*os);silk.render(*os);
+        const auto* pixels=static_cast<const pocketos::Graphics&>(s->graphics).pixels();
+        return std::vector<uint16_t>(pixels,pixels+w*h);
+    };
+    os->set_animations_enabled(false);const auto under=paint();
+    silk.toggle_pulse(*os);const auto open=paint();EXPECT_TRUE(open!=under);
+    silk.toggle_pulse(*os);EXPECT_TRUE(paint()==under);
+    os->set_animations_enabled(true);
+    silk.toggle_pulse(*os);EXPECT_TRUE(paint()==under);
+    const int volume=s->service_registry.get_int("/AUDIO/volume");
+    const PocketOSEvent tap{E::Tap,int16_t(w-20),90};
+    silk.dispatch(*os,{E::DragStart,tap.x,tap.y});
+    silk.dispatch(*os,tap);
+    EXPECT_EQ(s->service_registry.get_int("/AUDIO/volume"),volume);
+    platform.ms+=120;const auto middle=paint();
+    EXPECT_TRUE(std::equal(open.begin()+w*h/2,open.end(),middle.begin()));
+    EXPECT_TRUE(std::equal(under.begin()+w*h/2,under.end(),middle.begin()+w*h/2));
+    silk.toggle_pulse(*os);EXPECT_TRUE(paint()==middle); // no jump at reversal
+    platform.ms+=120;EXPECT_TRUE(paint()==under);
+    silk.dispatch(*os,{E::DragEnd,tap.x,tap.y});
+    silk.toggle_pulse(*os);platform.ms+=240;EXPECT_TRUE(paint()==open);
+    silk.dispatch(*os,{E::SwipeLeft,2,2,-40,0});
+    EXPECT_EQ(silk.view().quick_actions_page,1);
+    const auto app_page=paint();EXPECT_TRUE(app_page!=open);
+    silk.toggle_pulse(*os);platform.ms+=120;const auto closing=paint();
+    EXPECT_TRUE(std::equal(app_page.begin()+w*h/2,app_page.end(),closing.begin()));
+    EXPECT_TRUE(std::equal(under.begin()+w*h/2,under.end(),closing.begin()+w*h/2));
+    silk.dispatch(*os,{E::SwipeDown});EXPECT_TRUE(paint()==closing);
+    EXPECT_EQ(silk.view().quick_actions_page,1);
+    os->set_animations_enabled(false);paint();
+    EXPECT_EQ(silk.view().pulse_slide.position(),pocketos::motion_one);
+    EXPECT_FALSE(silk.view().pulse_slide.moving());
+    os->set_animations_enabled(true);EXPECT_TRUE(paint()==app_page);
+    os->set_animations_enabled(false);
+    silk.toggle_pulse(*os);EXPECT_TRUE(paint()==under);
+}
+
+TEST(Silk_CompactPulsePagesNeverDrawBelowTheMovingPanel) {
+    using E=PocketOSEventType;
+    for(const auto& dims:{std::pair<int,int>{128,64},{240,160},{320,240}}){
+        TestPlatformState platform;
+        auto native=make_platform(platform);
+        native.video_width=dims.first;native.video_height=dims.second;
+        auto os=std::make_unique<PocketOS>(native);EXPECT_TRUE(os->init());
+        finish_boot(platform,*os);
+        auto* s=os->state_;auto& silk=s->silk;
+        const int w=s->graphics.width(),h=s->graphics.height();
+        auto paint=[&]{
+            s->graphics.begin_frame();s->graphics.clear(BLUE);
+            pocketos::update_animations(*os);silk.render(*os);
+            const auto* pixels=static_cast<const pocketos::Graphics&>(s->graphics).pixels();
+            return std::vector<uint16_t>(pixels,pixels+w*h);
+        };
+        os->set_animations_enabled(false);const auto under=paint();
+        silk.toggle_pulse(*os);const auto system=paint();
+        os->set_animations_enabled(true);silk.toggle_pulse(*os);
+        platform.ms+=120;const auto closing=paint();
+        EXPECT_TRUE(std::equal(system.begin()+w*h/2,system.end(),closing.begin()));
+        EXPECT_TRUE(std::equal(under.begin()+w*h/2,under.end(),closing.begin()+w*h/2));
+        os->set_animations_enabled(false);paint();silk.toggle_pulse(*os);paint();
+        silk.dispatch(*os,{E::SwipeLeft,2,2,-40,0});
+        EXPECT_EQ(silk.view().quick_actions_page,1);
+        os->set_animations_enabled(true);const auto page=paint();
+        silk.toggle_pulse(*os);platform.ms+=120;
+        const auto halfway=paint();
+        EXPECT_TRUE(std::equal(page.begin()+w*h/2,page.end(),halfway.begin()));
+        EXPECT_TRUE(std::equal(under.begin()+w*h/2,under.end(),halfway.begin()+w*h/2));
+    }
+}
+
+TEST(Silk_HomeCrownRevealsLiveLauncherInBothThemes) {
+    TestPlatformState platform;auto os=make_os(platform);
+    auto* s=os->state_;auto& silk=s->silk;
+    using E=PocketOSEventType;
+    const int w=s->graphics.width(),h=s->graphics.height();
+    auto paint=[&]{
+        s->graphics.begin_frame();PocketOSAppContext c(os.get(),"LAUNCHER");
+        s->apps[0].update(c);pocketos::update_animations(*os);silk.render(*os);
+        const auto* pixels=static_cast<const pocketos::Graphics&>(s->graphics).pixels();
+        return std::vector<uint16_t>(pixels,pixels+w*h);
+    };
+    for(bool dark:{false,true}){
+        s->theme_dark=dark;os->set_animations_enabled(false);
+        EXPECT_TRUE(silk.launch(*os,"HELLO"));silk.home(*os);const auto stable=paint();
+        EXPECT_TRUE(silk.launch(*os,"HELLO"));os->set_animations_enabled(true);
+        silk.dispatch(*os,{E::KeyEscape});EXPECT_TRUE(silk.view().home_reveal);
+        const auto brand=paint();EXPECT_TRUE(brand!=stable);
+        const auto bg=os->theme_color(pocketos::ThemeBackgroundHigh);
+        EXPECT_EQ(brand[0],bg);
+        EXPECT_TRUE(std::any_of(brand.begin()+w*(h/4),brand.begin()+w*(h*3/4),[&](uint16_t p){return p!=bg;}));
+        silk.dispatch(*os,{E::KeyActivate});EXPECT_STREQ(s->apps[s->current_app].id,"LAUNCHER");
+        platform.ms+=190;const auto middle=paint();
+        EXPECT_TRUE(std::equal(stable.begin()+w*h/2,stable.end(),middle.begin()+w*h/2));
+        EXPECT_TRUE(middle!=stable);
+        platform.ms+=130;EXPECT_TRUE(paint()==stable);EXPECT_FALSE(silk.view().home_reveal);
+        EXPECT_TRUE(silk.launch(*os,"HELLO"));silk.home(*os);
+        os->set_animations_enabled(false);EXPECT_TRUE(paint()==stable);
+        EXPECT_FALSE(silk.view().home_reveal);
+    }
+}
+
 TEST(Launcher_PageSlideRendersBothDirectionsAndProtectsHitTests) {
     TestPlatformState platform;
     auto os=make_os(platform);
@@ -2618,6 +2757,7 @@ TEST(Launcher_UsesProfileSquareTilesAndLaunchesSelectedApplication) {
     EXPECT_FALSE(app.event(todo,tap));
     tap.y = 110;
     EXPECT_TRUE(pocketos::shell_launch_app(*os, "LAUNCHER"));
+    platform.ms+=pocketos::home_reveal_ms;
     tap.x = 184;
     pocketos::dispatch_shell_event(*os, tap);
     EXPECT_STREQ(state->apps[state->current_app].id, "GROVEGUARD");
@@ -2970,6 +3110,7 @@ TEST(CoreQuickAction_RestartsThroughPlatform) {
     event.y = 280;
     event.dy = 268;
     pocketos::dispatch_shell_event(*os, event);
+    platform.ms+=240;
     event.type = PocketOSEventType::Tap;
     event.x = os->state_->graphics.width() / 2;
     event.y = os->state_->graphics.height() - 20;
@@ -3271,6 +3412,8 @@ TEST(VideoQuickActions_OpenRenderAndControlDriver) {
     event.dy = 268;
     pocketos::dispatch_shell_event(*os, event);
     EXPECT_TRUE(state->silk.view().quick_actions_open);
+    platform.ms+=240;
+    pocketos::update_animations(*os);
     state->graphics.begin_frame();
     pocketos::render_shell_overlay(*os);
     EXPECT_TRUE(state->graphics.damage().valid);
@@ -3310,6 +3453,8 @@ TEST(LevelQuickAction_RendersAndInvokesButtonCard) {
     event.dy = 268;
     pocketos::dispatch_shell_event(*os, event);
     EXPECT_TRUE(state->silk.view().quick_actions_open);
+    platform.ms+=240;
+    pocketos::update_animations(*os);
     state->graphics.begin_frame();
     pocketos::render_shell_overlay(*os);
     EXPECT_TRUE(state->graphics.damage().valid);
