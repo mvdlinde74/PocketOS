@@ -11,7 +11,10 @@ target_compile_features(${COMPONENT_LIB} PRIVATE cxx_std_17)
 # The existing compact Core source uses single-line conditional statements.
 # Equivalent to the GCC compatibility host gate; keep all other IDF diagnostics.
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wno-misleading-indentation)
-# Optimize the graphics hot paths, not unrelated peripheral/benchmark code.
+# ESP-IDF compiles at -Og unless the project configuration says otherwise.
+# Build the shared PocketOS sources for speed; platform.cpp keeps the IDF level.
+set_source_files_properties(${sources} PROPERTIES COMPILE_OPTIONS "-O2;-ffp-contract=off")
+# The graphics hot paths go one step further.
 # The RGB565 packed span writer uses aligned 32-bit stores into 16-bit surfaces.
 set_source_files_properties(
     "${ROOT}/src/core/graphics.cpp"

@@ -25,6 +25,10 @@ fi
 if [ "${1:-}" = raith-null ]; then
     exec sh src/platform/raith_null/build.sh
 fi
+if [ "${1:-}" = rv32-budget ]; then
+    shift
+    exec sh src/platform/rv32_budget/build.sh "$@"
+fi
 if [ "${1:-}" = atum ]; then
     exec sh src/platform/atum/build.sh "${2:-spark}"
 fi

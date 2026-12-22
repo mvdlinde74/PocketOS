@@ -50,6 +50,14 @@ inline int str_len(const char*s){int n=0;while(s&&*s++){++n;}return n;}
 inline bool str_eq(const char*a,const char*b){if(!a)a="";if(!b)b="";while(*a&&*b&&*a==*b){++a;++b;}return *a==*b;}
 inline void str_copy(char*d,size_t n,const char*s){if(!d||!n)return;if(!s)s="";size_t i=0;for(;i+1<n&&s[i];++i)d[i]=s[i];d[i]=0;}
 inline uint16_t rgb565(uint8_t r,uint8_t g,uint8_t b){return (uint16_t)(((r&0xF8u)<<8)|((g&0xFCu)<<3)|(b>>3));}
+// Copy a block of pixels. The ESP32-P4 ROM memmove moves one byte per step
+// in either direction; memcpy moves words. Keep memmove for real overlap.
+inline void copy_pixels(uint16_t*to,const uint16_t*from,size_t count){
+    const uintptr_t a=reinterpret_cast<uintptr_t>(to),b=reinterpret_cast<uintptr_t>(from);
+    const size_t bytes=count*sizeof(uint16_t);
+    if(a+bytes<=b||b+bytes<=a)memcpy(to,from,bytes);
+    else memmove(to,from,bytes);
+}
 inline void make_path(char*out,size_t n,const char*owner,const char*key){snprintf(out,n,"/%s/%s",owner?owner:"",key?key:"");}
 
 struct RegistryEntry {
