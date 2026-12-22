@@ -166,7 +166,15 @@ void PocketOS::loop(){
 void PocketOS::set_target_fps(int fps){state_->target_fps=pocketos::clamp_int(fps,10,60);invalidate();}
 PocketOSCoreMode PocketOS::core_mode()const{return state_?state_->core_mode:PocketOSCoreMode::SleepyCore;}
 void PocketOS::set_core_mode(PocketOSCoreMode mode){if(!state_)return;state_->core_mode=mode;state_->one_tick_complete=false;invalidate();}
-void PocketOS::set_animations_enabled(bool enabled){state_->animations=enabled;invalidate();}
+void PocketOS::set_animations_enabled(bool enabled){
+    if(!state_)return;
+    state_->animations=enabled;
+    if(!enabled){
+        pocketos::update_animations(*this);
+        state_->silk.finish_motion(*this);
+    }
+    invalidate();
+}
 int PocketOS::target_fps()const{return state_?state_->target_fps:0;}
 bool PocketOS::animations_enabled()const{return state_&&state_->animations;}
 static bool app_has_permission(PocketOS::State*s,const char*id,uint16_t bit){if(!s||!id)return false;for(size_t i=0;i<s->app_count;++i){if(pocketos::str_eq(s->apps[i].id,id))return (s->apps[i].permissions&bit)!=0;}return false;}

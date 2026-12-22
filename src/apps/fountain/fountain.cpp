@@ -98,7 +98,8 @@ static void fountain_update(PocketOSAppContext& c) {
     if (dt < 0.25f) dt = 0.25f;
     if (dt > 2.5f) dt = 2.5f;
     FOUNTAIN_LAST_MS = now;
-    ++FOUNTAIN_TICK;
+    if(c.animations_enabled())++FOUNTAIN_TICK;
+    else dt=0.0f;
 
     char fps[20];
     snprintf(fps, sizeof(fps), "%.1f FPS", c.service_float("VIDEO", "fps"));
@@ -109,8 +110,8 @@ static void fountain_update(PocketOSAppContext& c) {
         particle.x += particle.vx * dt;
         particle.y += particle.vy * dt;
         particle.vy += FOUNTAIN_GRAVITY * dt;
-        if (particle.y < -44.0f || particle.x < -44.0f ||
-            particle.x > c.width() + 44.0f || particle.y > c.height() + 12.0f) {
+        if (dt>0.0f && (particle.y < -44.0f || particle.x < -44.0f ||
+            particle.x > c.width() + 44.0f || particle.y > c.height() + 12.0f)) {
             fountain_reset_particle(c, i,
                                     FOUNTAIN_TICK + static_cast<uint32_t>(i),
                                     false);

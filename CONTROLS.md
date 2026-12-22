@@ -46,13 +46,31 @@ stale pages.
 
 PULSE slides down over the live app and retracts up (240 ms eased motion).
 A reversal resumes from the visible position, without queuing a transition.
+PULSE's horizontal pages now use the same 240 ms slide as HOME pages.
 An unobstructed return from an app to HOME reveals the live launcher beneath
 a themed PocketOS crown and wordmark (320 ms, including a short recognition
-hold). No extra framebuffers are allocated. During these transitions, taps
-and activation of moving controls are suppressed, including touches begun
-while moving; a swipe or F3 can still reverse PULSE. Horizontal PULSE pages
-and sliders accept input when the overlay is settled. Turning animations off
-snaps both effects to their destination; the gestures themselves are unchanged.
+hold). Other apps open with an icon-and-name panel that recedes downward
+(240 ms). F4 or a theme-mode control reveals the new theme with a 220 ms
+horizontal wipe. A new pointer press or navigation key settles the app/theme
+reveal immediately so it cannot make the app feel unresponsive. Toasts enter
+upwards (up to 180 ms) and retain their existing expiration fade.
+No additional framebuffers are allocated for any of these effects.
+
+Taps and activation of moving HOME/PULSE controls are suppressed, including
+touches begun while moving; a swipe or F3 can still reverse PULSE. Horizontal
+PULSE navigation can retarget the logical destination; sliders accept input
+when settled. Gestures and keyboard mappings themselves are unchanged.
+
+`core animations off` (or CORE's PULSE animation toggle) immediately finishes
+active and delayed Core animation slots and SILK transitions, skips boot motion
+when disabled during boot, makes toggles and toast presentation instantaneous,
+removes list inertia/rubber-band and keeps direct pointer scrolling.
+FENIX, FOUNTAIN and SPECTACLE pause their automatic demonstration motion;
+tapping or dragging still works where supported. The animation test app
+snaps to its endpoint. Game physics, clocks, alarms, audio playback,
+sequencing, live sensors and functional feedback remain active.
+`core animations on` enables future transitions without replaying canceled ones.
+The flag is runtime state; it is not a new persistent boot preference.
 
 
 RIDDIM exception: both vertical swipes go to the workstation (including

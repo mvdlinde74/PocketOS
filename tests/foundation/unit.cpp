@@ -1732,9 +1732,17 @@ TEST(Animation_LerpsDelayedPropertiesAndHonoursDisableSetting) {
     pocketos::update_animations(*os);
     EXPECT_EQ(static_cast<int>(value * 100.0f), 100);
 
-    os->state_->animations = false;
+    float delayed=0.0f;
+    pocketos::animate(*os,&value,0.5f,1000);
+    pocketos::animate(*os,&delayed,0.75f,1000,3000);
+    os->set_animations_enabled(false);
+    EXPECT_EQ(value,0.5f);EXPECT_EQ(delayed,0.75f);
     pocketos::animate(*os, &value, 0.25f, 1000);
     EXPECT_EQ(static_cast<int>(value * 100.0f), 25);
+    for(const auto& slot:os->state_->animation_slots)EXPECT_FALSE(slot.active);
+    os->set_animations_enabled(true);platform.ms+=5000;
+    pocketos::update_animations(*os);
+    EXPECT_EQ(value,0.25f);EXPECT_EQ(delayed,0.75f);
 }
 
 TEST(Shell_TouchSwipesKeepActiveAppAndOpenQuickActions) {
@@ -2093,6 +2101,29 @@ TEST(PocketGUIToast_ExactThemeFadeClippingAndGuards) {
     EXPECT_EQ(r.x,18);EXPECT_EQ(r.y,195);EXPECT_EQ(r.w,332);EXPECT_EQ(r.h,58);
     EXPECT_EQ(PocketGUIToast::screen_bounds(368,448,true).y,382);
     g.attach(hooks.fb.data(),hooks.fb.size(),368,448);
+}
+
+TEST(PocketGUIToast_EntranceAndReducedMotionExactPixels) {
+    using namespace pocketos;
+    TestPlatformState platform;auto os=make_os(platform);PocketOSAppContext c(os.get(),"SILK");
+    PocketGUIToast toast;auto& g=os->state_->graphics;
+    constexpr uint16_t B=0x1234,C=0x9000;
+    os->state_->theme_dark=true;
+    os->state_->dark.color[ThemeBackgroundHigh]=BLACK;
+    os->state_->dark.color[ThemeAccentHigh]=RED;
+    uint16_t p[37]={};p[0]=0xbeef;p[36]=0xcafe;
+    g.attach(p+1,35,7,5);g.clear(B);g.begin_frame();
+    toast.render(c,{1,1,5,3},"",0,0,2000);
+    const uint16_t entry[]={B,B,B,B,B,B,B, B,B,B,B,B,B,B,
+                           B,B,C,C,C,B,B, B,C,C,C,C,C,B, B,B,C,C,C,B,B};
+    EXPECT_TRUE(graphics_test::matches_rgb565(p+1,35,7,5,7,entry));
+    os->set_animations_enabled(false);g.clear(B);g.begin_frame();
+    toast.render(c,{1,1,5,3},"",0,1500,2000);
+    const uint16_t settled[]={B,B,B,B,B,B,B, B,B,C,C,C,B,B,
+                             B,C,C,C,C,C,B, B,B,C,C,C,B,B, B,B,B,B,B,B,B};
+    EXPECT_TRUE(graphics_test::matches_rgb565(p+1,35,7,5,7,settled));
+    EXPECT_EQ(p[0],0xbeef);EXPECT_EQ(p[36],0xcafe);EXPECT_TRUE(g.damage().valid);
+    g.attach(platform.fb.data(),platform.fb.size(),368,448);
 }
 
 TEST(PocketGUIToast_OriginalHelloCompositionBothThemesAndPulsePlacement) {
@@ -2564,7 +2595,22 @@ TEST(Silk_PulseSlidesBothWaysAndProtectsMovingControls) {
     silk.toggle_pulse(*os);platform.ms+=240;EXPECT_TRUE(paint()==open);
     silk.dispatch(*os,{E::SwipeLeft,2,2,-40,0});
     EXPECT_EQ(silk.view().quick_actions_page,1);
-    const auto app_page=paint();EXPECT_TRUE(app_page!=open);
+    EXPECT_TRUE(paint()==open); // source at t=0
+    platform.ms+=120;const auto horizontal=paint();
+    platform.ms+=120;const auto app_page=paint();EXPECT_TRUE(app_page!=open);
+    for(int y=0;y<h;++y){
+        EXPECT_TRUE(std::equal(open.begin()+y*w+w/2,open.begin()+(y+1)*w,horizontal.begin()+y*w));
+        EXPECT_TRUE(std::equal(app_page.begin()+y*w,app_page.begin()+y*w+w/2,horizontal.begin()+y*w+w/2));
+    }
+    silk.dispatch(*os,{E::SwipeRight,2,2,40,0});
+    platform.ms+=120;EXPECT_TRUE(paint()==horizontal);
+    silk.dispatch(*os,{E::DragStart,tap.x,tap.y});
+    platform.ms+=120;EXPECT_TRUE(paint()==open);
+    silk.dispatch(*os,tap); // touch began on moving controls
+    EXPECT_EQ(s->service_registry.get_int("/AUDIO/volume"),volume);
+    silk.dispatch(*os,{E::DragEnd,tap.x,tap.y});
+    silk.dispatch(*os,{E::SwipeLeft,2,2,-40,0});
+    platform.ms+=240;EXPECT_TRUE(paint()==app_page);
     silk.toggle_pulse(*os);platform.ms+=120;const auto closing=paint();
     EXPECT_TRUE(std::equal(app_page.begin()+w*h/2,app_page.end(),closing.begin()));
     EXPECT_TRUE(std::equal(under.begin()+w*h/2,under.end(),closing.begin()+w*h/2));
@@ -2576,6 +2622,101 @@ TEST(Silk_PulseSlidesBothWaysAndProtectsMovingControls) {
     os->set_animations_enabled(true);EXPECT_TRUE(paint()==app_page);
     os->set_animations_enabled(false);
     silk.toggle_pulse(*os);EXPECT_TRUE(paint()==under);
+}
+
+TEST(Silk_AppAndThemeRevealRespectGlobalMotion) {
+    using namespace pocketos;
+    using E=PocketOSEventType;
+    TestPlatformState platform;auto os=make_os(platform);
+    auto* s=os->state_;auto& silk=s->silk;
+    const int w=s->graphics.width(),h=s->graphics.height();
+    auto paint=[&]{
+        s->graphics.begin_frame();s->graphics.clear(BLUE);
+        update_animations(*os);silk.render(*os);
+        const auto* pixels=static_cast<const Graphics&>(s->graphics).pixels();
+        return std::vector<uint16_t>(pixels,pixels+w*h);
+    };
+    os->set_animations_enabled(false);EXPECT_TRUE(silk.launch(*os,"HELLO"));
+    const auto steady=paint();
+    EXPECT_TRUE(silk.launch(*os,"LAUNCHER"));os->set_animations_enabled(true);
+    EXPECT_TRUE(silk.launch(*os,"HELLO"));silk.dispatch(*os,{E::DragEnd});
+    EXPECT_TRUE(silk.view().app_reveal);
+    const auto start=paint();EXPECT_TRUE(start!=steady);
+    EXPECT_EQ(start[w*(h-1)],os->theme_color(ThemeBackgroundHigh));
+    platform.ms+=app_reveal_ms/2;const auto mid=paint();
+    EXPECT_TRUE(std::equal(steady.begin(),steady.begin()+w*h/2,mid.begin()));
+    platform.ms+=app_reveal_ms/2;EXPECT_TRUE(paint()==steady);
+    EXPECT_FALSE(silk.view().app_reveal);
+    EXPECT_TRUE(silk.launch(*os,"LAUNCHER"));EXPECT_TRUE(silk.launch(*os,"HELLO"));
+    silk.dispatch(*os,{E::DragStart});EXPECT_FALSE(silk.view().app_reveal);
+    EXPECT_TRUE(paint()==steady);
+    const uint16_t old_bg=os->theme_color(ThemeBackgroundLow);
+    os->app_service_set("THEME","toggle",PocketOSValue::boolean(true));
+    ServiceContext theme(os.get(),"THEME");service_theme_update(theme);
+    EXPECT_TRUE(s->theme_dark);EXPECT_TRUE(silk.view().theme_reveal);
+    platform.ms+=theme_reveal_ms/2;const auto theme_mid=paint();
+    for(int row=0;row<h;++row)EXPECT_EQ(theme_mid[row*w+w-1],old_bg);
+    os->set_animations_enabled(false);EXPECT_FALSE(silk.view().theme_reveal);
+    const auto dark=paint();
+    for(int row=0;row<h;++row)
+        EXPECT_TRUE(std::equal(dark.begin()+row*w,dark.begin()+row*w+w/2,theme_mid.begin()+row*w));
+    os->set_animations_enabled(true);EXPECT_TRUE(paint()==dark);
+    const auto before=os->theme_color(ThemeBackgroundLow);
+    os->app_service_set("THEME","toggle",PocketOSValue::boolean(true));service_theme_update(theme);
+    platform.ms+=theme_reveal_ms/2;const auto light_mid=paint();
+    EXPECT_EQ(light_mid[w],before);
+    platform.ms+=theme_reveal_ms/2;EXPECT_TRUE(paint()==steady);
+    os->set_animations_enabled(false);EXPECT_TRUE(silk.launch(*os,"LAUNCHER"));
+    EXPECT_FALSE(silk.view().home_reveal);
+    silk.toggle_pulse(*os);
+    os->set_animations_enabled(true);
+    silk.dispatch(*os,{E::SwipeLeft,2,2,-40,0});
+    platform.ms+=120;paint();EXPECT_TRUE(silk.view().pulse_pages.moving());
+    os->set_animations_enabled(false);
+    EXPECT_FALSE(silk.view().pulse_pages.moving());EXPECT_EQ(silk.view().quick_actions_page,1);
+    paint();os->set_animations_enabled(true);const auto enabled=paint();
+    platform.ms+=240;EXPECT_TRUE(paint()==enabled);EXPECT_FALSE(silk.view().pulse_pages.moving());
+    os->set_animations_enabled(false);
+    silk.toggle_pulse(*os);EXPECT_EQ(silk.view().pulse_slide.position(),0u);
+}
+
+TEST(GUI_ReducedMotionDisablesInertiaAndBootMotion) {
+    TestPlatformState platform;auto os=make_booting_os(platform);
+    os->set_animations_enabled(false);os->loop();
+    EXPECT_FALSE(os->state_->boot_active);
+    EXPECT_EQ(os->state_->silk.view().app_transition,1.0f);
+    PocketOSListViewState list;list.selected=8;list.velocity=50;
+    auto view=pocketos::gui_list_begin(*os,list,"LIST","TEST",20,56);
+    EXPECT_EQ(list.velocity,0.0f);EXPECT_EQ(list.scroll,list.target_scroll);
+    EXPECT_TRUE(view.scroll>0);
+    const float prior=list.scroll;
+    view=pocketos::gui_list_begin(*os,list,"LIST","TEST",20,56);
+    EXPECT_EQ(view.scroll,prior);
+    using E=PocketOSEventType;
+    pocketos::gui_list_event(*os,list,{E::DragStart,50,100},20);
+    pocketos::gui_list_event(*os,list,{E::Drag,50,80,0,-20},20);
+    pocketos::gui_list_begin(*os,list,"LIST","TEST",20,56);
+    EXPECT_EQ(list.velocity,0.0f);EXPECT_EQ(list.scroll,list.target_scroll);
+    pocketos::gui_list_event(*os,list,{E::DragEnd,50,80,0,-20},20);
+    EXPECT_EQ(list.velocity,0.0f);
+}
+
+TEST(MotionDemosPauseAndResumeWithoutStoppingAppRendering) {
+    TestPlatformState platform;auto os=make_os(platform);
+    auto* s=os->state_;
+    for(const char* id:{"FENIX","FOUNTAIN"}){
+        if(!os->app_launch(id))continue;
+        PocketOSAppContext c(os.get(),id);
+        auto draw=[&]{
+            s->graphics.begin_frame();s->apps[s->current_app].update(c);
+            const auto* px=static_cast<const pocketos::Graphics&>(s->graphics).pixels();
+            return std::vector<uint16_t>(px,px+c.width()*c.height());
+        };
+        os->set_animations_enabled(false);const auto static_frame=draw();
+        platform.ms+=300;EXPECT_TRUE(draw()==static_frame);
+        os->set_animations_enabled(true);platform.ms+=90;draw();
+        platform.ms+=90;EXPECT_TRUE(draw()!=static_frame);
+    }
 }
 
 TEST(Silk_CompactPulsePagesNeverDrawBelowTheMovingPanel) {

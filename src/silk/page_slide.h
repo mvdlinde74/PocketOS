@@ -11,6 +11,7 @@ class PageSlide {
 public:
     static constexpr uint32_t duration_ms=240;
     void cancel(){direction_=0;}
+    bool moving()const{return direction_!=0;}
     void start(uint32_t now,bool enabled,int width,int height,int total,
                int from,int to,int source_focus,int direction){
         cancel();

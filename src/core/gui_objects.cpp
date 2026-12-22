@@ -1,5 +1,6 @@
 #include "pocketos/gui.h"
 #include "pocketos/color.h"
+#include "silk/motion.h"
 
 #if defined(POCKET_OS_FREESTANDING)
 #include "pocketos/freestanding_runtime.h"
@@ -46,9 +47,17 @@ void PocketGUIToast::render(PocketOSAppContext& c, PocketGUIRect r,
                            const char* message, uint16_t accent, uint32_t age,
                            uint32_t duration) const {
     if (r.w <= 0 || r.h <= 0 || age >= duration) return;
+    const bool animated=c.animations_enabled();
+    const uint32_t enter=duration/3<toast_enter_ms?duration/3:toast_enter_ms;
+    if(animated&&age<enter){
+        const int distance=r.h/2<24?r.h/2:24;
+        // A small upward entrance keeps the toast readable at all times.
+        r.y+=distance-motion_pixels(distance,smoothstep_q10(age,enter));
+        // A bottom-anchored toast can enter from below the viewport.
+    }
     const uint32_t fade = duration < 1000 ? duration : 1000;
     const uint32_t start = duration - fade;
-    const float opacity = age > start ? 1.0f - (age - start) / static_cast<float>(fade) : 1.0f;
+    const float opacity = animated && age > start ? 1.0f - (age - start) / static_cast<float>(fade) : 1.0f;
     const auto base = c.theme_color(PocketOSThemeColor::Surface);
     if (!accent) accent = c.theme_color(PocketOSThemeColor::AccentBright);
     c.fill_rect(r.x, r.y, r.w, r.h, r.h / 2,

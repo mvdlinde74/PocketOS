@@ -31,7 +31,7 @@ void init(PocketOSAppContext& c){
 }
 void update(PocketOSAppContext& c){
     const uint32_t now=c.millis(),elapsed=now-last;last=now;
-    const float dt=float(elapsed>100?100:elapsed)*.001f;
+    const float dt=c.animations_enabled()?float(elapsed>100?100:elapsed)*.001f:0.0f;
 #if POCKET_OS_FENIX_ISLAND
     if(view==View::Island){
         IslandFrame frame{c.width(),c.height()};

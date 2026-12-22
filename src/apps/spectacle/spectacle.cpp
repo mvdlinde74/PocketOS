@@ -15,7 +15,7 @@ namespace {
 using namespace pocketos_app;
 
 static Spectacle* spectacle_show = nullptr;
-static uint32_t spectacle_start = 0;
+static uint32_t spectacle_last = 0,spectacle_elapsed = 0;
 static int spectacle_chapter = -1;
 static bool spectacle_failed = false;
 #ifndef SPECTACLE_CARDPUTER
@@ -36,7 +36,8 @@ static void spectacle_exit(PocketOSAppContext&) {
 }
 static void spectacle_init(PocketOSAppContext& c) {
     spectacle_exit(c);
-    spectacle_start = c.millis();
+    spectacle_last = c.millis();
+    spectacle_elapsed=0;
     spectacle_chapter = -1;
     spectacle_show = new(std::nothrow) Spectacle(Show::texture_w, Show::texture_h);
     spectacle_failed = !spectacle_show || !spectacle_show->valid();
@@ -99,7 +100,10 @@ static bool spectacle_render(void* user, uint16_t* output) {
 #endif
 }
 static void spectacle_update(PocketOSAppContext& c) {
-    const uint32_t elapsed = (c.millis()-spectacle_start) % (Show::duration*1000u);
+    const uint32_t now=c.millis();
+    if(c.animations_enabled())spectacle_elapsed=(spectacle_elapsed+now-spectacle_last)%(Show::duration*1000u);
+    spectacle_last=now;
+    const uint32_t elapsed=spectacle_elapsed;
     SpectacleFrame frame{elapsed/1000.0, c.width(), c.height()};
 #ifdef SPECTACLE_CARDPUTER
     const bool rendered = !spectacle_failed && c.draw_rgb565_frame(Show::W, Show::H, spectacle_render, &frame);

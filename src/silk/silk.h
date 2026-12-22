@@ -25,6 +25,11 @@ struct SilkState {
     float app_transition = 1.0f;
     float quick_actions_progress = 0.0f;
     OverlaySlide pulse_slide{};
+    PageSlide pulse_pages{};
+    bool app_reveal=false,theme_reveal=false;
+    uint32_t app_started_ms=0,theme_started_ms=0;
+    uint16_t theme_previous_bg=0;
+    bool theme_to_dark=false;
     bool home_reveal = false;
     uint32_t home_started_ms = 0;
     float control_feedback = 1.0f;
@@ -66,6 +71,8 @@ public:
     void home(PocketOS& os);
     void toggle_pulse(PocketOS& os);
     void begin_transition(PocketOS& os);
+    void begin_theme_transition(PocketOS& os,uint16_t old_background,bool to_dark);
+    void finish_motion(PocketOS& os);
     void begin_page_slide(PocketOS& os,int from,int to,int source_focus,int direction,int total);
     PocketOSPageSlide page_slide(PocketOS& os,int destination,int total);
     void cancel_page_slide(){page_slide_.cancel();}

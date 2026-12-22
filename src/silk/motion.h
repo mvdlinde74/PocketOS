@@ -44,6 +44,9 @@ private:
     uint32_t started_=0,duration_=0,position_=0,from_=0,target_=0;
 };
 
+constexpr uint32_t app_reveal_ms=240;
+constexpr uint32_t theme_reveal_ms=220;
+constexpr uint32_t toast_enter_ms=180;
 constexpr uint32_t home_reveal_ms=320;
 constexpr uint32_t home_hold_ms=60;
 inline int home_panel_height(int height,uint32_t elapsed){
