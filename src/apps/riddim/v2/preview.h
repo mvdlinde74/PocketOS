@@ -36,10 +36,12 @@ inline constexpr const char* mapped_names[]={
 };
 static_assert(sizeof(mapped_names)/sizeof(*mapped_names)==128,"program count");
 inline unsigned bankCount(const BankPatch& b){
+    if(!b.bank.valid()||b.bank_msb||b.bank_lsb||b.percussion)return 0;
     return sameText(b.bank.value,mapped_bank_key)?128u:sameText(b.bank.value,local_bank_key)?preset_count:0u;
 }
 inline const char* bankName(const BankPatch& b){
-    return b.program<bankCount(b)?(bankCount(b)==128?mapped_names[b.program]:preset_names[b.program]):"UNAVAILABLE";
+    const unsigned count=bankCount(b);
+    return b.program<count?(count==128?mapped_names[b.program]:preset_names[b.program]):"UNAVAILABLE";
 }
 inline bool mappedPreset(uint8_t program,SynthPatch& out){
     if(program>=128)return false;
@@ -66,8 +68,9 @@ inline bool mappedPreset(uint8_t program,SynthPatch& out){
     return true;
 }
 inline bool bankPreset(const BankPatch& bank,SynthPatch& out){
-    if(!bank.bank.valid()||bank.program>=bankCount(bank)||bank.bank_msb||bank.bank_lsb||bank.percussion)return false;
-    if(bankCount(bank)==128)return mappedPreset(bank.program,out);
+    const unsigned count=bankCount(bank);
+    if(bank.program>=count)return false;
+    if(count==128)return mappedPreset(bank.program,out);
     static constexpr SynthPatch presets[]={
         {Waveform::Triangle,3500,100,{2,180,250,180}},
         {Waveform::Square,5200,150,{3,180,400,120}},

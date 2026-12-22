@@ -14,7 +14,7 @@ Use nonnegative bounds inside the display; widget coordinates are logical pixels
 
 | Class (namespace pocketos) | Model / data | Interaction |
 | --- | --- | --- |
-| PocketGUIKnob | Normalized 0..1, caller formats units | Tap advances 10%, horizontal drag, cancel |
+| PocketGUIKnob | Normalized 0..1 or configured linear/log numeric range, caller formats units | Tap, horizontal drag, focus/keys, reset, change callback |
 | PocketGUIWaveformView | Borrowed uniform min/max sample bins (1..4096), exact source frame count/rate | Trim range, playhead, view window, marker callback |
 | PocketGUIPianoKeyboard | MIDI range 0..127, up to 8 distinct held tokens | Press/release, glissando, focus navigation, cancel |
 | PocketGUILevelMeter | 1 or 2 independent measured integer channels, caller clock | Horizontal/vertical, segmented or solid, peak and clip display |
@@ -67,6 +67,34 @@ animate it. The legacy stateless `context.gui_toggle` draws the same art at
 the exact endpoint (no hidden global state). Alarm keeps one widget per
 schedule slot and resets visual state on load/add/edit/delete; it owns
 persistence and alarm scheduling, not switch rendering.
+
+### Knob (#24)
+
+```cpp
+PocketGUIKnob cutoff({10, 20, 140, 120});
+cutoff.configure(20, 20000, 0, 1000, KnobMapping::Logarithmic);
+cutoff.set_callback(on_change, user); // PocketGUIValueFn receives domain value
+cutoff.set_label("CUTOFF", "1000 Hz"); // caller owns formatted strings
+cutoff.set_focused(true);
+```
+
+The existing `set_value/value` interface is normalized 0..1, even after
+configuration; `set_domain_value/domain_value` uses numeric units.
+Without configuration the original appearance, tap (+10% with wrap) and
+100-logical-pixel horizontal drag are unchanged. Linear or positive
+logarithmic domains can opt into a step anchored to minimum; step=0 means
+continuous. Both endpoints remain reachable even if the last interval is
+shorter. Ranges, limits and defaults must be finite and ordered; invalid
+configuration preserves the old state. The bounded step count is at most
+one million. Configured taps/keys use one domain step, or 10% normalized
+travel for continuous controls. Arrows clamp rather than wrap. Activation
+resets to the configured default; Escape clears assigned focus. Programmatic
+updates and reset never invoke the callback; a consumed input that changes
+the value invokes it exactly once. Controllers own formatting and external
+invalidation; no hidden global focus or audio dependency. Disable, focus
+loss, direct derived hide and explicit cancel end a drag; cancel before
+hiding through a base reference or destroying the widget. Focused enabled
+controls display a themed outline; disabled controls suppress interaction.
 
 ### WaveformView (#25)
 

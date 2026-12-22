@@ -165,7 +165,19 @@ Bank key `RIDDIM.GM_MAP.V1` resolves 128 original procedural patches in
 16 GM-numbered categories. `RIDDIM.INTERNAL.V1` retains its existing eight
 programs and project compatibility. This is a software approximation
 bank, not a soundfont, MIDI transport, a hardware instrument bank, or a
-claim of acoustic fidelity. Unknown bank keys fail explicitly.
+claim of acoustic fidelity. The local backend is selected for the initial
+three-source feature (#22): original procedural parameters and program
+names, no redistributable third-party soundfont, PCM bank assets, MIDI
+device permission, network, or dependency changes. It adds static preset
+metadata only; each sounding channel reuses the bounded SynthRuntime
+(8 voice capacity; no bank sample allocation), and the same sequencer
+and note-on/note-off interface as the other instrument types. The native
+bank test exercises all 128 mapped programs by actually rendering PCM at
+16 and 44.1 kHz, then panicking and verifying silence. Unsupported keys,
+percussion and nonzero bank MSB/LSB are explicitly unavailable; switching
+back to either local bank remains possible. An external MIDI/GM or
+SoundFont provider would require separate licensing, memory and physical
+acceptance. The mapped bank alone is not full General MIDI conformance.
 
 Sampler capture is bounded to 32,768 mono samples (2.048 s at 16 kHz);
 the asset is trimmed, pitched, auditioned and saved through the existing

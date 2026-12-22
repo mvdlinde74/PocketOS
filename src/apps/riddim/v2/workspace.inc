@@ -383,7 +383,7 @@ struct Workspace {
             if(type==InstrumentType::Sample)selectSample(kick_id);
         }
         screen=type==InstrumentType::Synth?SynthScreen:type==InstrumentType::Bank?BankScreen:SampleScreen;
-        if(screen==BankScreen)bank_page=draft.bank.program/8;
+        if(screen==BankScreen)bank_page=bankCount(draft.bank)==128&&draft.bank.program<128?draft.bank.program/8:0;
         if(screen==SampleScreen)refreshWave(existing);
         status="AUDITION OR APPLY";
     }
@@ -408,8 +408,11 @@ struct Workspace {
         static const char* titles[]={"RIDDIM V2","SYNTH V1","INSTRUMENT BANK","SAMPLER V1","KEYBOARD ENTRY","MIXER","SONG ARRANGEMENT","PROJECT"};
         button(c,8,8,88,36,screen==Tracker?"V1":"< TRACKER",Back);
         label(c,100,8,400,36,titles[screen],0x047f);
-        if(screen==SynthScreen||screen==BankScreen||screen==SampleScreen)
-            button(c,648,8,144,36,playing?"STOP":"AUDITION LOOP",Audition,0x047f,0xffff);
+        if(screen==SynthScreen||screen==BankScreen||screen==SampleScreen){
+            const bool available=screen!=BankScreen||draft.bank.program<bankCount(draft.bank);
+            button(c,648,8,144,36,playing?"STOP":available?"AUDITION LOOP":"AUDITION N/A",
+                   playing||available?Audition:0,playing||available?0x047f:0xe75d,playing||available?0xffff:0x18e3);
+        }
         else if(screen==Tracker||screen==Mixer||screen==Arrangement||screen==Keyboard){
             button(c,648,8,144,36,playing?"STOP":stream_supported?"PLAY":"PLAY LOOP",Play,0x047f,0xffff);
             if(stream_supported)button(c,512,8,128,36,recording?"REC ON":"REC",RecordToggle,recording?0xf9aa:0xe75d);
@@ -461,17 +464,20 @@ struct Workspace {
             knob(c,5,602,274,154,120,"RELEASE",p.envelope.release_ms/5000.f,"%d ms",p.envelope.release_ms);
             button(c,8,406,784,34,"APPLY",Apply,0x047f,0xffff);
         }else if(screen==BankScreen){
-            const bool mapped=bankCount(draft.bank)==128;
-            button(c,8,52,244,35,mapped?"GM MAP (SYNTH)":"LOCAL SYNTH BANK",BankSwitch);
+            const unsigned count=bankCount(draft.bank);
+            const bool mapped=count==128;
+            button(c,8,52,244,35,mapped?"GM MAP (SYNTH)":count?"LOCAL SYNTH BANK":"BANK UNAVAILABLE",BankSwitch);
             button(c,260,52,80,35,"<",BankPrevious);
-            label(c,344,52,356,35,mapped?bank_groups[bank_page]:"INTERNAL PRESETS");
+            label(c,344,52,356,35,mapped?bank_groups[bank_page]:count?"INTERNAL PRESETS":"SWITCH TO A LOCAL BANK");
             button(c,712,52,80,35,">",BankNext);
-            for(unsigned j=0;j<8&&bank_page*8+j<bankCount(draft.bank);++j){
+            for(unsigned j=0;j<8&&bank_page*8+j<count;++j){
                 BankPatch b=draft.bank;b.program=uint8_t(bank_page*8+j);
                 char title[68];snprintf(title,sizeof title,"%03u  %s",unsigned(b.program)+1,bankName(b));
                 button(c,8+(j%2)*396,94+(j/2)*73,388,65,title,BankBase+j,b.program==draft.bank.program?0x047f:0xe75d,b.program==draft.bank.program?0xffff:0x18e3);
             }
-            button(c,8,406,784,34,"SELECT",Apply,0x047f,0xffff);
+            const bool available=draft.bank.program<count;
+            button(c,8,406,784,34,available?"SELECT":"SELECT N/A",available?Apply:0,
+                   available?0x047f:0xe75d,available?0xffff:0x18e3);
         }else if(screen==SampleScreen){
             panel(c,8,52,784,48);label(c,12,52,264,48,draft.name.value);
             button(c,280,56,144,40,"BUILT-IN KICK",Builtin,0xffff);button(c,432,56,184,40,"LOAD WAV",Load,0xffff);button(c,624,56,164,40,capturing?"STOP REC":c.supports_capture_pcm()?"RECORD":"REC N/A",c.supports_capture_pcm()?CaptureToggle:0,capturing?0xf9aa:0xe75d);
@@ -577,6 +583,9 @@ struct Workspace {
         case AddSample:editor(InstrumentType::Sample,false);break;
         case Edit:editor(InstrumentType::Synth,true);break;
         case Apply:{
+            if(draft.type==InstrumentType::Bank&&draft.bank.program>=bankCount(draft.bank)){
+                status="BANK UNAVAILABLE / SWITCH TO A LOCAL BANK";return;
+            }
             const auto r=draft.id?song.updateInstrument(draft):add(draft);
             if(r==Result::Ok){grid.model().dimensions(pattern().steps,uint32_t(song.channelCount()));
                 if(!draft.id)grid.model().select({0,uint32_t(song.channelCount()-1)});
