@@ -76,6 +76,13 @@ public:
     void begin_page_slide(PocketOS& os,int from,int to,int source_focus,int direction,int total);
     PocketOSPageSlide page_slide(PocketOS& os,int destination,int total);
     void cancel_page_slide(){page_slide_.cancel();}
+    // Read-only observation of structural shell transitions after a guest frame.
+    // Continuous app motion, control feedback and notifications are not a gate.
+    bool transition_active() const {
+        return state_.home_reveal || state_.app_reveal || state_.theme_reveal ||
+               state_.app_transition < 0.999f || state_.pulse_slide.moving() ||
+               state_.pulse_pages.moving() || page_slide_.moving();
+    }
     const SilkState& view() const { return state_; }
     bool begin_text_edit(PocketOS& os,PocketGUIRect bounds,const char* initial,const char* placeholder,size_t capacity);
     void forget_text_edit(PocketOS& os);

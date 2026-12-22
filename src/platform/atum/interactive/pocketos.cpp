@@ -218,6 +218,7 @@ extern "C" const char* pocket_active(){
     return s->boot_active?"SILK":s->apps[s->current_app].id;
 }
 extern "C" int pocket_alert(){return os&&pocketos::S(os)->silk.view().alert_active;}
+extern "C" int pocket_transition_active(){return os&&pocketos::S(os)->silk.transition_active();}
 extern "C" int pocket_reset(){return reset;}
 extern "C" char* pocket_command_buffer(){return command;}
 extern "C" int pocket_command(unsigned n){

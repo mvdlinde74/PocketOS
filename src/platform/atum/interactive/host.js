@@ -157,6 +157,7 @@ function bootInteractive(burner, raithImage, pocketImage, devices, width=800, he
         active:()=>string(pocket.pocket_active()),
         count:()=>pocket.pocket_count(),
         alert:()=>!!pocket.pocket_alert(),
+        transitionActive:()=>!!pocket.pocket_transition_active(),
         reset:()=>!!pocket.pocket_reset(),
         suspendAudio:()=>pocket.pocket_suspend_audio?.(),
         touch:(down,x,y)=>pocket.pocket_touch(down?1:0,x,y),

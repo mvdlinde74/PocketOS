@@ -25,7 +25,23 @@ const server=createServer({html,pkg,onRequest:url=>calls.push(url)});
  assert.equal((await page.request.post(url)).status(),405);
  assert.equal((await page.request.get(url.replace('/pocketos.html','/unknown'))).status(),404);
  calls.length=0;
- const waitApp=id=>page.waitForFunction(id=>document.querySelector('#status').textContent.includes(' | '+id+' | 34 apps'),id,{timeout:30000});
+ // App identity changes at switch time, before Silk presents the final HOME
+ // or app frame. Wait for the real guest's read-only transition state after
+ // presentation. Do not retry clicks, disable motion, or sleep a guessed time.
+ const waitApp=async id=>{
+  try{
+   await page.waitForFunction(id=>
+    document.querySelector('#status').textContent.includes(' | '+id+' | 34 apps')&&
+    !app.transitionActive(),id,{timeout:30000});
+  }catch(error){
+   console.error('Guest did not present settled '+id+':',await page.evaluate(()=>({
+    status:document.querySelector('#status').textContent,
+    active:app?.active(),transitionActive:app?.transitionActive(),
+    queuedSamples:queue.length,pointer
+   })).catch(()=>null),{pageErrors:errors});
+   throw error;
+  }
+ };
  const launch=async id=>{await page.locator('#command').fill('app launch '+id);await page.locator('#submit').click();await waitApp(id);};
  // Use locator actionability checks (stable canvas, receives events) rather than
  // viewport coordinates captured before WebKit finishes bringing it into view.

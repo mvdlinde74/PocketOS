@@ -2768,18 +2768,20 @@ TEST(Silk_HomeCrownRevealsLiveLauncherInBothThemes) {
         EXPECT_TRUE(silk.launch(*os,"HELLO"));silk.home(*os);const auto stable=paint();
         EXPECT_TRUE(silk.launch(*os,"HELLO"));os->set_animations_enabled(true);
         silk.dispatch(*os,{E::KeyEscape});EXPECT_TRUE(silk.view().home_reveal);
+        EXPECT_TRUE(silk.transition_active());
         const auto brand=paint();EXPECT_TRUE(brand!=stable);
         const auto bg=os->theme_color(pocketos::ThemeBackgroundHigh);
         EXPECT_EQ(brand[0],bg);
         EXPECT_TRUE(std::any_of(brand.begin()+w*(h/4),brand.begin()+w*(h*3/4),[&](uint16_t p){return p!=bg;}));
         silk.dispatch(*os,{E::KeyActivate});EXPECT_STREQ(s->apps[s->current_app].id,"LAUNCHER");
-        platform.ms+=190;const auto middle=paint();
+        platform.ms+=190;const auto middle=paint();EXPECT_TRUE(silk.transition_active());
         EXPECT_TRUE(std::equal(stable.begin()+w*h/2,stable.end(),middle.begin()+w*h/2));
         EXPECT_TRUE(middle!=stable);
         platform.ms+=130;EXPECT_TRUE(paint()==stable);EXPECT_FALSE(silk.view().home_reveal);
+        EXPECT_FALSE(silk.transition_active());
         EXPECT_TRUE(silk.launch(*os,"HELLO"));silk.home(*os);
         os->set_animations_enabled(false);EXPECT_TRUE(paint()==stable);
-        EXPECT_FALSE(silk.view().home_reveal);
+        EXPECT_FALSE(silk.view().home_reveal);EXPECT_FALSE(silk.transition_active());
     }
 }
 

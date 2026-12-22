@@ -27,7 +27,10 @@ const server=http.createServer((req,res)=>{
   const page=await browser.newPage(options);
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   const url='http://127.0.0.1:'+server.address().port+'/PocketOS/';
-  const waitApp=id=>page.waitForFunction(id=>document.querySelector('#status').textContent.includes(' | '+id+' | 34 apps'),id,{timeout:30000});
+  const waitGuest=(target,id)=>target.waitForFunction(id=>
+   document.querySelector('#status').textContent.includes(' | '+id+' | 34 apps')&&
+   !app.transitionActive(),id,{timeout:30000});
+  const waitApp=id=>waitGuest(page,id);
   await page.goto(url);await waitApp('LAUNCHER');
   assert.match(await page.locator('#publicStatus').textContent(),/PocketOS is running/);
   assert.equal(await page.evaluate(()=>audio.ready()),false);
@@ -57,13 +60,13 @@ const server=http.createServer((req,res)=>{
   const hi=await browser.newPage(options);
   const hiErrors=[];hi.on('pageerror',e=>hiErrors.push(e.message));
   await hi.goto(url+'hidpi.html');
-  await hi.waitForFunction(()=>document.querySelector('#status').textContent.includes(' | LAUNCHER | 34 apps'),null,{timeout:30000});
+  await waitGuest(hi,'LAUNCHER');
   assert.deepEqual(await hi.evaluate(()=>[screen.width,screen.height,app.nativePixels().length]),[1600,960,1536000]);
   assert.ok(await hi.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
   const hb=await hi.locator('#screen').boundingBox();
   const hx=hb.x+144*hb.width/1600,hy=hb.y+140*hb.height/960;
   if(engine==='webkit')await hi.touchscreen.tap(hx,hy);else await hi.mouse.click(hx,hy,{delay:100});
-  await hi.waitForFunction(()=>document.querySelector('#status').textContent.includes(' | TODO | 34 apps'),null,{timeout:30000});
+  await waitGuest(hi,'TODO');
   assert.deepEqual(hiErrors,[]);
   await hi.close();
   console.log(engine+' PASS | native 1600x960 guest and RAITH | scaled CSS pointer reaches TODO');
@@ -96,7 +99,7 @@ const server=http.createServer((req,res)=>{
   const storePage=await browser.newPage(options);
   const storeErrors=[];storePage.on('pageerror',e=>storeErrors.push(e.message));
   await storePage.goto(url+'?app=APPSTORE');
-  await storePage.waitForFunction(()=>document.querySelector('#status').textContent.includes(' | APPSTORE | 34 apps'),null,{timeout:30000});
+  await waitGuest(storePage,'APPSTORE');
   assert.match(await storePage.locator('#publicStatus').textContent(),/PocketOS Store is running/);
   assert.equal(await storePage.evaluate(()=>audio.ready()),false);
   assert.equal(await storePage.evaluate(()=>!!ac),false,'No audio before gesture');
@@ -115,7 +118,7 @@ const server=http.createServer((req,res)=>{
   await storeTap(85,67);assert.equal(await storeChange(chapter,'Public reader Back'),storeHome);
   assert.deepEqual(storeErrors,[]);
   await storePage.goto(url+'?app=CONSOLE');
-  await storePage.waitForFunction(()=>document.querySelector('#status').textContent.includes(' | LAUNCHER | 34 apps'),null,{timeout:30000});
+  await waitGuest(storePage,'LAUNCHER');
   assert.ok(!requests.some(r=>r.includes('pocketos-api/')),'No implicit network API');
   await storePage.close();
   // A restricted assistant may need a source attachment instead of fetching the repo.
@@ -265,7 +268,7 @@ const server=http.createServer((req,res)=>{
   await retry.goto(url);
   await retry.waitForFunction(()=>document.querySelector('#publicStatus').textContent.includes('could not start'));
   await retry.locator('#start').click();
-  await retry.waitForFunction(()=>document.querySelector('#status').textContent.includes(' | LAUNCHER | 34 apps'),null,{timeout:30000});
+  await waitGuest(retry,'LAUNCHER');
   console.log(engine+' PASS | public cold auto-boot | actual guest pixels and launcher interaction | no auto-audio or API | explicit sound | reload | manual mode | failure/retry | four command handoffs | original Info card');
  }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(e=>{console.error(e);process.exitCode=1;});
