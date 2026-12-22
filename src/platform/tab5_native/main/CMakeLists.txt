@@ -16,8 +16,11 @@ target_compile_options(${COMPONENT_LIB} PRIVATE -Wno-misleading-indentation)
 set_source_files_properties(${sources} PROPERTIES COMPILE_OPTIONS "-O2;-ffp-contract=off")
 # The graphics hot paths go one step further.
 # The RGB565 packed span writer uses aligned 32-bit stores into 16-bit surfaces.
+# These options take the place of the ones above for these three sources, so
+# the contraction is switched off here as well: the vector icons of the
+# launcher then get the same masks as on the hosts that run the tests.
 set_source_files_properties(
     "${ROOT}/src/core/graphics.cpp"
     "${ROOT}/src/apps/launcher/launcher.cpp"
     "${ROOT}/src/silk/silk.cpp"
-    PROPERTIES COMPILE_OPTIONS "-O3;-fno-strict-aliasing")
+    PROPERTIES COMPILE_OPTIONS "-O3;-fno-strict-aliasing;-ffp-contract=off")
