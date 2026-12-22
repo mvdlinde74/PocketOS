@@ -48,7 +48,7 @@ Sampling adds between one and two percent, so take totals from `count`.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `BUDGET_OPT` | `tab5` | `tab5`: the IDF default `-Og`, as the image is built today. `perf`: `-O2` (`CONFIG_COMPILER_OPTIMIZATION_PERF`). `size`: `-Os`. `o3`: `-O3 -fno-strict-aliasing` for the whole component. The per-file options in `tab5_native/main/CMakeLists.txt` apply on top in every case. |
+| `BUDGET_OPT` | `tab5` | `tab5`: the IDF default `-Og`, as the image is built today. `perf`: `-O2` (`CONFIG_COMPILER_OPTIMIZATION_PERF`). `size`: `-Os`. `o3`: `-O3 -fno-strict-aliasing` for the whole component. The options in `tab5_native/main/CMakeLists.txt` apply on top in every case, as they do in the IDF build. |
 | `BUDGET_SIZE` | `720x1280` | Framebuffer size. |
 | `BUDGET_SETTINGS` | `src/platform/tab5_native` | Directory with `pocket_os_settings.h`. |
 | `RV32_CXX` | found | `riscv32-esp-elf-g++`. Searched in the Tab5 PlatformIO cache under `.pio`, `build/toolchain`, `PATH`, `~/.platformio` and `~/.espressif`. |
@@ -59,12 +59,15 @@ Sampling adds between one and two percent, so take totals from `count`.
 - The sources: `src/sources.sh`, with the Tab5 `pocket_os_settings.h`.
 - The compiler: `riscv32-esp-elf` `esp-14.2.0_20251107`, which ESP-IDF 5.5.2
   and pioarduino 55.03.37 both pin for the ESP32-P4.
-- The options ESP-IDF 5.5.2 gives a C++ source of an esp32p4 app, and the
-  per-file options of the Tab5 component, which `build.sh` reads from its
-  `CMakeLists.txt`. Two differences. `-Werror` is left out, so a diagnostic
-  at another level is shown without hiding the measurement. `-march` leaves
-  out `xesploop` and `xespv`: QEMU does not execute them, and for this tree
-  the compiler writes the same assembly for all 79 sources with and without.
+- The options: what ESP-IDF 5.5.2 gives a C++ source of an esp32p4 app,
+  then the options of the Tab5 component and of single sources, which
+  `build.sh` reads from the component's `CMakeLists.txt`. They were checked
+  against the `compile_commands.json` that ESP-IDF 5.5.2 writes for
+  `src/platform/tab5_native`. Two differences. `-Werror=all` is left out, so
+  a diagnostic at another level is shown without hiding the measurement.
+  `-march` leaves out the P4's own extensions (`xesppie` for the Tab5's chip
+  revision): QEMU does not execute them, and for this tree the compiler
+  writes the same assembly for every source with and without.
 - The C library: newlib from the same toolchain. A Tab5 image calls the
   ESP32-P4 ROM for `memcpy`, `memmove` and `memset`. The ROM copies follow
   the same algorithms (checked against `esp32p4_rev0_rom.elf`): `memcpy`

@@ -90,17 +90,19 @@ SOURCES="$POCKETOS_ALL_SOURCES $POCKETOS_APP_SOURCES src/platform/rv32_budget/bu
 
 # What ESP-IDF 5.5.2 passes to every C++ source of an esp32p4 app, less the
 # warnings-as-errors switch: a diagnostic should not hide a measurement. The
-# P4's xesploop and xespv extensions are left out of -march, because QEMU
-# does not execute them and the compiler does not emit them for C++.
+# P4's own extensions are left out of -march (xesppie is in effect for the
+# Tab5's chip revision): QEMU does not execute them, and the compiler writes
+# the same assembly for every source of this tree with and without.
 ARCH="-march=rv32imafc_zicsr_zifencei -mabi=ilp32f"
 COMMON="$ARCH -ffunction-sections -fdata-sections -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare \
 -Wno-enum-conversion -gdwarf-4 -ggdb -fstrict-volatile-bitfields -fno-jump-tables -fno-tree-switch-conversion \
--std=gnu++2b -fno-exceptions -fno-rtti -fuse-cxa-atexit -D_GNU_SOURCE -Wno-misleading-indentation \
+-std=gnu++2b -fno-exceptions -fno-rtti -fuse-cxa-atexit -D_GNU_SOURCE \
 -DBUDGET_WIDTH=${SIZE%x*} -DBUDGET_HEIGHT=${SIZE#*x} -DBUDGET_OPTIONS=$OPT -Isrc -I$SETTINGS"
 
-# One compile command per source. The level comes from the IDF configuration
-# named by BUDGET_OPT; the Tab5 component's own per-file options follow it,
-# read from its CMakeLists.txt so that the budget keeps up with that file.
+# One compile command per source, in the order CMake gives the options: the
+# level of the IDF configuration named by BUDGET_OPT, the options of the Tab5
+# component, the options of the single source. The last two are read from
+# the component's CMakeLists.txt, so that the budget keeps up with that file.
 python3 - "$OPT" "$BUILD" "$CXX" "$COMMON" $SOURCES > "$BUILD/commands.new" <<'PY'
 import re, sys
 opt, build, cxx, common, sources = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5:]
@@ -110,18 +112,32 @@ levels = {
     "size": "-Os -freorder-blocks",                         # COMPILER_OPTIMIZATION_SIZE
     "o3": "-Og -fno-shrink-wrap -O3 -fno-strict-aliasing",  # component-wide, as before fdd7bc2
 }
-text = open("src/platform/tab5_native/main/CMakeLists.txt").read()
+path = "src/platform/tab5_native/main/CMakeLists.txt"
+cmake = re.sub(r"#[^\n]*", "", open(path).read())
+shared = [source for source in sources if "/rv32_budget/" not in source]
+whole = re.findall(r"target_compile_options\(\$\{COMPONENT_LIB\}\s+PRIVATE\s+([^)]*)\)", cmake)
+single = re.findall(r"set_source_files_properties\((.*?)PROPERTIES\s+COMPILE_OPTIONS\s+\"([^\"]*)\"\s*\)", cmake, re.S)
+# Refuse a form that is not understood here instead of measuring another build.
+stated = re.findall(r"\b(?:target_compile_options|add_compile_options|set_source_files_properties|set_property|"
+                    r"set_target_properties|target_compile_definitions|add_compile_definitions|add_definitions)\s*\(", cmake)
+if len(stated) != len(whole) + len(single):
+    sys.exit(path + " sets compile options in a form the budget does not read")
+component = " ".join(" ".join(options.split()) for options in whole)
 special = {}
-for files, options in re.findall(r"set_source_files_properties\((.*?)PROPERTIES\s+COMPILE_OPTIONS\s+\"([^\"]*)\"\)", text, re.S):
-    for name in re.findall(r"\"\$\{ROOT\}/([^\"]+)\"", files):
-        special["./" + name] = options.replace(";", " ")
-for name in special:
-    if name not in sources:
-        sys.exit("The Tab5 component gives options to a source that is not built: " + name)
+for files, options in single:
+    names = ["./" + name for name in re.findall(r"\"\$\{ROOT\}/([^\"]+)\"", files)]
+    if "${sources}" in files:
+        names += shared
+    if not names:
+        sys.exit(path + " gives options to sources the budget cannot name")
+    for name in names:
+        if name not in shared:
+            sys.exit("The Tab5 component gives options to a source that is not built: " + name)
+        special[name] = options.replace(";", " ")
 for source in sources:
-    flags = levels[opt] + (" " + special[source] if source in special else "")
+    flags = " ".join(filter(None, [levels[opt], component, special.get(source)]))
     # The harness itself costs the same in every configuration.
-    if "/rv32_budget/" in source:
+    if source not in shared:
         flags = "-O2"
     obj = build + "/" + re.sub(r"[^A-Za-z0-9]+", "_", source).strip("_") + ".o"
     print(f"{cxx} {common} {flags} -c {source} -o {obj}")
