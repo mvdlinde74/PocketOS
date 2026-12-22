@@ -90,6 +90,8 @@ CI: [PocketOS acceptance](https://github.com/vincentteuben/PocketOS/actions/work
 
 RAITH NULL laboratory: `sh build.sh raith-null` ([target notes](../src/platform/raith_null/README.md)).
 
+RV32 frame budget: `sh build.sh rv32-budget` counts the instructions every rendered frame retires on an emulated RV32IMAFC processor, built with the Tab5 compiler, options and settings. No device is needed, and two runs give the same numbers ([target notes](../src/platform/rv32_budget/README.md)).
+
 ## RAITH Linux hosted integration candidate
 
 With SDL3 development libraries (3.2.2 or newer) and pkg-config installed on Linux x86_64:
