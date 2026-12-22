@@ -469,10 +469,13 @@ See [target README](src/platform/waveshare_amoled_18/README.md).
 
 ### FENIX native graphics demo
 
-FENIX starts with the original rotating crown cube. Tap the scene or press
-the shared Activate key to switch between the 3D cube and native RASTA /
-KEHMRA 2D verification; repeat to return. Standard SILK Home/Back controls
-still leave the fullscreen app. Available on desktop/RAITH, interactive WASM,
-Android, native Tab5, Cardputer ADV (Enter/Space to toggle, Escape/Backspace
-to leave) and Waveshare AMOLED (tap to toggle, common touch gestures to
-leave). Physical hardware qualification is separate.
+On desktop/RAITH, interactive WASM, Android and native Tab5, FENIX starts
+with Team Dushi's rotating island. Drag horizontally to turn it manually;
+tap the scene or press the shared Activate key to advance to the original
+rotating crown cube, then the native RASTA / KEHMRA 2D verification, then
+the island again. Each fresh launch starts at the island.
+Compact Cardputer ADV and Waveshare AMOLED profiles retain the cube/2D
+cycle because the island needs more graphics RAM. Cardputer Enter/Space
+activates; Escape/Backspace leaves. Standard SILK Home/Back controls and
+vertical gestures retain their configured meanings on all targets.
+Physical hardware qualification is separate.
