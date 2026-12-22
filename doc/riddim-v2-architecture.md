@@ -187,7 +187,12 @@ No project, record or export feature is reported working by these headers.
 - Sample trim is source-frame interval [start,end), nonempty, never
   byte offsets; UI ms derived from original rate. Source mono/stereo,
   8k..192k Hz; initial root note 60, pitch offset -48..+48 semitones;
-  gain -96..+12 dB in hundredths of dB; release milliseconds.
+  sample gain -96..+90 dB in hundredths of dB; release milliseconds.
+  The editor limits positive gain from the selected PCM16 peak across
+  channels. Normalize sets the marker interval peak to approximately -1
+  dBFS without mutating source PCM or moving markers. The peak cache reflects
+  the patch gain. RV2P retains its signed centidB field and accepts all
+  existing files; older builds reject new sample gains above +12 dB.
 - Channel gain -96..+12 dB in hundredths, pan -1000..+1000, mute
   and solo independent. Mute wins; when any solo is set only unmuted
   solo channels pass. Master independent gain/mute. Mono downmix if a
@@ -400,3 +405,18 @@ AudioBuffer scheduling, bounded lookahead and synchronous detach do not
 alter the guest track/song/patch model. Browser microphone permission is
 asynchronous and fenced by a generation counter; input is resampled into
 a bounded FIFO and delivered via the existing capture contract at 16 kHz.
+
+### Ubuntu acceptance follow-up (2026-12-22)
+
+Bank audition selection replaces the active one-second PCM clip immediately
+on providers supporting replacement; provider-owned queued frames can drain.
+The inactive workspace slot is rendered before replacing the immutable
+borrowed slot. If replacement is unavailable, the next-loop queue is used.
+Synth/sample editing retains the loop-boundary update policy. Audition clips
+have a short 5 ms edge taper. RAITH desktop fills the existing 4096-frame SDL
+queue from free space rather than an elapsed-time-only budget, providing
+startup prefill and approximately 93 ms of scheduling headroom at 44.1 kHz.
+A 128-frame stereo edge ramp smooths immediate clip replacement. The queue
+capacity, audio contract, NULL deterministic clock, and synth/mixer gain
+ranges remain unchanged. This mitigates a concrete startup-underrun risk;
+physical playback and actual host scheduling still require listening tests.

@@ -7,7 +7,7 @@ enum Screen { Tracker, SynthScreen, BankScreen, SampleScreen, Keyboard, Mixer, A
 enum Action { Back=1, Play, Audition, BpmDown, BpmUp, AddSynth, AddBank, AddSample, Edit, Keys,
               MixView, OrderView, ProjectView, Previous, Next, NewPattern, Apply, Erase, Rest,
               OctDown, OctUp, Mute, Solo, MasterDown, MasterUp, Load, Mode, Builtin, OrderAdd,
-              OrderRemove, OrderUp, OrderDown, RepeatDown, RepeatUp, RecordToggle, SaveProject, LoadProject, VelDown, VelUp, LengthDown, LengthUp, ReleaseCell, MasterMute, BankPrevious, BankNext, BankSwitch, CaptureToggle, WaveBase=100, BankBase=120 };
+              OrderRemove, OrderUp, OrderDown, RepeatDown, RepeatUp, RecordToggle, SaveProject, LoadProject, VelDown, VelUp, LengthDown, LengthUp, ReleaseCell, MasterMute, BankPrevious, BankNext, BankSwitch, CaptureToggle, Normalize, WaveBase=100, BankBase=120 };
 struct Button { PocketGUIRect r; int action; };
 struct Workspace {
     SongStore song;
@@ -52,6 +52,8 @@ struct Workspace {
     WaveformPeak bins[max_wave_bins]{};
     size_t wave_bin_count = 0;
     PcmAsset wave_source{};
+    int16_t wave_gain=0;
+    uint32_t selected_peak=0;
     char knob_text[6][24]{};
     Button buttons[40]{};
     unsigned button_count=0,knob_count=0;
@@ -168,10 +170,34 @@ struct Workspace {
     }
     static void trim(void* user,WaveformRange r){
         auto& self=*static_cast<Workspace*>(user);self.draft.sample.start_frame=r.start;self.draft.sample.end_frame=r.end;
+        self.updateSelectedPeak();
+    }
+    int16_t safeSampleGain()const{
+        // Full-scale negative PCM is valid at unity; otherwise leave a
+        // conservative positive peak bound, including both stereo channels.
+        if(!selected_peak)return sample_gain_max;
+        if(selected_peak>=32767)return 0;
+        return sampleGainForPeak(selected_peak,32767);
+    }
+    void updateSelectedPeak(){
+        PcmAsset a{};selected_peak=resolve(this,draft.sample.sample,a)?
+            samplePeak(a,draft.sample.start_frame,draft.sample.end_frame):0;
+        if(draft.sample.gain_centidb>safeSampleGain())draft.sample.gain_centidb=safeSampleGain();
+    }
+    void normalizeSample(PocketOSAppContext& c){
+        updateSelectedPeak();
+        if(!selected_peak){status="SILENT SELECTION / NOTHING TO NORMALIZE";return;}
+        // 29204/32768 = approximately -1 dBFS. Retain the source PCM and
+        // markers, storing only gain in the existing patch/project field.
+        draft.sample.gain_centidb=sampleGainForPeak(selected_peak,29204);
+        refreshWave();
+        if(liveDraftAudition())refreshDraftAudition(c);
+        else status="NORMALIZED SELECTION / -1 dBFS PEAK";
     }
     void selectSample(SampleId id){
         PcmAsset a{};if(!resolve(this,id,a))return;
-        draft.sample.sample=id;draft.sample.start_frame=0;draft.sample.end_frame=a.frames;
+        draft.sample.sample=id;draft.sample.start_frame=0;draft.sample.end_frame=a.frames;draft.sample.gain_centidb=0;
+        updateSelectedPeak();
         Sample s{};if(findSample(song,id,s)==Result::Ok)draft.name=s.name;
         refreshWave(true);
     }
@@ -185,16 +211,29 @@ struct Workspace {
         size_t n = unsigned(rect(8,108,784,148).w);
         if(n>max_wave_bins)n=max_wave_bins;
         if(n>a.frames)n=a.frames;
-        if(!force && n==wave_bin_count && a.samples==wave_source.samples &&
-           a.frames==wave_source.frames && a.rate==wave_source.rate &&
-           a.channels==wave_source.channels)return;
-        if(!build_waveform_peaks(a.samples,size_t(a.frames)*a.channels,
-                                 a.frames,a.channels,bins,n) ||
-           !waveform.set_data(bins,n,a.frames,a.rate)){
+        const bool changed=force || n!=wave_bin_count || a.samples!=wave_source.samples ||
+           a.frames!=wave_source.frames || a.rate!=wave_source.rate || a.channels!=wave_source.channels;
+        const auto gain=draft.sample.gain_centidb;
+        if(!changed&&gain==wave_gain)return;
+        if(!build_waveform_peaks(a.samples,size_t(a.frames)*a.channels,a.frames,a.channels,bins,n)){
             waveform.clear();wave_bin_count=0;wave_source={};return;
         }
-        wave_bin_count=n;wave_source=a;
-        waveform.set_trim({draft.sample.start_frame,draft.sample.end_frame});
+        // Display the actual patch gain without allocating/copying PCM.
+        // Scaling monotone min/max endpoints is equivalent to scaling each
+        // source sample. Outside the trimmed interval the display is shaded.
+        if(gain){
+            const float amplitude=sampleAmplitude(gain);
+            for(size_t i=0;i<n;++i){bins[i].low=scaleSample(bins[i].low,amplitude);bins[i].high=scaleSample(bins[i].high,amplitude);}
+        }
+        if(changed){
+            if(!waveform.set_data(bins,n,a.frames,a.rate)){
+                waveform.clear();wave_bin_count=0;wave_source={};return;
+            }
+            waveform.set_trim({draft.sample.start_frame,draft.sample.end_frame});
+        }
+        // Gain-only updates mutate the already borrowed bins. Do not reset
+        // waveform state or cancel an in-progress marker drag.
+        wave_bin_count=n;wave_source=a;wave_gain=gain;
     }
     void load(PocketOSAppContext& c){
         if(import_id){selectSample(import_id);status="IMPORTED WAV SELECTED";return;}
@@ -345,7 +384,13 @@ struct Workspace {
             if(f==audition_frames/2)rt->noteOff({1},f);
             StereoFrame v{};rt->render(&v,1);
             const auto clip=[](int32_t x){return int16_t(x/32768>32767?32767:x/32768<-32768?-32768:x/32768);};
-            out[f*2]=clip(v.left);out[f*2+1]=clip(v.right);
+            // 5 ms edge taper keeps loop wrap free of a hard discontinuity,
+            // including one-shot samples cut at an arbitrary marker.
+            const unsigned edge=80;
+            const unsigned tail=audition_frames-1-f;
+            const unsigned ramp=f<edge?f:tail<edge?tail:edge;
+            out[f*2]=int16_t(int32_t(clip(v.left))*int32_t(ramp)/int32_t(edge));
+            out[f*2+1]=int16_t(int32_t(clip(v.right))*int32_t(ramp)/int32_t(edge));
         }
         rt->panic(audition_frames);return true;
     }
@@ -357,19 +402,23 @@ struct Workspace {
         playing=c.loop_pcm(pcm,audition_frames,16000,2);auditioning=playing;
         status=playing?(liveDraftAudition()?"AUDITION LOOP / EDIT LIVE":"AUDITION LOOP / TAP STOP"):"AUDIO UNAVAILABLE";
     }
-    bool liveDraftAudition()const{return playing&&auditioning&&(screen==SynthScreen||screen==SampleScreen);}
+    bool liveDraftAudition()const{return playing&&auditioning&&(screen==SynthScreen||screen==BankScreen||screen==SampleScreen);}
     void refreshDraftAudition(PocketOSAppContext& c){
         if(!liveDraftAudition())return;
         const unsigned next=1-audition_slot;
         auto* out=pcm+next*audition_frames*2;
         if(!renderAudition(out)){status="AUDITION RENDER FAILED";return;}
-        // Queue copies the new PCM, keeping the current cycle uninterrupted.
-        // On adapters without queue support, replace with the other immutable
-        // slot as permitted by the existing loop contract.
+        // Bank browsing must be audible now, not a second later. Replace
+        // the immutable clip at once; a provider may drain its bounded queue.
+        // The last failed request never invalidates the borrowed clip.
+        if(screen==BankScreen&&c.loop_pcm(out,audition_frames,16000,2)){
+            audition_slot=next;status="AUDITION / LIVE INSTRUMENT";return;
+        }
+        // Synth/sample controls retain the seamless loop-boundary edit path.
         if(c.queue_pcm_loop(out,audition_frames,16000,2)){
             status="AUDITION EDIT / NEXT LOOP";return;
         }
-        if(c.loop_pcm(out,audition_frames,16000,2)){
+        if(screen!=BankScreen&&c.loop_pcm(out,audition_frames,16000,2)){
             audition_slot=next;status="AUDITION EDIT / RESTARTED";return;
         }
         status="AUDITION UPDATE UNAVAILABLE / STOP TO HEAR";
@@ -384,7 +433,7 @@ struct Workspace {
         }
         screen=type==InstrumentType::Synth?SynthScreen:type==InstrumentType::Bank?BankScreen:SampleScreen;
         if(screen==BankScreen)bank_page=bankCount(draft.bank)==128&&draft.bank.program<128?draft.bank.program/8:0;
-        if(screen==SampleScreen)refreshWave(existing);
+        if(screen==SampleScreen){updateSelectedPeak();refreshWave(existing);}
         status="AUDITION OR APPLY";
     }
     PocketGUIRect rect(int x,int y,int w,int h)const{return {int(x*width/800),int(y*height/480),int(w*width/800),int(h*height/480)};}
@@ -482,10 +531,12 @@ struct Workspace {
             panel(c,8,52,784,48);label(c,12,52,264,48,draft.name.value);
             button(c,280,56,144,40,"BUILT-IN KICK",Builtin,0xffff);button(c,432,56,184,40,"LOAD WAV",Load,0xffff);button(c,624,56,164,40,capturing?"STOP REC":c.supports_capture_pcm()?"RECORD":"REC N/A",c.supports_capture_pcm()?CaptureToggle:0,capturing?0xf9aa:0xe75d);
             waveform.set_bounds(rect(8,108,784,148));refreshWave();waveform.render(c);
-            button(c,8,264,784,34,draft.sample.mode==SampleMode::Loop?"MODE: LOOP":"MODE: ONE SHOT",Mode);
+            button(c,8,264,512,34,draft.sample.mode==SampleMode::Loop?"MODE: LOOP":"MODE: ONE SHOT",Mode);
+            button(c,528,264,264,34,"NORMALIZE",Normalize,0x047f,0xffff);
             auto& p=draft.sample;panel(c,8,306,784,94);
             knob(c,0,28,308,224,90,"PITCH",(p.pitch_semitones+24)/48.f,"%d st",p.pitch_semitones);
-            knob(c,1,288,308,224,90,"GAIN",(p.gain_centidb+9600)/10800.f,"%d cdb",p.gain_centidb);
+            const int limit=safeSampleGain();
+            knob(c,1,288,308,224,90,"GAIN",float(p.gain_centidb-sample_gain_min)/float(limit-sample_gain_min),"%d dB",p.gain_centidb/100);
             knob(c,2,548,308,224,90,"RELEASE",p.release_ms/5000.f,"%d ms",p.release_ms);
             button(c,8,406,784,34,"SELECT",Apply,0x047f,0xffff);
         }else if(screen==Keyboard){
@@ -538,11 +589,32 @@ struct Workspace {
             case 4:p.envelope.sustain_permille=uint16_t(v*1000);break;case 5:p.envelope.release_ms=uint16_t(v*5000);break;}
         }else if(screen==SampleScreen){auto& p=draft.sample;
             if(j==0)p.pitch_semitones=int8_t(-24+v*48);
-            if(j==1)p.gain_centidb=int16_t(-9600+v*10800);
+            if(j==1)p.gain_centidb=int16_t(sample_gain_min+v*(safeSampleGain()-sample_gain_min));
             if(j==2)p.release_ms=uint16_t(v*5000);
         }else if(screen==Mixer){auto ch=channel();if(j==0)ch.mix.gain_centidb=int16_t(-9600+v*10800);if(j==1)ch.mix.pan_permille=int16_t(-1000+v*2000);song.updateChannel(ch);has_report=false;
             if(streaming&&player.setChannelMix(ch.id,ch.mix)!=Result::Ok){status="MIX QUEUE BUSY";dirty_song=true;}
         }
+    }
+    bool bankAction(PocketOSAppContext& c,int a){
+        if(a>=BankBase&&a<BankBase+8){
+            const unsigned n=bank_page*8+unsigned(a-BankBase);
+            if(n<bankCount(draft.bank)&&n!=draft.bank.program){
+                draft.bank.program=uint8_t(n);draft.name.assign(bankName(draft.bank));
+                if(liveDraftAudition())refreshDraftAudition(c);
+            }
+            return true;
+        }
+        if(a==BankPrevious||a==BankNext){
+            bank_page=unsigned(riddim_clamp(int(bank_page)+(a==BankNext?1:-1),0,bankCount(draft.bank)==128?15:0));
+            return true;
+        }
+        if(a==BankSwitch){
+            const bool mapped=bankCount(draft.bank)==128;draft.bank={};
+            draft.bank.bank.assign(mapped?local_bank_key:mapped_bank_key);bank_page=0;
+            draft.name.assign(bankName(draft.bank));if(liveDraftAudition())refreshDraftAudition(c);
+            return true;
+        }
+        return false;
     }
     void action(PocketOSAppContext& c,int a){
         if(a==CaptureToggle){toggleCapture(c);return;}
@@ -555,6 +627,8 @@ struct Workspace {
                 recording=!recording;transport_waiting=true;request_frame=player.state().frame;status=recording?"NOTE RECORD ARMED":"NOTE RECORD OFF";
             }else status="PLAYER QUEUE FULL";return;
         }
+        if(screen==BankScreen&&(!playing||auditioning)&&bankAction(c,a))return;
+        if(screen==SampleScreen&&a==Normalize&&(!playing||liveDraftAudition())){normalizeSample(c);return;}
         if(liveDraftAudition()){
             if(screen==SynthScreen&&a>=WaveBase&&a<WaveBase+5){
                 const auto wave=Waveform(a-WaveBase);
@@ -574,9 +648,6 @@ struct Workspace {
         }
         if(a==Back){keyboard.cancel();waveform.cancel();for(auto& k:knobs)k.cancel();grid.set_focused(true);screen=Tracker;return;}
         if(a>=WaveBase&&a<WaveBase+5){draft.synth.waveform=Waveform(a-WaveBase);return;}
-        if(a>=BankBase&&a<BankBase+8){const unsigned n=bank_page*8+unsigned(a-BankBase);if(n<bankCount(draft.bank)){draft.bank.program=uint8_t(n);draft.name.assign(bankName(draft.bank));}return;}
-        if(a==BankPrevious||a==BankNext){bank_page=unsigned(riddim_clamp(int(bank_page)+(a==BankNext?1:-1),0,bankCount(draft.bank)==128?15:0));return;}
-        if(a==BankSwitch){const bool mapped=bankCount(draft.bank)==128;draft.bank={};draft.bank.bank.assign(mapped?local_bank_key:mapped_bank_key);bank_page=0;draft.name.assign(bankName(draft.bank));return;}
         switch(a){
         case AddSynth:editor(InstrumentType::Synth,false);break;
         case AddBank:editor(InstrumentType::Bank,false);break;
