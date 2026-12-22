@@ -97,15 +97,80 @@ inline void insert_span(Span* spans,int& count,Span span){
     }
     spans[i]=span;
 }
-inline void outline_sample(int index,float yy,float scale,float origin,
-                           Span* spans,int& count) {
+// A scanline crosses a handful of an outline's edges ('8' has 294). The
+// index lists, for each of `bands` equal slices of a glyph's height, the
+// edges that reach into that slice, in outline order, so a sample tests a
+// few edges instead of all of them and finds the same crossings in the
+// same order. The entry count of the largest glyph is fixed at compile
+// time: an index always fits and needs no heap.
+inline constexpr int bands=64;
+struct EdgeBands { int top,bottom,shift; }; // rows [top,bottom), 2^shift per band
+constexpr EdgeBands edge_bands(int index) {
     using namespace pocketos_clock_font;
     const auto g=glyphs[index];
-    float hits[2*max_spans];int signs[2*max_spans];int n=0;
-    for(unsigned j=1;j<g.count;++j){
+    EdgeBands e{points[g.first].y,points[g.first].y,0};
+    for(unsigned j=1;j<g.count;++j) {
+        const int y=points[g.first+j].y;
+        if(y<e.top)e.top=y;
+        if(y>e.bottom)e.bottom=y;
+    }
+    while((e.bottom-e.top-1)>>e.shift>=bands)++e.shift;
+    return e;
+}
+// Calls visit(j,band) for each band that edge j (point j-1 to point j) can
+// be crossed in. Edge j is crossed on rows lo <= y < hi; horizontal edges
+// and the jump to a new contour are never crossed.
+template<class Visit>
+constexpr void each_edge_band(int index,EdgeBands e,Visit visit) {
+    using namespace pocketos_clock_font;
+    const auto g=glyphs[index];
+    for(unsigned j=1;j<g.count;++j) {
         const auto a=points[g.first+j-1],b=points[g.first+j];
         if(b.move||a.y==b.y)continue;
-        if(!((a.y<=yy&&b.y>yy)||(b.y<=yy&&a.y>yy)))continue;
+        const int lo=a.y<b.y?a.y:b.y,hi=a.y<b.y?b.y:a.y;
+        for(int band=(lo-e.top)>>e.shift;band<=(hi-1-e.top)>>e.shift;++band)visit(j,band);
+    }
+}
+constexpr unsigned edge_index_entries(int index) {
+    unsigned n=0;
+    each_edge_band(index,edge_bands(index),[&](unsigned,int){++n;});
+    return n;
+}
+inline constexpr unsigned max_edge_index_entries=[]{
+    unsigned most=0;
+    for(int i=0;i<12;++i)if(edge_index_entries(i)>most)most=edge_index_entries(i);
+    return most;
+}();
+struct EdgeIndex {
+    EdgeBands rows;
+    const pocketos_clock_font::Point* point;
+    uint16_t first[bands+1]={};            // band b: edges[first[b]] up to edges[first[b+1]]
+    uint16_t edges[max_edge_index_entries]; // each edge by its second point
+    explicit EdgeIndex(int index)
+        : rows(edge_bands(index)),
+          point(pocketos_clock_font::points+pocketos_clock_font::glyphs[index].first) {
+        // Counting sort by band: count, turn the counts into where each
+        // band starts, then file every edge under its bands.
+        each_edge_band(index,rows,[&](unsigned,int band){++first[band+1];});
+        for(int b=0;b<bands;++b)first[b+1]=uint16_t(first[b+1]+first[b]);
+        uint16_t next[bands];
+        for(int b=0;b<bands;++b)next[b]=first[b];
+        each_edge_band(index,rows,[&](unsigned j,int band){edges[next[band]++]=uint16_t(j);});
+    }
+};
+inline void outline_sample(const EdgeIndex& outline,float yy,float scale,float origin,
+                           Span* spans,int& count) {
+    if(!(yy>=outline.rows.top&&yy<outline.rows.bottom))return; // clear of every edge
+    int row=int(yy);
+    if(row>yy)--row; // round down: the outlines rise above y=0
+    const int band=(row-outline.rows.top)>>outline.rows.shift;
+    const uint16_t* edge=outline.edges+outline.first[band];
+    const uint16_t* const end=outline.edges+outline.first[band+1];
+    float hits[2*max_spans];int signs[2*max_spans];int n=0;
+    for(;edge!=end;++edge){
+        const auto a=outline.point[*edge-1],b=outline.point[*edge];
+        // Whole outline rows: a.y<=yy is a.y<=row, and b.y>yy is b.y>row.
+        if(!((a.y<=row&&b.y>row)||(b.y<=row&&a.y>row)))continue;
         if(n==2*max_spans)return;
         const float x=a.x+(yy-a.y)*(b.x-a.x)/(b.y-a.y);
         int k=n++;
@@ -138,33 +203,49 @@ void render(int width,int height,const char* text,Run run){
         if(top<0)top=0;
         if(right>width)right=width;
         if(bottom>height)bottom=height;
+        const EdgeIndex outline(shape.index);
         for(int y=top;y<bottom;++y){
             Span spans[samples][max_spans];int counts[samples]={};
             for(int sy=0;sy<samples;++sy){
                 const float yy=(y+(sy+0.5f)/samples-l.y)/l.scale;
                 // Embolden in both axes while leaving the interior counters open.
                 for(int offset=-weight;offset<=weight;offset+=weight)
-                    outline_sample(shape.index,yy+offset-shape.y,l.scale,origin,spans[sy],counts[sy]);
+                    outline_sample(outline,yy+offset-shape.y,l.scale,origin,spans[sy],counts[sy]);
             }
             for(int x0=left;x0<right;x0+=chunk){
                 const int n=right-x0<chunk?right-x0:chunk;
-                unsigned alpha[chunk]={};
+                // step[i] is how much pixel i's coverage differs from pixel
+                // i-1's, so a span costs its two ends, not its whole length.
+                unsigned step[chunk+1]={};
                 for(int sy=0;sy<samples;++sy)for(int j=0;j<counts[sy];++j){
                     const Span s=spans[sy][j];
                     const float lo=s.left>x0?s.left:float(x0);
                     const float hi=s.right<x0+n?s.right:float(x0+n);
                     if(hi<=lo)continue;
+                    // Only the two end pixels of a span are partly covered.
                     const int first=int(lo),last=int(hi);
-                    for(int x=first;x<=last&&x<x0+n;++x){
+                    const auto end_pixel=[&](int x){
                         const float a=lo>x?lo:float(x);
                         const float b=hi<x+1?hi:float(x+1);
-                        if(b>a)alpha[x-x0]+=unsigned((b-a)*255+0.5f);
-                    }
+                        if(b>a){
+                            const unsigned part=unsigned((b-a)*255+0.5f);
+                            step[x-x0]+=part;step[x-x0+1]-=part;
+                        }
+                    };
+                    end_pixel(first);
+                    if(last==first)continue;
+                    step[first+1-x0]+=255;step[last-x0]-=255;
+                    if(last<x0+n)end_pixel(last);
                 }
+                unsigned alpha=step[0];
                 for(int i=0;i<n;){
-                    const unsigned a=(alpha[i]+samples/2)/samples;
+                    const unsigned a=(alpha+samples/2)/samples;
                     int end=i+1;
-                    while(end<n&&(alpha[end]+samples/2)/samples==a)++end;
+                    for(;end<n;++end){
+                        if(!step[end])continue;
+                        alpha+=step[end];
+                        if((alpha+samples/2)/samples!=a)break;
+                    }
                     if(a)run(x0+i,y,end-i,a>255?255:a);
                     i=end;
                 }
