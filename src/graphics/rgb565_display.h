@@ -1,5 +1,6 @@
 #pragma once
 #include "rasta/include/display.h"
+#include "engine_runtime.h"
 #include <stddef.h>
 
 // Non-owning native RGB565 pixel surface, clipped including stride/guards.
@@ -32,10 +33,28 @@ public:
         int64_t end=int64_t(x)+w;
         if(x<0)x=0;
         if(end>get_resolution_x())end=get_resolution_x();
-        const uint16_t color=native(c);
-        for(;x<end;++x)data_[size_t(y)*stride_+x]=color;
+        if(x<end)fill(data_+size_t(y)*stride_+x,size_t(end-x),native(c));
     }
 private:
+    // A span is mostly a long run of one colour, and a pixel per step made
+    // the loop most of its cost: two pixels per store, eight per step. The
+    // pair is copied in, not written through a uint32_t pointer, so this
+    // holds with strict aliasing as well.
+    static void fill(uint16_t* dst,size_t count,uint16_t color) {
+        if(reinterpret_cast<uintptr_t>(dst)&3u){*dst++=color;--count;}
+        const uint32_t pair=uint32_t(color)|(uint32_t(color)<<16);
+        const auto store=[&](uint16_t* aligned){
+#if defined(__GNUC__)
+            aligned=static_cast<uint16_t*>(__builtin_assume_aligned(aligned,4));
+#endif
+            memcpy(aligned,&pair,sizeof pair);
+        };
+        uint16_t* const blocks_end=dst+(count&~size_t(7));
+        for(;dst!=blocks_end;dst+=8){store(dst);store(dst+2);store(dst+4);store(dst+6);}
+        uint16_t* const pairs_end=dst+(count&6);
+        for(;dst!=pairs_end;dst+=2)store(dst);
+        if(count&1)*dst=color;
+    }
     bool inside(int x,int y) const {
         return valid_&&x>=0&&y>=0&&x<get_resolution_x()&&y<get_resolution_y();
     }

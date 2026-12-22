@@ -10,6 +10,7 @@
 #include <vector>
 #include <chrono>
 #include <fstream>
+#include <limits>
 #include <string>
 
 using namespace pocketos_graphics::native;
@@ -69,6 +70,57 @@ static void vector_fixture(){
     assert(d.get_pixel(1,1)==0x00ff00ff);
     for(int i=0;i<4;++i)assert(storage[i*5+5]==Guard);
     assert(storage[0]==Guard&&storage[21]==Guard);
+}
+static void display_span_fixture(){
+    // One span to a row, from each of four starts next to one another and in
+    // every length from 1 to 19. The display writes a span two pixels to a
+    // store and eight to a step, from an even address: this has a span begin
+    // on either kind of address and end on every remainder.
+    constexpr int starts=4,lengths=19,w=24,h=starts*lengths,stride=w+1;
+    const size_t count=size_t(h)*stride;
+    std::vector<uint16_t> storage(count+2,Guard),expected(size_t(w)*h,B);
+    uint16_t* const pixels=storage.data()+1;
+    for(int y=0;y<h;++y)for(int x=0;x<w;++x)pixels[size_t(y)*stride+x]=B;
+    pocketos_graphics::RGB565Display d(pixels,count,w,h,stride);
+    for(int start=0;start<starts;++start)for(int length=1;length<=lengths;++length){
+        const int y=start*lengths+length-1;
+        d.fill_span(start,y,length,R);
+        for(int x=start;x<start+length;++x)expected[size_t(y)*w+x]=R;
+    }
+    assert(graphics_test::matches_rgb565(pixels,count,w,h,stride,expected.data(),expected.size()));
+    for(int y=0;y<h;++y)assert(pixels[size_t(y)*stride+w]==Guard);
+    assert(storage.front()==Guard&&storage.back()==Guard);
+}
+static void display_span_clip_fixture(){
+    // Spans that begin before the row, end after it or lie outside the view:
+    // only the part within the row is written. A row of guard words lies
+    // above and below the view, and two guard words follow every row.
+    constexpr int w=12,h=6,stride=w+2;
+    constexpr int least=std::numeric_limits<int>::min(),most=std::numeric_limits<int>::max();
+    uint16_t storage[(h+2)*stride];for(auto& x:storage)x=Guard;
+    uint16_t* const pixels=storage+stride;
+    for(int y=0;y<h;++y)for(int x=0;x<w;++x)pixels[y*stride+x]=B;
+    pocketos_graphics::RGB565Display d(pixels,h*stride,w,h,stride);
+    d.fill_span(-3,0,7,R);
+    d.fill_span(9,1,7,G);
+    d.fill_span(-5,2,40,W);
+    d.fill_span(2,4,most,G);
+    // The same words seen as RGBA: opaque green is the green of RGB565.
+    pocketos_graphics::RGB565Display rgba(pixels,h*stride,w,h,stride,true);
+    rgba.fill_span(1,3,5,0x00ff00ff);
+    // No width, a row above or below the view, and beside the row.
+    d.fill_span(3,5,0,R);d.fill_span(3,5,-4,R);d.fill_span(3,-1,4,R);d.fill_span(3,h,4,R);
+    d.fill_span(w,5,4,R);d.fill_span(-4,5,4,R);d.fill_span(least,5,most,R);d.fill_span(most,5,most,R);
+    const uint16_t expected[]={
+        R,R,R,R,B,B,B,B,B,B,B,B,
+        B,B,B,B,B,B,B,B,B,G,G,G,
+        W,W,W,W,W,W,W,W,W,W,W,W,
+        B,G,G,G,G,G,B,B,B,B,B,B,
+        B,B,G,G,G,G,G,G,G,G,G,G,
+        B,B,B,B,B,B,B,B,B,B,B,B};
+    assert(graphics_test::matches_rgb565(pixels,h*stride,w,h,stride,expected));
+    for(int y=-1;y<=h;++y)for(int x=0;x<stride;++x)
+        if(y<0||y>=h||x>=w)assert(pixels[y*stride+x]==Guard);
 }
 static void fenix_fixture(){
     uint16_t storage[22];for(auto& x:storage)x=Guard;
@@ -362,6 +414,7 @@ static void crown_scene(int w,int h,const char* image){
 }
 int main(int argc,char** argv){
     raster_fixture();raster_coverage_fixture();vector_fixture();fenix_fixture();fenix_near_clip_fixture();
+    display_span_fixture();display_span_clip_fixture();
     fenix_camera_fixture();fenix_light_fixture();fenix_shared_depth_fixture(1);fenix_shared_depth_fixture(3);
     fenix_last_pixel_fixture();fenix_band_fixture();fenix_perspective_step_fixture();fenix_seam_property();
     crown_scene(800,480,argc>1?argv[1]:nullptr);
