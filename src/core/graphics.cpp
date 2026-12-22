@@ -270,7 +270,16 @@ void Graphics::attach(uint16_t* b, size_t cap, int w, int h) {
 #endif
 }
 
+#if defined(POCKETOS_RAITH_LINUX) || (defined(POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS) && POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS > 0)
+namespace {
+// Frames begun on any surface. The filtered glyph cache of text_at_height()
+// reads it to tell a glyph that is being drawn from one that has gone.
+uint32_t frames_begun = 0;
+}
+void Graphics::begin_frame() { damage_ = {}; ++frames_begun; }
+#else
 void Graphics::begin_frame() { damage_ = {}; }
+#endif
 
 void Graphics::damage(int x, int y, int w, int h) {
     if (w <= 0 || h <= 0) return;
@@ -837,8 +846,7 @@ void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c
                   "bounded filtered glyph cache");
 #endif
     // The keys are small and are searched, so they stay out of external RAM.
-    // used is the count of drawn glyphs at the last use. The glyph with the
-    // greatest distance to the count is replaced; the count may wrap around.
+    // used is the frame that last drew the glyph.
     struct FilteredGlyph {
         const PocketOSFont* font=nullptr;
         int height=0;
@@ -847,7 +855,6 @@ void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c
     };
     static FilteredGlyph glyph_cache[cache_slots];
     static POCKETOS_LARGE_BSS uint8_t glyph_alpha[cache_slots][cache_edge*cache_edge];
-    static uint32_t glyph_uses=0;
 #endif
     const int bpp = static_cast<int>(f.atlas->format);
     const auto* data = static_cast<const uint8_t*>(f.atlas->data);
@@ -869,17 +876,27 @@ void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c
                 FilteredGlyph* cached=&glyph_cache[(unsigned(ch)*37u+unsigned(h)*17u+unsigned(f.cell_height))%cache_slots];
                 hit=holds(*cached);
                 if(!hit){
-                    // Another glyph has the usual slot. Search the rest before
-                    // filtering again.
+                    // Another glyph has the usual slot. This one may have
+                    // taken a different slot before.
                     for(auto& other:glyph_cache) if(holds(other)){cached=&other;hit=true;break;}
                 }
                 if(!hit){
-                    // Replace the glyph that has gone unused for longest, so
-                    // that two glyphs of one screen never evict each other.
-                    for(auto& other:glyph_cache) if(glyph_uses-other.used>glyph_uses-cached->used)cached=&other;
+                    // A new glyph takes its usual slot, unless the glyph there
+                    // was drawn in this frame or the one before. Then it takes
+                    // the slot that has been idle for longest, if that slot
+                    // was not. Two glyphs of one screen then share a slot only
+                    // when every slot is in use.
+                    const auto idle=[](const FilteredGlyph& glyph){
+                        return glyph.font ? frames_begun-glyph.used : UINT32_MAX;
+                    };
+                    if(idle(*cached)<2){
+                        FilteredGlyph* longest=cached;
+                        for(auto& other:glyph_cache) if(idle(other)>idle(*longest))longest=&other;
+                        if(idle(*longest)>=2)cached=longest;
+                    }
                     cached->font=&f;cached->height=h;cached->character=ch;
                 }
-                cached->used=++glyph_uses;
+                cached->used=frames_begun;
                 coverage=glyph_alpha[cached-glyph_cache];
             }
             if(!hit)
