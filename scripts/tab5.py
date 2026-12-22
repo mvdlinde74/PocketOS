@@ -77,7 +77,28 @@ def pio_commands(action, port=None):
             "flash": [upload, monitor]}[action]
 
 
+def migrate_scanout_config(root):
+    # PlatformIO retains a generated sdkconfig between builds; IDF defaults
+    # don't replace existing values. Change only the retired one-page value.
+    path = root / "sdkconfig.tab5"
+    if not path.is_file():
+        return
+    original = path.read_bytes()
+    old = b"CONFIG_BSP_LCD_DPI_BUFFER_NUMS=1"
+    new = b"CONFIG_BSP_LCD_DPI_BUFFER_NUMS=2"
+    lines = original.splitlines(keepends=True)
+    updated = b"".join(new + line[len(old):] if line.rstrip(b"\r\n") == old else line
+                       for line in lines)
+    if updated != original:
+        temporary = path.with_suffix(".tab5.scanout-tmp")
+        temporary.write_bytes(updated)
+        temporary.replace(path)
+        print("Tab5 generated sdkconfig: migrate DPI buffers 1 -> 2 (retain cached toolchain)", flush=True)
+
+
 def run(action, port=None, root=ROOT):
+    if action in ("build", "upload", "flash"):
+        migrate_scanout_config(root)
     env = build_environment(root)
     python = ensure_core(root, env)
     print(f"PocketOS Tab5 | PlatformIO {CORE_VERSION} | {env['PLATFORMIO_CORE_DIR']}",

@@ -232,6 +232,13 @@ public:
 
     // PocketGUI
     void gui_page(const char* title, const char* subtitle = nullptr);
+    // Draw the standard page header without clearing the body.
+    void gui_page_header(const char* title,const char* subtitle=nullptr);
+    // Optional opaque-region retention; providers without a cache return false.
+    // Keys are exact byte sequences (up to 128 bytes), including all visual inputs.
+    // Call before drawing other content; after a hit draw only outside the region.
+    bool reuse_opaque_region(int x,int y,int w,int h,uint16_t bg,const void* key,size_t bytes);
+    void remember_opaque_region(int x,int y,int w,int h,const void* key,size_t bytes);
     void gui_panel(int x,int y,int w,int h,int radius=22,bool elevated=false);
     void gui_button(int x,int y,int w,int h,const char* label,bool pressed=false,bool selected=false);
     void gui_toggle(int x,int y,int w,bool on);
@@ -241,6 +248,11 @@ public:
     void gui_status_chip(int x,int y,const char* text,bool good=true);
     void gui_sparkline(int x,int y,int w,int h,const float* values,int count,uint16_t accent=0);
     void gui_line_graph(int x,int y,int w,int h,const float* values,int count,uint16_t accent=0);
+    // Before drawing the rest of an opaque page, try to retain and patch
+    // this graph. Success clears the surrounding page to BG0. On a miss,
+    // use gui_page/line_graph normally, then remember the finished graph.
+    bool gui_retain_line_graph(int x,int y,int w,int h,const float* values,int count,uint16_t accent=0);
+    void gui_remember_line_graph(int x,int y,int w,int h,const float* values,int count,uint16_t accent=0);
     void gui_gauge(int cx,int cy,int radius,float value,uint16_t accent=0);
     PocketOSListViewLayout gui_list_begin(PocketOSListViewState& state,const char* title,const char* subtitle,int item_count,int row_height=56);
     void gui_list_item(const PocketOSListViewLayout& layout,int index,const char* primary,const char* secondary=nullptr,const char* badge=nullptr,bool warning=false);

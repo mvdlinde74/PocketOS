@@ -13,7 +13,7 @@ case "$MODE" in
   *) echo "usage: $0 [normal|sanitize]" >&2; exit 2 ;;
 esac
 mkdir -p "build/foundation/$MODE"
-"$CXX" -std=c++17 -O0 -g -Wall -Wextra -Werror -pedantic $FLAGS \
+"$CXX" -std=c++17 -O0 -g -Wall -Wextra -Werror -pedantic -DPOCKETOS_GRAPHICS_RETAINED_REGIONS=1 $FLAGS \
     -Isrc -Isrc/platform/linux_sdl $POCKETOS_ALL_SOURCES $POCKETOS_APP_SOURCES \
     src/platform/linux_sdl/platform_sdl.cpp tests/foundation/unit.cpp \
     -ldl -o "build/foundation/$MODE/unit"

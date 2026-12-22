@@ -20,6 +20,7 @@
 #include "apps/launcher/catalogue.h"
 #include "apps/system/layout.h"
 #include "apps/video/history.h"
+#include "platform/tab5_native/tab5_logic.h"
 #include "apps/domotica/scene_state.h"
 #include <memory>
 #include <string>
@@ -51,6 +52,113 @@ struct PrimitiveFrame {
     }
     void reset() { graphics.clear(BLACK); graphics.begin_frame(); }
 };
+}
+
+TEST(Graphics_ScanoutPagesDeferPreservationAndProtectFront) {
+    using namespace pocketos;
+    // Small independent asymmetric frames. No writes into active scanout.
+    uint16_t a[]={0xA55A,RED,GREEN,BLUE,WHITE,0x1234,BLACK,0x5AA5};
+    uint16_t b[]={0xA55A,BLACK,BLACK,BLACK,BLACK,BLACK,BLACK,0x5AA5};
+    tab5::ScanoutPages pages;
+    EXPECT_FALSE(pages.init(a+1,a+1));
+    EXPECT_TRUE(pages.init(a+1,b+1));
+    EXPECT_TRUE(pages.front()==a+1);
+    EXPECT_TRUE(pages.writable()==b+1);
+    Graphics g;g.attach(b+1,6,3,2);
+    g.clear(BLUE);
+    EXPECT_FALSE(pages.submit(a+1));
+    EXPECT_TRUE(pages.submit(b+1));
+    EXPECT_TRUE(pages.writable()==nullptr);
+    EXPECT_FALSE(pages.submit(b+1));
+    EXPECT_TRUE(pages.complete());
+    EXPECT_FALSE(pages.complete());
+    g.attach_next(pages.writable(),6);
+    // Const reads see the current scene, without modifying the new page.
+    const uint16_t blue[]={BLUE,BLUE,BLUE,BLUE,BLUE,BLUE};
+    EXPECT_TRUE(graphics_test::matches_rgb565(static_cast<const Graphics&>(g).pixels(),6,3,2,3,blue));
+    const uint16_t original[]={RED,GREEN,BLUE,WHITE,0x1234,BLACK};
+    EXPECT_TRUE(graphics_test::matches_rgb565(a+1,6,3,2,3,original));
+    g.begin_frame();g.pixel(1,1,RED);
+    const uint16_t partial[]={BLUE,BLUE,BLUE,BLUE,RED,BLUE};
+    EXPECT_TRUE(graphics_test::matches_rgb565(a+1,6,3,2,3,partial));
+    EXPECT_TRUE(graphics_test::matches_rgb565(b+1,6,3,2,3,blue));
+    EXPECT_EQ(g.damage().x,1);EXPECT_EQ(g.damage().y,1);
+    EXPECT_EQ(g.damage().w,1);EXPECT_EQ(g.damage().h,1);
+    EXPECT_TRUE(pages.submit(a+1));EXPECT_TRUE(pages.complete());
+    g.attach_next(pages.writable(),6);
+    g.begin_frame();g.clear(GREEN);
+    const uint16_t green[]={GREEN,GREEN,GREEN,GREEN,GREEN,GREEN};
+    EXPECT_TRUE(graphics_test::matches_rgb565(b+1,6,3,2,3,green));
+    EXPECT_TRUE(graphics_test::matches_rgb565(a+1,6,3,2,3,partial));
+    EXPECT_TRUE(pages.submit(b+1));pages.fault();
+    EXPECT_FALSE(pages.complete());EXPECT_TRUE(pages.writable()==nullptr);
+    EXPECT_EQ(a[0],0xA55A);EXPECT_EQ(a[7],0x5AA5);
+    EXPECT_EQ(b[0],0xA55A);EXPECT_EQ(b[7],0x5AA5);
+}
+
+TEST(Graphics_StripedGraphExactGradientAndDamage) {
+    PrimitiveFrame<4,6> f;
+    auto& g=f.graphics;
+    uint16_t palette[71];for(int i=0;i<71;++i)palette[i]=uint16_t(i);
+    g.graph_gradient(1,0,3,0,6,palette);
+    const uint16_t flat[]={
+        0,0,0,0,
+        0,50,50,50,
+        0,0,0,0,
+        0,30,30,30,
+        0,0,0,0,
+        0,10,10,10};
+    f.expect(flat);
+    EXPECT_EQ(g.damage().x,1);EXPECT_EQ(g.damage().y,1);
+    EXPECT_EQ(g.damage().w,3);EXPECT_EQ(g.damage().h,5);
+    f.reset();
+    g.graph_gradient(0,0,2,2,6,palette);
+    const uint16_t slope[]={
+        0,0,0,0,
+        50,0,0,0,
+        0,46,0,0,
+        30,0,42,0,
+        0,23,0,0,
+        10,0,14,0};
+    f.expect(slope);
+    EXPECT_EQ(g.damage().x,0);EXPECT_EQ(g.damage().y,1);
+    EXPECT_EQ(g.damage().w,3);EXPECT_EQ(g.damage().h,5);
+    f.reset();
+    g.graph_gradient(-1,-1,1,1,4,palette);
+    const uint16_t clipped[]={
+        0,0,0,0,
+        42,0,0,0,
+        0,35,0,0,
+        14,0,0,0,
+        0,0,0,0,
+        0,0,0,0};
+    f.expect(clipped);
+    EXPECT_EQ(g.damage().x,0);EXPECT_EQ(g.damage().y,1);
+    EXPECT_EQ(g.damage().w,2);EXPECT_EQ(g.damage().h,3);
+}
+
+TEST(Graphics_StripedGraphMatchesIndependentLegacyRasterAtTab5Size) {
+    // All 48 samples, including saturated and rising/falling history.
+    constexpr int W=720,H=1280,N=48;
+    std::vector<uint16_t> actual(W*H,0x1234),expected(actual);
+    pocketos::Graphics g;g.attach(actual.data(),actual.size(),W,H);
+    uint16_t palette[71];
+    for(unsigned i=0;i<71;++i)palette[i]=pocketos::mix565(0x9d73,GREEN,uint8_t(i));
+    for(int sample=1;sample<N;++sample){
+        const int x0=28+(sample-1)*664/(N-1),x1=28+sample*664/(N-1);
+        const int y0=204+((sample-1)%7==0?1038:((sample-1)%5)*179);
+        const int y1=204+(sample%7==0?1038:(sample%5)*179);
+        const int floor=1250;
+        g.graph_gradient(x0,y0,x1,y1,floor,palette);
+        for(int x=x0;x<=x1;++x){
+            const int curve=int(y0+(y1-y0)*((x-x0)/float(x1-x0)));
+            for(int y=curve+1;y<floor;y+=2){
+                const auto amount=uint8_t(70.0f*(floor-y)/(floor-curve+1));
+                expected[size_t(y)*W+x]=pocketos::mix565(0x9d73,GREEN,amount);
+            }
+        }
+    }
+    EXPECT_TRUE(graphics_test::matches_rgb565(actual.data(),actual.size(),W,H,W,expected.data(),expected.size()));
 }
 
 TEST(Graphics_PixelAndLinesPreserveUntouchedPixels) {
@@ -1013,9 +1121,32 @@ TEST(Fenix_SilkLifecycleOnNativePortrait){
     EXPECT_TRUE(pocketos::shell_launch_app(*os,"FENIX"));
     step();step();
     EXPECT_STREQ(os->state_->apps[os->state_->current_app].id,"FENIX");
+    PocketOSEvent activate{};
+#if POCKET_OS_FENIX_ISLAND
+    const auto island=platform.fb;
+    step();step();EXPECT_TRUE(platform.fb!=island);
+    // Island uses a sky gradient, not the original cube's gray background.
+    EXPECT_TRUE(platform.fb.front()!=0x8410);
+    // SILK drag and release should not advance the scene, even when a
+    // short drag is classified as a Tap.
+    activate.type=PocketOSEventType::DragStart;
+    pocketos::dispatch_shell_event(*os,activate);
+    activate.type=PocketOSEventType::Drag;activate.dx=24;
+    pocketos::dispatch_shell_event(*os,activate);
+    activate.type=PocketOSEventType::Tap;
+    pocketos::dispatch_shell_event(*os,activate);
+    activate.type=PocketOSEventType::DragEnd;
+    pocketos::dispatch_shell_event(*os,activate);step();
+    EXPECT_TRUE(platform.fb.front()!=0x8410);
+    activate.type=PocketOSEventType::DragStart;activate.dx=0;
+    pocketos::dispatch_shell_event(*os,activate);
+    activate.type=PocketOSEventType::Tap;activate.x=180;activate.y=220;
+    pocketos::dispatch_shell_event(*os,activate);step();
+    EXPECT_EQ(platform.fb.front(),0x8410);
+#endif
     const auto cube=platform.fb;
     step();step();EXPECT_TRUE(platform.fb!=cube);
-    PocketOSEvent activate{};activate.type=PocketOSEventType::KeyActivate;
+    activate.type=PocketOSEventType::KeyActivate;
     pocketos::dispatch_shell_event(*os,activate);step();
     bool red=false,green=false,gold=false;
     for(uint16_t pixel:platform.fb){red|=pixel==RED;green|=pixel==GREEN;gold|=pixel==0xfea0;}
@@ -1026,6 +1157,10 @@ TEST(Fenix_SilkLifecycleOnNativePortrait){
     activate.type=PocketOSEventType::SwipeUp;
     pocketos::dispatch_shell_event(*os,activate);step();
     EXPECT_STREQ(os->state_->apps[os->state_->current_app].id,"LAUNCHER");
+#if POCKET_OS_FENIX_ISLAND
+    EXPECT_TRUE(pocketos::shell_launch_app(*os,"FENIX"));step();step();
+    EXPECT_TRUE(platform.fb.front()!=0x8410);
+#endif
 }
 #endif
 
