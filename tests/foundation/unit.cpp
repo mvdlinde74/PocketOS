@@ -4198,6 +4198,305 @@ TEST(Graphics_NativeHeightGlyphClipsAtEveryEdgeFirstAndRepeated) {
     }
 }
 
+namespace {
+// A frame with guard rows before and after it, for drawings that are
+// clipped: a row that is drawn above or below the frame lands in a guard row.
+struct GuardedFrame {
+    static constexpr uint16_t GUARD=0xA55A;
+    const int width, height;
+    const size_t guard, pixels;
+    std::vector<uint16_t> memory;
+    pocketos::Graphics graphics;
+    GuardedFrame(int w,int h,int guard_rows)
+        : width(w), height(h), guard(static_cast<size_t>(w)*guard_rows),
+          pixels(static_cast<size_t>(w)*h), memory(guard+pixels+guard,GUARD) {
+        graphics.attach(memory.data()+guard,pixels,w,h);
+    }
+    // The frame is the expected image and every guard word is as it was.
+    bool shows(const std::vector<uint16_t>& expected) const {
+        for(size_t i=0;i<guard;++i) {
+            if(memory[i]==GUARD && memory[guard+pixels+i]==GUARD)continue;
+            std::fprintf(stderr,"A guard row around the frame has changed\n");
+            return false;
+        }
+        return graphics_test::matches_rgb565(memory.data()+guard,pixels,width,height,width,
+                                             expected.data(),expected.size());
+    }
+};
+}
+
+TEST(Graphics_GlyphAtTwiceItsCellHeightIsTheCellWithTheMeansBetween) {
+    using namespace pocketos;
+    // A glyph at twice the height of its atlas cell can be worked out by
+    // hand: every other pixel is a cell pixel, and a pixel between is the
+    // mean of the two or four cell pixels around it, halves rounded up. Past
+    // the last cell pixel the edge of the cell repeats. The small font fits
+    // a glyph cache slot at this size and the big font does not, so with a
+    // cache the cached and the direct drawing are held to the same rule.
+    // Each position is drawn twice: the second drawing of a cached glyph
+    // comes from the cache. The first position leaves half of the glyph
+    // outside the frame, so that a cache entry is first filled for a glyph
+    // that is only partly visible. The guard rows are as many as the glyph
+    // is high, so every row of it that is drawn outside the frame shows.
+    struct Glyph { PocketOSTextSize size; char character; };
+    const Glyph glyphs[]={{PocketOSTextSize::Small,'W'},{PocketOSTextSize::Big,'8'},
+                          {PocketOSTextSize::Big,':'}};
+    constexpr uint16_t BG=0x1234, INK=0xFFFF;
+    for(const auto& glyph : glyphs) {
+        const auto& font=pocket_os_system_font(glyph.size);
+        EXPECT_EQ(font.atlas->format==PocketOSSurfaceFormat::Mask2Bpp,true);
+        const int cw=font.cell_width, ch=font.cell_height, w=2*cw, h=2*ch;
+        const int W=w+5, H=h+3;
+        const int index=glyph.character-font.char_start;
+        const int ax=(index%font.atlas_columns)*cw, ay=(index/font.atlas_columns)*ch;
+        const auto* atlas=static_cast<const uint8_t*>(font.atlas->data);
+        // The cell pixel at (x,y); past the right and the lower edge, the edge.
+        const auto cell=[&](int x,int y) {
+            if(x>=cw)x=cw-1;
+            if(y>=ch)y=ch-1;
+            const size_t p=static_cast<size_t>(ay+y)*font.atlas->width+ax+x;
+            return unsigned((atlas[p/4]>>(6-2*(p%4)))&3u)*85u;
+        };
+        const auto alpha=[&](int dx,int dy) {
+            const int x=dx/2, y=dy/2;
+            if(dx%2==0 && dy%2==0)return cell(x,y);
+            if(dy%2==0)return (cell(x,y)+cell(x+1,y)+1)/2;
+            if(dx%2==0)return (cell(x,y)+cell(x,y+1)+1)/2;
+            return (cell(x,y)+cell(x+1,y)+cell(x,y+1)+cell(x+1,y+1)+2)/4;
+        };
+        GuardedFrame frame(W,H,h);
+        auto& g=frame.graphics;
+        const char text[]={glyph.character,0};
+        const int positions[][2]={
+            {-w/2,-h/2},{2,1},{-3,2},{W-4,1},{1,-5},{2,H-6},{-2,-3},{W-3,H-4},
+            {-w,1},{W,1},{1,-h},{1,H}
+        };
+        for(const auto& position : positions) {
+            const int x=position[0], y=position[1];
+            std::vector<uint16_t> expected(static_cast<size_t>(W)*H,BG);
+            for(int dy=0;dy<h;++dy) for(int dx=0;dx<w;++dx) {
+                const int px=x+dx, py=y+dy;
+                if(px<0 || py<0 || px>=W || py>=H)continue;
+                expected[static_cast<size_t>(py)*W+px]=reference_blend_rgb565(BG,INK,alpha(dx,dy));
+            }
+            const int left=x<0?0:x, top=y<0?0:y;
+            const int right=x+w<W?x+w:W, bottom=y+h<H?y+h:H;
+            for(int pass=0;pass<2;++pass) {
+                g.clear(BG);
+                g.begin_frame();
+                g.text_at_height(x,y,glyph.size,h,INK,text);
+                EXPECT_TRUE(frame.shows(expected));
+                const auto damage=g.damage();
+                if(right<=left || bottom<=top) {
+                    EXPECT_FALSE(damage.valid);
+                } else {
+                    EXPECT_TRUE(damage.valid);
+                    EXPECT_EQ(damage.x,left);EXPECT_EQ(damage.y,top);
+                    EXPECT_EQ(damage.w,right-left);EXPECT_EQ(damage.h,bottom-top);
+                }
+            }
+        }
+    }
+}
+
+TEST(Graphics_EnlargedGlyphIsTheBilinearBlendOfItsCell) {
+    using namespace pocketos;
+    // Glyphs taller than their atlas cell, at heights that are no multiple of
+    // it. Pixel (dx,dy) of a glyph lies at (dx*cw/w, dy*ch/h) in its cell,
+    // counted down to a whole 1/256 of a cell pixel, and takes the bilinear
+    // blend of the four cell pixels around that point, rounded to the
+    // nearest alpha with halves up. The reference works that out per pixel
+    // in floating point, which is exact here: the weights are multiples of
+    // 1/256. It never divides its work over rows, steps or an ink box. The
+    // first position leaves part of the glyph outside the frame, and the
+    // frame has guard rows, as above.
+    struct Case { PocketOSTextSize size; int height; char character; };
+    const Case cases[]={
+        {PocketOSTextSize::Small,18,'W'},  // one more than the cell height
+        {PocketOSTextSize::Small,24,'g'},  // the Tab5's small text
+        {PocketOSTextSize::Small,61,'@'},
+        {PocketOSTextSize::Big,34,'8'},    // one more than the cell height
+        {PocketOSTextSize::Big,48,'0'},    // the Tab5's big text
+        {PocketOSTextSize::Big,77,'j'},
+        {PocketOSTextSize::Big,116,'7'},   // the Alarm digits on a Tab5
+        {PocketOSTextSize::Big,116,'-'},
+        {PocketOSTextSize::Big,116,' '},   // no ink at all
+    };
+    constexpr uint16_t BG=0x1234, INK=0xFFFF;
+    for(const auto& item : cases) {
+        const auto& font=pocket_os_system_font(item.size);
+        EXPECT_EQ(font.atlas->format==PocketOSSurfaceFormat::Mask2Bpp,true);
+        const int cw=font.cell_width, ch=font.cell_height, h=item.height;
+        const int w=(cw*h+ch-1)/ch;
+        EXPECT_TRUE(h>ch);
+        const int W=w+6, H=h+4;
+        const int index=item.character-font.char_start;
+        const int ax=(index%font.atlas_columns)*cw, ay=(index/font.atlas_columns)*ch;
+        const auto* atlas=static_cast<const uint8_t*>(font.atlas->data);
+        const auto cell=[&](int x,int y) {
+            const size_t p=static_cast<size_t>(ay+y)*font.atlas->width+ax+x;
+            return double(((atlas[p/4]>>(6-2*(p%4)))&3u)*85u);
+        };
+        const auto alpha=[&](int dx,int dy) {
+            const double u=(dx*cw*256/w)/256.0, v=(dy*ch*256/h)/256.0;
+            const int x0=static_cast<int>(u), y0=static_cast<int>(v);
+            const int x1=x0+1<cw?x0+1:x0, y1=y0+1<ch?y0+1:y0;
+            const double tx=u-x0, ty=v-y0;
+            const double upper=cell(x0,y0)*(1.0-tx)+cell(x1,y0)*tx;
+            const double lower=cell(x0,y1)*(1.0-tx)+cell(x1,y1)*tx;
+            return static_cast<unsigned>(upper*(1.0-ty)+lower*ty+0.5);
+        };
+        GuardedFrame frame(W,H,h);
+        auto& g=frame.graphics;
+        const char text[]={item.character,0};
+        const int positions[][2]={{-w/2,-h/3},{3,2},{W-w/3,H-h/2},{-w+1,H-1},{W-1,-h+1}};
+        bool ink=false;
+        for(const auto& position : positions) {
+            const int x=position[0], y=position[1];
+            std::vector<uint16_t> expected(static_cast<size_t>(W)*H,BG);
+            for(int dy=0;dy<h;++dy) for(int dx=0;dx<w;++dx) {
+                const int px=x+dx, py=y+dy;
+                if(px<0 || py<0 || px>=W || py>=H)continue;
+                const unsigned coverage=alpha(dx,dy);
+                ink|=coverage!=0;
+                expected[static_cast<size_t>(py)*W+px]=reference_blend_rgb565(BG,INK,coverage);
+            }
+            for(int pass=0;pass<2;++pass) {
+                g.clear(BG);
+                g.begin_frame();
+                g.text_at_height(x,y,item.size,h,INK,text);
+                EXPECT_TRUE(frame.shows(expected));
+            }
+        }
+        EXPECT_EQ(ink,item.character!=' ');
+    }
+}
+
+TEST(Graphics_GlyphThatTakesOverACacheSlotIsDrawnWhole) {
+    using namespace pocketos;
+    // A glyph cache slot notes which part of its glyph holds ink, and only
+    // that part is drawn. When another glyph takes the slot over, the note
+    // must become that of the new glyph. A small '`' and a big '@' at the
+    // height of their atlas cells have the same usual slot in a cache of 64
+    // or of 128 slots, and a glyph gives its slot up once it has been idle
+    // for two frames. So the '@' takes the slot of the '`', whose ink is a
+    // corner of its cell, and after that the '`' takes it back. At the height
+    // of its cell a glyph is the packed atlas samples themselves. Without a
+    // cache, and with one that has no slot this large, the drawings are held
+    // to the same pixels.
+    struct Glyph { PocketOSTextSize size; char character; };
+    const Glyph order[]={{PocketOSTextSize::Small,'`'},{PocketOSTextSize::Big,'@'},
+                         {PocketOSTextSize::Big,'@'},{PocketOSTextSize::Small,'`'},
+                         {PocketOSTextSize::Small,'`'}};
+    const auto& small=pocket_os_system_font(PocketOSTextSize::Small);
+    const auto& big=pocket_os_system_font(PocketOSTextSize::Big);
+    // The usual slot of a glyph follows from its character, its height and
+    // the height of its cell: here the last two are the same number.
+    EXPECT_EQ(('`'*37+small.cell_height*18)%128,('@'*37+big.cell_height*18)%128);
+    constexpr uint16_t BG=0x1234, INK=0xFFFF;
+    constexpr int X=2, Y=1;
+    const int W=big.cell_width+5, H=big.cell_height+3;
+    GuardedFrame frame(W,H,1);
+    auto& g=frame.graphics;
+    for(const auto& glyph : order) {
+        const auto& font=pocket_os_system_font(glyph.size);
+        EXPECT_EQ(font.atlas->format==PocketOSSurfaceFormat::Mask2Bpp,true);
+        const int cw=font.cell_width, ch=font.cell_height;
+        const int index=glyph.character-font.char_start;
+        const int ax=(index%font.atlas_columns)*cw, ay=(index/font.atlas_columns)*ch;
+        const auto* atlas=static_cast<const uint8_t*>(font.atlas->data);
+        std::vector<uint16_t> expected(static_cast<size_t>(W)*H,BG);
+        bool ink_at_the_cell_edge=false;
+        for(int dy=0;dy<ch;++dy) for(int dx=0;dx<cw;++dx) {
+            const size_t p=static_cast<size_t>(ay+dy)*font.atlas->width+ax+dx;
+            const unsigned alpha=((atlas[p/4]>>(6-2*(p%4)))&3u)*85u;
+            ink_at_the_cell_edge|=alpha && (dx==0 || dx==cw-1);
+            expected[static_cast<size_t>(Y+dy)*W+X+dx]=reference_blend_rgb565(BG,INK,alpha);
+        }
+        // Each of the two has ink where the other has none: the '`' in the
+        // first column of its cell, the '@' in the last column of its own.
+        EXPECT_TRUE(ink_at_the_cell_edge);
+        const char text[]={glyph.character,0};
+        g.clear(BG);
+        g.begin_frame();
+        g.begin_frame();
+        g.text_at_height(X,Y,glyph.size,ch,INK,text);
+        EXPECT_TRUE(frame.shows(expected));
+        const auto damage=g.damage();
+        EXPECT_TRUE(damage.valid);
+        EXPECT_EQ(damage.x,X);EXPECT_EQ(damage.y,Y);
+        EXPECT_EQ(damage.w,cw);EXPECT_EQ(damage.h,ch);
+    }
+}
+
+TEST(Graphics_PartlyCoveredTextPixelBlendsWithTheColourUnderIt) {
+    using namespace pocketos;
+    // A partly covered pixel of a glyph is the blend of the ink with the
+    // colour that lies under that pixel, whatever was drawn before. A
+    // renderer may keep blends for an ink on a background, so this test
+    // makes it hard to keep them well. The frame has two colours, left and
+    // right of a line through the middle of the glyphs. The steps change the
+    // ink and swap the two colours, come back to a pair that was drawn
+    // before, and use more pairs than a renderer is likely to keep.
+    // Two 'W's under each other in one call, at twice the cell height of the
+    // small font: there the coverage can be worked out by hand, as above,
+    // and with a glyph cache the glyph is drawn from it.
+    const auto& font=pocket_os_system_font(PocketOSTextSize::Small);
+    EXPECT_EQ(font.atlas->format==PocketOSSurfaceFormat::Mask2Bpp,true);
+    const int cw=font.cell_width, ch=font.cell_height, w=2*cw, h=2*ch;
+    constexpr int X=3, Y=1;
+    const int W=w+7, H=2*h+3, SPLIT=X+w/2;
+    const int index='W'-font.char_start;
+    const int ax=(index%font.atlas_columns)*cw, ay=(index/font.atlas_columns)*ch;
+    const auto* atlas=static_cast<const uint8_t*>(font.atlas->data);
+    const auto cell=[&](int x,int y) {
+        if(x>=cw)x=cw-1;
+        if(y>=ch)y=ch-1;
+        const size_t p=static_cast<size_t>(ay+y)*font.atlas->width+ax+x;
+        return unsigned((atlas[p/4]>>(6-2*(p%4)))&3u)*85u;
+    };
+    const auto alpha=[&](int dx,int dy) {
+        const int x=dx/2, y=dy/2;
+        if(dx%2==0 && dy%2==0)return cell(x,y);
+        if(dy%2==0)return (cell(x,y)+cell(x+1,y)+1)/2;
+        if(dx%2==0)return (cell(x,y)+cell(x,y+1)+1)/2;
+        return (cell(x,y)+cell(x+1,y)+cell(x,y+1)+cell(x+1,y+1)+2)/4;
+    };
+    constexpr uint16_t inks[]={0xFFFF,0x0000,0xF800,0x07E0,0x001F,0x8410};
+    constexpr uint16_t grounds[][2]={{0x1234,0xCDEF},{0xCDEF,0x1234},{0x0000,0x1234}};
+    // Each step: the ink, and the colours left and right of the line.
+    constexpr int steps[][2]={
+        {0,0},{0,0},              // a pair, and the same pair again
+        {1,0},                    // another ink on the same colours
+        {0,1},                    // the first ink with the colours swapped
+        {0,0},                    // the first pair once more
+        {2,0},{3,0},{4,0},{5,0},  // more pairs than the first ones
+        {0,0},{1,0},{0,1},{5,1},  // and earlier pairs after those
+        {0,2},{1,2},{1,2}         // black under the ink, and black on black
+    };
+    GuardedFrame frame(W,H,1);
+    auto& g=frame.graphics;
+    uint16_t* pixels=frame.memory.data()+frame.guard;
+    for(const auto& step : steps) {
+        const uint16_t ink=inks[step[0]];
+        std::vector<uint16_t> expected(static_cast<size_t>(W)*H);
+        for(int py=0;py<H;++py) for(int px=0;px<W;++px) {
+            const uint16_t under=grounds[step[1]][px<SPLIT?0:1];
+            pixels[static_cast<size_t>(py)*W+px]=under;
+            const int dx=px-X, dy=(py-Y)%h;
+            const bool glyph=dx>=0 && dx<w && py>=Y && py<Y+2*h;
+            expected[static_cast<size_t>(py)*W+px]=glyph?reference_blend_rgb565(under,ink,alpha(dx,dy)):under;
+        }
+        g.begin_frame();
+        g.text_at_height(X,Y,PocketOSTextSize::Small,h,ink,"W\nW");
+        EXPECT_TRUE(frame.shows(expected));
+        const auto damage=g.damage();
+        EXPECT_TRUE(damage.valid);
+        EXPECT_EQ(damage.x,X);EXPECT_EQ(damage.y,Y);
+        EXPECT_EQ(damage.w,w);EXPECT_EQ(damage.h,2*h);
+    }
+}
+
 TEST(Graphics_FadeToBlendsRunsAndSinglePixelsAlike) {
     // Equal neighbours, lone pixels, a run over a row end and a run that
     // ends the frame: every pixel receives the blend of its own value.

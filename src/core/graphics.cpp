@@ -140,6 +140,75 @@ inline uint8_t mask_alpha(const uint8_t* data, int surface_width, int x, int y,
     return alpha_from_sample((byte >> shift) & ((1u << bpp) - 1u), bpp);
 }
 
+// A glyph drawn larger than its atlas cell. Every pixel lies between four
+// cell pixels and blends them by its distance to each. A row blends the cell
+// rows above and below it once per cell column; a pixel then blends the two
+// columns beside it. The position in the cell is counted in 1/256 of a cell
+// pixel and advances by additions: no division and no atlas read per pixel.
+struct EnlargedGlyph {
+    const uint8_t* data;         // the packed atlas
+    int atlas_width, bpp;
+    int sx, sy;                  // the glyph's cell in the atlas
+    int cell_width, cell_height;
+    int w, h;                    // the size the glyph is drawn at
+
+    // The columns left up to right and the rows top up to bottom of the
+    // glyph that can hold ink. A pixel outside them lies between empty cell
+    // pixels only, so it is not worth a visit.
+    struct Box { int left, top, right, bottom; };
+    Box ink() const {
+        // The same for the cell: its columns and rows that hold ink.
+        Box cell{cell_width, cell_height, 0, 0};
+        for (int cy = 0; cy < cell_height; ++cy) for (int cx = 0; cx < cell_width; ++cx) {
+            if (!mask_alpha(data, atlas_width, sx + cx, sy + cy, bpp)) continue;
+            if (cx < cell.left) cell.left = cx;
+            if (cx >= cell.right) cell.right = cx + 1;
+            if (cy < cell.top) cell.top = cy;
+            cell.bottom = cy + 1;
+        }
+        if (!cell.right) return {0, 0, 0, 0};
+        // A pixel blends the cell column it lies in with the next one, so
+        // the ink starts one column early; and likewise for the rows. The
+        // first pixel in cell column c is c*w/cell_width, rounded up.
+        const auto first = [](int c, int size, int cell_size) {
+            return c > 0 ? (c * size + cell_size - 1) / cell_size : 0;
+        };
+        return {first(cell.left - 1, w, cell_width), first(cell.top - 1, h, cell_height),
+                first(cell.right, w, cell_width), first(cell.bottom, h, cell_height)};
+    }
+
+    // Calls out(dx, alpha) for the columns left up to right of row dy.
+    template <class Out>
+    void row(int dy, int left, int right, Out out) const {
+        const int fy = dy * cell_height * 256 / h;
+        const int ay = fy >> 8, by = ay + 1 < cell_height ? ay + 1 : ay;
+        const int wy = fy & 255;
+        // One cell column between its rows ay and by: 0 up to 255*256.
+        const auto between_rows = [&](int column) {
+            return mask_alpha(data, atlas_width, sx + column, sy + ay, bpp) * (256 - wy) +
+                   mask_alpha(data, atlas_width, sx + column, sy + by, bpp) * wy;
+        };
+        // fx is dx*cell_width*256/w rounded down, and rest is the remainder
+        // of that division. A step to the next pixel adds cell_width*256/w
+        // to fx and its remainder to rest; a whole w in rest is one in fx.
+        const int step = cell_width * 256 / w, step_rest = cell_width * 256 % w;
+        int fx = left * cell_width * 256 / w, rest = left * cell_width * 256 % w;
+        // Cell column ax and the one after it, each between its two rows.
+        int ax = -2, here = 0, next = 0;
+        for (int dx = left; dx < right; ++dx) {
+            if (fx >> 8 != ax) {
+                here = fx >> 8 == ax + 1 ? next : between_rows(fx >> 8);
+                ax = fx >> 8;
+                next = ax + 1 < cell_width ? between_rows(ax + 1) : here;
+            }
+            out(dx, static_cast<unsigned>(here * 256 + (next - here) * (fx & 255) + 32768) >> 16);
+            fx += step;
+            rest += step_rest;
+            if (rest >= w) { rest -= w; ++fx; }
+        }
+    }
+};
+
 inline void blend_mask_region(uint16_t* pixels, int target_width, int target_height,
                               const PocketOSSurface& surface,
                               int src_x, int src_y, int src_w, int src_h,
@@ -1133,6 +1202,8 @@ void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c
     const auto& f = *style.font;
     if (!f.cell_height || !f.cell_width || !f.atlas_columns || !valid_mask(*f.atlas)) return;
     const int w = (f.cell_width*h + f.cell_height-1)/f.cell_height;
+    // w follows h, so a glyph is larger than its cell when it is taller.
+    const bool enlarged = h > f.cell_height;
     const int origin = x;
 #if defined(POCKETOS_RAITH_LINUX) || (defined(POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS) && POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS > 0)
     // Keep the approved FreeSans metrics, but cache the filtered coverage.
@@ -1146,15 +1217,36 @@ void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c
                   "bounded filtered glyph cache");
 #endif
     // The keys are small and are searched, so they stay out of external RAM.
-    // used is the frame that last drew the glyph.
+    // used is the frame that last drew the glyph. The ink fields bound the
+    // part of the coverage that is not empty: the columns from ink_left up
+    // to ink_right and the rows from ink_top up to ink_bottom. Only that part
+    // is drawn. A slot is at most 64 pixels wide and high, so each fits a byte.
     struct FilteredGlyph {
         const PocketOSFont* font=nullptr;
-        int height=0;
         uint32_t used=0;
+        uint8_t height=0;
         uint8_t character=0;
+        uint8_t ink_left=0, ink_top=0, ink_right=0, ink_bottom=0;
     };
     static FilteredGlyph glyph_cache[cache_slots];
     static POCKETOS_LARGE_BSS uint8_t glyph_alpha[cache_slots][cache_edge*cache_edge];
+    // Text mostly lies on a single background colour. For an ink on a
+    // background, the blend for a coverage value is kept once it has been
+    // worked out, so that a partly covered pixel on that background costs a
+    // lookup. An entry is the blend with bit 16 set, or 0 while it is not
+    // known. Four pairs of ink and background are kept, about what a screen
+    // of text has; a fifth takes the place of the one that came first.
+    struct KeptBlends {
+        uint32_t blend[256];
+        uint16_t ink, background;
+    };
+    static KeptBlends kept_blends[4];
+    static unsigned blends_begun=0;
+    // The first partly covered pixel of this call names its background;
+    // until then there is none. A pixel on another colour is blended as it
+    // comes.
+    KeptBlends* blends=nullptr;
+    int background=-1;
 #endif
     const int bpp = static_cast<int>(f.atlas->format);
     const auto* data = static_cast<const uint8_t*>(f.atlas->data);
@@ -1165,15 +1257,17 @@ void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c
         const int sx=(i%f.atlas_columns)*f.cell_width, sy=(i/f.atlas_columns)*f.cell_height;
         if (i < f.atlas_columns*f.atlas_rows && sx+f.cell_width<=f.atlas->width &&
             sy+f.cell_height<=f.atlas->height) {
-#if defined(POCKETOS_RAITH_LINUX) || (defined(POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS) && POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS > 0)
-            // A glyph that fits in a slot is drawn from its cached coverage.
+            // A glyph that fits in a cache slot is drawn from its coverage
+            // there; hit says that the slot already holds it.
             uint8_t* coverage=nullptr;
             bool hit=false;
+#if defined(POCKETOS_RAITH_LINUX) || (defined(POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS) && POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS > 0)
+            FilteredGlyph* cached=nullptr;
             if(w<=int(cache_edge) && h<=int(cache_edge)){
                 const auto holds=[&](const FilteredGlyph& glyph){
                     return glyph.font==&f && glyph.height==h && glyph.character==ch;
                 };
-                FilteredGlyph* cached=&glyph_cache[(unsigned(ch)*37u+unsigned(h)*17u+unsigned(f.cell_height))%cache_slots];
+                cached=&glyph_cache[(unsigned(ch)*37u+unsigned(h)*17u+unsigned(f.cell_height))%cache_slots];
                 hit=holds(*cached);
                 if(!hit){
                     // Another glyph has the usual slot. This one may have
@@ -1194,13 +1288,43 @@ void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c
                         for(auto& other:glyph_cache) if(idle(other)>idle(*longest))longest=&other;
                         if(idle(*longest)>=2)cached=longest;
                     }
-                    cached->font=&f;cached->height=h;cached->character=ch;
+                    cached->font=&f;cached->height=static_cast<uint8_t>(h);cached->character=ch;
                 }
                 cached->used=frames_begun;
                 coverage=glyph_alpha[cached-glyph_cache];
             }
-            if(!hit)
 #endif
+            // The glyph box is clipped once, not per pixel: these are the
+            // columns and rows of the glyph that lie in the frame. No sum of
+            // a position and a size is formed, so a position far outside
+            // the frame cannot overflow.
+            const int clip_left=x<0?(x>-w?-x:w):0, clip_right=x>width_-w?(x<width_?width_-x:0):w;
+            const int clip_top=y<0?(y>-h?-y:h):0, clip_bottom=y>height_-h?(y<height_?height_-y:0):h;
+            if(!hit && enlarged){
+                const EnlargedGlyph glyph{data,f.atlas->width,bpp,sx,sy,f.cell_width,f.cell_height,w,h};
+                if(coverage){
+                    // A new cache entry holds the whole glyph and is drawn below.
+                    for(int dy=0;dy<h;++dy){
+                        uint8_t* line=coverage+dy*w;
+                        glyph.row(dy,0,w,[&](int dx,unsigned alpha){line[dx]=static_cast<uint8_t>(alpha);});
+                    }
+                } else {
+                    // Only what holds ink and lies in the frame is drawn.
+                    const EnlargedGlyph::Box ink=glyph.ink();
+                    const int ink_left=ink.left>clip_left?ink.left:clip_left, ink_right=ink.right<clip_right?ink.right:clip_right;
+                    const int ink_top=ink.top>clip_top?ink.top:clip_top, ink_bottom=ink.bottom<clip_bottom?ink.bottom:clip_bottom;
+                    for(int dy=ink_top;dy<ink_bottom;++dy){
+                        uint16_t* row=pixels_+static_cast<size_t>(y+dy)*width_;
+                        glyph.row(dy,ink_left,ink_right,[&](int dx,unsigned alpha){
+                            if(alpha) {
+                                auto& dst=row[x+dx];
+                                dst=alpha==255 ? c : pocketos::mix565(dst,c,static_cast<uint8_t>(alpha));
+                            }
+                        });
+                    }
+                }
+            }
+            if(!hit && !enlarged)
             for(int dy=0;dy<h;++dy) for(int dx=0;dx<w;++dx) {
                 const int px=x+dx, py=y+dy;
                 uint8_t alpha=0;
@@ -1224,19 +1348,8 @@ void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c
                     const uint32_t area=uint32_t(f.cell_width)*f.cell_height;
                     alpha=static_cast<uint8_t>((sum+area/2)/area);
                 }
-                if (w >= f.cell_width && h >= f.cell_height && (w > f.cell_width || h > f.cell_height)) {
-                    const int fx=dx*f.cell_width*256/w, fy=dy*f.cell_height*256/h;
-                    const int ax=fx/256, ay=fy/256;
-                    const int bx=ax+1<f.cell_width?ax+1:ax, by=ay+1<f.cell_height?ay+1:ay;
-                    const unsigned wx=fx%256, wy=fy%256;
-                    const unsigned top=mask_alpha(data,f.atlas->width,sx+ax,sy+ay,bpp)*(256-wx)+mask_alpha(data,f.atlas->width,sx+bx,sy+ay,bpp)*wx;
-                    const unsigned bottom=mask_alpha(data,f.atlas->width,sx+ax,sy+by,bpp)*(256-wx)+mask_alpha(data,f.atlas->width,sx+bx,sy+by,bpp)*wx;
-                    alpha=static_cast<uint8_t>((top*(256-wy)+bottom*wy+32768)/65536);
-                }
-#if defined(POCKETOS_RAITH_LINUX) || (defined(POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS) && POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS > 0)
                 // A new cache entry is filled here and drawn below.
                 if(coverage){coverage[dy*w+dx]=alpha;continue;}
-#endif
                 if(px<0 || py<0 || px>=width_ || py>=height_) continue;
                 if(alpha) {
                     auto& dst=pixels_[static_cast<size_t>(py)*width_+px];
@@ -1245,20 +1358,56 @@ void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c
             }
 #if defined(POCKETOS_RAITH_LINUX) || (defined(POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS) && POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS > 0)
             if(coverage){
-                // The glyph box is clipped once, not per pixel. No sum of a
-                // position and a size is formed, so a position far outside
-                // the frame cannot overflow.
-                const int left=x<0?(x>-w?-x:w):0, right=x>width_-w?(x<width_?width_-x:0):w;
-                const int top=y<0?(y>-h?-y:h):0, bottom=y>height_-h?(y<height_?height_-y:0):h;
-                for(int dy=top;dy<bottom;++dy){
+                if(!hit){
+                    // A new entry: find the columns and rows that hold ink.
+                    // An empty glyph has none: left stays past right, and
+                    // nothing of it is drawn.
+                    int left=w, top=h, right=0, bottom=0;
+                    for(int dy=0;dy<h;++dy) for(int dx=0;dx<w;++dx) {
+                        if(!coverage[dy*w+dx])continue;
+                        if(dx<left)left=dx;
+                        if(dx>=right)right=dx+1;
+                        if(dy<top)top=dy;
+                        bottom=dy+1;
+                    }
+                    cached->ink_left=static_cast<uint8_t>(left);cached->ink_top=static_cast<uint8_t>(top);
+                    cached->ink_right=static_cast<uint8_t>(right);cached->ink_bottom=static_cast<uint8_t>(bottom);
+                }
+                // Only what holds ink and lies in the frame is drawn.
+                const int ink_left=cached->ink_left>clip_left?cached->ink_left:clip_left;
+                const int ink_right=cached->ink_right<clip_right?cached->ink_right:clip_right;
+                const int ink_top=cached->ink_top>clip_top?cached->ink_top:clip_top;
+                const int ink_bottom=cached->ink_bottom<clip_bottom?cached->ink_bottom:clip_bottom;
+                for(int dy=ink_top;dy<ink_bottom;++dy){
                     const uint8_t* line=coverage+dy*w;
                     uint16_t* row=pixels_+static_cast<size_t>(y+dy)*width_;
-                    for(int dx=left;dx<right;++dx){
+                    for(int dx=ink_left;dx<ink_right;++dx){
                         const uint8_t alpha=line[dx];
-                        if(alpha) {
-                            auto& dst=row[x+dx];
-                            dst=alpha==255 ? c : pocketos::mix565(dst,c,alpha);
+                        if(!alpha)continue;
+                        auto& dst=row[x+dx];
+                        if(alpha==255){dst=c;continue;}
+                        // On the background of the call a blend is worked
+                        // out once and kept.
+                        if(dst==background && blends->blend[alpha]){
+                            dst=static_cast<uint16_t>(blends->blend[alpha]);
+                            continue;
                         }
+                        if(background<0){
+                            // The first partly covered pixel of the call
+                            // names its background. The blends kept for
+                            // this ink on that colour serve again.
+                            background=dst;
+                            for(auto& kept:kept_blends) if(kept.ink==c && kept.background==dst)blends=&kept;
+                            if(!blends){
+                                blends=&kept_blends[blends_begun++%4];
+                                memset(blends->blend,0,sizeof blends->blend);
+                                blends->ink=c;
+                                blends->background=dst;
+                            }
+                        }
+                        const uint16_t blend=pocketos::mix565(dst,c,alpha);
+                        if(dst==background)blends->blend[alpha]=0x10000u|blend;
+                        dst=blend;
                     }
                 }
             }
