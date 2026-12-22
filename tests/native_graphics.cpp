@@ -314,6 +314,27 @@ static void fenix_band_fixture(){
         assert(full==parts);
     }
 }
+static void fenix_depth_clear_fixture(){
+    // The depth still holds a frame that is nearer than anything. A white
+    // square that is larger than the view must cover every pixel, for every
+    // number of pixels from 1 to 27, and the next float of the depth, which
+    // has room to spare, must stay.
+    const fenix::texture_t white{&W,1,1,1};
+    const fenix::camera_t cam{{0,0,-1},2,2,.05f};
+    fenix::config_t cfg{};cfg.flat_shading=false;
+    fenix::model_t wall{2,square,{}};wall.trans.scale={64,64,1};
+    constexpr float Kept=-123;
+    for(int h=1;h<=3;++h)for(int w=1;w<=9;++w){
+        uint16_t pixels[29];float depth[28];
+        for(auto& p:pixels)p=Guard;
+        for(int i=0;i<w*h;++i)pixels[1+i]=B;
+        for(auto& d:depth)d=0;
+        depth[w*h]=Kept;
+        assert(fenix::fenix3d_render_model(cfg,{pixels+1,size_t(w*h),w,h,w},wall,&white,cam,depth,28));
+        for(int i=0;i<w*h;++i)assert(pixels[1+i]==W);
+        assert(pixels[0]==Guard&&pixels[1+w*h]==Guard&&depth[w*h]==Kept);
+    }
+}
 static void fenix_perspective_step_fixture(){
     // Same slanted face as the near-clip fixture. Depth is constant along each
     // row, so linear steps must give the hand-computed exact image.
@@ -426,5 +447,6 @@ int main(int argc,char** argv){
     crown_scene(800,480,argc>1?argv[1]:nullptr);
     crown_scene(480,800,nullptr);crown_scene(1600,960,nullptr);crown_scene(240,135,nullptr);crown_scene(368,448,nullptr);
     island_scene(800,480);island_scene(368,448);island_scene(720,1280);
+    fenix_depth_clear_fixture();
     puts("Native graphics: exact RGB565 fixtures, depth, clipping, guards and animation PASS");
 }
