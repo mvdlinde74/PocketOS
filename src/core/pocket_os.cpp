@@ -137,6 +137,8 @@ void PocketOS::loop(){
     const uint32_t bridge_end=tick();
     if(rendered&&now-state_->last_profile_ms>=1000){
         state_->last_profile_ms=now;
+        pocketos::core_log(*this,pocketos::LogLevel::Debug,"PERF","active_app %s",
+            state_->boot_active?"BOOT":state_->apps[state_->current_app].id);
         pocketos::core_log(*this,pocketos::LogLevel::Debug,"PERF","platform_us %lu",(unsigned long)(platform_end-loop_start));
         pocketos::core_log(*this,pocketos::LogLevel::Debug,"PERF","console_us %lu drv_us %lu",
             (unsigned long)(console_end-platform_end),(unsigned long)(driver_end-console_end));

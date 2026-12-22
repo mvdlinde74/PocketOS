@@ -21,11 +21,28 @@ inline Point physical(int r,Point p){switch(r){case 90:return {PW-1-p.y,p.x};cas
 inline Point logical(int r,Point p){switch(r){case 90:return {p.y,PW-1-p.x};case 180:return {PW-1-p.x,PH-1-p.y};case 270:return {PH-1-p.y,p.x};default:return p;}}
 inline bool logical_valid(int r,Rect a){return rotation_ok(r)&&a.x>=0&&a.y>=0&&a.w>0&&a.h>0&&a.x<width(r)&&a.y<height(r)&&a.w<=width(r)-a.x&&a.h<=height(r)-a.y;}
 inline bool touch(int r,Point raw,Point& result){if(!rotation_ok(r)||raw.x<0||raw.y<0||raw.x>=PW||raw.y>=PH)return false;result=logical(r,raw);return true;}
+// ST7123 firmware info at 0x0005: X, Y, and maximum touch count.
+// Compare the whole descriptor at both bus speeds before changing IO.
+inline bool st7123_info_matches(const uint8_t (&slow)[5],const uint8_t (&fast)[5]){
+    const unsigned x=(unsigned(slow[0])<<8)|slow[1],y=(unsigned(slow[2])<<8)|slow[3];
+    if(x!=PW||y!=PH||slow[4]==0||slow[4]>10)return false;
+    for(int i=0;i<5;++i)if(slow[i]!=fast[i])return false;
+    return true;
+}
+// A failed fast read permanently returns to the original BSP IO for the
+// rest of this boot. Retry once in the same polling loop; no extra worker.
+template<class Read,class Restore>
+bool read_touch_with_fallback(bool& fast,Read read,Restore restore){
+    if(read())return true;
+    if(!fast)return false;
+    fast=false;restore();
+    return read();
+}
 // Preserve the original per-loop poll until a real IRQ has arrived.
 // Active touches/releases and failed reads always get the original cadence;
 // the bounded heartbeat recovers even if an interrupt is missed.
 struct TouchPollPolicy {
-    static constexpr uint32_t IdleHeartbeatMs=40;
+    static constexpr uint32_t IdleHeartbeatMs=120;
     uint32_t last_ms=0;
     bool irq_verified=false,healthy=false,pressed=false;
     bool due(uint32_t now,bool irq,bool line_active){

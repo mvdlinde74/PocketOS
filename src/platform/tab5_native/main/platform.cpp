@@ -24,6 +24,7 @@
 #include "esp_lcd_panel_ops.h"
 #include "esp_lcd_mipi_dsi.h"
 #include "esp_lcd_touch.h"
+#include "esp_lcd_io_i2c.h"
 #include "driver/i2c_master.h"
 #include "driver/uart.h"
 #include "driver/gpio.h"
@@ -95,6 +96,10 @@ struct Board {
     TouchPollPolicy touch_poll{};
     std::atomic<uint32_t> touch_irq_pending{0};
     bool touch_irq_registered=false;
+    // Keep the BSP IO alive for immediate recovery. The optional second IO
+    // uses the same controller/address and a per-device I2C clock.
+    esp_lcd_panel_io_handle_t touch_base_io=nullptr,touch_fast_io=nullptr;
+    bool touch_fast_active=false;
     PollProfile poll_profile{};
     bmi270_handle_t* imu=nullptr;
     i2c_master_dev_handle_t rtc=nullptr, ina=nullptr;
@@ -336,6 +341,40 @@ void init_touch_irq(){
     ESP_LOGI(TAG,"TOUCH IRQ %s; legacy polling until verified, idle heartbeat=%lu ms",
         b.touch_irq_registered?"registered":"unavailable",(unsigned long)TouchPollPolicy::IdleHeartbeatMs);
 }
+// The ST7123 publishes 400 kHz as its supported I2C clock (protocol
+// V01.11, section 5.3.4). The BSP's ST7123 config defaults to 100 kHz,
+// and reads up to ten seven-byte contacts per report. Keep its decoder,
+// reset/power sequencing and GPIO handler; change only this device's IO.
+// The pinned Tab5 BSP disables IRQ on GT911, so exclude that variant.
+void init_fast_touch(){
+    if(!b.touch_irq_registered||!b.touchscreen||!b.touchscreen->io)return;
+    b.touch_base_io=b.touchscreen->io;
+    uint8_t base[5]={},fast[5]={};
+    if(esp_lcd_panel_io_rx_param(b.touch_base_io,0x0005,base,sizeof(base))!=ESP_OK||
+       !st7123_info_matches(base,base))return;
+    esp_lcd_panel_io_i2c_config_t cfg{};
+    cfg.scl_speed_hz=400000;cfg.dev_addr=0x55;
+    cfg.control_phase_bytes=1;cfg.lcd_cmd_bits=16;
+    cfg.flags.disable_control_phase=1;
+    if(esp_lcd_new_panel_io_i2c(bsp_i2c_get_handle(),&cfg,&b.touch_fast_io)!=ESP_OK)return;
+    if(esp_lcd_panel_io_rx_param(b.touch_fast_io,0x0005,fast,sizeof(fast))!=ESP_OK||
+       !st7123_info_matches(base,fast)){
+        esp_lcd_panel_io_del(b.touch_fast_io);b.touch_fast_io=nullptr;
+        ESP_LOGW(TAG,"TOUCH fast IO probe failed; keeping BSP IO");
+        return;
+    }
+    b.touchscreen->io=b.touch_fast_io;b.touch_fast_active=true;
+    ESP_LOGI(TAG,"TOUCH ST7123 400 kHz IO verified by firmware descriptor; BSP fallback retained");
+}
+bool read_touch_data(){
+    return read_touch_with_fallback(b.touch_fast_active,
+        []{return esp_lcd_touch_read_data(b.touchscreen)==ESP_OK;},
+        []{
+            // Keep both handles owned by Board until reboot (no repeated allocation).
+            b.touchscreen->io=b.touch_base_io;
+            ESP_LOGW(TAG,"TOUCH fast IO read failed; returned to BSP IO");
+        });
+}
 void update(void*,PocketOSPlatformState* s);
 bool init(void*,PocketOSPlatformState* s){
     b.frame=static_cast<uint16_t*>(heap_caps_aligned_alloc(128,Pixels*2,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
@@ -382,6 +421,7 @@ bool init(void*,PocketOSPlatformState* s){
         bsp_touch_config_t cfg{};
         b.ready.touch=bsp_touch_new(&cfg,&b.touchscreen)==ESP_OK;
         init_touch_irq();
+        init_fast_touch();
         bmi270_driver_config_t bc{};bc.addr=0x68;bc.interface=BMI270_USE_I2C;bc.i2c_bus=bsp_i2c_get_handle();
         if(bmi270_create(&bc,&b.imu)==ESP_OK&&b.imu){
             bmi270_config_t ic{};ic.acce_odr=BMI270_ACC_ODR_100_HZ;ic.acce_range=BMI270_ACC_RANGE_4_G;ic.gyro_odr=BMI270_GYR_ODR_100_HZ;ic.gyro_range=BMI270_GYR_RANGE_1000_DPS;
@@ -446,7 +486,7 @@ void update(void*,PocketOSPlatformState* s){
         if(b.touch_poll.due(now,irq!=0,line_active)){
             ++profile.reads;
             uint16_t x=0,y=0,strength=0;uint8_t count=0;Point point{};
-            const bool ok=esp_lcd_touch_read_data(b.touchscreen)==ESP_OK;
+            const bool ok=read_touch_data();
             s->touching=ok&&esp_lcd_touch_get_coordinates(b.touchscreen,&x,&y,&strength,&count,1)&&count&&touch(b.rotation,{x,y},point);
             b.touch_poll.sampled(now,ok,s->touching);
             if(s->touching){s->touch_x=uint16_t(point.x);s->touch_y=uint16_t(point.y);}
@@ -521,8 +561,8 @@ void update(void*,PocketOSPlatformState* s){
     profile.extended_us+=us(nullptr)-after_io;
     if(now-profile.since>=1000u){
         const uint32_t n=profile.loops;
-        ESP_LOGI(TAG,"POLL loops=%lu touch_reads=%lu irq_events=%lu irq_verified=%d touch_avg_us=%llu touch_max_us=%lu sensor_avg_us=%llu radio_serial_avg_us=%llu extended_avg_us=%llu",
-            (unsigned long)n,(unsigned long)profile.reads,(unsigned long)profile.irqs,int(b.touch_poll.irq_verified),
+        ESP_LOGI(TAG,"POLL loops=%lu touch_reads=%lu irq_events=%lu irq_verified=%d touch_fast=%d touch_avg_us=%llu touch_max_us=%lu sensor_avg_us=%llu radio_serial_avg_us=%llu extended_avg_us=%llu",
+            (unsigned long)n,(unsigned long)profile.reads,(unsigned long)profile.irqs,int(b.touch_poll.irq_verified),int(b.touch_fast_active),
             (unsigned long long)(profile.touch_us/n),(unsigned long)profile.touch_max,
             (unsigned long long)(profile.sensor_us/n),(unsigned long long)(profile.radio_serial_us/n),
             (unsigned long long)(profile.extended_us/n));
