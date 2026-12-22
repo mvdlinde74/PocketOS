@@ -12,6 +12,27 @@ framebuffer is introduced. Complete-frame apps can opt out of the redundant
 black clear through the existing RGB565 compositor overload, with full damage
 and preserved-clear bookkeeping. Partial renderers retain their black clear.
 
+## FENIX scenes
+
+The renderer draws one model per call. Larger scenes combine calls:
+
+- **Several models, one depth buffer.** Clear depth with the first model, then
+  set `config_t::clear_depth=false` for the others.
+- **Small depth buffer.** Give `surface_t` the full `view_width`/`view_height`
+  and an `origin_y`, and render the frame in horizontal bands. Every band can
+  reuse the same depth storage: 800x480 needs 1.5 MB of depth at once, or
+  96 KB in bands of 30 rows. Bands produce the same pixels as a full frame.
+  Each band transforms the model again, so prefer few, tall bands.
+- **Camera.** `camera_t::rotate` turns the camera; zero looks along +Z.
+- **Light.** `config_t::light` points towards a light in world space and
+  `ambient` sets the level in shadow. The default is the original headlight,
+  which follows the camera.
+- **Faster textures.** `perspective_step=8` divides once per eight pixels and
+  interpolates in between. The default of 1 is exact.
+
+Faces that share an edge leave no gap, provided that their shared vertices are
+equal. A pixel centre exactly on the edge belongs to both faces, as before.
+
 ## Test
 
 ```sh

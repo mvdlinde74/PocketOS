@@ -270,7 +270,16 @@ void Graphics::attach(uint16_t* b, size_t cap, int w, int h) {
 #endif
 }
 
+#if defined(POCKETOS_RAITH_LINUX) || (defined(POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS) && POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS > 0)
+namespace {
+// Frames begun on any surface. The filtered glyph cache of text_at_height()
+// reads it to tell a glyph that is being drawn from one that has gone.
+uint32_t frames_begun = 0;
+}
+void Graphics::begin_frame() { damage_ = {}; ++frames_begun; }
+#else
 void Graphics::begin_frame() { damage_ = {}; }
+#endif
 
 void Graphics::damage(int x, int y, int w, int h) {
     if (w <= 0 || h <= 0) return;
@@ -836,13 +845,16 @@ void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c
     static_assert(cache_slots <= 128 && cache_edge > 0 && cache_edge <= 64,
                   "bounded filtered glyph cache");
 #endif
+    // The keys are small and are searched, so they stay out of external RAM.
+    // used is the frame that last drew the glyph.
     struct FilteredGlyph {
         const PocketOSFont* font=nullptr;
         int height=0;
+        uint32_t used=0;
         uint8_t character=0;
-        uint8_t alpha[cache_edge*cache_edge]={};
     };
-    static POCKETOS_LARGE_BSS FilteredGlyph glyph_cache[cache_slots];
+    static FilteredGlyph glyph_cache[cache_slots];
+    static POCKETOS_LARGE_BSS uint8_t glyph_alpha[cache_slots][cache_edge*cache_edge];
 #endif
     const int bpp = static_cast<int>(f.atlas->format);
     const auto* data = static_cast<const uint8_t*>(f.atlas->data);
@@ -854,24 +866,44 @@ void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c
         if (i < f.atlas_columns*f.atlas_rows && sx+f.cell_width<=f.atlas->width &&
             sy+f.cell_height<=f.atlas->height) {
 #if defined(POCKETOS_RAITH_LINUX) || (defined(POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS) && POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS > 0)
-            FilteredGlyph* cached=nullptr;
+            // A glyph that fits in a slot is drawn from its cached coverage.
+            uint8_t* coverage=nullptr;
             bool hit=false;
             if(w<=int(cache_edge) && h<=int(cache_edge)){
-                const unsigned key=(unsigned(ch)*37u+unsigned(h)*17u+unsigned(f.cell_height))%cache_slots;
-                cached=&glyph_cache[key];
-                hit=cached->font==&f && cached->height==h && cached->character==ch;
+                const auto holds=[&](const FilteredGlyph& glyph){
+                    return glyph.font==&f && glyph.height==h && glyph.character==ch;
+                };
+                FilteredGlyph* cached=&glyph_cache[(unsigned(ch)*37u+unsigned(h)*17u+unsigned(f.cell_height))%cache_slots];
+                hit=holds(*cached);
                 if(!hit){
+                    // Another glyph has the usual slot. This one may have
+                    // taken a different slot before.
+                    for(auto& other:glyph_cache) if(holds(other)){cached=&other;hit=true;break;}
+                }
+                if(!hit){
+                    // A new glyph takes its usual slot, unless the glyph there
+                    // was drawn in this frame or the one before. Then it takes
+                    // the slot that has been idle for longest, if that slot
+                    // was not. Two glyphs of one screen then share a slot only
+                    // when every slot is in use.
+                    const auto idle=[](const FilteredGlyph& glyph){
+                        return glyph.font ? frames_begun-glyph.used : UINT32_MAX;
+                    };
+                    if(idle(*cached)<2){
+                        FilteredGlyph* longest=cached;
+                        for(auto& other:glyph_cache) if(idle(other)>idle(*longest))longest=&other;
+                        if(idle(*longest)>=2)cached=longest;
+                    }
                     cached->font=&f;cached->height=h;cached->character=ch;
                 }
+                cached->used=frames_begun;
+                coverage=glyph_alpha[cached-glyph_cache];
             }
+            if(!hit)
 #endif
             for(int dy=0;dy<h;++dy) for(int dx=0;dx<w;++dx) {
                 const int px=x+dx, py=y+dy;
                 uint8_t alpha=0;
-#if defined(POCKETOS_RAITH_LINUX) || (defined(POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS) && POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS > 0)
-                if(hit)alpha=cached->alpha[dy*w+dx];
-                else {
-#endif
                 const int xx=dx*f.cell_width/w, yy=dy*f.cell_height/h;
                 alpha=mask_alpha(data,f.atlas->width,sx+xx,sy+yy,bpp);
                 // Area-filter coverage when shrinking a glyph atlas. Nearest
@@ -902,8 +934,8 @@ void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c
                     alpha=static_cast<uint8_t>((top*(256-wy)+bottom*wy+32768)/65536);
                 }
 #if defined(POCKETOS_RAITH_LINUX) || (defined(POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS) && POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS > 0)
-                    if(cached)cached->alpha[dy*w+dx]=alpha;
-                }
+                // A new cache entry is filled here and drawn below.
+                if(coverage){coverage[dy*w+dx]=alpha;continue;}
 #endif
                 if(px<0 || py<0 || px>=width_ || py>=height_) continue;
                 if(alpha) {
@@ -911,6 +943,26 @@ void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c
                     dst=alpha==255 ? c : pocketos::mix565(dst,c,alpha);
                 }
             }
+#if defined(POCKETOS_RAITH_LINUX) || (defined(POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS) && POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS > 0)
+            if(coverage){
+                // The glyph box is clipped once, not per pixel. No sum of a
+                // position and a size is formed, so a position far outside
+                // the frame cannot overflow.
+                const int left=x<0?(x>-w?-x:w):0, right=x>width_-w?(x<width_?width_-x:0):w;
+                const int top=y<0?(y>-h?-y:h):0, bottom=y>height_-h?(y<height_?height_-y:0):h;
+                for(int dy=top;dy<bottom;++dy){
+                    const uint8_t* line=coverage+dy*w;
+                    uint16_t* row=pixels_+static_cast<size_t>(y+dy)*width_;
+                    for(int dx=left;dx<right;++dx){
+                        const uint8_t alpha=line[dx];
+                        if(alpha) {
+                            auto& dst=row[x+dx];
+                            dst=alpha==255 ? c : pocketos::mix565(dst,c,alpha);
+                        }
+                    }
+                }
+            }
+#endif
             damage(x,y,w,h);
         }
         x+=profile_advance(f,ch,h);
@@ -987,7 +1039,7 @@ void Graphics::image(const PocketOSImage& img, int x, int y, int scale, uint16_t
         const uint16_t* source = static_cast<const uint16_t*>(surface->data);
         if (scale == 1) {
             if (x==0 && y==0 && surface->width==width_ && surface->height==height_) {
-                memmove(pixels_,source,required);
+                copy_pixels(pixels_,source,required/sizeof(uint16_t));
                 damage(0,0,width_,height_);
                 return;
             }
@@ -1146,8 +1198,14 @@ void Graphics::image_colorkey(const PocketOSImage& img, int x, int y,
 void Graphics::fade_to(uint16_t color, uint8_t amount) {
     if (!ready() || amount == 0) return;
     uint16_t* dst = pixels_;
-    const size_t total = static_cast<size_t>(width_) * height_;
-    for (size_t i = 0; i < total; ++i) dst[i] = mix565(dst[i], color, amount);
+    const uint16_t* const end = dst + static_cast<size_t>(width_) * height_;
+    // Interface frames are mostly flat. The blend depends on the pixel alone,
+    // so one result serves for as long as the pixel repeats.
+    while (dst < end) {
+        const uint16_t pixel = *dst;
+        const uint16_t mixed = mix565(pixel, color, amount);
+        do *dst++ = mixed; while (dst < end && *dst == pixel);
+    }
     damage(0, 0, width_, height_);
 }
 

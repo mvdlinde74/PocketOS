@@ -3916,4 +3916,209 @@ TEST(Graphics_FilteredGlyphCacheEvictionPreservesCompleteFrame) {
     EXPECT_TRUE(graphics_test::matches_rgb565(again,W*H,W,H,W,first));
 }
 
+TEST(Graphics_FilteredGlyphCacheStaysExactOverFramesWithMoreGlyphsThanSlots) {
+    using namespace pocketos;
+    // Two pictures take turns. The first has 186 glyphs of three heights,
+    // more than any cache profile has slots. The second has 73, some with the
+    // height and the characters of the first in the other font. Over the
+    // frames glyphs share slots, move to idle ones and come back after frames
+    // of other text. Every frame must equal the first frame of its picture.
+    // A consistency check like the one above, not a glyph oracle.
+    constexpr int W=768,H=64;
+    constexpr uint16_t BG=0x9d73,INK=0x18e3;
+    const char* line="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+    std::vector<uint16_t> expected[2],frame(W*H);
+    Graphics g;
+    const auto draw=[&](int picture) {
+        // Cleared before the frame begins: its damage is that of the text.
+        g.clear(BG);
+        g.begin_frame();
+        if(picture==0) {
+            g.text_at_height(1,1,PocketOSTextSize::Small,12,INK,line);
+            g.text_at_height(1,15,PocketOSTextSize::Small,16,INK,line);
+            g.text_at_height(1,33,PocketOSTextSize::Normal,20,INK,line);
+        } else {
+            g.text_at_height(1,1,PocketOSTextSize::Big,40,INK,"0123456789:");
+            g.text_at_height(1,44,PocketOSTextSize::Normal,16,INK,line);
+        }
+        // The longest line ends before the right edge: every glyph is whole.
+        EXPECT_TRUE(g.damage().valid);
+        EXPECT_TRUE(g.damage().x+g.damage().w<W);
+    };
+    // Whatever earlier text left in the cache has been idle for two frames.
+    g.begin_frame();
+    g.begin_frame();
+    for(int picture=0;picture<2;++picture) {
+        expected[picture].resize(W*H);
+        g.attach(expected[picture].data(),expected[picture].size(),W,H);
+        draw(picture);
+    }
+    g.attach(frame.data(),frame.size(),W,H);
+    const int order[]={0,0,1,1,1,0,1,0,0};
+    for(const int picture : order) {
+        draw(picture);
+        EXPECT_TRUE(graphics_test::matches_rgb565(frame.data(),frame.size(),W,H,W,
+                                                  expected[picture].data(),expected[picture].size()));
+    }
+}
+
+TEST(Graphics_NativeHeightGlyphClipsAtEveryEdgeFirstAndRepeated) {
+    using namespace pocketos;
+    // One glyph at the height of its atlas cell, so that the expected pixels
+    // are the packed atlas samples themselves. Each position is drawn twice:
+    // with a glyph cache the second drawing comes from the cache.
+    const auto& font=pocket_os_system_font(PocketOSTextSize::Small);
+    EXPECT_EQ(font.atlas->format==PocketOSSurfaceFormat::Mask2Bpp,true);
+    const int cw=font.cell_width, ch=font.cell_height;
+    const int W=cw+4, H=ch+4;
+    constexpr uint16_t BG=0x1234, INK=0xFFFF, FRONT=0xA55A, BACK=0x5AA5;
+    const int index='W'-font.char_start;
+    const int ax=(index%font.atlas_columns)*cw, ay=(index/font.atlas_columns)*ch;
+    const auto* atlas=static_cast<const uint8_t*>(font.atlas->data);
+    const auto sample=[&](int x,int y) {
+        const size_t p=static_cast<size_t>(ay+y)*font.atlas->width+ax+x;
+        return unsigned((atlas[p/4]>>(6-2*(p%4)))&3u)*85u;
+    };
+    std::vector<uint16_t> memory(static_cast<size_t>(W)*H+2,BG);
+    memory.front()=FRONT;
+    memory.back()=BACK;
+    Graphics g;
+    g.attach(memory.data()+1,memory.size()-2,W,H);
+    const int positions[][2]={
+        {2,2},{-3,2},{W-4,1},{1,-5},{2,H-6},{-2,-3},{W-3,H-4},
+        {-cw,1},{W,1},{1,-ch},{1,H}
+    };
+    for(const auto& position : positions) {
+        const int x=position[0], y=position[1];
+        std::vector<uint16_t> expected(static_cast<size_t>(W)*H,BG);
+        for(int dy=0;dy<ch;++dy) for(int dx=0;dx<cw;++dx) {
+            const int px=x+dx, py=y+dy;
+            if(px<0 || py<0 || px>=W || py>=H)continue;
+            expected[static_cast<size_t>(py)*W+px]=reference_blend_rgb565(BG,INK,sample(dx,dy));
+        }
+        const int left=x<0?0:x, top=y<0?0:y;
+        const int right=x+cw<W?x+cw:W, bottom=y+ch<H?y+ch:H;
+        for(int pass=0;pass<2;++pass) {
+            g.clear(BG);
+            g.begin_frame();
+            g.text_at_height(x,y,PocketOSTextSize::Small,ch,INK,"W");
+            EXPECT_TRUE(graphics_test::matches_rgb565(memory.data()+1,memory.size()-2,W,H,W,
+                                                      expected.data(),expected.size()));
+            EXPECT_EQ(memory.front(),FRONT);
+            EXPECT_EQ(memory.back(),BACK);
+            const auto damage=g.damage();
+            if(right<=left || bottom<=top) {
+                EXPECT_FALSE(damage.valid);
+            } else {
+                EXPECT_TRUE(damage.valid);
+                EXPECT_EQ(damage.x,left);EXPECT_EQ(damage.y,top);
+                EXPECT_EQ(damage.w,right-left);EXPECT_EQ(damage.h,bottom-top);
+            }
+        }
+    }
+}
+
+TEST(Graphics_FadeToBlendsRunsAndSinglePixelsAlike) {
+    // Equal neighbours, lone pixels, a run over a row end and a run that
+    // ends the frame: every pixel receives the blend of its own value.
+    PrimitiveFrame<4,3> f;
+    auto& g=f.graphics;
+    // 1/3 and 2/3 white, as in the font cases above. Literal on purpose.
+    constexpr uint16_t THIRD=0x52AA, TWO_THIRDS=0xA554;
+    const uint16_t before[]={
+        WHITE, WHITE, BLACK, WHITE,
+        WHITE, BLACK, BLACK, BLACK,
+        BLACK, WHITE, WHITE, WHITE
+    };
+    const auto load=[&] {
+        for(int i=0;i<4*3;++i)f.storage[1+i]=before[i];
+        g.begin_frame();
+    };
+    load();
+    const uint16_t darker[]={
+        TWO_THIRDS, TWO_THIRDS, BLACK, TWO_THIRDS,
+        TWO_THIRDS, BLACK,      BLACK, BLACK,
+        BLACK,      TWO_THIRDS, TWO_THIRDS, TWO_THIRDS
+    };
+    g.fade_to(BLACK,85);
+    f.expect(darker);
+    EXPECT_TRUE(g.damage().valid);
+    EXPECT_EQ(g.damage().x,0);EXPECT_EQ(g.damage().y,0);
+    EXPECT_EQ(g.damage().w,4);EXPECT_EQ(g.damage().h,3);
+    load();
+    const uint16_t lighter[]={
+        WHITE, WHITE, THIRD, WHITE,
+        WHITE, THIRD, THIRD, THIRD,
+        THIRD, WHITE, WHITE, WHITE
+    };
+    g.fade_to(WHITE,85);
+    f.expect(lighter);
+    load();
+    const uint16_t all_red[]={
+        RED, RED, RED, RED,
+        RED, RED, RED, RED,
+        RED, RED, RED, RED
+    };
+    g.fade_to(RED,255);
+    f.expect(all_red);
+    load();
+    g.fade_to(RED,0);
+    f.expect(before);
+    EXPECT_FALSE(g.damage().valid);
+    // Colours with every channel in play, against the scalar reference. The
+    // second pixel already holds what the first becomes, and is blended too.
+    const uint16_t mixed[]={
+        RED,   reference_blend_rgb565(RED,0x39E7,96), GREEN, 0x1234,
+        BLUE,  BLUE,  BLUE,  0x1234,
+        GREEN, 0xFFE0, 0xFFE0, RED
+    };
+    for(int i=0;i<4*3;++i)f.storage[1+i]=mixed[i];
+    uint16_t expected[4*3];
+    for(int i=0;i<4*3;++i)expected[i]=reference_blend_rgb565(mixed[i],0x39E7,96);
+    g.begin_frame();
+    g.fade_to(0x39E7,96);
+    f.expect(expected);
+}
+
+TEST(Graphics_FullFrameImageCopiesFromOverlappingPixels) {
+    using namespace pocketos;
+    // A full-frame RGB565 image may lie over the frame it is drawn into. The
+    // frame must receive the pixels the image held before the copy began.
+    constexpr int W=3,H=2,N=W*H;
+    const uint16_t original[N+2]={0x1111,0x2222,0x3333,0x4444,0x5555,0x6666,0x7777,0x8888};
+    uint16_t memory[N+2];
+    const auto reload=[&] { for(int i=0;i<N+2;++i)memory[i]=original[i]; };
+    const auto draw=[&](uint16_t* frame,const uint16_t* pixels) {
+        Graphics g;
+        g.attach(frame,N,W,H);
+        g.begin_frame();
+        const PocketOSSurface surface{PocketOSSurfaceFormat::RGB565,W,H,N*sizeof(uint16_t),pixels};
+        const PocketOSImage image{PocketOSImageType::RGB565,&surface};
+        g.image(image,0,0,1,0);
+        EXPECT_TRUE(g.damage().valid);
+        EXPECT_EQ(g.damage().x,0);EXPECT_EQ(g.damage().y,0);
+        EXPECT_EQ(g.damage().w,W);EXPECT_EQ(g.damage().h,H);
+    };
+    // The image begins two pixels before the frame.
+    reload();
+    draw(memory+2,memory);
+    const uint16_t moved_up[N+2]={0x1111,0x2222, 0x1111,0x2222,0x3333,0x4444,0x5555,0x6666};
+    EXPECT_TRUE(graphics_test::matches_rgb565(memory,N+2,N+2,1,N+2,moved_up));
+    // The image begins two pixels after the frame.
+    reload();
+    draw(memory,memory+2);
+    const uint16_t moved_down[N+2]={0x3333,0x4444,0x5555,0x6666,0x7777,0x8888, 0x7777,0x8888};
+    EXPECT_TRUE(graphics_test::matches_rgb565(memory,N+2,N+2,1,N+2,moved_down));
+    // The image is the frame.
+    reload();
+    draw(memory+1,memory+1);
+    EXPECT_TRUE(graphics_test::matches_rgb565(memory,N+2,N+2,1,N+2,original));
+    // The image is elsewhere; the words around the frame stay as they were.
+    reload();
+    const uint16_t pixels[N]={RED,GREEN,BLUE,WHITE,BLACK,0x1234};
+    draw(memory+1,pixels);
+    const uint16_t copied[N+2]={0x1111, RED,GREEN,BLUE,WHITE,BLACK,0x1234, 0x8888};
+    EXPECT_TRUE(graphics_test::matches_rgb565(memory,N+2,N+2,1,N+2,copied));
+}
+
 #include "render_quality_cases.h"

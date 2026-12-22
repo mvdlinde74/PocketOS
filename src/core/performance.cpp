@@ -267,8 +267,8 @@ bool PocketOSPerformanceSuite::run_next(PocketOSPerformanceClock clock,
         case CoreRegistryGet:
             duration = run_timed(clock, user, operations, [&](uint32_t index) {
                 PocketOSValue value;
-                BENCHMARK_REGISTRY.get(PATHS[index & 7u], value);
-                BENCHMARK_SINK ^= static_cast<uint32_t>(value.i);
+                if (BENCHMARK_REGISTRY.get(PATHS[index & 7u], value))
+                    BENCHMARK_SINK ^= static_cast<uint32_t>(value.i);
             });
             break;
         case GfxAttach:
