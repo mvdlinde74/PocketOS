@@ -6,6 +6,7 @@
 #include "graphics_fixture.h"
 #include <algorithm>
 #include <assert.h>
+#include <float.h>
 #include <math.h>
 #include <stdio.h>
 #include <vector>
@@ -272,6 +273,133 @@ static void fenix_band_fixture(){
         assert(full==parts);
     }
 }
+static void fenix_face_rows_fixture(){
+    // A view of 4x8 in four bands of two rows, with one guard column. On
+    // screen every face is the triangle (0,y) (4,y) (0,y+2): three pixels of
+    // its first row and one of its second. Red starts at row 0, green at row
+    // 3 and so lies in two bands, white at row 6. One white face lies below
+    // the view and a blue one is turned away from the camera.
+    constexpr uint16_t Blue=0x001f;
+    const uint16_t ramp[]={R,G,W,Blue};
+    const fenix::texture_t colors{ramp,4,4,1};
+    const auto face=[](float row,int color,float facing){
+        const fenix::vertex_2d_t tc{(color+.5f)/3,0};
+        const float y=(4-row)/4;
+        return fenix::triangle_face_t{{{-.5f,y,0},tc},{{.5f,y,0},tc},{{-.5f,y-.5f,0},tc},{0,0,facing}};
+    };
+    const fenix::triangle_face_t faces[]={face(0,0,-1),face(3,1,-1),face(9,2,-1),face(6,3,1),face(6,2,-1)};
+    const fenix::model_t model{5,faces,{}};
+    const fenix::camera_t cam{{0,0,-1},2,2,.05f};
+    fenix::config_t cfg{};cfg.flat_shading=false;
+    const uint16_t expected[]={
+        R,R,R,B,
+        R,B,B,B,
+        B,B,B,B,
+        G,G,G,B,
+        G,B,B,B,
+        B,B,B,B,
+        W,W,W,B,
+        W,B,B,B};
+    constexpr int w=4,h=8,stride=5,band=2;
+    const auto fresh=[](uint16_t (&frame)[2+h*stride]){
+        for(auto& p:frame)p=Guard;
+        for(int y=0;y<h;++y)for(int x=0;x<w;++x)frame[1+y*stride+x]=B;
+    };
+    const auto guarded=[](const uint16_t (&frame)[2+h*stride]){
+        bool good=frame[0]==Guard&&frame[1+h*stride]==Guard;
+        for(int y=0;y<h;++y)good=good&&frame[1+y*stride+w]==Guard;
+        return good;
+    };
+    const auto part=[](uint16_t (&frame)[2+h*stride],int y){
+        return fenix::surface_t{frame+1+y*stride,size_t(band*stride),w,band,stride,w,h,0,y};
+    };
+    uint16_t plain[2+h*stride],remembered[2+h*stride];
+    float depth[w*band];
+    fenix::face_rows_t rows[5];
+    for(auto& r:rows)r={FLT_MAX,-FLT_MAX}; // stale: nowhere, until the first band has looked
+    fresh(plain);fresh(remembered);
+    const uint32_t drawn[]={1,2,1,1}; // red also reaches the top of row 2, where it has no pixel centre
+    for(int y=0;y<h;y+=band){
+        fenix::render_stats_t without,with;
+        assert(fenix::fenix3d_render_model(cfg,part(plain,y),model,&colors,cam,depth,w*band,&without));
+        assert(fenix::fenix3d_render_model(cfg,part(remembered,y),model,&colors,cam,depth,w*band,&with,{rows,5,y>0}));
+        assert(with.triangles_rendered==drawn[y/band]&&with.triangles_skipped==5-drawn[y/band]);
+        assert(without.triangles_rendered==with.triangles_rendered&&without.triangles_skipped==with.triangles_skipped);
+        if(y)continue;
+        // What the first band learned: the rows between which each face lies.
+        assert(rows[0].low==0&&rows[0].high==2);
+        assert(rows[1].low==3&&rows[1].high==5);
+        assert(rows[2].low==9&&rows[2].high==11);
+        assert(rows[3].low>rows[3].high);
+        assert(rows[4].low==6&&rows[4].high==8);
+    }
+    assert(graphics_test::matches_rgb565(plain+1,h*stride,w,h,stride,expected));
+    assert(graphics_test::matches_rgb565(remembered+1,h*stride,w,h,stride,expected));
+    assert(guarded(plain)&&guarded(remembered));
+
+    // Known rows are believed. Green is said to end above the third band and
+    // loses its second row; white is said to start just below the view.
+    rows[1]={3,3.5f};rows[4]={float(h),float(h)+2};
+    fresh(remembered);
+    for(int y=0;y<h;y+=band)
+        assert(fenix::fenix3d_render_model(cfg,part(remembered,y),model,&colors,cam,depth,w*band,nullptr,{rows,5,true}));
+    const uint16_t as_remembered[]={
+        R,R,R,B,
+        R,B,B,B,
+        B,B,B,B,
+        G,G,G,B,
+        B,B,B,B,
+        B,B,B,B,
+        B,B,B,B,
+        B,B,B,B};
+    assert(graphics_test::matches_rgb565(remembered+1,h*stride,w,h,stride,as_remembered));
+    assert(guarded(remembered));
+
+    // Rows that are known must be there, and there must be room for every face.
+    fresh(remembered);
+    assert(!fenix::fenix3d_render_model(cfg,part(remembered,0),model,&colors,cam,depth,w*band,nullptr,{nullptr,5,true}));
+    assert(!fenix::fenix3d_render_model(cfg,part(remembered,0),model,&colors,cam,depth,w*band,nullptr,{rows,4,false}));
+    assert(!fenix::fenix3d_render_model(cfg,part(remembered,0),model,&colors,cam,depth,w*band,nullptr,{rows,4,true}));
+    // A flattened model is refused as before, also when every face is passed by.
+    fenix::model_t flat=model;flat.trans.scale.y=0;
+    for(auto& r:rows)r={FLT_MAX,-FLT_MAX};
+    assert(!fenix::fenix3d_render_model(cfg,part(remembered,0),flat,&colors,cam,depth,w*band));
+    assert(!fenix::fenix3d_render_model(cfg,part(remembered,0),flat,&colors,cam,depth,w*band,nullptr,{rows,5,true}));
+    for(int y=0;y<h;++y)for(int x=0;x<w;++x)assert(remembered[1+y*stride+x]==B);
+    assert(guarded(remembered));
+
+    // Property: with the memory, bands of every height reproduce the full
+    // frame of a turning cube that is cut by the near plane, and count the
+    // same faces.
+    constexpr int vw=96,vh=64;
+    cfg=fenix::config_t{};
+    for(int turn=0;turn<24;++turn)for(const int rows_per_band:{1,5,16,64}){
+        fenix::model_t cube{12,fenix::crown_cube_faces,{}};
+        cube.trans.rotate={.9f+.37f*turn,.8f-.21f*turn,.3f+.11f*turn};
+        fenix::camera_t near;near.pos={0,0,-1.9f-.05f*turn};
+        cfg.backface_culling=turn%3!=0;
+        std::vector<uint16_t> full(vw*vh),parts(vw*vh);
+        std::vector<float> all(vw*vh),strip(vw*rows_per_band);
+        fenix::face_rows_t memory[12];
+        fenix::render_stats_t whole;
+        assert(fenix::fenix3d_render_model(cfg,{full.data(),full.size(),vw,vh,vw},cube,&fenix::crown_texture,near,all.data(),all.size(),&whole));
+        assert(whole.triangles_rendered>0);
+        uint32_t rendered=0;
+        for(int y=0;y<vh;y+=rows_per_band){
+            fenix::render_stats_t with,without;
+            const int rows_here=vh-y<rows_per_band?vh-y:rows_per_band;
+            const fenix::surface_t s{parts.data()+y*vw,size_t(vw*rows_here),vw,rows_here,vw,vw,vh,0,y};
+            assert(fenix::fenix3d_render_model(cfg,s,cube,&fenix::crown_texture,near,strip.data(),strip.size(),&with,{memory,12,y>0}));
+            std::vector<uint16_t> scratch(vw*rows_here);
+            fenix::surface_t t=s;t.data=scratch.data();
+            assert(fenix::fenix3d_render_model(cfg,t,cube,&fenix::crown_texture,near,strip.data(),strip.size(),&without));
+            assert(with.triangles_rendered==without.triangles_rendered&&with.triangles_skipped==without.triangles_skipped);
+            rendered+=with.triangles_rendered;
+        }
+        assert(full==parts);
+        assert(rendered>=whole.triangles_rendered);
+    }
+}
 static void fenix_perspective_step_fixture(){
     // Same slanted face as the near-clip fixture. Depth is constant along each
     // row, so linear steps must give the hand-computed exact image.
@@ -384,5 +512,9 @@ int main(int argc,char** argv){
     crown_scene(800,480,argc>1?argv[1]:nullptr);
     crown_scene(480,800,nullptr);crown_scene(1600,960,nullptr);crown_scene(240,135,nullptr);crown_scene(368,448,nullptr);
     island_scene(800,480);island_scene(368,448);
+    // Small enough for one band, where nothing is remembered: the reference
+    // for the same frame in thirteen bands that pass faces by.
+    island_scene(240,135);
+    fenix_face_rows_fixture();
     puts("Native graphics: exact RGB565 fixtures, depth, clipping, guards and animation PASS");
 }

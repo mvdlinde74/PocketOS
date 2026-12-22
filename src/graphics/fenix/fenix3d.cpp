@@ -204,8 +204,11 @@ bool draw_textured_triangle_face(const config_t& cfg,surface_t s,const triangle_
 }
 }
 bool fenix3d_render_model(const config_t& cfg,surface_t s,const model_t& model,const texture_t* tex,
-                          const camera_t& cam,float* depth,size_t capacity,render_stats_t* stats){
+                          const camera_t& cam,float* depth,size_t capacity,render_stats_t* stats,
+                          face_memory_t faces){
     if(stats)*stats={};
+    // Rows that are known must be there, and there must be room for every face.
+    if((faces.known&&!faces.rows)||(faces.rows&&faces.capacity<model.nof_triangles))return false;
     if(!s.data||s.width<=0||s.height<=0||s.stride<s.width||
        size_t(s.height)>s.capacity/size_t(s.stride)||(!model.triangles&&model.nof_triangles)||
        !isfinite(cam.focal_length)||cam.focal_length<=0||!isfinite(cam.sensor_height)||cam.sensor_height<=0||
@@ -232,10 +235,20 @@ bool fenix3d_render_model(const config_t& cfg,surface_t s,const model_t& model,c
         l={l.x/length,l.y/length,l.z/length};
     }
     const float ambient=clamp(cfg.ambient,0,1);
+    const auto scale=model.trans.scale;
+    const bool flattened=scale.x==0||scale.y==0||scale.z==0;
+    // A face lies outside the surface when it ends above the first row or
+    // starts at or below the row after the last: the test of the triangle.
+    const float top=float(s.origin_y),below=float(s.origin_y+s.height);
     for(uint32_t i=0;i<model.nof_triangles;++i){
+        if(flattened)return false;
+        face_rows_t* const rows=faces.rows?faces.rows+i:nullptr;
+        if(rows&&faces.known&&(rows->high<top||rows->low>=below)){
+            if(stats)++stats->triangles_skipped;
+            continue;
+        }
         triangle_face_t t=model.triangles[i]; // original mesh is immutable
-        const auto scale=model.trans.scale;
-        if(scale.x==0||scale.y==0||scale.z==0)return false;
+        face_rows_t touched{FLT_MAX,-FLT_MAX};
         // Correct normal transform for non-uniform scaling; normals do not translate.
         t.normal=rotation.apply({t.normal.x/scale.x,t.normal.y/scale.y,t.normal.z/scale.z});
         const float n=sqrtf(t.normal.x*t.normal.x+t.normal.y*t.normal.y+t.normal.z*t.normal.z);
@@ -268,7 +281,12 @@ bool fenix3d_render_model(const config_t& cfg,surface_t s,const model_t& model,c
                 const triangle_face_t clipped{polygon[0],polygon[j],polygon[j+1],t.normal};
                 if(draw_textured_triangle_face(cfg,s,clipped,tex,depth,light))draw=true;
             }
+            if(projected&&rows&&!faces.known)for(unsigned j=0;j<count;++j){
+                touched.low=fminf(touched.low,polygon[j].pos.y);
+                touched.high=fmaxf(touched.high,polygon[j].pos.y);
+            }
         }
+        if(rows&&!faces.known)*rows=touched;
         if(stats){if(draw)++stats->triangles_rendered;else ++stats->triangles_skipped;}
     }
     return true;

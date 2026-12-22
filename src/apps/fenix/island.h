@@ -49,7 +49,7 @@ public:
         const float course=phase(46);
         boat.trans.translate={cosf(course)*4.35f,wave(4.35f,course)+.02f,sinf(course)*4.35f};
         boat.trans.rotate={.06f*sinf(phase(372)),-course,.08f*sinf(phase(315))};
-        fenix::model_t crown{12,fenix::crown_cube_faces,{}};
+        fenix::model_t crown{crown_faces,fenix::crown_cube_faces,{}};
         crown.trans.scale={.42f,.42f,.42f};
         crown.trans.translate={-.7f,3.15f+.1f*sinf(phase(401)),.5f};
         crown.trans.rotate={.35f,phase(201),0};
@@ -58,12 +58,19 @@ public:
         for(int y=0;y<h;y+=band){
             const int rows=h-y<band?h-y:band;
             const fenix::surface_t part{pixels+size_t(y)*w,size_t(rows)*w,w,rows,w,w,h,0,y};
-            const auto draw=[&](const fenix::model_t& model,const fenix::texture_t& texture,bool first){
+            // The first band learns which rows each face lies in. The other
+            // bands then pass by the faces that lie outside them.
+            const auto draw=[&](const fenix::model_t& model,const fenix::texture_t& texture,
+                                fenix::face_rows_t* rows,bool first){
                 cfg.clear_depth=first;
-                return fenix::fenix3d_render_model(cfg,part,model,&texture,cam,depth_,depth_pixels);
+                return fenix::fenix3d_render_model(cfg,part,model,&texture,cam,depth_,depth_pixels,
+                                                   nullptr,{rows,model.nof_triangles,y>0});
             };
-            if(!draw(land,colors,true)||!draw(sea,colors,false)||
-               !draw(boat,colors,false)||!draw(crown,fenix::crown_texture,false))return false;
+            fenix::face_rows_t* const sea_rows=rows_+land_capacity;
+            fenix::face_rows_t* const boat_rows=sea_rows+sea_capacity;
+            if(!draw(land,colors,rows_,true)||!draw(sea,colors,sea_rows,false)||
+               !draw(boat,colors,boat_rows,false)||
+               !draw(crown,fenix::crown_texture,boat_rows+boat_capacity,false))return false;
         }
         return true;
     }
@@ -73,7 +80,7 @@ private:
     enum Color:uint8_t {Deep,Water,Shallow,Foam,Sand,Dune,Grass,Bush,Rock,Peak,Wood,Leaf,White,Red,Yellow,Lamp};
     static constexpr int palette_size=16;
     static constexpr int sectors=32,land_rings=9,sea_rings=7;
-    static constexpr uint32_t land_capacity=1100,sea_capacity=sectors*(2*sea_rings+1),boat_capacity=24;
+    static constexpr uint32_t land_capacity=1100,sea_capacity=sectors*(2*sea_rings+1),boat_capacity=24,crown_faces=12;
     static constexpr float turn=6.2831853f,sea_radius=5.4f,period=1800;
 
     // Angle of a motion that repeats a whole number of times per period.
@@ -276,6 +283,7 @@ private:
     }
 
     fenix::triangle_face_t faces_[land_capacity+sea_capacity+boat_capacity]={};
+    fenix::face_rows_t rows_[land_capacity+sea_capacity+boat_capacity+crown_faces]={};
     float depth_[depth_pixels]={};
     uint16_t palette_[palette_size]={};
     float seconds_=0;

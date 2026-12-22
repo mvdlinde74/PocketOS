@@ -38,6 +38,14 @@ struct config_t {
     int perspective_step=1;
 };
 struct render_stats_t {uint32_t triangles_rendered=0,triangles_skipped=0;};
+// The rows of the view between which one face lies; nowhere when low>high.
+struct face_rows_t {float low,high;};
+// Optional memory for a view that is drawn in several surfaces, such as the
+// bands of one frame: an entry for every face of the model. A call with
+// `known` false fills it in. Later calls for the same model, transformation,
+// camera and view pass `known` true; a face that lies outside their surface
+// is then skipped before any arithmetic. Pixels and stats stay the same.
+struct face_memory_t {face_rows_t* rows=nullptr;size_t capacity=0;bool known=false;};
 // The depth buffer is optional. If supplied, capacity must be width*height
 // floats; it is cleared each call unless clear_depth is false. Without depth, caller supplies convex
 // culled or correctly preordered geometry. The caller clears the surface.
@@ -45,5 +53,5 @@ struct render_stats_t {uint32_t triangles_rendered=0,triangles_skipped=0;};
 // original input faces, even when a clipped face becomes two triangles.
 bool fenix3d_render_model(const config_t&,surface_t, const model_t&,const texture_t*,
                          const camera_t&,float* depth=nullptr,size_t depth_capacity=0,
-                         render_stats_t* stats=nullptr);
+                         render_stats_t* stats=nullptr,face_memory_t faces={});
 }
