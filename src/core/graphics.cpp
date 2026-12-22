@@ -613,35 +613,61 @@ void Graphics::update_graph_delta(int left,int right,int bottom,const uint16_t* 
         Column old[Tile],next[Tile];
         build_columns(old,first,length,left,right,bottom,old_heights,count);
         build_columns(next,first,length,left,right,bottom,new_heights,count);
-        // Compact only differing column descriptors. Each column's exact
-        // colors are generated in ascending row order, without reading PSRAM.
-        struct RowPatch{int until=-1;uint16_t color=0;bool write=false;};
-        struct Patch{int x,lo,hi;RowPatch parity[2];};
+        // Find only changed columns. Walk exact color intervals in a
+        // small RAM tile, then write the dirty pixels in scanline order.
+        // Unchanged rows/columns never incur per-pixel comparisons or
+        // reads from the PSRAM-backed page.
+        struct Patch{int x,lo,hi;};
         Patch patches[Tile];int n=0,top=height_,end=-1;
         for(int i=0;i<length;++i){
             if(old[i].equals(next[i]))continue;
             const int lo=min_y(old[i],next[i]),hi=max_y(old[i],next[i],bottom);
-            patches[n++]={i,lo,hi,{}};
+            patches[n++]={i,lo,hi};
             if(lo<top)top=lo;
             if(hi>end)end=hi;
         }
-        for(int y=top;y<=end;++y){
-            auto* dst=pixels_+size_t(y)*width_+first;
+        constexpr int Rows=32;
+        for(int y0=top;y0<=end;y0+=Rows){
+            uint32_t dirty[Rows]={};
+            uint16_t colors[Rows][Tile];
+            const int y1=y0+Rows-1<end?y0+Rows-1:end;
             for(int i=0;i<n;++i){
-                auto& p=patches[i];
-                if(y<p.lo||y>p.hi)continue;
-                auto& row=p.parity[y&1];
-                if(y>=row.until){
-                    const auto a=color_run(old[p.x],y,floor,panel,accent,palette);
-                    const auto b=color_run(next[p.x],y,floor,panel,accent,palette);
-                    row={a.until<b.until?a.until:b.until,b.color,a.color!=b.color};
+                const auto& p=patches[i];
+                const int lo=p.lo>y0?p.lo:y0,hi=p.hi<y1?p.hi:y1;
+                if(lo>hi)continue;
+                for(int parity=0;parity<2;++parity){
+                    int y=lo+((lo^parity)&1);
+                    while(y<=hi){
+                        const auto a=color_run(old[p.x],y,floor,panel,accent,palette);
+                        const auto b=color_run(next[p.x],y,floor,panel,accent,palette);
+                        int stop=a.until<b.until?a.until:b.until;
+                        if(stop>hi+1)stop=hi+1;
+                        // Exclusive boundary on the same row parity.
+                        stop+=((stop^parity)&1);
+                        if(a.color!=b.color){
+                            const uint32_t bit=uint32_t(1)<<p.x;
+                            for(int r=y;r<stop;r+=2){
+                                dirty[r-y0]|=bit;
+                                colors[r-y0][p.x]=b.color;
+                            }
+                            changed_pixels+=uint32_t((stop-y)/2);
+                            if(first+p.x<xlo)xlo=first+p.x;
+                            if(first+p.x>xhi)xhi=first+p.x;
+                            if(y<ylo)ylo=y;
+                            if(stop-2>yhi)yhi=stop-2;
+                        }
+                        y=stop;
+                    }
                 }
-                if(!row.write)continue;
-                dst[p.x]=row.color;++changed_pixels;
-                if(first+p.x<xlo)xlo=first+p.x;
-                if(first+p.x>xhi)xhi=first+p.x;
-                if(y<ylo)ylo=y;
-                if(y>yhi)yhi=y;
+            }
+            for(int row=0;row<=y1-y0;++row){
+                auto* dst=pixels_+size_t(y0+row)*width_+first;
+                uint32_t mask=dirty[row];
+                while(mask){
+                    const unsigned x=unsigned(__builtin_ctz(mask));
+                    dst[x]=colors[row][x];
+                    mask&=mask-1;
+                }
             }
         }
     }

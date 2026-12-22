@@ -115,15 +115,20 @@ frame-rate claim. `graph_deltas` counts changed histories patched in place;
 
 Touch is polled on every loop until the BSP interrupt has actually fired.
 After that, an idle touch controller is read on a pending IRQ, asserted
-interrupt line or at least every 40 ms. Active touches, release detection
+interrupt line or at least every 120 ms. Active touches, release detection
 and recovery from failed reads retain the original per-loop cadence. The
-ISR only signals CPU0; it does not read I2C or render. The one-second
-`POLL` record reports `touch_reads`, `irq_events`, `irq_verified`,
+ISR only signals CPU0; it does not read I2C or render. On IRQ-capable
+ST7123 panels the adapter probes the device firmware descriptor at 400 kHz
+against the original BSP IO (ST7123 protocol V01.11, section 5.3.4). Only
+a matching 720x1280 descriptor enables the faster per-device IO. A read
+error returns to the unchanged BSP IO and retries on CPU0; other I2C devices
+retain their configured speeds. The one-second
+`POLL` record reports `touch_reads`, `irq_events`, `irq_verified`, `touch_fast`,
 `touch_avg_us`, `touch_max_us`, `sensor_avg_us`, `radio_serial_avg_us` and
 `extended_avg_us`; averages include loops where no read was needed. Test
 taps, swipes, holds and releases with normal and rotated displays.
 
-Compare `app_us`, `draw_us`, `platform_us` and
+`PERF active_app` identifies the app that was rendered. Compare `app_us`, `draw_us`, `platform_us` and
 `avg_fence_us` during steady VIDEO and launcher operation. Open and close
 quick settings and toast overlays, swipe launcher pages and test themes
 and rotation; check for stale pixels. Native hardware acceptance is separate

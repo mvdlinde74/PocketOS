@@ -20,13 +20,27 @@ static void touch_poll_policy(){
     p.sampled(21,true,true);
     CHECK(p.due(22,false,false)); // drag and release always polled
     p.sampled(22,true,false);
-    CHECK(!p.due(61,false,false));
-    CHECK(p.due(62,false,false)); // bounded missed-IRQ recovery
-    p.sampled(62,false,false);
-    CHECK(p.due(63,false,false)); // keep retrying a failed read
+    CHECK(!p.due(141,false,false));
+    CHECK(p.due(142,false,false)); // bounded missed-IRQ recovery
+    p.sampled(142,false,false);
+    CHECK(p.due(143,false,false)); // keep retrying a failed read
     p.sampled(UINT32_MAX-10,true,false);
-    CHECK(!p.due(10,false,false));CHECK(p.due(29,false,false));
-    CHECK(p.due(30,true,false));
+    CHECK(!p.due(108,false,false));CHECK(p.due(109,false,false));
+    CHECK(p.due(110,true,false));
+    const uint8_t good[5]={2,208,5,0,10},bad_resolution[5]={2,209,5,0,10},bad_count[5]={2,208,5,0,11};
+    const uint8_t different[5]={2,208,5,0,9},empty[5]={};
+    CHECK(st7123_info_matches(good,good));
+    CHECK(!st7123_info_matches(good,different));
+    CHECK(!st7123_info_matches(bad_resolution,bad_resolution));
+    CHECK(!st7123_info_matches(bad_count,bad_count));
+    CHECK(!st7123_info_matches(empty,empty));
+    bool active=true;int reads=0,restores=0;
+    CHECK(read_touch_with_fallback(active,[&]{++reads;return true;},[&]{++restores;}));
+    CHECK(active&&reads==1&&restores==0);
+    CHECK(read_touch_with_fallback(active,[&]{return ++reads==3;},[&]{++restores;}));
+    CHECK(!active&&reads==3&&restores==1);
+    CHECK(!read_touch_with_fallback(active,[&]{++reads;return false;},[&]{++restores;}));
+    CHECK(reads==4&&restores==1);
 }
 static void rotations(){
     for(int r:{0,90,180,270}){
