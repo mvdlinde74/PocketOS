@@ -241,6 +241,9 @@ struct PocketOSPlatform {
     bool (*audio_capture_pcm_s16)(void* user,void (*receive)(void*,const int16_t*,size_t,uint32_t),void* receive_user) = nullptr;
     // Optional precise whole-file read, without changing the existing bool API.
     PocketOSStorageReadResult (*storage_read_checked)(void*,const char*,void*,size_t,size_t*) = nullptr;
+    // Page-flipping provider: newly acquired page need not retain the last
+    // frame. The submitted page remains readable until the next present.
+    bool video_unpreserved_pages = false;
 };
 
 PocketOSPlatform pocket_os_platform_default();

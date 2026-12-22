@@ -4,6 +4,7 @@
 #endif
 #include "pocketos/display_profile.h"
 #include "pocketos/render_quality.h"
+#include "core/graph_delta.h"
 
 namespace {
 
@@ -20,6 +21,10 @@ inline void store_pair(uint16_t* aligned, uint32_t pair) {
 inline void span_fill(uint16_t* dst, int count, uint16_t color) {
     if (!dst || count <= 0) return;
 
+    if(count>=32&&uint8_t(color)==uint8_t(color>>8)){
+        memset(dst,uint8_t(color),size_t(count)*2);
+        return;
+    }
     // Align once, then write two RGB565 pixels per store. This matters on
     // external RAM targets and is also cheaper for long CPU-rendered spans.
     if (reinterpret_cast<uintptr_t>(dst) & 3u) {
@@ -257,6 +262,14 @@ inline void blend_mask_region(uint16_t* pixels, int target_width, int target_hei
 namespace pocketos {
 
 void Graphics::attach(uint16_t* b, size_t cap, int w, int h) {
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+    for(auto& region:retained_)region={};
+#endif
+    bind_surface(b,cap,w,h);
+}
+
+void Graphics::bind_surface(uint16_t* b, size_t cap, int w, int h) {
+    previous_ = nullptr;
     pixels_ = b;
     capacity_ = cap;
     width_ = w;
@@ -287,6 +300,23 @@ void Graphics::attach(uint16_t* b, size_t cap, int w, int h) {
 #endif
 }
 
+// The scanout provider has fenced reuse of the new writable page. The old
+// page remains readable, but must never be written until it is returned.
+void Graphics::attach_next(uint16_t* b,size_t cap) {
+    if(!b||b==pixels_||cap<size_t(width_)*height_)return;
+    const auto* displayed=static_cast<const Graphics&>(*this).pixels();
+    bind_surface(b,cap,width_,height_);
+    previous_=displayed;
+}
+void Graphics::restore_previous() {
+    invalidate_retained();
+    copy_pixels(pixels_,previous_,size_t(width_)*height_);
+    previous_=nullptr;
+#if defined(POCKETOS_GRAPHICS_PRESERVED_CLEAR) && POCKETOS_GRAPHICS_PRESERVED_CLEAR
+    if(clear_history_index_>=0)clear_history_[clear_history_index_].background_valid=false;
+#endif
+}
+
 #if defined(POCKETOS_RAITH_LINUX) || (defined(POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS) && POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS > 0)
 namespace {
 // Frames begun on any surface. The filtered glyph cache of text_at_height()
@@ -307,6 +337,12 @@ void Graphics::damage(int x, int y, int w, int h) {
     x2 = clamp_int(x2, 0, width_);
     y2 = clamp_int(y2, 0, height_);
     if (x2 <= x || y2 <= y) return;
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+    if(auto* region=retained_page()) {
+        const auto& r=region->rect;
+        if(r.valid&&x<r.x+r.w&&r.x<x2&&y<r.y+r.h&&r.y<y2)region->rect.valid=false;
+    }
+#endif
     if (!damage_.valid) {
         damage_ = {x, y, x2 - x, y2 - y, true};
     } else {
@@ -350,8 +386,77 @@ void Graphics::damage(int x, int y, int w, int h) {
 #endif
 }
 
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+Graphics::RetainedRegion* Graphics::retained_page() {
+    for(auto& region:retained_)if(region.page==pixels_)return &region;
+    return nullptr;
+}
+#endif
+
+void Graphics::invalidate_retained() {
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+    if(auto* region=retained_page())region->rect.valid=false;
+#endif
+}
+
+bool Graphics::clear_retaining(int x,int y,int w,int h,uint16_t bg,const void* key,size_t bytes) {
+    return clear_retaining_prefix(x,y,w,h,bg,key,bytes,bytes,nullptr);
+}
+bool Graphics::clear_retaining_prefix(int x,int y,int w,int h,uint16_t bg,const void* key,
+                                     size_t bytes,size_t prefix,void* previous_key) {
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+    if(!ready()||!key||!prefix||prefix>bytes||bytes>RetainedKeyBytes||
+       (prefix<bytes&&!previous_key))return false;
+    auto* cached=retained_page();
+    if(!cached||!cached->rect.valid||cached->bytes!=bytes)return false;
+    const auto& r=cached->rect;
+    if(r.x!=x||r.y!=y||r.w!=w||r.h!=h||memcmp(cached->key,key,prefix)!=0)return false;
+    if(previous_key)memcpy(previous_key,cached->key,bytes);
+    // The full frame is now defined by the old back-page region plus
+    // the surrounding background. No read or copy from the active page.
+    previous_=nullptr;
+    auto fill=[bg](uint16_t* dst,int count){
+        if(uint8_t(bg)==uint8_t(bg>>8))memset(dst,uint8_t(bg),size_t(count)*2);
+        else span_fill(dst,count,bg);
+    };
+    fill(pixels_,y*width_);
+    if(x||x+w<width_)for(int row=y;row<y+h;++row){
+        auto* dst=pixels_+size_t(row)*width_;
+        if(x)fill(dst,x);
+        if(x+w<width_)fill(dst+x+w,width_-x-w);
+    }
+    fill(pixels_+size_t(y+h)*width_,(height_-y-h)*width_);
+    damage_={0,0,width_,height_,true};
+    ++retained_hits_;
+#if defined(POCKETOS_GRAPHICS_PRESERVED_CLEAR) && POCKETOS_GRAPHICS_PRESERVED_CLEAR
+    if(clear_history_index_>=0)clear_history_[clear_history_index_].background_valid=false;
+#endif
+    return true;
+#else
+    (void)x;(void)y;(void)w;(void)h;(void)bg;(void)key;(void)bytes;(void)prefix;(void)previous_key;
+    return false;
+#endif
+}
+
+void Graphics::remember_region(int x,int y,int w,int h,const void* key,size_t bytes) {
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+    if(!ready()||previous_||!key||!bytes||bytes>RetainedKeyBytes||
+       x<0||y<0||w<=0||h<=0||w>width_||h>height_||x>width_-w||y>height_-h)return;
+    auto* cached=retained_page();
+    if(!cached){cached=&retained_[next_retained_];next_retained_=(next_retained_+1)%2;}
+    cached->page=pixels_;
+    cached->rect={x,y,w,h,true};
+    cached->bytes=bytes;
+    memcpy(cached->key,key,bytes);
+#else
+    (void)x;(void)y;(void)w;(void)h;(void)key;(void)bytes;
+#endif
+}
+
 void Graphics::clear(uint16_t c) {
     if (!ready()) return;
+    invalidate_retained();
+    previous_=nullptr; // clear defines the entire new page; no restore needed
     uint16_t* dst = pixels_;
     const size_t total = static_cast<size_t>(width_) * height_;
 #if defined(POCKETOS_GRAPHICS_PRESERVED_CLEAR) && POCKETOS_GRAPHICS_PRESERVED_CLEAR
@@ -389,12 +494,14 @@ void Graphics::clear(uint16_t c) {
 
 void Graphics::pixel(int x, int y, uint16_t c) {
     if (!ready() || x < 0 || y < 0 || x >= width_ || y >= height_) return;
+    preserve();
     pixels_[static_cast<size_t>(y) * width_ + x] = c;
     damage(x, y, 1, 1);
 }
 
 void Graphics::line(int x0, int y0, int x1, int y1, uint16_t c) {
     if (!ready()) return;
+    preserve();
     const int min_x = x0 < x1 ? x0 : x1;
     const int max_x = x0 > x1 ? x0 : x1;
     const int min_y = y0 < y1 ? y0 : y1;
@@ -432,8 +539,123 @@ void Graphics::line(int x0, int y0, int x1, int y1, uint16_t c) {
     damage(min_x, min_y, max_x - min_x + 1, max_y - min_y + 1);
 }
 
+// Striped graph fill: the original gradient, but RGB565 colours are looked
+// up once and writes run along rows instead of jumping by a PSRAM stride.
+// No per-pixel clipping, floating-point divide or damage bookkeeping.
+void Graphics::graph_gradient(int x0,int y0,int x1,int y1,int floor,
+                              const uint16_t (&palette)[71]) {
+    if(!ready()||x1<x0||x1<0||x0>=width_||floor<=0)return;
+    const int left=x0<0?0:x0,right=x1>=width_?width_-1:x1;
+    const int bottom=floor<height_?floor:height_;
+    const int min_y=y0<y1?y0:y1;
+    const int top=min_y<0?0:min_y+1;
+    if(top>=bottom)return;
+    preserve();
+    if(y0==y1||x0==x1) {
+        const int first=(y0<0?0:y0+1)+(((y0<0?0:y0+1)-y0)%2==0?1:0);
+        const int denominator=floor-y0+1;
+        if(denominator<=1)return;
+        for(int y=first;y<bottom;y+=2) {
+            span_fill(pixels_+size_t(y)*width_+left,right-left+1,
+                      palette[(70*(floor-y))/denominator]);
+        }
+        if(first<bottom)damage(left,first,right-left+1,((bottom-1-first)/2)*2+1);
+        return;
+    }
+    constexpr int Tile=32;
+    for(int start=left;start<=right;start+=Tile) {
+        const int count=right-start+1<Tile?right-start+1:Tile;
+        int curve[Tile],low=bottom,max_y=-1,min_x=right+1,max_x=-1;
+        graph_delta::GradientIndex grad[Tile];
+        for(int i=0;i<count;++i) {
+            const float t=x1==x0?0.f:(start+i-x0)/float(x1-x0);
+            curve[i]=static_cast<int>(y0+(y1-y0)*t);
+            grad[i]=graph_delta::GradientIndex(floor-curve[i]+1);
+            int first=curve[i]<0?0:curve[i]+1;
+            if((first-curve[i])%2==0)++first;
+            if(first<bottom){
+                if(first<low)low=first;
+                const int last=first+((bottom-1-first)/2)*2;
+                if(last>max_y)max_y=last;
+                if(start+i<min_x)min_x=start+i;
+                if(start+i>max_x)max_x=start+i;
+            }
+        }
+        if(max_y<low)continue;
+        for(int y=low;y<=max_y;++y) {
+            uint16_t* row=pixels_+size_t(y)*width_+start;
+            const int numerator=70*(floor-y);
+            for(int i=0;i<count;++i) {
+                if(y>curve[i]&&((y-curve[i])&1))
+                    row[i]=palette[grad[i].at(numerator)];
+            }
+        }
+        damage(min_x,low,max_x-min_x+1,max_y-low+1);
+    }
+}
+
+void Graphics::update_graph_delta(int left,int right,int bottom,const uint16_t* old_heights,
+                                  const uint16_t* new_heights,int count,uint16_t panel,
+                                  uint16_t accent,const uint16_t (&palette)[71]){
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+    using namespace graph_delta;
+    if(!ready()||previous_||!old_heights||!new_heights||count<2||
+       left<0||right>=width_||right-left<count-1||bottom<0||bottom>=height_)return;
+    if(memcmp(old_heights,new_heights,size_t(count)*sizeof(uint16_t))==0)return;
+    for(int i=0;i<count;++i)if(old_heights[i]>bottom||new_heights[i]>bottom)return;
+    constexpr int Tile=32;
+    uint32_t changed_pixels=0;
+    int xlo=width_,xhi=-1,ylo=height_,yhi=-1;
+    const int floor=bottom+1;
+    for(int first=left;first<=right;first+=Tile){
+        const int length=right-first+1<Tile?right-first+1:Tile;
+        if(!tile_changes(first,first+length-1,left,right,old_heights,new_heights,count))continue;
+        Column old[Tile],next[Tile];
+        build_columns(old,first,length,left,right,bottom,old_heights,count);
+        build_columns(next,first,length,left,right,bottom,new_heights,count);
+        // Compact only differing column descriptors. Each column's exact
+        // colors are generated in ascending row order, without reading PSRAM.
+        struct RowPatch{int until=-1;uint16_t color=0;bool write=false;};
+        struct Patch{int x,lo,hi;RowPatch parity[2];};
+        Patch patches[Tile];int n=0,top=height_,end=-1;
+        for(int i=0;i<length;++i){
+            if(old[i].equals(next[i]))continue;
+            const int lo=min_y(old[i],next[i]),hi=max_y(old[i],next[i],bottom);
+            patches[n++]={i,lo,hi,{}};
+            if(lo<top)top=lo;
+            if(hi>end)end=hi;
+        }
+        for(int y=top;y<=end;++y){
+            auto* dst=pixels_+size_t(y)*width_+first;
+            for(int i=0;i<n;++i){
+                auto& p=patches[i];
+                if(y<p.lo||y>p.hi)continue;
+                auto& row=p.parity[y&1];
+                if(y>=row.until){
+                    const auto a=color_run(old[p.x],y,floor,panel,accent,palette);
+                    const auto b=color_run(next[p.x],y,floor,panel,accent,palette);
+                    row={a.until<b.until?a.until:b.until,b.color,a.color!=b.color};
+                }
+                if(!row.write)continue;
+                dst[p.x]=row.color;++changed_pixels;
+                if(first+p.x<xlo)xlo=first+p.x;
+                if(first+p.x>xhi)xhi=first+p.x;
+                if(y<ylo)ylo=y;
+                if(y>yhi)yhi=y;
+            }
+        }
+    }
+    if(changed_pixels)damage(xlo,ylo,xhi-xlo+1,yhi-ylo+1);
+    ++graph_delta_updates_;graph_delta_pixels_+=changed_pixels;
+#else
+    (void)left;(void)right;(void)bottom;(void)old_heights;(void)new_heights;
+    (void)count;(void)panel;(void)accent;(void)palette;
+#endif
+}
+
 void Graphics::rect(int x, int y, int w, int h, uint16_t c) {
     if (!ready() || w <= 0 || h <= 0) return;
+    preserve();
     hline_clipped(pixels_, width_, height_, x, x + w - 1, y, c);
     hline_clipped(pixels_, width_, height_, x, x + w - 1, y + h - 1, c);
     vline_clipped(pixels_, width_, height_, x, y, y + h - 1, c);
@@ -448,6 +670,8 @@ void Graphics::fill_rect(int x, int y, int w, int h, uint16_t c) {
     const int x1 = clamp_int(x + w, 0, width_);
     const int y1 = clamp_int(y + h, 0, height_);
     if (x1 <= x0 || y1 <= y0) return;
+    if(x0==0&&y0==0&&x1==width_&&y1==height_)previous_=nullptr;
+    else preserve();
     const int span = x1 - x0;
     for (int yy = y0; yy < y1; ++yy) {
         span_fill(pixels_ + static_cast<size_t>(yy) * width_ + x0, span, c);
@@ -462,6 +686,7 @@ void Graphics::round_rect(int x, int y, int w, int h, int r, uint16_t c, bool fi
         return;
     }
 
+    preserve();
     r = clamp_int(r, 1, (w < h ? w : h) / 2);
     if (fill) {
         const int left_center = x + r;
@@ -526,6 +751,7 @@ void Graphics::round_rect(int x, int y, int w, int h, int r, uint16_t c, bool fi
 
 void Graphics::circle(int cx, int cy, int r, uint16_t c) {
     if (!ready() || r < 0) return;
+    preserve();
     int x = r;
     int y = 0;
     int err = 0;
@@ -550,6 +776,7 @@ void Graphics::circle(int cx, int cy, int r, uint16_t c) {
 
 void Graphics::fill_circle(int cx, int cy, int r, uint16_t c) {
     if (!ready() || r < 0) return;
+    preserve();
     const int radius_squared = r * r;
     int extent = r;
     for (int offset = 0; offset <= r; ++offset) {
@@ -603,6 +830,7 @@ void Graphics::round_rect_aa(int x,int y,int w,int h,int radius,uint16_t color) 
         if(r<=16384)round_rect(x,y,w,h,r,color,true);
         return;
     }
+    preserve();
     const SmoothTarget out{pixels_,width_,height_};
     const int64_t left_center=int64_t(x)+r,right_center=right-r;
     const int64_t top_center=int64_t(y)+r,bottom_center=bottom-r;
@@ -625,6 +853,7 @@ void Graphics::fill_circle_aa(int cx,int cy,int r,uint16_t color) {
            cx<=INT32_MAX-1-r&&cy<=INT32_MAX-1-r)fill_circle(cx,cy,r,color);
         return;
     }
+    preserve();
     const SmoothTarget out{pixels_,width_,height_};
     render_quality::raster::cap_rows(out,cx,cx,cy,cy,r,16*r,0,color);
     // Clip in the wide domain before exporting a damage rectangle.
@@ -656,6 +885,7 @@ void Graphics::line_aa(int x0,int y0,int x1,int y1,uint16_t color) {
         return;
     }
     const int first=x0<0?0:x0,last=x1>=w?w-1:x1;
+    preserve();
     const SmoothTarget out{pixels_,width_,height_};
     int left=width_,right=-1,top=height_,bottom=-1;
     for(int x=first;x<=last;++x){
@@ -703,6 +933,7 @@ void Graphics::triangle(int x0, int y0, int x1, int y1, int x2, int y2, uint16_t
 
 void Graphics::fill_triangle(int x0, int y0, int x1, int y1, int x2, int y2, uint16_t c) {
     if (!ready()) return;
+    preserve();
     struct Point { int x; int y; } points[3] = {
         {x0, y0}, {x1, y1}, {x2, y2}
     };
@@ -767,6 +998,7 @@ void Graphics::glyph(const PocketOSFont& font, int x, int y, int scale, uint16_t
         cell_y + font.cell_height > font.atlas->height) {
         return;
     }
+    preserve();
     blend_mask_region(pixels_, width_, height_, *font.atlas,
                       cell_x, cell_y, font.cell_width, font.cell_height,
                       x, y, scale, c);
@@ -847,6 +1079,7 @@ void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c
 #endif
     const PocketOSTextStyle style = pocket_os_text_style(size);
     if (h<1 || !ready() || !t || !style.font || !style.font->atlas) return;
+    preserve();
     const auto& f = *style.font;
     if (!f.cell_height || !f.cell_width || !f.atlas_columns || !valid_mask(*f.atlas)) return;
     const int w = (f.cell_width*h + f.cell_height-1)/f.cell_height;
@@ -1056,10 +1289,12 @@ void Graphics::image(const PocketOSImage& img, int x, int y, int scale, uint16_t
         const uint16_t* source = static_cast<const uint16_t*>(surface->data);
         if (scale == 1) {
             if (x==0 && y==0 && surface->width==width_ && surface->height==height_) {
+                previous_=nullptr;
                 copy_pixels(pixels_,source,required/sizeof(uint16_t));
                 damage(0,0,width_,height_);
                 return;
             }
+            preserve();
             const int source_x = x < 0 ? -x : 0;
             const int source_y = y < 0 ? -y : 0;
             const int copy_width = clamp_int(
@@ -1076,6 +1311,7 @@ void Graphics::image(const PocketOSImage& img, int x, int y, int scale, uint16_t
             damage(x, y, surface->width, surface->height);
             return;
         }
+        preserve();
         for (int sy = 0; sy < surface->height; ++sy) {
             for (int yy = 0; yy < scale; ++yy) {
                 const int py = y + sy * scale + yy;
@@ -1097,6 +1333,7 @@ void Graphics::image(const PocketOSImage& img, int x, int y, int scale, uint16_t
     }
 
     if (img.type != PocketOSImageType::Mask || !valid_mask(*surface)) return;
+    preserve();
     blend_mask_region(pixels_, width_, height_, *surface,
                       0, 0, surface->width, surface->height,
                       x, y, scale, mono);
@@ -1122,6 +1359,8 @@ void Graphics::image_scaled(const PocketOSImage& img, int x, int y, int w, int h
         return;
     }
 
+    if(rgb&&x==0&&y==0&&w==width_&&h==height_)previous_=nullptr;
+    else preserve();
     const int first_dy = y < 0 ? -y : 0;
     const int last_dy = clamp_int(height_ - y, 0, h);
     const int first_dx = x < 0 ? -x : 0;
@@ -1182,6 +1421,7 @@ void Graphics::image_colorkey(const PocketOSImage& img, int x, int y,
     if (surface->data_size < required || x >= width_ || y >= height_ ||
         x + w <= 0 || y + h <= 0) return;
     const uint16_t* source = static_cast<const uint16_t*>(surface->data);
+    preserve();
     const float angle = -rotation_degrees * 0.0174532925f;
     const float cosine = cosf(angle);
     const float sine = sinf(angle);
@@ -1214,6 +1454,8 @@ void Graphics::image_colorkey(const PocketOSImage& img, int x, int y,
 
 void Graphics::fade_to(uint16_t color, uint8_t amount) {
     if (!ready() || amount == 0) return;
+    if(amount==255){clear(color);return;}
+    preserve();
     uint16_t* dst = pixels_;
     const uint16_t* const end = dst + static_cast<size_t>(width_) * height_;
     // Interface frames are mostly flat. The blend depends on the pixel alone,
