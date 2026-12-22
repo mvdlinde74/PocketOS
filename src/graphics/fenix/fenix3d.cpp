@@ -72,7 +72,9 @@ unsigned clip_near(const triangle_face_t& face,float near_z,triangle_point_t (&o
     return n;
 }
 // NaN becomes low, so the result is always safe to convert to an integer.
-float clamp(float x,float low,float high){return x>low?(x<high?x:high):low;}
+// The largest and the smallest of two floats are one instruction each on the
+// P4 and leave a NaN out, so no pixel waits for a compare and a branch.
+float clamp(float x,float low,float high){return fminf(fmaxf(x,low),high);}
 // 16.16 light level. 65536 leaves every channel unchanged.
 uint16_t modulate_color(uint16_t c,uint32_t light){
     const uint32_t r=c>>11,g=(c>>5)&63,b=c&31;
