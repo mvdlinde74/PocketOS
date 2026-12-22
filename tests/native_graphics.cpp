@@ -2,6 +2,7 @@
 #include "graphics/rasta/include/rasta.h"
 #include "graphics/kehmra/include/kehmra.h"
 #include "apps/fenix/scene.h"
+#include "apps/fenix/island.h"
 #include "graphics_fixture.h"
 #include <algorithm>
 #include <assert.h>
@@ -440,6 +441,22 @@ static void crown_scene(int w,int h,const char* image){
     assert(red&&green&&gold);assert(pixels.front()==Guard&&pixels.back()==Guard);
     printf("FENIX %dx%d: %.2f ms/frame (host only), RASTA + KEHMRA verification PASS\n",w,h,elapsed);
 }
+static void island_scene(int w,int h){
+    static pocketos_fenix::Island scene;
+    scene.restart();scene.yaw=.6f;
+    const size_t n=size_t(w)*h;
+    std::vector<uint16_t> pixels(n+2,Guard),bands(n+2,Guard);
+    assert(scene.render(pixels.data()+1,w,h));
+    assert(scene.render(bands.data()+1,w,h,size_t(w)*11));
+    assert(pixels==bands); // Banded depth must not alter any visible pixel.
+    assert(pixels.front()==Guard&&pixels.back()==Guard);
+    assert(pixels[1]!=0x8410);
+    scene.yaw+=.15f;scene.advance(.5f);
+    assert(scene.render(bands.data()+1,w,h));
+    assert(pixels!=bands);
+    assert(!scene.render(bands.data()+1,w,h,size_t(w)-1));
+    assert(bands.front()==Guard&&bands.back()==Guard);
+}
 int main(int argc,char** argv){
     raster_fixture();raster_coverage_fixture();vector_fixture();fenix_fixture();fenix_near_clip_fixture();
     fenix_camera_fixture();fenix_light_fixture();fenix_shared_depth_fixture(1);fenix_shared_depth_fixture(3);
@@ -447,5 +464,6 @@ int main(int argc,char** argv){
     fenix_texel_run_fixture();fenix_texture_edge_fixture();fenix_depth_range_property();
     crown_scene(800,480,argc>1?argv[1]:nullptr);
     crown_scene(480,800,nullptr);crown_scene(1600,960,nullptr);crown_scene(240,135,nullptr);crown_scene(368,448,nullptr);
+    island_scene(800,480);island_scene(368,448);
     puts("Native graphics: exact RGB565 fixtures, depth, clipping, guards and animation PASS");
 }
