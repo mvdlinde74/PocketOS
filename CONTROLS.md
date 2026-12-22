@@ -139,9 +139,10 @@ Uses current SILK and the shared touch launcher; consult the native
 
 USB CONSOLE: 115200 baud. Common SILK touch gestures above.
 The native adapter keeps polling at the original rate until a real touch IRQ
-is observed; during idle it then uses the IRQ plus a 40 ms recovery heartbeat.
+is observed; during idle it then uses the IRQ plus a 120 ms recovery heartbeat.
 An asserted interrupt, active touch (including release), or failed read keeps
-the original per-loop polling cadence. Gesture mappings are unchanged.
+the original per-loop polling cadence. The ST7123 may use a verified 400 kHz
+per-device touch IO, reverting to the BSP IO on failure. Gesture mappings are unchanged.
 The native Hardware and Storage apps expose SD capability; actual mount and
 physical SD acceptance remain separate. Historical Arduino acceptance is in
 [src/platform/tab5/README.md](src/platform/tab5/README.md), not a supported target.

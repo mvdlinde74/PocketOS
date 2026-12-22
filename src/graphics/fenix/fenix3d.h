@@ -37,6 +37,25 @@ struct config_t {
     // Pixels between exact perspective divides; linear in between. 1 is exact.
     int perspective_step=1;
 };
+// A projected, near-clipped face. A convex clipped triangle is at most
+// four vertices; retain source order and exact float coordinates.
+struct prepared_face_t {
+    triangle_point_t points[4];
+    uint32_t light;
+    unsigned count;
+    float min_y,max_y;
+};
+// Caller-owned scratch, reused every frame; no allocation or texture copy.
+// Capacity of model.nof_triangles suffices, even with near-plane clipping.
+struct prepared_model_t {
+    prepared_face_t* faces;
+    size_t capacity,count=0;
+    int view_width=0,view_height=0;
+};
+bool fenix3d_prepare_model(const config_t&,int view_width,int view_height,
+                           const model_t&,const camera_t&,prepared_model_t&);
+bool fenix3d_render_prepared(const config_t&,surface_t,const prepared_model_t&,
+                            const texture_t*,float* depth=nullptr,size_t depth_capacity=0);
 struct render_stats_t {uint32_t triangles_rendered=0,triangles_skipped=0;};
 // The depth buffer is optional. If supplied, capacity must be width*height
 // floats; it is cleared each call unless clear_depth is false. Without depth, caller supplies convex

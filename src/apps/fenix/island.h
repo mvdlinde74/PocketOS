@@ -3,6 +3,7 @@
 // Several models share one small depth buffer, rendered in bands.
 #include "graphics/fenix/crown_cube.h"
 #include "graphics/engine_runtime.h"
+#include "graphics/rgb565_span.h"
 
 namespace pocketos_fenix {
 class Island {
@@ -54,16 +55,26 @@ public:
         crown.trans.translate={-.7f,3.15f+.1f*sinf(phase(401)),.5f};
         crown.trans.rotate={.35f,phase(201),0};
 
+        // Each model is transformed, lit and near-clipped once per frame.
+        // The small depth buffer still serves one band at a time.
+        fenix::prepared_model_t prepared_land{prepared_,land_capacity};
+        fenix::prepared_model_t prepared_sea{prepared_+land_capacity,sea_capacity};
+        fenix::prepared_model_t prepared_boat{prepared_+land_capacity+sea_capacity,boat_capacity};
+        fenix::prepared_model_t prepared_crown{prepared_+land_capacity+sea_capacity+boat_capacity,12};
+        if(!fenix::fenix3d_prepare_model(cfg,w,h,land,cam,prepared_land)||
+           !fenix::fenix3d_prepare_model(cfg,w,h,sea,cam,prepared_sea)||
+           !fenix::fenix3d_prepare_model(cfg,w,h,boat,cam,prepared_boat)||
+           !fenix::fenix3d_prepare_model(cfg,w,h,crown,cam,prepared_crown))return false;
         const int band=int(depth_limit/size_t(w));
         for(int y=0;y<h;y+=band){
             const int rows=h-y<band?h-y:band;
             const fenix::surface_t part{pixels+size_t(y)*w,size_t(rows)*w,w,rows,w,w,h,0,y};
-            const auto draw=[&](const fenix::model_t& model,const fenix::texture_t& texture,bool first){
+            const auto draw=[&](const fenix::prepared_model_t& model,const fenix::texture_t& texture,bool first){
                 cfg.clear_depth=first;
-                return fenix::fenix3d_render_model(cfg,part,model,&texture,cam,depth_,depth_pixels);
+                return fenix::fenix3d_render_prepared(cfg,part,model,&texture,depth_,depth_pixels);
             };
-            if(!draw(land,colors,true)||!draw(sea,colors,false)||
-               !draw(boat,colors,false)||!draw(crown,fenix::crown_texture,false))return false;
+            if(!draw(prepared_land,colors,true)||!draw(prepared_sea,colors,false)||
+               !draw(prepared_boat,colors,false)||!draw(prepared_crown,fenix::crown_texture,false))return false;
         }
         return true;
     }
@@ -90,7 +101,7 @@ private:
         Point n{u.y*v.z-u.z*v.y,u.z*v.x-u.x*v.z,u.x*v.y-u.y*v.x};
         // Normals point away from a point inside the shape.
         if(n.x*(a.x-inside.x)+n.y*(a.y-inside.y)+n.z*(a.z-inside.z)<0)n={-n.x,-n.y,-n.z};
-        const fenix::vertex_2d_t tc{(color+.5f)/(palette_size-1),0};
+        const fenix::vertex_2d_t tc{(float(color)+.5f)/(palette_size-1),0};
         faces_[start+count++]={{a,tc},{b,tc},{c,tc},n};
     }
     void land(Point a,Point b,Point c,Point inside,Color color){add(0,land_capacity,land_,a,b,c,inside,color);}
@@ -224,7 +235,13 @@ private:
         }
         const auto put=[&](Point a,Point b,Point c,Point inside,Color color){add(land_capacity,sea_capacity,sea_,a,b,c,inside,color);};
         const auto shade=[&](Point a,Point b,Point c){
-            const float x=(a.x+b.x+c.x)/3,y=(a.y+b.y+c.y)/3,z=(a.z+b.z+c.z)/3,depth=y-ground(x,z);
+            // The sea face's X/Z centroid is fixed, only Y waves. Cache
+            // the exact static ground height; never repeat its trig per frame.
+            if(!sea_ground_ready_){
+                const float x=(a.x+b.x+c.x)/3,z=(a.z+b.z+c.z)/3;
+                sea_ground_[sea_]=ground(x,z);
+            }
+            const float y=(a.y+b.y+c.y)/3,depth=y-sea_ground_[sea_];
             return depth<.1f?Foam:depth<.3f?Shallow:depth<.41f?Water:Deep;
         };
         for(int ring=0;ring<sea_rings;++ring)for(int i=0;i<sectors;++i){
@@ -237,6 +254,7 @@ private:
         // The water is a cut-out block that narrows to a point below.
         for(int i=0;i<sectors;++i)
             put(points[sea_rings][i],points[sea_rings][(i+1)%sectors],{0,-2.3f,0},{0,-.5f,0},i&1?Deep:Water);
+        sea_ground_ready_=true;
     }
 
     struct Rgb {float r,g,b;};
@@ -262,7 +280,7 @@ private:
         for(int y=0;y<h;++y){
             const Rgb row=blend(top,low,float(y)/h);
             const uint16_t color[2]={pack(row,pattern[y&1][0]),pack(row,pattern[y&1][1])};
-            for(int x=0;x<w;++x)pixels[size_t(y)*w+x]=color[x&1];
+            pocketos_graphics::fill_rgb565_pattern(pixels+size_t(y)*w,size_t(w),color[0],color[1]);
         }
         const float dark=1-day-dusk*.5f;
         if(dark<=.05f)return;
@@ -276,8 +294,11 @@ private:
     }
 
     fenix::triangle_face_t faces_[land_capacity+sea_capacity+boat_capacity]={};
+    fenix::prepared_face_t prepared_[land_capacity+sea_capacity+boat_capacity+12]={};
     float depth_[depth_pixels]={};
     uint16_t palette_[palette_size]={};
+    float sea_ground_[sea_capacity]={};
+    bool sea_ground_ready_=false;
     float seconds_=0;
     uint32_t land_=0,sea_=0,boat_=0;
 };
