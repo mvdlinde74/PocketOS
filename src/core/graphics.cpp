@@ -4,6 +4,7 @@
 #endif
 #include "pocketos/display_profile.h"
 #include "pocketos/render_quality.h"
+#include "core/graph_delta.h"
 
 namespace {
 
@@ -20,6 +21,10 @@ inline void store_pair(uint16_t* aligned, uint32_t pair) {
 inline void span_fill(uint16_t* dst, int count, uint16_t color) {
     if (!dst || count <= 0) return;
 
+    if(count>=32&&uint8_t(color)==uint8_t(color>>8)){
+        memset(dst,uint8_t(color),size_t(count)*2);
+        return;
+    }
     // Align once, then write two RGB565 pixels per store. This matters on
     // external RAM targets and is also cheaper for long CPU-rendered spans.
     if (reinterpret_cast<uintptr_t>(dst) & 3u) {
@@ -53,21 +58,15 @@ inline uint32_t pixel_pair(const uint16_t* aligned) {
     return pair;
 }
 
-// How many of the `count` pixels from `pixels` on have this colour, before
-// the first that does not.
-inline size_t span_run(const uint16_t* pixels, size_t count, uint16_t color) {
+// How many of the `count` pairs from `aligned` on are this pair, before the
+// first that is not.
+inline size_t pair_run(const uint16_t* aligned, size_t count, uint32_t pair) {
     size_t n = 0;
-    if (n < count && (reinterpret_cast<uintptr_t>(pixels) & 3u)) {
-        if (pixels[0] != color) return 0;
-        n = 1;
-    }
-    const uint32_t pair = static_cast<uint32_t>(color) |
-                          (static_cast<uint32_t>(color) << 16);
-    while (count - n >= 8 && pixel_pair(pixels + n) == pair &&
-           pixel_pair(pixels + n + 2) == pair &&
-           pixel_pair(pixels + n + 4) == pair &&
-           pixel_pair(pixels + n + 6) == pair) n += 8;
-    while (n < count && pixels[n] == color) ++n;
+    while (count - n >= 4 && pixel_pair(aligned + 2 * n) == pair &&
+           pixel_pair(aligned + 2 * n + 2) == pair &&
+           pixel_pair(aligned + 2 * n + 4) == pair &&
+           pixel_pair(aligned + 2 * n + 6) == pair) n += 4;
+    while (n < count && pixel_pair(aligned + 2 * n) == pair) ++n;
     return n;
 }
 
@@ -140,6 +139,75 @@ inline uint8_t mask_alpha(const uint8_t* data, int surface_width, int x, int y,
     const int shift = 8 - bpp - static_cast<int>(bit & 7u);
     return alpha_from_sample((byte >> shift) & ((1u << bpp) - 1u), bpp);
 }
+
+// A glyph drawn larger than its atlas cell. Every pixel lies between four
+// cell pixels and blends them by its distance to each. A row blends the cell
+// rows above and below it once per cell column; a pixel then blends the two
+// columns beside it. The position in the cell is counted in 1/256 of a cell
+// pixel and advances by additions: no division and no atlas read per pixel.
+struct EnlargedGlyph {
+    const uint8_t* data;         // the packed atlas
+    int atlas_width, bpp;
+    int sx, sy;                  // the glyph's cell in the atlas
+    int cell_width, cell_height;
+    int w, h;                    // the size the glyph is drawn at
+
+    // The columns left up to right and the rows top up to bottom of the
+    // glyph that can hold ink. A pixel outside them lies between empty cell
+    // pixels only, so it is not worth a visit.
+    struct Box { int left, top, right, bottom; };
+    Box ink() const {
+        // The same for the cell: its columns and rows that hold ink.
+        Box cell{cell_width, cell_height, 0, 0};
+        for (int cy = 0; cy < cell_height; ++cy) for (int cx = 0; cx < cell_width; ++cx) {
+            if (!mask_alpha(data, atlas_width, sx + cx, sy + cy, bpp)) continue;
+            if (cx < cell.left) cell.left = cx;
+            if (cx >= cell.right) cell.right = cx + 1;
+            if (cy < cell.top) cell.top = cy;
+            cell.bottom = cy + 1;
+        }
+        if (!cell.right) return {0, 0, 0, 0};
+        // A pixel blends the cell column it lies in with the next one, so
+        // the ink starts one column early; and likewise for the rows. The
+        // first pixel in cell column c is c*w/cell_width, rounded up.
+        const auto first = [](int c, int size, int cell_size) {
+            return c > 0 ? (c * size + cell_size - 1) / cell_size : 0;
+        };
+        return {first(cell.left - 1, w, cell_width), first(cell.top - 1, h, cell_height),
+                first(cell.right, w, cell_width), first(cell.bottom, h, cell_height)};
+    }
+
+    // Calls out(dx, alpha) for the columns left up to right of row dy.
+    template <class Out>
+    void row(int dy, int left, int right, Out out) const {
+        const int fy = dy * cell_height * 256 / h;
+        const int ay = fy >> 8, by = ay + 1 < cell_height ? ay + 1 : ay;
+        const int wy = fy & 255;
+        // One cell column between its rows ay and by: 0 up to 255*256.
+        const auto between_rows = [&](int column) {
+            return mask_alpha(data, atlas_width, sx + column, sy + ay, bpp) * (256 - wy) +
+                   mask_alpha(data, atlas_width, sx + column, sy + by, bpp) * wy;
+        };
+        // fx is dx*cell_width*256/w rounded down, and rest is the remainder
+        // of that division. A step to the next pixel adds cell_width*256/w
+        // to fx and its remainder to rest; a whole w in rest is one in fx.
+        const int step = cell_width * 256 / w, step_rest = cell_width * 256 % w;
+        int fx = left * cell_width * 256 / w, rest = left * cell_width * 256 % w;
+        // Cell column ax and the one after it, each between its two rows.
+        int ax = -2, here = 0, next = 0;
+        for (int dx = left; dx < right; ++dx) {
+            if (fx >> 8 != ax) {
+                here = fx >> 8 == ax + 1 ? next : between_rows(fx >> 8);
+                ax = fx >> 8;
+                next = ax + 1 < cell_width ? between_rows(ax + 1) : here;
+            }
+            out(dx, static_cast<unsigned>(here * 256 + (next - here) * (fx & 255) + 32768) >> 16);
+            fx += step;
+            rest += step_rest;
+            if (rest >= w) { rest -= w; ++fx; }
+        }
+    }
+};
 
 inline void blend_mask_region(uint16_t* pixels, int target_width, int target_height,
                               const PocketOSSurface& surface,
@@ -287,6 +355,14 @@ inline void blend_mask_region(uint16_t* pixels, int target_width, int target_hei
 namespace pocketos {
 
 void Graphics::attach(uint16_t* b, size_t cap, int w, int h) {
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+    for(auto& region:retained_)region={};
+#endif
+    bind_surface(b,cap,w,h);
+}
+
+void Graphics::bind_surface(uint16_t* b, size_t cap, int w, int h) {
+    previous_ = nullptr;
     pixels_ = b;
     capacity_ = cap;
     width_ = w;
@@ -317,6 +393,23 @@ void Graphics::attach(uint16_t* b, size_t cap, int w, int h) {
 #endif
 }
 
+// The scanout provider has fenced reuse of the new writable page. The old
+// page remains readable, but must never be written until it is returned.
+void Graphics::attach_next(uint16_t* b,size_t cap) {
+    if(!b||b==pixels_||cap<size_t(width_)*height_)return;
+    const auto* displayed=static_cast<const Graphics&>(*this).pixels();
+    bind_surface(b,cap,width_,height_);
+    previous_=displayed;
+}
+void Graphics::restore_previous() {
+    invalidate_retained();
+    copy_pixels(pixels_,previous_,size_t(width_)*height_);
+    previous_=nullptr;
+#if defined(POCKETOS_GRAPHICS_PRESERVED_CLEAR) && POCKETOS_GRAPHICS_PRESERVED_CLEAR
+    if(clear_history_index_>=0)clear_history_[clear_history_index_].background_valid=false;
+#endif
+}
+
 #if defined(POCKETOS_RAITH_LINUX) || (defined(POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS) && POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS > 0)
 namespace {
 // Frames begun on any surface. The filtered glyph cache of text_at_height()
@@ -337,6 +430,12 @@ void Graphics::damage(int x, int y, int w, int h) {
     x2 = clamp_int(x2, 0, width_);
     y2 = clamp_int(y2, 0, height_);
     if (x2 <= x || y2 <= y) return;
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+    if(auto* region=retained_page()) {
+        const auto& r=region->rect;
+        if(r.valid&&x<r.x+r.w&&r.x<x2&&y<r.y+r.h&&r.y<y2)region->rect.valid=false;
+    }
+#endif
     if (!damage_.valid) {
         damage_ = {x, y, x2 - x, y2 - y, true};
     } else {
@@ -380,8 +479,77 @@ void Graphics::damage(int x, int y, int w, int h) {
 #endif
 }
 
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+Graphics::RetainedRegion* Graphics::retained_page() {
+    for(auto& region:retained_)if(region.page==pixels_)return &region;
+    return nullptr;
+}
+#endif
+
+void Graphics::invalidate_retained() {
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+    if(auto* region=retained_page())region->rect.valid=false;
+#endif
+}
+
+bool Graphics::clear_retaining(int x,int y,int w,int h,uint16_t bg,const void* key,size_t bytes) {
+    return clear_retaining_prefix(x,y,w,h,bg,key,bytes,bytes,nullptr);
+}
+bool Graphics::clear_retaining_prefix(int x,int y,int w,int h,uint16_t bg,const void* key,
+                                     size_t bytes,size_t prefix,void* previous_key) {
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+    if(!ready()||!key||!prefix||prefix>bytes||bytes>RetainedKeyBytes||
+       (prefix<bytes&&!previous_key))return false;
+    auto* cached=retained_page();
+    if(!cached||!cached->rect.valid||cached->bytes!=bytes)return false;
+    const auto& r=cached->rect;
+    if(r.x!=x||r.y!=y||r.w!=w||r.h!=h||memcmp(cached->key,key,prefix)!=0)return false;
+    if(previous_key)memcpy(previous_key,cached->key,bytes);
+    // The full frame is now defined by the old back-page region plus
+    // the surrounding background. No read or copy from the active page.
+    previous_=nullptr;
+    auto fill=[bg](uint16_t* dst,int count){
+        if(uint8_t(bg)==uint8_t(bg>>8))memset(dst,uint8_t(bg),size_t(count)*2);
+        else span_fill(dst,count,bg);
+    };
+    fill(pixels_,y*width_);
+    if(x||x+w<width_)for(int row=y;row<y+h;++row){
+        auto* dst=pixels_+size_t(row)*width_;
+        if(x)fill(dst,x);
+        if(x+w<width_)fill(dst+x+w,width_-x-w);
+    }
+    fill(pixels_+size_t(y+h)*width_,(height_-y-h)*width_);
+    damage_={0,0,width_,height_,true};
+    ++retained_hits_;
+#if defined(POCKETOS_GRAPHICS_PRESERVED_CLEAR) && POCKETOS_GRAPHICS_PRESERVED_CLEAR
+    if(clear_history_index_>=0)clear_history_[clear_history_index_].background_valid=false;
+#endif
+    return true;
+#else
+    (void)x;(void)y;(void)w;(void)h;(void)bg;(void)key;(void)bytes;(void)prefix;(void)previous_key;
+    return false;
+#endif
+}
+
+void Graphics::remember_region(int x,int y,int w,int h,const void* key,size_t bytes) {
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+    if(!ready()||previous_||!key||!bytes||bytes>RetainedKeyBytes||
+       x<0||y<0||w<=0||h<=0||w>width_||h>height_||x>width_-w||y>height_-h)return;
+    auto* cached=retained_page();
+    if(!cached){cached=&retained_[next_retained_];next_retained_=(next_retained_+1)%2;}
+    cached->page=pixels_;
+    cached->rect={x,y,w,h,true};
+    cached->bytes=bytes;
+    memcpy(cached->key,key,bytes);
+#else
+    (void)x;(void)y;(void)w;(void)h;(void)key;(void)bytes;
+#endif
+}
+
 void Graphics::clear(uint16_t c) {
     if (!ready()) return;
+    invalidate_retained();
+    previous_=nullptr; // clear defines the entire new page; no restore needed
     uint16_t* dst = pixels_;
     const size_t total = static_cast<size_t>(width_) * height_;
 #if defined(POCKETOS_GRAPHICS_PRESERVED_CLEAR) && POCKETOS_GRAPHICS_PRESERVED_CLEAR
@@ -419,12 +587,14 @@ void Graphics::clear(uint16_t c) {
 
 void Graphics::pixel(int x, int y, uint16_t c) {
     if (!ready() || x < 0 || y < 0 || x >= width_ || y >= height_) return;
+    preserve();
     pixels_[static_cast<size_t>(y) * width_ + x] = c;
     damage(x, y, 1, 1);
 }
 
 void Graphics::line(int x0, int y0, int x1, int y1, uint16_t c) {
     if (!ready()) return;
+    preserve();
     const int min_x = x0 < x1 ? x0 : x1;
     const int max_x = x0 > x1 ? x0 : x1;
     const int min_y = y0 < y1 ? y0 : y1;
@@ -462,8 +632,149 @@ void Graphics::line(int x0, int y0, int x1, int y1, uint16_t c) {
     damage(min_x, min_y, max_x - min_x + 1, max_y - min_y + 1);
 }
 
+// Striped graph fill: the original gradient, but RGB565 colours are looked
+// up once and writes run along rows instead of jumping by a PSRAM stride.
+// No per-pixel clipping, floating-point divide or damage bookkeeping.
+void Graphics::graph_gradient(int x0,int y0,int x1,int y1,int floor,
+                              const uint16_t (&palette)[71]) {
+    if(!ready()||x1<x0||x1<0||x0>=width_||floor<=0)return;
+    const int left=x0<0?0:x0,right=x1>=width_?width_-1:x1;
+    const int bottom=floor<height_?floor:height_;
+    const int min_y=y0<y1?y0:y1;
+    const int top=min_y<0?0:min_y+1;
+    if(top>=bottom)return;
+    preserve();
+    if(y0==y1||x0==x1) {
+        const int first=(y0<0?0:y0+1)+(((y0<0?0:y0+1)-y0)%2==0?1:0);
+        const int denominator=floor-y0+1;
+        if(denominator<=1)return;
+        for(int y=first;y<bottom;y+=2) {
+            span_fill(pixels_+size_t(y)*width_+left,right-left+1,
+                      palette[(70*(floor-y))/denominator]);
+        }
+        if(first<bottom)damage(left,first,right-left+1,((bottom-1-first)/2)*2+1);
+        return;
+    }
+    constexpr int Tile=32;
+    for(int start=left;start<=right;start+=Tile) {
+        const int count=right-start+1<Tile?right-start+1:Tile;
+        int curve[Tile],low=bottom,max_y=-1,min_x=right+1,max_x=-1;
+        graph_delta::GradientIndex grad[Tile];
+        for(int i=0;i<count;++i) {
+            const float t=x1==x0?0.f:(start+i-x0)/float(x1-x0);
+            curve[i]=static_cast<int>(y0+(y1-y0)*t);
+            grad[i]=graph_delta::GradientIndex(floor-curve[i]+1);
+            int first=curve[i]<0?0:curve[i]+1;
+            if((first-curve[i])%2==0)++first;
+            if(first<bottom){
+                if(first<low)low=first;
+                const int last=first+((bottom-1-first)/2)*2;
+                if(last>max_y)max_y=last;
+                if(start+i<min_x)min_x=start+i;
+                if(start+i>max_x)max_x=start+i;
+            }
+        }
+        if(max_y<low)continue;
+        for(int y=low;y<=max_y;++y) {
+            uint16_t* row=pixels_+size_t(y)*width_+start;
+            const int numerator=70*(floor-y);
+            for(int i=0;i<count;++i) {
+                if(y>curve[i]&&((y-curve[i])&1))
+                    row[i]=palette[grad[i].at(numerator)];
+            }
+        }
+        damage(min_x,low,max_x-min_x+1,max_y-low+1);
+    }
+}
+
+void Graphics::update_graph_delta(int left,int right,int bottom,const uint16_t* old_heights,
+                                  const uint16_t* new_heights,int count,uint16_t panel,
+                                  uint16_t accent,const uint16_t (&palette)[71]){
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+    using namespace graph_delta;
+    if(!ready()||previous_||!old_heights||!new_heights||count<2||
+       left<0||right>=width_||right-left<count-1||bottom<0||bottom>=height_)return;
+    if(memcmp(old_heights,new_heights,size_t(count)*sizeof(uint16_t))==0)return;
+    for(int i=0;i<count;++i)if(old_heights[i]>bottom||new_heights[i]>bottom)return;
+    constexpr int Tile=32;
+    uint32_t changed_pixels=0;
+    int xlo=width_,xhi=-1,ylo=height_,yhi=-1;
+    const int floor=bottom+1;
+    for(int first=left;first<=right;first+=Tile){
+        const int length=right-first+1<Tile?right-first+1:Tile;
+        if(!tile_changes(first,first+length-1,left,right,old_heights,new_heights,count))continue;
+        Column old[Tile],next[Tile];
+        build_columns(old,first,length,left,right,bottom,old_heights,count);
+        build_columns(next,first,length,left,right,bottom,new_heights,count);
+        // Find only changed columns. Walk exact color intervals in a
+        // small RAM tile, then write the dirty pixels in scanline order.
+        // Unchanged rows/columns never incur per-pixel comparisons or
+        // reads from the PSRAM-backed page.
+        struct Patch{int x,lo,hi;};
+        Patch patches[Tile];int n=0,top=height_,end=-1;
+        for(int i=0;i<length;++i){
+            if(old[i].equals(next[i]))continue;
+            const int lo=min_y(old[i],next[i]),hi=max_y(old[i],next[i],bottom);
+            patches[n++]={i,lo,hi};
+            if(lo<top)top=lo;
+            if(hi>end)end=hi;
+        }
+        constexpr int Rows=32;
+        for(int y0=top;y0<=end;y0+=Rows){
+            uint32_t dirty[Rows]={};
+            uint16_t colors[Rows][Tile];
+            const int y1=y0+Rows-1<end?y0+Rows-1:end;
+            for(int i=0;i<n;++i){
+                const auto& p=patches[i];
+                const int lo=p.lo>y0?p.lo:y0,hi=p.hi<y1?p.hi:y1;
+                if(lo>hi)continue;
+                for(int parity=0;parity<2;++parity){
+                    int y=lo+((lo^parity)&1);
+                    while(y<=hi){
+                        const auto a=color_run(old[p.x],y,floor,panel,accent,palette);
+                        const auto b=color_run(next[p.x],y,floor,panel,accent,palette);
+                        int stop=a.until<b.until?a.until:b.until;
+                        if(stop>hi+1)stop=hi+1;
+                        // Exclusive boundary on the same row parity.
+                        stop+=((stop^parity)&1);
+                        if(a.color!=b.color){
+                            const uint32_t bit=uint32_t(1)<<p.x;
+                            for(int r=y;r<stop;r+=2){
+                                dirty[r-y0]|=bit;
+                                colors[r-y0][p.x]=b.color;
+                            }
+                            changed_pixels+=uint32_t((stop-y)/2);
+                            if(first+p.x<xlo)xlo=first+p.x;
+                            if(first+p.x>xhi)xhi=first+p.x;
+                            if(y<ylo)ylo=y;
+                            if(stop-2>yhi)yhi=stop-2;
+                        }
+                        y=stop;
+                    }
+                }
+            }
+            for(int row=0;row<=y1-y0;++row){
+                auto* dst=pixels_+size_t(y0+row)*width_+first;
+                uint32_t mask=dirty[row];
+                while(mask){
+                    const unsigned x=unsigned(__builtin_ctz(mask));
+                    dst[x]=colors[row][x];
+                    mask&=mask-1;
+                }
+            }
+        }
+    }
+    if(changed_pixels)damage(xlo,ylo,xhi-xlo+1,yhi-ylo+1);
+    ++graph_delta_updates_;graph_delta_pixels_+=changed_pixels;
+#else
+    (void)left;(void)right;(void)bottom;(void)old_heights;(void)new_heights;
+    (void)count;(void)panel;(void)accent;(void)palette;
+#endif
+}
+
 void Graphics::rect(int x, int y, int w, int h, uint16_t c) {
     if (!ready() || w <= 0 || h <= 0) return;
+    preserve();
     hline_clipped(pixels_, width_, height_, x, x + w - 1, y, c);
     hline_clipped(pixels_, width_, height_, x, x + w - 1, y + h - 1, c);
     vline_clipped(pixels_, width_, height_, x, y, y + h - 1, c);
@@ -478,6 +789,8 @@ void Graphics::fill_rect(int x, int y, int w, int h, uint16_t c) {
     const int x1 = clamp_int(x + w, 0, width_);
     const int y1 = clamp_int(y + h, 0, height_);
     if (x1 <= x0 || y1 <= y0) return;
+    if(x0==0&&y0==0&&x1==width_&&y1==height_)previous_=nullptr;
+    else preserve();
     const int span = x1 - x0;
     for (int yy = y0; yy < y1; ++yy) {
         span_fill(pixels_ + static_cast<size_t>(yy) * width_ + x0, span, c);
@@ -492,6 +805,7 @@ void Graphics::round_rect(int x, int y, int w, int h, int r, uint16_t c, bool fi
         return;
     }
 
+    preserve();
     r = clamp_int(r, 1, (w < h ? w : h) / 2);
     if (fill) {
         const int left_center = x + r;
@@ -556,6 +870,7 @@ void Graphics::round_rect(int x, int y, int w, int h, int r, uint16_t c, bool fi
 
 void Graphics::circle(int cx, int cy, int r, uint16_t c) {
     if (!ready() || r < 0) return;
+    preserve();
     int x = r;
     int y = 0;
     int err = 0;
@@ -580,6 +895,7 @@ void Graphics::circle(int cx, int cy, int r, uint16_t c) {
 
 void Graphics::fill_circle(int cx, int cy, int r, uint16_t c) {
     if (!ready() || r < 0) return;
+    preserve();
     const int radius_squared = r * r;
     int extent = r;
     for (int offset = 0; offset <= r; ++offset) {
@@ -633,6 +949,7 @@ void Graphics::round_rect_aa(int x,int y,int w,int h,int radius,uint16_t color) 
         if(r<=16384)round_rect(x,y,w,h,r,color,true);
         return;
     }
+    preserve();
     const SmoothTarget out{pixels_,width_,height_};
     const int64_t left_center=int64_t(x)+r,right_center=right-r;
     const int64_t top_center=int64_t(y)+r,bottom_center=bottom-r;
@@ -655,6 +972,7 @@ void Graphics::fill_circle_aa(int cx,int cy,int r,uint16_t color) {
            cx<=INT32_MAX-1-r&&cy<=INT32_MAX-1-r)fill_circle(cx,cy,r,color);
         return;
     }
+    preserve();
     const SmoothTarget out{pixels_,width_,height_};
     render_quality::raster::cap_rows(out,cx,cx,cy,cy,r,16*r,0,color);
     // Clip in the wide domain before exporting a damage rectangle.
@@ -686,6 +1004,7 @@ void Graphics::line_aa(int x0,int y0,int x1,int y1,uint16_t color) {
         return;
     }
     const int first=x0<0?0:x0,last=x1>=w?w-1:x1;
+    preserve();
     const SmoothTarget out{pixels_,width_,height_};
     int left=width_,right=-1,top=height_,bottom=-1;
     for(int x=first;x<=last;++x){
@@ -733,6 +1052,7 @@ void Graphics::triangle(int x0, int y0, int x1, int y1, int x2, int y2, uint16_t
 
 void Graphics::fill_triangle(int x0, int y0, int x1, int y1, int x2, int y2, uint16_t c) {
     if (!ready()) return;
+    preserve();
     struct Point { int x; int y; } points[3] = {
         {x0, y0}, {x1, y1}, {x2, y2}
     };
@@ -797,6 +1117,7 @@ void Graphics::glyph(const PocketOSFont& font, int x, int y, int scale, uint16_t
         cell_y + font.cell_height > font.atlas->height) {
         return;
     }
+    preserve();
     blend_mask_region(pixels_, width_, height_, *font.atlas,
                       cell_x, cell_y, font.cell_width, font.cell_height,
                       x, y, scale, c);
@@ -877,9 +1198,12 @@ void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c
 #endif
     const PocketOSTextStyle style = pocket_os_text_style(size);
     if (h<1 || !ready() || !t || !style.font || !style.font->atlas) return;
+    preserve();
     const auto& f = *style.font;
     if (!f.cell_height || !f.cell_width || !f.atlas_columns || !valid_mask(*f.atlas)) return;
     const int w = (f.cell_width*h + f.cell_height-1)/f.cell_height;
+    // w follows h, so a glyph is larger than its cell when it is taller.
+    const bool enlarged = h > f.cell_height;
     const int origin = x;
 #if defined(POCKETOS_RAITH_LINUX) || (defined(POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS) && POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS > 0)
     // Keep the approved FreeSans metrics, but cache the filtered coverage.
@@ -893,15 +1217,36 @@ void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c
                   "bounded filtered glyph cache");
 #endif
     // The keys are small and are searched, so they stay out of external RAM.
-    // used is the frame that last drew the glyph.
+    // used is the frame that last drew the glyph. The ink fields bound the
+    // part of the coverage that is not empty: the columns from ink_left up
+    // to ink_right and the rows from ink_top up to ink_bottom. Only that part
+    // is drawn. A slot is at most 64 pixels wide and high, so each fits a byte.
     struct FilteredGlyph {
         const PocketOSFont* font=nullptr;
-        int height=0;
         uint32_t used=0;
+        uint8_t height=0;
         uint8_t character=0;
+        uint8_t ink_left=0, ink_top=0, ink_right=0, ink_bottom=0;
     };
     static FilteredGlyph glyph_cache[cache_slots];
     static POCKETOS_LARGE_BSS uint8_t glyph_alpha[cache_slots][cache_edge*cache_edge];
+    // Text mostly lies on a single background colour. For an ink on a
+    // background, the blend for a coverage value is kept once it has been
+    // worked out, so that a partly covered pixel on that background costs a
+    // lookup. An entry is the blend with bit 16 set, or 0 while it is not
+    // known. Four pairs of ink and background are kept, about what a screen
+    // of text has; a fifth takes the place of the one that came first.
+    struct KeptBlends {
+        uint32_t blend[256];
+        uint16_t ink, background;
+    };
+    static KeptBlends kept_blends[4];
+    static unsigned blends_begun=0;
+    // The first partly covered pixel of this call names its background;
+    // until then there is none. A pixel on another colour is blended as it
+    // comes.
+    KeptBlends* blends=nullptr;
+    int background=-1;
 #endif
     const int bpp = static_cast<int>(f.atlas->format);
     const auto* data = static_cast<const uint8_t*>(f.atlas->data);
@@ -912,15 +1257,17 @@ void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c
         const int sx=(i%f.atlas_columns)*f.cell_width, sy=(i/f.atlas_columns)*f.cell_height;
         if (i < f.atlas_columns*f.atlas_rows && sx+f.cell_width<=f.atlas->width &&
             sy+f.cell_height<=f.atlas->height) {
-#if defined(POCKETOS_RAITH_LINUX) || (defined(POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS) && POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS > 0)
-            // A glyph that fits in a slot is drawn from its cached coverage.
+            // A glyph that fits in a cache slot is drawn from its coverage
+            // there; hit says that the slot already holds it.
             uint8_t* coverage=nullptr;
             bool hit=false;
+#if defined(POCKETOS_RAITH_LINUX) || (defined(POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS) && POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS > 0)
+            FilteredGlyph* cached=nullptr;
             if(w<=int(cache_edge) && h<=int(cache_edge)){
                 const auto holds=[&](const FilteredGlyph& glyph){
                     return glyph.font==&f && glyph.height==h && glyph.character==ch;
                 };
-                FilteredGlyph* cached=&glyph_cache[(unsigned(ch)*37u+unsigned(h)*17u+unsigned(f.cell_height))%cache_slots];
+                cached=&glyph_cache[(unsigned(ch)*37u+unsigned(h)*17u+unsigned(f.cell_height))%cache_slots];
                 hit=holds(*cached);
                 if(!hit){
                     // Another glyph has the usual slot. This one may have
@@ -941,13 +1288,43 @@ void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c
                         for(auto& other:glyph_cache) if(idle(other)>idle(*longest))longest=&other;
                         if(idle(*longest)>=2)cached=longest;
                     }
-                    cached->font=&f;cached->height=h;cached->character=ch;
+                    cached->font=&f;cached->height=static_cast<uint8_t>(h);cached->character=ch;
                 }
                 cached->used=frames_begun;
                 coverage=glyph_alpha[cached-glyph_cache];
             }
-            if(!hit)
 #endif
+            // The glyph box is clipped once, not per pixel: these are the
+            // columns and rows of the glyph that lie in the frame. No sum of
+            // a position and a size is formed, so a position far outside
+            // the frame cannot overflow.
+            const int clip_left=x<0?(x>-w?-x:w):0, clip_right=x>width_-w?(x<width_?width_-x:0):w;
+            const int clip_top=y<0?(y>-h?-y:h):0, clip_bottom=y>height_-h?(y<height_?height_-y:0):h;
+            if(!hit && enlarged){
+                const EnlargedGlyph glyph{data,f.atlas->width,bpp,sx,sy,f.cell_width,f.cell_height,w,h};
+                if(coverage){
+                    // A new cache entry holds the whole glyph and is drawn below.
+                    for(int dy=0;dy<h;++dy){
+                        uint8_t* line=coverage+dy*w;
+                        glyph.row(dy,0,w,[&](int dx,unsigned alpha){line[dx]=static_cast<uint8_t>(alpha);});
+                    }
+                } else {
+                    // Only what holds ink and lies in the frame is drawn.
+                    const EnlargedGlyph::Box ink=glyph.ink();
+                    const int ink_left=ink.left>clip_left?ink.left:clip_left, ink_right=ink.right<clip_right?ink.right:clip_right;
+                    const int ink_top=ink.top>clip_top?ink.top:clip_top, ink_bottom=ink.bottom<clip_bottom?ink.bottom:clip_bottom;
+                    for(int dy=ink_top;dy<ink_bottom;++dy){
+                        uint16_t* row=pixels_+static_cast<size_t>(y+dy)*width_;
+                        glyph.row(dy,ink_left,ink_right,[&](int dx,unsigned alpha){
+                            if(alpha) {
+                                auto& dst=row[x+dx];
+                                dst=alpha==255 ? c : pocketos::mix565(dst,c,static_cast<uint8_t>(alpha));
+                            }
+                        });
+                    }
+                }
+            }
+            if(!hit && !enlarged)
             for(int dy=0;dy<h;++dy) for(int dx=0;dx<w;++dx) {
                 const int px=x+dx, py=y+dy;
                 uint8_t alpha=0;
@@ -971,19 +1348,8 @@ void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c
                     const uint32_t area=uint32_t(f.cell_width)*f.cell_height;
                     alpha=static_cast<uint8_t>((sum+area/2)/area);
                 }
-                if (w >= f.cell_width && h >= f.cell_height && (w > f.cell_width || h > f.cell_height)) {
-                    const int fx=dx*f.cell_width*256/w, fy=dy*f.cell_height*256/h;
-                    const int ax=fx/256, ay=fy/256;
-                    const int bx=ax+1<f.cell_width?ax+1:ax, by=ay+1<f.cell_height?ay+1:ay;
-                    const unsigned wx=fx%256, wy=fy%256;
-                    const unsigned top=mask_alpha(data,f.atlas->width,sx+ax,sy+ay,bpp)*(256-wx)+mask_alpha(data,f.atlas->width,sx+bx,sy+ay,bpp)*wx;
-                    const unsigned bottom=mask_alpha(data,f.atlas->width,sx+ax,sy+by,bpp)*(256-wx)+mask_alpha(data,f.atlas->width,sx+bx,sy+by,bpp)*wx;
-                    alpha=static_cast<uint8_t>((top*(256-wy)+bottom*wy+32768)/65536);
-                }
-#if defined(POCKETOS_RAITH_LINUX) || (defined(POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS) && POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS > 0)
                 // A new cache entry is filled here and drawn below.
                 if(coverage){coverage[dy*w+dx]=alpha;continue;}
-#endif
                 if(px<0 || py<0 || px>=width_ || py>=height_) continue;
                 if(alpha) {
                     auto& dst=pixels_[static_cast<size_t>(py)*width_+px];
@@ -992,20 +1358,56 @@ void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c
             }
 #if defined(POCKETOS_RAITH_LINUX) || (defined(POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS) && POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS > 0)
             if(coverage){
-                // The glyph box is clipped once, not per pixel. No sum of a
-                // position and a size is formed, so a position far outside
-                // the frame cannot overflow.
-                const int left=x<0?(x>-w?-x:w):0, right=x>width_-w?(x<width_?width_-x:0):w;
-                const int top=y<0?(y>-h?-y:h):0, bottom=y>height_-h?(y<height_?height_-y:0):h;
-                for(int dy=top;dy<bottom;++dy){
+                if(!hit){
+                    // A new entry: find the columns and rows that hold ink.
+                    // An empty glyph has none: left stays past right, and
+                    // nothing of it is drawn.
+                    int left=w, top=h, right=0, bottom=0;
+                    for(int dy=0;dy<h;++dy) for(int dx=0;dx<w;++dx) {
+                        if(!coverage[dy*w+dx])continue;
+                        if(dx<left)left=dx;
+                        if(dx>=right)right=dx+1;
+                        if(dy<top)top=dy;
+                        bottom=dy+1;
+                    }
+                    cached->ink_left=static_cast<uint8_t>(left);cached->ink_top=static_cast<uint8_t>(top);
+                    cached->ink_right=static_cast<uint8_t>(right);cached->ink_bottom=static_cast<uint8_t>(bottom);
+                }
+                // Only what holds ink and lies in the frame is drawn.
+                const int ink_left=cached->ink_left>clip_left?cached->ink_left:clip_left;
+                const int ink_right=cached->ink_right<clip_right?cached->ink_right:clip_right;
+                const int ink_top=cached->ink_top>clip_top?cached->ink_top:clip_top;
+                const int ink_bottom=cached->ink_bottom<clip_bottom?cached->ink_bottom:clip_bottom;
+                for(int dy=ink_top;dy<ink_bottom;++dy){
                     const uint8_t* line=coverage+dy*w;
                     uint16_t* row=pixels_+static_cast<size_t>(y+dy)*width_;
-                    for(int dx=left;dx<right;++dx){
+                    for(int dx=ink_left;dx<ink_right;++dx){
                         const uint8_t alpha=line[dx];
-                        if(alpha) {
-                            auto& dst=row[x+dx];
-                            dst=alpha==255 ? c : pocketos::mix565(dst,c,alpha);
+                        if(!alpha)continue;
+                        auto& dst=row[x+dx];
+                        if(alpha==255){dst=c;continue;}
+                        // On the background of the call a blend is worked
+                        // out once and kept.
+                        if(dst==background && blends->blend[alpha]){
+                            dst=static_cast<uint16_t>(blends->blend[alpha]);
+                            continue;
                         }
+                        if(background<0){
+                            // The first partly covered pixel of the call
+                            // names its background. The blends kept for
+                            // this ink on that colour serve again.
+                            background=dst;
+                            for(auto& kept:kept_blends) if(kept.ink==c && kept.background==dst)blends=&kept;
+                            if(!blends){
+                                blends=&kept_blends[blends_begun++%4];
+                                memset(blends->blend,0,sizeof blends->blend);
+                                blends->ink=c;
+                                blends->background=dst;
+                            }
+                        }
+                        const uint16_t blend=pocketos::mix565(dst,c,alpha);
+                        if(dst==background)blends->blend[alpha]=0x10000u|blend;
+                        dst=blend;
                     }
                 }
             }
@@ -1086,10 +1488,12 @@ void Graphics::image(const PocketOSImage& img, int x, int y, int scale, uint16_t
         const uint16_t* source = static_cast<const uint16_t*>(surface->data);
         if (scale == 1) {
             if (x==0 && y==0 && surface->width==width_ && surface->height==height_) {
+                previous_=nullptr;
                 copy_pixels(pixels_,source,required/sizeof(uint16_t));
                 damage(0,0,width_,height_);
                 return;
             }
+            preserve();
             const int source_x = x < 0 ? -x : 0;
             const int source_y = y < 0 ? -y : 0;
             const int copy_width = clamp_int(
@@ -1106,6 +1510,7 @@ void Graphics::image(const PocketOSImage& img, int x, int y, int scale, uint16_t
             damage(x, y, surface->width, surface->height);
             return;
         }
+        preserve();
         for (int sy = 0; sy < surface->height; ++sy) {
             for (int yy = 0; yy < scale; ++yy) {
                 const int py = y + sy * scale + yy;
@@ -1127,6 +1532,7 @@ void Graphics::image(const PocketOSImage& img, int x, int y, int scale, uint16_t
     }
 
     if (img.type != PocketOSImageType::Mask || !valid_mask(*surface)) return;
+    preserve();
     blend_mask_region(pixels_, width_, height_, *surface,
                       0, 0, surface->width, surface->height,
                       x, y, scale, mono);
@@ -1152,6 +1558,8 @@ void Graphics::image_scaled(const PocketOSImage& img, int x, int y, int w, int h
         return;
     }
 
+    if(rgb&&x==0&&y==0&&w==width_&&h==height_)previous_=nullptr;
+    else preserve();
     const int first_dy = y < 0 ? -y : 0;
     const int last_dy = clamp_int(height_ - y, 0, h);
     const int first_dx = x < 0 ? -x : 0;
@@ -1212,6 +1620,7 @@ void Graphics::image_colorkey(const PocketOSImage& img, int x, int y,
     if (surface->data_size < required || x >= width_ || y >= height_ ||
         x + w <= 0 || y + h <= 0) return;
     const uint16_t* source = static_cast<const uint16_t*>(surface->data);
+    preserve();
     const float angle = -rotation_degrees * 0.0174532925f;
     const float cosine = cosf(angle);
     const float sine = sinf(angle);
@@ -1244,25 +1653,51 @@ void Graphics::image_colorkey(const PocketOSImage& img, int x, int y,
 
 void Graphics::fade_to(uint16_t color, uint8_t amount) {
     if (!ready() || amount == 0) return;
+    if(amount==255){clear(color);return;}
+    preserve();
     uint16_t* dst = pixels_;
     size_t left = static_cast<size_t>(width_) * height_;
-    // Interface frames are mostly flat. The blend depends on the pixel alone,
-    // so one result serves for as long as the pixel repeats. A run that the
-    // blend leaves as it is, such as the background fading to itself, is
-    // only read.
-    while (left) {
-        const uint16_t pixel = *dst;
-        const uint16_t mixed = pixel == color ? pixel : mix565(pixel, color, amount);
-        if (left > 1 && dst[1] == pixel) {
-            const size_t run = 2 + span_run(dst + 2, left - 2, pixel);
-            if (mixed != pixel) span_fill(dst, static_cast<int>(run), mixed);
-            dst += run;
-            left -= run;
-        } else {
-            *dst++ = mixed;
-            --left;
-        }
+    const auto blend = [color, amount](uint16_t pixel) {
+        return pixel == color ? pixel : mix565(pixel, color, amount);
+    };
+    // Pixels are taken two at a time, as one word on a four-byte boundary.
+    if (left && (reinterpret_cast<uintptr_t>(dst) & 3u)) {
+        *dst = blend(*dst);
+        ++dst;
+        --left;
     }
+    // Interface frames are mostly flat, and a dithered one repeats two
+    // colours. The blend depends on the pixel alone, so one blended pair
+    // serves for as long as the pair repeats. A run that the blend leaves as
+    // it is, such as the background fading to itself, is only read.
+    while (left >= 2) {
+        const uint16_t first = dst[0], second = dst[1];
+        const uint16_t mixed_first = blend(first);
+        const uint16_t mixed_second = second == first ? mixed_first : blend(second);
+        const uint32_t pair = pixel_pair(dst);
+        if (left < 4 || pixel_pair(dst + 2) != pair) {
+            // A pair on its own.
+            dst[0] = mixed_first;
+            dst[1] = mixed_second;
+            dst += 2;
+            left -= 2;
+            continue;
+        }
+        const size_t pairs = 2 + pair_run(dst + 4, left / 2 - 2, pair);
+        if (mixed_first != first || mixed_second != second) {
+            if (mixed_first == mixed_second) {
+                span_fill(dst, static_cast<int>(2 * pairs), mixed_first);
+            } else {
+                for (size_t i = 0; i < pairs; ++i) {
+                    dst[2 * i] = mixed_first;
+                    dst[2 * i + 1] = mixed_second;
+                }
+            }
+        }
+        dst += 2 * pairs;
+        left -= 2 * pairs;
+    }
+    if (left) *dst = blend(*dst);
     damage(0, 0, width_, height_);
 }
 

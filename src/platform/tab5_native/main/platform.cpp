@@ -22,7 +22,9 @@
 #include "bmi270.h"
 #include "esp_codec_dev.h"
 #include "esp_lcd_panel_ops.h"
+#include "esp_lcd_mipi_dsi.h"
 #include "esp_lcd_touch.h"
+#include "esp_lcd_io_i2c.h"
 #include "driver/i2c_master.h"
 #include "driver/uart.h"
 #include "driver/gpio.h"
@@ -82,10 +84,23 @@ constexpr char SDROOT[]=BSP_SD_MOUNT_POINT "/pocketos";
 using namespace tab5;
 namespace hw=pocketos_peripheral;
 struct AudioCommand { int hz,ms; };
+// One-second aggregate instead of logging on each poll.
+struct PollProfile {
+    uint32_t since=0,loops=0,reads=0,irqs=0,touch_max=0;
+    uint64_t touch_us=0,sensor_us=0,radio_serial_us=0,extended_us=0;
+};
 struct Board {
     Readiness ready;
     bsp_lcd_handles_t lcd{};
     esp_lcd_touch_handle_t touchscreen=nullptr;
+    TouchPollPolicy touch_poll{};
+    std::atomic<uint32_t> touch_irq_pending{0};
+    bool touch_irq_registered=false;
+    // Keep the BSP IO alive for immediate recovery. The optional second IO
+    // uses the same controller/address and a per-device I2C clock.
+    esp_lcd_panel_io_handle_t touch_base_io=nullptr,touch_fast_io=nullptr;
+    bool touch_fast_active=false;
+    PollProfile poll_profile{};
     bmi270_handle_t* imu=nullptr;
     i2c_master_dev_handle_t rtc=nullptr, ina=nullptr;
     esp_codec_dev_handle_t speaker=nullptr, mic=nullptr;
@@ -112,7 +127,10 @@ struct Board {
     std::atomic<int> volume{50}, mic_level{0}, wifi_result{0};
     std::atomic<bool> scan_running{false}, speaker_healthy{false}, mic_healthy{false};
     RadioGate radio;
-    uint16_t *frame=nullptr,*stage=nullptr;
+    uint16_t *frame=nullptr,*stage=nullptr,*scratch=nullptr;
+    ScanoutPages scanout;
+    SemaphoreHandle_t refresh_done=nullptr;
+    uint32_t flip_count=0;uint64_t fence_us=0;
     int rotation=0;
     uint32_t last_sensor=0,last_slow=0,wifi_join_started=0;
     bool serial=false, force_full=true, video_fault=false;
@@ -282,6 +300,81 @@ void ppa_extra_bench(){
 }
 
 #endif
+// ESP-IDF 5.5.2 on this pre-rev3 P4 calls on_refresh_done from
+// the whole-frame DMA completion ISR, after selecting the new link list.
+// It is NOT the color-transfer callback (which fires synchronously).
+bool IRAM_ATTR scanout_refresh(esp_lcd_panel_handle_t,esp_lcd_dpi_panel_event_data_t*,void* user){
+    BaseType_t woken=pdFALSE;
+    xSemaphoreGiveFromISR(static_cast<SemaphoreHandle_t>(user),&woken);
+    return woken==pdTRUE;
+}
+void init_scanout() {
+    void *first=nullptr,*second=nullptr;
+    // v5.5.2's variadic getter reads a trailing argument; supply a sentinel.
+    if(esp_lcd_dpi_panel_get_frame_buffer(b.lcd.panel,2,&first,&second,
+            static_cast<void**>(nullptr))!=ESP_OK||!first||!second||first==second){
+        ESP_LOGW(TAG,"SCANOUT unavailable; synchronous copy fallback");return;
+    }
+    b.refresh_done=xSemaphoreCreateBinary();
+    if(!b.refresh_done)return;
+    esp_lcd_dpi_panel_event_callbacks_t callbacks{};
+    callbacks.on_refresh_done=scanout_refresh;
+    if(esp_lcd_dpi_panel_register_event_callbacks(b.lcd.panel,&callbacks,b.refresh_done)!=ESP_OK||
+       xSemaphoreTake(b.refresh_done,pdMS_TO_TICKS(150))!=pdTRUE){
+        ESP_LOGW(TAG,"SCANOUT refresh unavailable; synchronous copy fallback");return;
+    }
+    if(!b.scanout.init(static_cast<uint16_t*>(first),static_cast<uint16_t*>(second)))return;
+    b.frame=b.scanout.writable();
+    // IDF initializes both pages to zero; only the inactive page is writable.
+    ESP_LOGI(TAG,"SCANOUT two panel-owned RGB565 pages; DMA refresh fenced");
+}
+// The GPIO ISR only latches a notification. All touch I2C reads and
+// gesture processing are still in app_main on CPU0.
+void touch_irq(esp_lcd_touch_handle_t){
+    b.touch_irq_pending.fetch_add(1,std::memory_order_relaxed);
+}
+void init_touch_irq(){
+    if(!b.ready.touch||!b.touchscreen)return;
+    const auto pin=b.touchscreen->config.int_gpio_num;
+    if(pin!=GPIO_NUM_NC&&GPIO_IS_VALID_GPIO(pin))
+        b.touch_irq_registered=esp_lcd_touch_register_interrupt_callback(b.touchscreen,touch_irq)==ESP_OK;
+    ESP_LOGI(TAG,"TOUCH IRQ %s; legacy polling until verified, idle heartbeat=%lu ms",
+        b.touch_irq_registered?"registered":"unavailable",(unsigned long)TouchPollPolicy::IdleHeartbeatMs);
+}
+// The ST7123 publishes 400 kHz as its supported I2C clock (protocol
+// V01.11, section 5.3.4). The BSP's ST7123 config defaults to 100 kHz,
+// and reads up to ten seven-byte contacts per report. Keep its decoder,
+// reset/power sequencing and GPIO handler; change only this device's IO.
+// The pinned Tab5 BSP disables IRQ on GT911, so exclude that variant.
+void init_fast_touch(){
+    if(!b.touch_irq_registered||!b.touchscreen||!b.touchscreen->io)return;
+    b.touch_base_io=b.touchscreen->io;
+    uint8_t base[5]={},fast[5]={};
+    if(esp_lcd_panel_io_rx_param(b.touch_base_io,0x0005,base,sizeof(base))!=ESP_OK||
+       !st7123_info_matches(base,base))return;
+    esp_lcd_panel_io_i2c_config_t cfg{};
+    cfg.scl_speed_hz=400000;cfg.dev_addr=0x55;
+    cfg.control_phase_bytes=1;cfg.lcd_cmd_bits=16;
+    cfg.flags.disable_control_phase=1;
+    if(esp_lcd_new_panel_io_i2c(bsp_i2c_get_handle(),&cfg,&b.touch_fast_io)!=ESP_OK)return;
+    if(esp_lcd_panel_io_rx_param(b.touch_fast_io,0x0005,fast,sizeof(fast))!=ESP_OK||
+       !st7123_info_matches(base,fast)){
+        esp_lcd_panel_io_del(b.touch_fast_io);b.touch_fast_io=nullptr;
+        ESP_LOGW(TAG,"TOUCH fast IO probe failed; keeping BSP IO");
+        return;
+    }
+    b.touchscreen->io=b.touch_fast_io;b.touch_fast_active=true;
+    ESP_LOGI(TAG,"TOUCH ST7123 400 kHz IO verified by firmware descriptor; BSP fallback retained");
+}
+bool read_touch_data(){
+    return read_touch_with_fallback(b.touch_fast_active,
+        []{return esp_lcd_touch_read_data(b.touchscreen)==ESP_OK;},
+        []{
+            // Keep both handles owned by Board until reboot (no repeated allocation).
+            b.touchscreen->io=b.touch_base_io;
+            ESP_LOGW(TAG,"TOUCH fast IO read failed; returned to BSP IO");
+        });
+}
 void update(void*,PocketOSPlatformState* s);
 bool init(void*,PocketOSPlatformState* s){
     b.frame=static_cast<uint16_t*>(heap_caps_aligned_alloc(128,Pixels*2,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
@@ -312,6 +405,7 @@ bool init(void*,PocketOSPlatformState* s){
         ppa_extra_bench();
     }
 #endif
+    b.scratch=b.frame;
     const bool i2c=bsp_i2c_init()==ESP_OK;
     bsp_display_config_t display{};
     display.dsi_bus.lane_bit_rate_mbps=BSP_LCD_MIPI_DSI_LANE_BITRATE_MBPS;
@@ -322,9 +416,12 @@ bool init(void*,PocketOSPlatformState* s){
     }
     log_status("DSI RGB565",b.ready.video);
     if(!b.ready.video){heap_caps_free(b.frame);heap_caps_free(b.stage);b.frame=b.stage=nullptr;return false;}
+    init_scanout();
     if(i2c){
         bsp_touch_config_t cfg{};
         b.ready.touch=bsp_touch_new(&cfg,&b.touchscreen)==ESP_OK;
+        init_touch_irq();
+        init_fast_touch();
         bmi270_driver_config_t bc{};bc.addr=0x68;bc.interface=BMI270_USE_I2C;bc.i2c_bus=bsp_i2c_get_handle();
         if(bmi270_create(&bc,&b.imu)==ESP_OK&&b.imu){
             bmi270_config_t ic{};ic.acce_odr=BMI270_ACC_ODR_100_HZ;ic.acce_range=BMI270_ACC_RANGE_4_G;ic.gyro_odr=BMI270_GYR_ODR_100_HZ;ic.gyro_range=BMI270_GYR_RANGE_1000_DPS;
@@ -375,16 +472,30 @@ bool init(void*,PocketOSPlatformState* s){
     return true;
 }
 void update(void*,PocketOSPlatformState* s){
-    const uint32_t now=ms(nullptr);
+    const uint32_t start=us(nullptr),now=ms(nullptr);
+    auto& profile=b.poll_profile;
+    if(!profile.loops)profile.since=now;
+    ++profile.loops;
     s->video_ready=b.ready.video&&!b.video_fault;
     s->touching=false;
     if(b.ready.touch){
-        uint16_t x=0,y=0,strength=0;uint8_t count=0;Point point{};
-        const bool ok=esp_lcd_touch_read_data(b.touchscreen)==ESP_OK;
-        s->touch_ready=ok;
-        s->touching=ok&&esp_lcd_touch_get_coordinates(b.touchscreen,&x,&y,&strength,&count,1)&&count&&touch(b.rotation,{x,y},point);
-        if(s->touching){s->touch_x=uint16_t(point.x);s->touch_y=uint16_t(point.y);}
+        const uint32_t irq=b.touch_irq_registered?b.touch_irq_pending.exchange(0,std::memory_order_relaxed):0;
+        profile.irqs+=irq;
+        const bool line_active=b.touch_irq_registered&&
+            gpio_get_level(b.touchscreen->config.int_gpio_num)==int(b.touchscreen->config.levels.interrupt);
+        if(b.touch_poll.due(now,irq!=0,line_active)){
+            ++profile.reads;
+            uint16_t x=0,y=0,strength=0;uint8_t count=0;Point point{};
+            const bool ok=read_touch_data();
+            s->touching=ok&&esp_lcd_touch_get_coordinates(b.touchscreen,&x,&y,&strength,&count,1)&&count&&touch(b.rotation,{x,y},point);
+            b.touch_poll.sampled(now,ok,s->touching);
+            if(s->touching){s->touch_x=uint16_t(point.x);s->touch_y=uint16_t(point.y);}
+        }
+        s->touch_ready=b.touch_poll.healthy;
     }
+    const uint32_t after_touch=us(nullptr);
+    profile.touch_us+=after_touch-start;
+    if(after_touch-start>profile.touch_max)profile.touch_max=after_touch-start;
     if(now-b.last_sensor>=50||b.last_sensor==0){
         b.last_sensor=now;
         if(b.ready.imu){
@@ -406,6 +517,8 @@ void update(void*,PocketOSPlatformState* s){
         // inferred reliably from rail voltage alone. Report the raw sample.
         if(s->power_ready)ESP_LOGD(TAG,"INA226 bus %d mV, shunt %d uV",mv,uv);
     }
+    const uint32_t after_sensors=us(nullptr);
+    profile.sensor_us+=after_sensors-after_touch;
     s->audio_ready=b.speaker_healthy.load();
     s->microphone_level=b.mic_healthy.load()?float(b.mic_level.load())/32768.f:0;
     s->network_ready=radio_ready();
@@ -433,14 +546,28 @@ void update(void*,PocketOSPlatformState* s){
     s->wifi_scanning=b.scan_running.load();
     if(radio_ready()&&b.wifi_joining&&now-b.wifi_join_started>20000){esp_wifi_disconnect();b.wifi_joining=false;}
     if(b.serial){
-        uint8_t ch;
-        for(int i=0;i<32&&usb_serial_jtag_read_bytes(&ch,1,0)==1;++i){
+        uint8_t chunk[32];
+        const int n=usb_serial_jtag_read_bytes(chunk,sizeof(chunk),0);
+        for(int i=0;i<n;++i){
+            const uint8_t ch=chunk[i];
             if(ch==13||ch==10){if(ch==13||!s->console_submit_count)++s->console_submit_count;}
             else if(ch==8||ch==127)++s->console_backspace_count;
             else if(ch>=32&&s->console_text_length<sizeof(s->console_text)-1){s->console_text[s->console_text_length++]=char(ch);s->console_text[s->console_text_length]=0;}
         }
     }
+    const uint32_t after_io=us(nullptr);
+    profile.radio_serial_us+=after_io-after_sensors;
     extended_update(s);
+    profile.extended_us+=us(nullptr)-after_io;
+    if(now-profile.since>=1000u){
+        const uint32_t n=profile.loops;
+        ESP_LOGI(TAG,"POLL loops=%lu touch_reads=%lu irq_events=%lu irq_verified=%d touch_fast=%d touch_avg_us=%llu touch_max_us=%lu sensor_avg_us=%llu radio_serial_avg_us=%llu extended_avg_us=%llu",
+            (unsigned long)n,(unsigned long)profile.reads,(unsigned long)profile.irqs,int(b.touch_poll.irq_verified),int(b.touch_fast_active),
+            (unsigned long long)(profile.touch_us/n),(unsigned long)profile.touch_max,
+            (unsigned long long)(profile.sensor_us/n),(unsigned long long)(profile.radio_serial_us/n),
+            (unsigned long long)(profile.extended_us/n));
+        profile={};
+    }
 }
 uint16_t* fb(void*,size_t* n){if(n)*n=b.frame?Pixels:0;return b.frame;}
 void blit(void*,int x,int y,int w,int h,const uint16_t* p,int stride){
@@ -449,6 +576,54 @@ void blit(void*,int x,int y,int w,int h,const uint16_t* p,int stride){
     size_t off=size_t(y)*stride+x;
     if(p!=b.frame+off)return;
     Rect damage{x,y,w,h},physical_damage{};
+    // With panel-owned pages the IDF detects the address and skips its
+    // CPU copy. A rotated frame needs one physical transform, directly
+    // into the inactive panel page, never a further staging-to-LCD copy.
+    if(b.scanout.ready()){
+        const uint32_t start=us(nullptr);
+        uint16_t* page=b.scanout.writable();
+        if(!page)return;
+        auto route=PresentPath::Software;
+        if(b.rotation!=0){
+            route=present(b.accelerator,page,Pixels,b.rotation,
+                {0,0,width(b.rotation),height(b.rotation)},b.frame,Pixels,width(b.rotation),physical_damage);
+            if(route==PresentPath::Rejected)return;
+            damage={0,0,width(b.rotation),height(b.rotation)};
+        }else if(page!=b.frame)return;
+        const uint32_t submit_start=us(nullptr);
+        if(!b.scanout.submit(page))return;
+        // Full cache writeback is intentional: a deferred logical restore
+        // may have written pixels outside the app damage on this back page.
+        const bool ok=esp_lcd_panel_draw_bitmap(b.lcd.panel,0,0,PW,PH,page)==ESP_OK;
+        const uint32_t submitted=us(nullptr);
+        // Discard any event from BEFORE or DURING draw_bitmap; wait for a
+        // subsequent DMA completion that has selected the submitted page.
+        // ISR and the app run on the installing core (CPU0).
+        if(ok)xSemaphoreTake(b.refresh_done,0);
+        if(!ok||xSemaphoreTake(b.refresh_done,pdMS_TO_TICKS(150))!=pdTRUE||!b.scanout.complete()){
+            b.scanout.fault();b.video_fault=true;b.frame=b.scratch;
+            ESP_LOGE(TAG,"SCANOUT fence failed; pages quarantined, restart to recover");return;
+        }
+        const uint32_t end=us(nullptr);
+        if(b.rotation==0)b.frame=b.scanout.writable();
+        ++b.flip_count;b.fence_us+=end-submitted;
+        const bool full=b.force_full||size_t(damage.w)*damage.h==Pixels;
+        b.force_full=false;
+        b.prepare_us+=submit_start-start;b.submit_us+=submitted-submit_start;
+        if(b.rotation==0)++b.direct_count;
+        if(route==PresentPath::Accelerated)++b.ppa_count;
+        if(full){++b.full_count;b.full_us+=end-start;}else{++b.partial_count;b.partial_us+=end-start;}
+        if((b.full_count+b.partial_count)%120==0){
+            ESP_LOGI(TAG,"PRESENT count full=%lu partial=%lu ppa=%lu avg_full_us=%llu avg_partial_us=%llu direct=%lu avg_prepare_us=%llu avg_submit_us=%llu flips=%lu avg_fence_us=%llu",
+              (unsigned long)b.full_count,(unsigned long)b.partial_count,(unsigned long)b.ppa_count,
+              (unsigned long long)(b.full_count?b.full_us/b.full_count:0),
+              (unsigned long long)(b.partial_count?b.partial_us/b.partial_count:0),
+              (unsigned long)b.direct_count,(unsigned long long)(b.prepare_us/b.flip_count),
+              (unsigned long long)(b.submit_us/b.flip_count),(unsigned long)b.flip_count,
+              (unsigned long long)(b.fence_us/b.flip_count));
+        }
+        return;
+    }
     if(b.force_full){damage={0,0,width(b.rotation),height(b.rotation)};p=b.frame;off=0;}
     const uint32_t start=us(nullptr);
     const uint16_t* band=portrait_band(b.frame,Pixels,b.rotation,damage,physical_damage);
@@ -485,7 +660,21 @@ void blit(void*,int x,int y,int w,int h,const uint16_t* p,int stride){
           (unsigned long long)(b.submit_us/(uint64_t(b.full_count)+b.partial_count)));
     }
 }
-void orientation(void*,int r){if(!rotation_ok(r))return;const int panel=panel_rotation(r);if(panel!=b.rotation){b.rotation=panel;b.force_full=true;}}
+void orientation(void*,int r){
+    if(!rotation_ok(r))return;
+    const int panel=panel_rotation(r);
+    if(panel==b.rotation)return;
+    if(b.scanout.ready()){
+        // Core materialized the last logical frame before asking us to
+        // change its layout. These copies occur only on orientation changes.
+        if(b.rotation==0&&panel!=0){
+            memcpy(b.scratch,b.frame,Pixels*2);b.frame=b.scratch;
+        }else if(b.rotation!=0&&panel==0){
+            b.frame=b.scanout.writable();memcpy(b.frame,b.scratch,Pixels*2);
+        }
+    }
+    b.rotation=panel;b.force_full=true;
+}
 void brightness(void*,int n){if(b.ready.video)bsp_display_brightness_set(n<0?0:n>100?100:n);}
 void tone(void*,int hz,int duration){Tone t;if(b.speaker_healthy&&b.tones&&tone_begin(t,hz,duration)){AudioCommand c{hz,duration};xQueueSend(b.tones,&c,0);}}
 void volume(void*,int v){b.volume=v<0?0:v>100?100:v;}
@@ -533,7 +722,7 @@ void restart(void*){esp_restart();}
 }
 PocketOSPlatform pocket_os_platform_default(){
     PocketOSPlatform p{};p.user=&b;p.video_width=tab5::PW;p.video_height=tab5::PH;p.button_count=0;
-    p.init=init;p.update=update;p.millis=ms;p.micros=us;p.delay_ms=delay_ms;p.video_framebuffer=fb;
+    p.init=init;p.update=update;p.millis=ms;p.micros=us;p.delay_ms=delay_ms;p.video_framebuffer=fb;p.video_unpreserved_pages=true;
     p.video_blit_rgb565=blit;p.video_orientation=orientation;p.video_brightness=brightness;
     p.storage_read=storage_read;p.storage_write=storage_write;p.audio_tone=tone;p.audio_volume=volume;
     p.network_scan=scan;p.network_http=network_http;p.serial_write=serial_write;p.console_write=serial_write;p.restart=restart;return p;
@@ -545,5 +734,13 @@ extern "C" void app_main(){
     auto* os=new(mem) PocketOS(platform,hw::Provider{hw::Version,&b,peripheral_call,peripheral_release});
     if(!os->init()){ESP_LOGE(TAG,"PocketOS native boot failed");os->~PocketOS();heap_caps_free(mem);return;}
     ESP_LOGI(TAG,"PocketOS native ESP-IDF boot; no RAITH or Arduino");
-    for(;;){os->loop();platform.delay_ms(platform.user,1);}
+    // app_main runs on CPU0. A successful page flip already waited for
+    // refresh, and SleepyCore applies its own frame budget. Do not pay a
+    // second RTOS tick on top of it. Keep yielding on non-scanout loops and
+    // periodically even during sustained rendering for lower-priority tasks.
+    for(;;){
+        const uint32_t before=b.flip_count;
+        os->loop();
+        if(b.flip_count==before||(b.flip_count%16u)==0)platform.delay_ms(platform.user,1);
+    }
 }

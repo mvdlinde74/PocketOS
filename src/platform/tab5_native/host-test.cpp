@@ -8,6 +8,40 @@
 using namespace tab5;
 static int checks=0;
 #define CHECK(x) do{++checks;if(!(x)){std::fprintf(stderr,"FAIL line %d: %s\n",__LINE__,#x);std::abort();}}while(0)
+static void touch_poll_policy(){
+    TouchPollPolicy p;
+    CHECK(p.due(0,false,false));
+    p.sampled(0,true,false);
+    CHECK(p.due(1,false,false)); // no IRQ proof: legacy rate
+    CHECK(p.due(2,true,false));CHECK(p.irq_verified);
+    p.sampled(2,true,false);
+    CHECK(!p.due(20,false,false));
+    CHECK(p.due(21,false,true)); // asserted level fallback
+    p.sampled(21,true,true);
+    CHECK(p.due(22,false,false)); // drag and release always polled
+    p.sampled(22,true,false);
+    CHECK(!p.due(141,false,false));
+    CHECK(p.due(142,false,false)); // bounded missed-IRQ recovery
+    p.sampled(142,false,false);
+    CHECK(p.due(143,false,false)); // keep retrying a failed read
+    p.sampled(UINT32_MAX-10,true,false);
+    CHECK(!p.due(108,false,false));CHECK(p.due(109,false,false));
+    CHECK(p.due(110,true,false));
+    const uint8_t good[5]={2,208,5,0,10},bad_resolution[5]={2,209,5,0,10},bad_count[5]={2,208,5,0,11};
+    const uint8_t different[5]={2,208,5,0,9},empty[5]={};
+    CHECK(st7123_info_matches(good,good));
+    CHECK(!st7123_info_matches(good,different));
+    CHECK(!st7123_info_matches(bad_resolution,bad_resolution));
+    CHECK(!st7123_info_matches(bad_count,bad_count));
+    CHECK(!st7123_info_matches(empty,empty));
+    bool active=true;int reads=0,restores=0;
+    CHECK(read_touch_with_fallback(active,[&]{++reads;return true;},[&]{++restores;}));
+    CHECK(active&&reads==1&&restores==0);
+    CHECK(read_touch_with_fallback(active,[&]{return ++reads==3;},[&]{++restores;}));
+    CHECK(!active&&reads==3&&restores==1);
+    CHECK(!read_touch_with_fallback(active,[&]{++reads;return false;},[&]{++restores;}));
+    CHECK(reads==4&&restores==1);
+}
 static void rotations(){
     for(int r:{0,90,180,270}){
         int w=width(r),h=height(r);CHECK(size_t(w)*h==Pixels);
@@ -168,7 +202,7 @@ static void board_orientation(){
     }
 }
 int main(){
-    rotations();acceleration();rtc_power();storage();audio_shared();radio_gate();board_orientation();
+    touch_poll_policy();rotations();acceleration();rtc_power();storage();audio_shared();radio_gate();board_orientation();
     printf("Tab5 host logic: PASS (%d assertions)\n",checks);
     // Host-only CPU copy estimate. No ESP32-P4 performance claim.
     std::vector<uint16_t> src(Pixels,123),dst(Pixels);Rect out{};

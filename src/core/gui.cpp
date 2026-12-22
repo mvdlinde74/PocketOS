@@ -79,7 +79,10 @@ void draw_fitted(Graphics& target, int x, int y, int max_width,
 void gui_page(PocketOS& os, const char* title, const char* subtitle) {
     Graphics& target = graphics(os);
     target.clear(color(os, ThemeBackgroundLow));
-
+    gui_page_header(os,title,subtitle);
+}
+void gui_page_header(PocketOS& os,const char* title,const char* subtitle) {
+    Graphics& target=graphics(os);
     int title_max_width = target.width() - PAGE_MARGIN * 2;
     if (subtitle && subtitle[0]) {
         char fitted_subtitle[32];
@@ -236,31 +239,75 @@ void gui_line_graph(PocketOS& os, int x, int y, int w, int h,
     Graphics& target = graphics(os);
     if (!accent) accent = color(os, ThemeAccentHigh);
     gui_panel(os, x, y, w, h, 18, false);
-    // A compact vertical gradient under every segment. Drawing vertical lines
-    // avoids heap-backed paths and keeps the result deterministic on MCUs.
-    for (int i = 1; i < count; ++i) {
+    uint16_t palette[71];
+    const uint16_t base=color(os,ThemeBackgroundHigh);
+    for(unsigned i=0;i<71;++i)palette[i]=mix565(base,accent,uint8_t(i));
+    const auto point_y=[&](int i){
+        return y+h-10-static_cast<int>(clamp_float(values[i],0.0f,1.0f)*(h-20));
+    };
+    for (int i = 1; i < count;) {
         const int x0 = x + 10 + (i - 1) * (w - 20) / (count - 1);
-        const int x1 = x + 10 + i * (w - 20) / (count - 1);
-        const int y0 = y + h - 10 - static_cast<int>(
-            clamp_float(values[i - 1], 0.0f, 1.0f) * (h - 20));
-        const int y1 = y + h - 10 - static_cast<int>(
-            clamp_float(values[i], 0.0f, 1.0f) * (h - 20));
-        const int left = x0 < x1 ? x0 : x1;
-        const int right = x0 < x1 ? x1 : x0;
-        for (int px = left; px <= right; ++px) {
-            const float t = right == left ? 0.0f
-                : (px - left) / static_cast<float>(right - left);
-            const int curve_y = static_cast<int>(y0 + (y1 - y0) * t);
-            const int floor = y + h - 9;
-            for (int py = curve_y + 1; py < floor; py += 2) {
-                const uint8_t amount = static_cast<uint8_t>(
-                    70.0f * (floor - py) / (floor - curve_y + 1));
-                target.pixel(px, py, mix565(color(os, ThemeBackgroundHigh),
-                                             accent, amount));
-            }
-        }
+        const int y0=point_y(i-1),y1=point_y(i);
+        // Flat runs draw the exact same stripes and line, but walk long
+        // contiguous rows instead of revisiting dozens of tiny spans.
+        int last=i;
+        if(y0==y1&&w>=20)while(last+1<count&&point_y(last+1)==y0)++last;
+        const int x1=x+10+last*(w-20)/(count-1);
+        if(x0<=x1)target.graph_gradient(x0,y0,x1,y1,y+h-9,palette);
+        else target.graph_gradient(x1,y0,x0,y1,y+h-9,palette);
         target.line(x0, y0, x1, y1, accent);
+        i=last+1;
     }
+}
+
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+namespace {
+// Exact immutable style prefix followed by integer graph heights. The
+// geometry is independently checked by Graphics' per-page retained region.
+constexpr int GraphPrefix=4,GraphMaxPoints=60;
+bool graph_key(PocketOS& os,int x,int y,int w,int h,const float* values,int count,
+               uint16_t& accent,uint16_t (&key)[GraphPrefix+GraphMaxPoints]){
+    auto& g=graphics(os);
+    if(!values||count<2||count>GraphMaxPoints||w<36||h<36||h>32767||
+       w-20<count-1||x<0||y<0||w>g.width()||h>g.height()||
+       x>g.width()-w||y>g.height()-h)return false;
+    if(!accent)accent=color(os,ThemeAccentHigh);
+    key[0]=0x5647;key[1]=color(os,ThemeBackgroundLow);
+    key[2]=color(os,ThemeBackgroundHigh);key[3]=accent;
+    for(int i=0;i<count;++i)
+        key[GraphPrefix+i]=uint16_t(clamp_float(values[i],0.f,1.f)*(h-20));
+    return true;
+}
+}
+#endif
+
+bool gui_retain_line_graph(PocketOS& os,int x,int y,int w,int h,const float* values,int count,uint16_t accent){
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+    uint16_t key[GraphPrefix+GraphMaxPoints],old[GraphPrefix+GraphMaxPoints];
+    if(!graph_key(os,x,y,w,h,values,count,accent,key))return false;
+    auto& g=graphics(os);const size_t bytes=size_t(GraphPrefix+count)*sizeof(uint16_t);
+    if(!g.clear_retaining_prefix(x,y,w,h,key[1],key,bytes,GraphPrefix*sizeof(uint16_t),old))return false;
+    if(memcmp(old,key,bytes)!=0){
+        uint16_t palette[71];for(int i=0;i<71;++i)palette[i]=mix565(key[2],accent,uint8_t(i));
+        // The ten-pixel inset is fully inside the rounded opaque panel;
+        // corners, panel background and unchanged stripes remain untouched.
+        const uint16_t panel=mix565(key[1],key[2],200);
+        g.update_graph_delta(x+10,x+w-10,y+h-10,old+GraphPrefix,key+GraphPrefix,count,panel,accent,palette);
+        g.remember_region(x,y,w,h,key,bytes);
+    }
+    return true;
+#else
+    (void)os;(void)x;(void)y;(void)w;(void)h;(void)values;(void)count;(void)accent;return false;
+#endif
+}
+void gui_remember_line_graph(PocketOS& os,int x,int y,int w,int h,const float* values,int count,uint16_t accent){
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+    uint16_t key[GraphPrefix+GraphMaxPoints];
+    if(graph_key(os,x,y,w,h,values,count,accent,key))
+        graphics(os).remember_region(x,y,w,h,key,size_t(GraphPrefix+count)*sizeof(uint16_t));
+#else
+    (void)os;(void)x;(void)y;(void)w;(void)h;(void)values;(void)count;(void)accent;
+#endif
 }
 
 void gui_gauge(PocketOS& os, int cx, int cy, int radius, float value,
@@ -372,10 +419,23 @@ void gui_list_item(PocketOS& os, const PocketOSListViewLayout& layout,
     const uint16_t dim = color(os, ThemeStandardLow);
     const uint16_t accent = warning ? rgb565(220, 75, 65)
                                     : color(os, ThemeAccentHigh);
-    target.round_rect(15, y + 3, target.width() - 34, height, 16,
-                      mix565(color(os, ThemeBackgroundLow), dim, 18), true);
-    target.round_rect(12, y, target.width() - 34, height, 16, background,
-                      true);
+    // The item lies three pixels up and to the left of its shadow and hides
+    // all of it but a rim below and to the right. Where there is room, only
+    // the lowest rows and the right columns of the shadow are drawn: each a
+    // rounded box of its own that lies within the shadow and has the two
+    // corners of it that show.
+    constexpr int radius = 16, rim = 2 * radius + 3;
+    const int width = target.width() - 34;
+    const uint16_t shadow = mix565(color(os, ThemeBackgroundLow), dim, 18);
+    if (width >= rim && height >= rim) {
+        target.round_rect(15, y + 3 + height - rim, width, rim, radius,
+                          shadow, true);
+        target.round_rect(15 + width - rim, y + 3, rim, height, radius,
+                          shadow, true);
+    } else {
+        target.round_rect(15, y + 3, width, height, radius, shadow, true);
+    }
+    target.round_rect(12, y, width, height, radius, background, true);
     target.fill_rect(12, y, 4, height, accent);
 
     int badge_width = 0;

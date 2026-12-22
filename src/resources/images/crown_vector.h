@@ -244,6 +244,38 @@ inline int sample(float x,float y){
     }
     return inside?1:0;
 }
+// The samples of one height. The outline is walked once, for the places
+// where it crosses that height; a sample then counts the crossings to its
+// right. That is sample() with the work of the row done once, and it gives
+// the same answer for every x. A row with more crossings than it has room
+// for leaves every sample to sample(). The outline crosses a height four
+// times at most, so no Row does; a test with less room shows that it works.
+template<int Room>class RowOf{
+public:
+    explicit RowOf(float y):y_(y){
+        constexpr int n=sizeof(outline)/sizeof(outline[0]);
+        for(int i=0,j=n-1;i<n;j=i++){
+            if((outline[i].y>y)==(outline[j].y>y))continue;
+            if(count_==Room){count_=-1;break;}
+            crossings_[count_++]=(outline[j].x-outline[i].x)*(y-outline[i].y)/(outline[j].y-outline[i].y)+outline[i].x;
+        }
+    }
+    bool fits()const{return count_>=0;}
+    int sample(float x)const{
+        if(!fits())return pocketos_crown::sample(x,y_);
+        bool inside=false;
+        for(int i=0;i<count_;++i)if(x<crossings_[i])inside=!inside;
+        for(int i=0;i<3;++i){
+            const auto c=jewels[i];const float dx=x-c.x,dy=y_-c.y;
+            if(dx*dx+dy*dy<=c.r*c.r)return i+2;
+        }
+        return inside?1:0;
+    }
+private:
+    float y_,crossings_[Room];
+    int count_=0;
+};
+using Row=RowOf<8>;
 struct Cache{
     static constexpr int limit=96;
     uint8_t masks[4][limit*limit]={};
@@ -251,16 +283,21 @@ struct Cache{
     bool render(int n){
         if(n<1||n>limit)return false;
         if(n==size)return true;
-        for(int y=0;y<n;++y)for(int x=0;x<n;++x){
-            unsigned counts[5]={};
-            for(int sy=0;sy<4;++sy)for(int sx=0;sx<4;++sx)
-                ++counts[sample((x+(sx+0.5f)/4)*64/n,(y+(sy+0.5f)/4)*64/n)];
-            // Draw the silhouette first, then each original jewel color.
-            unsigned total=16-counts[0];
-            masks[0][y*n+x]=static_cast<uint8_t>(total*255/16);
-            for(int k=1;k<4;++k){
-                masks[k][y*n+x]=static_cast<uint8_t>(total?counts[k+1]*255/total:0);
-                if(counts[k+1]>total)total=0;
+        // Four samples a pixel each way; sample `sub` of pixel `cell` lies here.
+        const auto at=[n](int cell,int sub){return (cell+(sub+0.5f)/4)*64/n;};
+        for(int y=0;y<n;++y){
+            const Row rows[4]={Row(at(y,0)),Row(at(y,1)),Row(at(y,2)),Row(at(y,3))};
+            for(int x=0;x<n;++x){
+                unsigned counts[5]={};
+                for(int sy=0;sy<4;++sy)for(int sx=0;sx<4;++sx)
+                    ++counts[rows[sy].sample(at(x,sx))];
+                // Draw the silhouette first, then each original jewel color.
+                unsigned total=16-counts[0];
+                masks[0][y*n+x]=static_cast<uint8_t>(total*255/16);
+                for(int k=1;k<4;++k){
+                    masks[k][y*n+x]=static_cast<uint8_t>(total?counts[k+1]*255/total:0);
+                    if(counts[k+1]>total)total=0;
+                }
             }
         }
         size=n;return true;

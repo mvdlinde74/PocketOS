@@ -21,6 +21,39 @@ inline Point physical(int r,Point p){switch(r){case 90:return {PW-1-p.y,p.x};cas
 inline Point logical(int r,Point p){switch(r){case 90:return {p.y,PW-1-p.x};case 180:return {PW-1-p.x,PH-1-p.y};case 270:return {PH-1-p.y,p.x};default:return p;}}
 inline bool logical_valid(int r,Rect a){return rotation_ok(r)&&a.x>=0&&a.y>=0&&a.w>0&&a.h>0&&a.x<width(r)&&a.y<height(r)&&a.w<=width(r)-a.x&&a.h<=height(r)-a.y;}
 inline bool touch(int r,Point raw,Point& result){if(!rotation_ok(r)||raw.x<0||raw.y<0||raw.x>=PW||raw.y>=PH)return false;result=logical(r,raw);return true;}
+// ST7123 firmware info at 0x0005: X, Y, and maximum touch count.
+// Compare the whole descriptor at both bus speeds before changing IO.
+inline bool st7123_info_matches(const uint8_t (&slow)[5],const uint8_t (&fast)[5]){
+    const unsigned x=(unsigned(slow[0])<<8)|slow[1],y=(unsigned(slow[2])<<8)|slow[3];
+    if(x!=PW||y!=PH||slow[4]==0||slow[4]>10)return false;
+    for(int i=0;i<5;++i)if(slow[i]!=fast[i])return false;
+    return true;
+}
+// A failed fast read permanently returns to the original BSP IO for the
+// rest of this boot. Retry once in the same polling loop; no extra worker.
+template<class Read,class Restore>
+bool read_touch_with_fallback(bool& fast,Read read,Restore restore){
+    if(read())return true;
+    if(!fast)return false;
+    fast=false;restore();
+    return read();
+}
+// Preserve the original per-loop poll until a real IRQ has arrived.
+// Active touches/releases and failed reads always get the original cadence;
+// the bounded heartbeat recovers even if an interrupt is missed.
+struct TouchPollPolicy {
+    static constexpr uint32_t IdleHeartbeatMs=120;
+    uint32_t last_ms=0;
+    bool irq_verified=false,healthy=false,pressed=false;
+    bool due(uint32_t now,bool irq,bool line_active){
+        irq_verified=irq_verified||irq;
+        return !irq_verified||irq||line_active||pressed||!healthy||
+               uint32_t(now-last_ms)>=IdleHeartbeatMs;
+    }
+    void sampled(uint32_t now,bool ok,bool touching){
+        last_ms=now;healthy=ok;pressed=ok&&touching;
+    }
+};
 inline Rect physical_rect(int r,Rect a){switch(r){case 90:return {PW-a.y-a.h,a.x,a.h,a.w};case 180:return {PW-a.x-a.w,PH-a.y-a.h,a.w,a.h};case 270:return {a.y,PH-a.x-a.w,a.h,a.w};default:return a;}}
 // dst is the complete portrait staging frame, src points at the logical damage origin.
 // A false return never changes the destination. Strides and lengths are pixels.
@@ -72,6 +105,31 @@ inline const uint16_t* portrait_band(const uint16_t* frame,size_t count,int r,Re
     out={0,damage.y,PW,damage.h};
     return frame+size_t(damage.y)*PW;
 }
+// Two driver-owned scanout pages. A submitted page and the old front are
+// both immutable until a post-submit DMA refresh completes. On timeout
+// neither is writable; the platform must use a separate scratch buffer.
+class ScanoutPages {
+    uint16_t* pages_[2]={};
+    unsigned front_=0;
+    bool pending_=false,failed_=false;
+public:
+    bool init(uint16_t* a,uint16_t* b) {
+        if(!a||!b||a==b)return false;
+        pages_[0]=a;pages_[1]=b;front_=0;pending_=failed_=false;return true;
+    }
+    bool ready()const{return pages_[0]&&!failed_;}
+    uint16_t* writable()const{return ready()&&!pending_?pages_[front_^1u]:nullptr;}
+    const uint16_t* front()const{return ready()?pages_[front_]:nullptr;}
+    bool submit(const uint16_t* page){
+        if(!page||page!=writable())return false;
+        pending_=true;return true;
+    }
+    bool complete(){
+        if(!ready()||!pending_)return false;
+        front_^=1u;pending_=false;return true;
+    }
+    void fault(){failed_=true;pending_=false;}
+};
 // RTC RX8130CE: seconds, minutes, hours BCD; VLF marks invalid clock.
 struct Clock { int h,m,s; };
 inline bool bcd(uint8_t raw,int max,int& out){if((raw&15)>9||(raw>>4)>9)return false;const int n=(raw>>4)*10+(raw&15);if(n>max)return false;out=n;return true;}

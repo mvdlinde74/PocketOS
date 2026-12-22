@@ -58,6 +58,7 @@ class Profiles(unittest.TestCase):
                     self.assertTrue(profile.mismatches(name,actual2))
                 self.assertTrue(profile.mismatches(name,dict(actual,CONFIG_BSP_SD_FORMAT_ON_MOUNT_FAIL="y")))
                 self.assertTrue(profile.mismatches(name,dict(actual,CONFIG_BSP_LCD_USE_DMA2D="y")))
+                self.assertTrue(profile.mismatches(name,dict(actual,CONFIG_BSP_LCD_DPI_BUFFER_NUMS="1")))
                 self.assertTrue(profile.mismatches(name,dict(actual,CONFIG_IDF_TARGET='"esp32s3"')))
                 self.assertTrue(profile.mismatches(name,dict(actual,CONFIG_ESP32P4_SELECTS_REV_LESS_V3="n")))
 
@@ -78,6 +79,18 @@ class Profiles(unittest.TestCase):
         tab5=config["env:tab5"]
         self.assertEqual(tab5["framework"],"espidf")
         self.assertEqual(tab5["board_build.cmake_extra_args"],"-DPOCKETOS_TAB5_PROFILE=camera-ppa-offline")
+
+    def test_migrate_generated_scanout_config_without_touching_other_values(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            tab5.migrate_scanout_config(root)
+            path=root/"sdkconfig.tab5"
+            path.write_bytes(b"CONFIG_BSP_LCD_DPI_BUFFER_NUMS=1\r\nCONFIG_OTHER=y\n")
+            tab5.migrate_scanout_config(root)
+            expected=b"CONFIG_BSP_LCD_DPI_BUFFER_NUMS=2\r\nCONFIG_OTHER=y\n"
+            self.assertEqual(path.read_bytes(),expected)
+            tab5.migrate_scanout_config(root)
+            self.assertEqual(path.read_bytes(),expected)
 
     def test_kconfig_comments(self):
         with tempfile.TemporaryDirectory() as d:

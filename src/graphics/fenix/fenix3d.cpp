@@ -1,5 +1,6 @@
 #include "fenix3d.h"
 #include "../engine_runtime.h"
+#include "../rgb565_span.h"
 #include <float.h>
 
 namespace fenix {
@@ -71,7 +72,9 @@ unsigned clip_near(const triangle_face_t& face,float near_z,triangle_point_t (&o
     return n;
 }
 // NaN becomes low, so the result is always safe to convert to an integer.
-float clamp(float x,float low,float high){return x>low?(x<high?x:high):low;}
+// The largest and the smallest of two floats are one instruction each on the
+// P4 and leave a NaN out, so no pixel waits for a compare and a branch.
+float clamp(float x,float low,float high){return fminf(fmaxf(x,low),high);}
 // 16.16 light level. 65536 leaves every channel unchanged.
 uint16_t modulate_color(uint16_t c,uint32_t light){
     const uint32_t r=c>>11,g=(c>>5)&63,b=c&31;
@@ -162,16 +165,34 @@ bool draw_textured_triangle_face(const config_t& cfg,surface_t s,const triangle_
         float* const zs=depth?depth+row*s.width:nullptr;
         const int ox=s.origin_x;
         if(solid&&!zs){
-            for(int x=first;x<=last;++x)out[x-ox]=color;
+            pocketos_graphics::fill_rgb565_pattern(out+first-ox,size_t(last-first+1),color,color);
             continue;
         }
         iz.set_row(py-c.y);
         if(!solid){pu.set_row(py-c.y);pv.set_row(py-c.y);}
         if(step<=1){
-            for(int x=first;x<=last;++x){
-                const float dx=x+.5f-c.x,z=z_at(dx);
-                if(zs){if(!(z<zs[x-ox]))continue;zs[x-ox]=z;}
-                out[x-ox]=solid?color:modulate_color(texel(pu.at(dx)*z,pv.at(dx)*z),light);
+            if(solid){
+                // Depth-only solid spans avoid UV work. A horizontal depth
+                // plane is exactly constant in X, so one divide serves the row.
+                if(iz.ddx==0){
+                    const float z=z_at(first+.5f-c.x);
+                    for(int x=first;x<=last;++x)if(z<zs[x-ox]){zs[x-ox]=z;out[x-ox]=color;}
+                }else for(int x=first;x<=last;++x){
+                    const float z=z_at(x+.5f-c.x);
+                    if(z<zs[x-ox]){zs[x-ox]=z;out[x-ox]=color;}
+                }
+            }else{
+                // Consecutive nearest-neighbour texels often have the same
+                // color (especially the crown background). Reuse its exact
+                // modulated RGB565 value, not approximate UV coordinates.
+                uint16_t last_raw=0,lit=0;
+                for(int x=first;x<=last;++x){
+                    const float dx=x+.5f-c.x,z=z_at(dx);
+                    if(zs){if(!(z<zs[x-ox]))continue;zs[x-ox]=z;}
+                    const uint16_t raw=texel(pu.at(dx)*z,pv.at(dx)*z);
+                    if(raw!=last_raw){last_raw=raw;lit=modulate_color(raw,light);}
+                    out[x-ox]=lit;
+                }
             }
             continue;
         }
@@ -203,24 +224,52 @@ bool draw_textured_triangle_face(const config_t& cfg,surface_t s,const triangle_
     return true;
 }
 }
-bool fenix3d_render_model(const config_t& cfg,surface_t s,const model_t& model,const texture_t* tex,
-                          const camera_t& cam,float* depth,size_t capacity,render_stats_t* stats){
-    if(stats)*stats={};
-    if(!s.data||s.width<=0||s.height<=0||s.stride<s.width||
-       size_t(s.height)>s.capacity/size_t(s.stride)||(!model.triangles&&model.nof_triangles)||
-       !isfinite(cam.focal_length)||cam.focal_length<=0||!isfinite(cam.sensor_height)||cam.sensor_height<=0||
-       !isfinite(cam.near_plane)||cam.near_plane<=0||!finite(cam.pos)||!finite(cam.rotate)||
-       !isfinite(cfg.intensity)||!isfinite(cfg.ambient)||!finite(cfg.light)||
-       s.view_width<0||s.view_height<0||s.origin_x<0||s.origin_y<0)return false;
-    // Pixel centres must stay exact in float.
-    constexpr int limit=1<<20;
-    if(s.width>limit||s.height>limit||s.view_width>limit||s.view_height>limit||
-       s.origin_x>limit||s.origin_y>limit)return false;
+namespace {
+// Everything is far away. A frame in bands clears its whole depth, so eight
+// floats are stored in one step.
+void clear_far(float* depth,size_t count){
+    float* const end=depth+count;
+    for(;end-depth>=8;depth+=8){
+        depth[0]=FLT_MAX;depth[1]=FLT_MAX;depth[2]=FLT_MAX;depth[3]=FLT_MAX;
+        depth[4]=FLT_MAX;depth[5]=FLT_MAX;depth[6]=FLT_MAX;depth[7]=FLT_MAX;
+    }
+    while(depth<end)*depth++=FLT_MAX;
+}
+constexpr int view_limit=1<<20;
+bool valid_view(int w,int h){return w>0&&h>0&&w<=view_limit&&h<=view_limit;}
+bool valid_model(const config_t& cfg,const model_t& model,const camera_t& cam){
+    return (model.triangles||!model.nof_triangles)&&
+       isfinite(cam.focal_length)&&cam.focal_length>0&&isfinite(cam.sensor_height)&&cam.sensor_height>0&&
+       isfinite(cam.near_plane)&&cam.near_plane>0&&finite(cam.pos)&&finite(cam.rotate)&&
+       isfinite(cfg.intensity)&&isfinite(cfg.ambient)&&finite(cfg.light);
+}
+bool prepare_surface(surface_t& s,const texture_t* tex,float* depth,size_t capacity,bool clear){
+    if(!s.data||!valid_view(s.width,s.height)||s.stride<s.width||
+       size_t(s.height)>s.capacity/size_t(s.stride)||s.view_width<0||s.view_height<0||
+       s.origin_x<0||s.origin_y<0||s.origin_x>view_limit||s.origin_y>view_limit)return false;
     if(!s.view_width)s.view_width=s.width;
     if(!s.view_height)s.view_height=s.height;
-    if(tex&&(!tex->data||tex->width<=0||tex->height<=0||tex->width>1<<24||tex->height>1<<24||size_t(tex->height)>tex->capacity/size_t(tex->width)))return false;
-    size_t pixels=size_t(s.width)*s.height;
-    if(depth){if(capacity<pixels)return false;if(cfg.clear_depth)for(size_t i=0;i<pixels;++i)depth[i]=FLT_MAX;}
+    if(!valid_view(s.view_width,s.view_height))return false;
+    if(tex&&(!tex->data||tex->width<=0||tex->height<=0||tex->width>1<<24||tex->height>1<<24||
+       size_t(tex->height)>tex->capacity/size_t(tex->width)))return false;
+    const size_t pixels=size_t(s.width)*s.height;
+    if(depth){if(capacity<pixels)return false;if(clear)clear_far(depth,pixels);}
+    return true;
+}
+bool draw_polygon(const config_t& cfg,surface_t s,const triangle_point_t* points,
+                  unsigned count,const texture_t* tex,float* depth,uint32_t light){
+    bool drawn=false;
+    for(unsigned j=1;j+1<count;++j){
+        const triangle_face_t clipped{points[0],points[j],points[j+1],{}};
+        if(draw_textured_triangle_face(cfg,s,clipped,tex,depth,light))drawn=true;
+    }
+    return drawn;
+}
+// The immediate and banded paths use exactly the same geometry and lighting.
+// No approximation or additional rounding between preparation and rasterization.
+template<class Visit>
+bool visit_model(const config_t& cfg,surface_t s,const model_t& model,
+                 const camera_t& cam,Visit visit,render_stats_t* stats){
     const Rotation rotation(model.trans.rotate),camera(cam.rotate);
     // Scale by the largest component first: squares can overflow or vanish.
     vertex_3d_t light_direction=cfg.light;
@@ -262,14 +311,54 @@ bool fenix3d_render_model(const config_t& cfg,surface_t s,const model_t& model,c
                 level=ambient+(1-ambient)*clamp(level*cfg.intensity,0,1);
             }
             const uint32_t light=uint32_t(level*65536.f+.5f);
-            // Fan-triangulate the convex clipped polygon. Keep rendering
-            // stats in original model faces, not emitted triangles.
-            if(projected)for(unsigned j=1;j+1<count;++j){
-                const triangle_face_t clipped{polygon[0],polygon[j],polygon[j+1],t.normal};
-                if(draw_textured_triangle_face(cfg,s,clipped,tex,depth,light))draw=true;
-            }
+            if(projected)draw=visit(polygon,count,light);
         }
         if(stats){if(draw)++stats->triangles_rendered;else ++stats->triangles_skipped;}
+    }
+    return true;
+}
+}
+bool fenix3d_render_model(const config_t& cfg,surface_t s,const model_t& model,const texture_t* tex,
+                          const camera_t& cam,float* depth,size_t capacity,render_stats_t* stats){
+    if(stats)*stats={};
+    if(!valid_model(cfg,model,cam)||!prepare_surface(s,tex,depth,capacity,cfg.clear_depth))return false;
+    return visit_model(cfg,s,model,cam,[&](const triangle_point_t* polygon,unsigned count,uint32_t light){
+        return draw_polygon(cfg,s,polygon,count,tex,depth,light);
+    },stats);
+}
+bool fenix3d_prepare_model(const config_t& cfg,int w,int h,const model_t& model,
+                          const camera_t& cam,prepared_model_t& out){
+    out.count=0;out.view_width=out.view_height=0;
+    if(!valid_view(w,h)||!valid_model(cfg,model,cam)||model.nof_triangles>out.capacity||
+       (!out.faces&&model.nof_triangles))return false;
+    surface_t view{};view.view_width=w;view.view_height=h;
+    const bool ok=visit_model(cfg,view,model,cam,[&](const triangle_point_t* polygon,unsigned count,uint32_t light){
+        auto& face=out.faces[out.count++];
+        face.count=count;face.light=light;
+        face.min_y=face.max_y=polygon[0].pos.y;
+        for(unsigned j=0;j<count;++j){
+            face.points[j]=polygon[j];
+            face.min_y=fminf(face.min_y,polygon[j].pos.y);
+            face.max_y=fmaxf(face.max_y,polygon[j].pos.y);
+        }
+        return true;
+    },nullptr);
+    if(!ok){out.count=0;return false;}
+    out.view_width=w;out.view_height=h;
+    return true;
+}
+bool fenix3d_render_prepared(const config_t& cfg,surface_t s,const prepared_model_t& model,
+                            const texture_t* tex,float* depth,size_t capacity){
+    if(model.count>model.capacity||(!model.faces&&model.count)||
+       model.view_width!=(s.view_width?s.view_width:s.width)||
+       model.view_height!=(s.view_height?s.view_height:s.height)||
+       !prepare_surface(s,tex,depth,capacity,cfg.clear_depth))return false;
+    const float top=float(s.origin_y),bottom=float(s.origin_y+s.height-1);
+    for(size_t i=0;i<model.count;++i){
+        const auto& face=model.faces[i];
+        if(face.count<3||face.count>4)return false;
+        if(face.max_y<top||face.min_y>=bottom+1.f)continue;
+        draw_polygon(cfg,s,face.points,face.count,tex,depth,face.light);
     }
     return true;
 }

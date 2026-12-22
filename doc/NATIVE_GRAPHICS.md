@@ -42,10 +42,15 @@ sh build.sh
 ./build/PocketOS
 ```
 
-Open **FENIX** on the launcher (or console `app launch FENIX`). The original
-crown cube rotates; tap or use Activate to switch to the native RASTA and
-KEHMRA verification scene. Tap again to restore the cube. Home/Back keep
-their existing meanings.
+Open **FENIX** on the launcher (or console `app launch FENIX`). Team Dushi's rotating island is the opening scene on desktop, interactive
+WASM, Android and native Tab5. Tap or use Activate to advance to the original
+crown cube, then the RASTA/KEHMRA scene, then back to the island. Drag
+horizontally to turn the island. Home/Back keep their existing meanings.
+The original island is from [Michel's FENIX island commit](https://github.com/mvdlinde74/PocketOS/commit/984c531de1370d36863ffd1ae93c7ee392683310).
+Its 48,000-pixel reusable depth band and mesh use roughly 310 KB of static
+storage, placed in external RAM on native Tab5 via POCKETOS_LARGE_BSS.
+Compact Cardputer ADV and Waveshare AMOLED profiles keep the cube/2D cycle;
+the island remains disabled to protect their memory budgets.
 
 For native desktop RAITH use `sh build.sh raith-linux build`; for Tab5 use
 `pio run -e tab5`; compact targets use `pio run -e cardputer_adv` or
@@ -66,3 +71,20 @@ physical qualification. Text and runtime SVG parsing are not enabled in the
 native KEHMRA path-only profile. Original RASTA and KEHMRA repositories and
 Spectacle’s independently pinned Demo dependencies are not modified. FENIX
 wireframe/normal-arrow debug modes are not included in this rendering profile.
+
+### Single-core FENIX preparation and span writes
+
+The island uses caller-owned, bounded projected-face scratch (one record per
+source face, including a possible four-vertex near-clipped polygon). Each
+model is transformed, projected and lit once per frame. The banded depth
+buffer, source order, exact perspective samples and RGB565 shading remain
+unchanged. Band rasterization skips projected faces outside that band. The
+static sea-floor heights are reused; native pattern spans use aligned paired
+pixel stores with odd-width/stride guards. The cube retains exact texel
+sampling and reuses the last lit texel color. The additional projected scratch
+is approximately 155 KiB, allocated with the island's existing static storage
+(PSRAM on Tab5), not a new framebuffer or rendering task.
+
+FAST checks the prepared path against the same independent RGB565 fixture as
+the immediate renderer, and checks reverse band traversal, clipping, strided
+guards and the 720x1280 island. Host timing is not physical Tab5 acceptance.

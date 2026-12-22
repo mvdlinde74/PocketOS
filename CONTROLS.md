@@ -138,6 +138,11 @@ Uses current SILK and the shared touch launcher; consult the native
 [setup and acceptance notes](src/platform/tab5_native/README.md).
 
 USB CONSOLE: 115200 baud. Common SILK touch gestures above.
+The native adapter keeps polling at the original rate until a real touch IRQ
+is observed; during idle it then uses the IRQ plus a 120 ms recovery heartbeat.
+An asserted interrupt, active touch (including release), or failed read keeps
+the original per-loop polling cadence. The ST7123 may use a verified 400 kHz
+per-device touch IO, reverting to the BSP IO on failure. Gesture mappings are unchanged.
 The native Hardware and Storage apps expose SD capability; actual mount and
 physical SD acceptance remain separate. Historical Arduino acceptance is in
 [src/platform/tab5/README.md](src/platform/tab5/README.md), not a supported target.
@@ -465,10 +470,13 @@ See [target README](src/platform/waveshare_amoled_18/README.md).
 
 ### FENIX native graphics demo
 
-FENIX starts with the original rotating crown cube. Tap the scene or press
-the shared Activate key to switch between the 3D cube and native RASTA /
-KEHMRA 2D verification; repeat to return. Standard SILK Home/Back controls
-still leave the fullscreen app. Available on desktop/RAITH, interactive WASM,
-Android, native Tab5, Cardputer ADV (Enter/Space to toggle, Escape/Backspace
-to leave) and Waveshare AMOLED (tap to toggle, common touch gestures to
-leave). Physical hardware qualification is separate.
+On desktop/RAITH, interactive WASM, Android and native Tab5, FENIX starts
+with Team Dushi's rotating island. Drag horizontally to turn it manually;
+tap the scene or press the shared Activate key to advance to the original
+rotating crown cube, then the native RASTA / KEHMRA 2D verification, then
+the island again. Each fresh launch starts at the island.
+Compact Cardputer ADV and Waveshare AMOLED profiles retain the cube/2D
+cycle because the island needs more graphics RAM. Cardputer Enter/Space
+activates; Escape/Backspace leaves. Standard SILK Home/Back controls and
+vertical gestures retain their configured meanings on all targets.
+Physical hardware qualification is separate.
