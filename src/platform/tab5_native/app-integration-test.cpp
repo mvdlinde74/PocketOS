@@ -146,13 +146,25 @@ static void test(){
     launcher.update(denied);CHECK(f.fb!=initial);
     set("/INPUT/touching",PocketOSValue::boolean(false));
     launcher.update(denied);CHECK(f.fb==initial);
+    os.set_animations_enabled(false);
     CHECK(launcher.event(denied,{PocketOSEventType::SwipeLeft}));
     launcher.update(denied);CHECK(f.fb!=initial);
     const auto second=f.fb;
+    launcher.init(denied);os.set_animations_enabled(true);
+    CHECK(launcher.event(denied,{PocketOSEventType::SwipeLeft}));
+    launcher.update(denied);CHECK(f.fb==initial);
+    f.t+=120;launcher.update(denied);
+    for(int y=0;y<1280;++y){
+        const int row=y*720;
+        CHECK(std::equal(initial.begin()+row+360,initial.begin()+row+720,f.fb.begin()+row));
+        CHECK(std::equal(second.begin()+row,second.begin()+row+360,f.fb.begin()+row+360));
+    }
+    f.t+=120;launcher.update(denied);CHECK(f.fb==second);
     core->graphics.clear(0x4321);
     launcher.update(denied);CHECK(f.fb==second);
     CHECK(launcher.event(denied,{PocketOSEventType::SwipeRight}));
-    launcher.update(denied);CHECK(f.fb==initial);
+    launcher.update(denied);CHECK(f.fb==second);
+    f.t+=240;launcher.update(denied);CHECK(f.fb==initial);
     CHECK(launcher.event(denied,{PocketOSEventType::KeyRight}));
     launcher.update(denied);CHECK(f.fb!=initial);
     launcher.init(denied);launcher.update(denied);CHECK(f.fb==initial);

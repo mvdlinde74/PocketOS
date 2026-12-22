@@ -36,6 +36,14 @@ see [Silk gestures](doc/silk-gestures.md). These tests preserve the mappings bel
 *PULSE controls take precedence; horizontal drags starting on its sliders
 do not change page. Page navigation requires multiple pages.
 
+The launcher slides its entire app grid and page indicators horizontally in
+the swipe direction (240 ms eased transition); the SILK title bar stays fixed.
+Page keys and footer selection use the same transition. Disabling animations
+makes paging instant. Tiles cannot be activated during the slide, including
+a touch that starts while moving and ends after the slide. Rapid navigation
+starts a new slide from the previous logical destination; it never queues
+stale pages. HOME/PULSE gesture routing is unchanged.
+
 RIDDIM exception: both vertical swipes go to the workstation (including
 its legacy and V2 editors), irrespective of the configured SILK action.
 Use V2 **V1**, then **HOME**; Escape remains an explicit system exit.

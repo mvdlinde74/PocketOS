@@ -2,6 +2,7 @@
 
 #include <stdint.h>
 #include "silk/silk_input.h"
+#include "silk/page_slide.h"
 #include "pocketos/keyboard.h"
 
 class PocketOS;
@@ -62,6 +63,9 @@ public:
     void home(PocketOS& os);
     void toggle_pulse(PocketOS& os);
     void begin_transition(PocketOS& os);
+    void begin_page_slide(PocketOS& os,int from,int to,int source_focus,int direction,int total);
+    PocketOSPageSlide page_slide(PocketOS& os,int destination,int total);
+    void cancel_page_slide(){page_slide_.cancel();}
     const SilkState& view() const { return state_; }
     bool begin_text_edit(PocketOS& os,PocketGUIRect bounds,const char* initial,const char* placeholder,size_t capacity);
     void forget_text_edit(PocketOS& os);
@@ -85,6 +89,7 @@ private:
     uint8_t notification_head_ = 0;
     PocketGUIToast toast_{};
     SilkInput input_{};
+    PageSlide page_slide_{};
     PocketGUITextField text_field_{};
     PocketGUIOnScreenKeyboard keyboard_{};
     bool previous_hardware_keyboard_=false;
