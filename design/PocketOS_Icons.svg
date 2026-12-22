@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="1216" viewBox="0 0 1120 1216">
+  <title>PocketOS launcher icon master</title>
+  <desc>36 editable vector symbols. Icon groups use stable application IDs and a 24-unit local grid. Tile color and labels are preview-only.</desc>
+  <rect id="preview-background" width="1120" height="1216" fill="#ffffff"/>
+  <text x="40" y="52" font-family="sans-serif" font-size="32" font-weight="bold" fill="#15243a">PocketOS Icons</text>
+  <text x="40" y="81" font-family="sans-serif" font-size="15" fill="#526176">Launcher master · 36 symbols · 24 × 24 grid · 1.7 stroke</text>
+  <path id="preview-rule" d="M40 104 L1080 104" stroke="#d7e0e8" stroke-width="1" fill="none"/>
+  <rect id="preview-tile-LAUNCHER" x="60" y="128" width="128" height="128" rx="25" fill="#0878d1"/>
+  <g id="LAUNCHER" transform="translate(76 144) scale(4)">
+    <path d="M4 4 L10 4 L10 10 L4 10 Z M14 4 L20 4 L20 10 L14 10 Z M4 14 L10 14 L10 20 L4 20 Z M14 14 L20 14 L20 20 L14 20 Z" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text id="preview-label-LAUNCHER" x="124" y="279" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#15243a">LAUNCHER</text>
+  <rect id="preview-tile-GROVEGUARD" x="236" y="128" width="128" height="128" rx="25" fill="#0878d1"/>
+  <g id="GROVEGUARD" transform="translate(252 144) scale(4)">
+    <path d="M12 21 L12 11 M12 14 C5 14 3 10 3 5 C9 5 12 8 12 14 M12 11 C12 5 16 3 21 3 C21 9 18 12 12 12 M7 21 L17 21" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text id="preview-label-GROVEGUARD" x="300" y="279" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#15243a">GROVEGUARD</text>
+  <rect id="preview-tile-SYSTEM" x="412" y="128" width="128" height="128" rx="25" fill="#0878d1"/>
+  <g id="SYSTEM" transform="translate(428 144) scale(4)">
+    <path d="M3 4 L21 4 L21 17 L3 17 Z M9 17 L9 21 M15 17 L15 21 M6 21 L18 21 M6 13 L9 10 L12 12 L17 7 L19 7" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text id="preview-label-SYSTEM" x="476" y="279" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#15243a">SYSTEM</text>
+  <rect id="preview-tile-CORE" x="588" y="128" width="128" height="128" rx="25" fill="#0878d1"/>
+  <g id="CORE" transform="translate(604 144) scale(4)">
+    <path d="M5 5 L19 5 L19 19 L5 19 Z M9 9 L15 9 L15 15 L9 15 Z M8 2 L8 5 M16 2 L16 5 M8 19 L8 22 M16 19 L16 22 M2 8 L5 8 M2 16 L5 16 M19 8 L22 8 M19 16 L22 16" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text id="preview-label-CORE" x="652" y="279" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#15243a">CORE</text>
+  <rect id="preview-tile-VIDEO" x="764" y="128" width="128" height="128" rx="25" fill="#0878d1"/>
+  <g id="VIDEO" transform="translate(780 144) scale(4)">
+    <path d="M3 5 Q3 4 5 4 L19 4 Q21 4 21 6 L21 18 Q21 20 19 20 L5 20 Q3 20 3 18 Z M10 8 L16 12 L10 16 Z" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text id="preview-label-VIDEO" x="828" y="279" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#15243a">VIDEO</text>
+  <rect id="preview-tile-INPUT" x="940" y="128" width="128" height="128" rx="25" fill="#0878d1"/>
+  <g id="INPUT" transform="translate(956 144) scale(4)">
+    <path d="M5 3 L20 14 L13 15 L17 21 L14 22 L10 16 L5 21 Z" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text id="preview-label-INPUT" x="1004" y="279" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#15243a">INPUT</text>
+  <rect id="preview-tile-AUDIO" x="60" y="304" width="128" height="128" rx="25" fill="#0878d1"/>
+  <g id="AUDIO" transform="translate(76 320) scale(4)">
+    <path d="M3 9 L7 9 L12 5 L12 19 L7 15 L3 15 Z M15 8 Q19 12 15 16 M18 5 Q24 12 18 19" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text id="preview-label-AUDIO" x="124" y="455" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#15243a">AUDIO</text>
+  <rect id="preview-tile-RIDDIM" x="236" y="304" width="128" height="128" rx="25" fill="#0878d1"/>
+  <g id="RIDDIM" transform="translate(252 320) scale(4)">
+    <path d="M3 4 L21 4 L21 20 L3 20 Z M9 4 L9 20 M15 4 L15 20 M3 9 L21 9 M3 15 L21 15 M5 6 L7 6 M11 12 L13 12 M17 17 L19 17" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text id="preview-label-RIDDIM" x="300" y="455" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#15243a">RIDDIM</text>
+  <rect id="preview-tile-STORAGE" x="412" y="304" width="128" height="128" rx="25" fill="#0878d1"/>
+  <g id="STORAGE" transform="translate(428 320) scale(4)">
+    <path d="M3 6 C3 1 21 1 21 6 C21 11 3 11 3 6 Z M3 6 L3 18 C3 23 21 23 21 18 L21 6 M3 12 C3 17 21 17 21 12" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text id="preview-label-STORAGE" x="476" y="455" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#15243a">STORAGE</text>
+  <rect id="preview-tile-ALARM" x="588" y="304" width="128" height="128" rx="25" fill="#0878d1"/>
+  <g id="ALARM" transform="translate(604 320) scale(4)">
+    <path d="M12 5 C17 5 20 8 20 13 C20 18 17 21 12 21 C7 21 4 18 4 13 C4 8 7 5 12 5 Z M12 8 L12 13 L15 15 M3 6 L7 2 M17 2 L21 6 M6 20 L4 22 M18 20 L20 22" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text id="preview-label-ALARM" x="652" y="455" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#15243a">ALARM</text>
+  <rect id="preview-tile-TIME" x="764" y="304" width="128" height="128" rx="25" fill="#0878d1"/>
+  <g id="TIME" transform="translate(780 320) scale(4)">
+    <path d="M12 3 C17 3 21 7 21 12 C21 17 17 21 12 21 C7 21 3 17 3 12 C3 7 7 3 12 3 Z M12 6 L12 12 L16 14" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text id="preview-label-TIME" x="828" y="455" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#15243a">TIME</text>
+  <rect id="preview-tile-LEVEL" x="940" y="304" width="128" height="128" rx="25" fill="#0878d1"/>
+  <g id="LEVEL" transform="translate(956 320) scale(4)">
+    <path d="M3 7 Q3 5 5 5 L19 5 Q21 5 21 7 L21 17 Q21 19 19 19 L5 19 Q3 19 3 17 Z M7 10 L7 14 M17 10 L17 14 M12 9 C16 9 16 15 12 15 C8 15 8 9 12 9 Z" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text id="preview-label-LEVEL" x="1004" y="455" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#15243a">LEVEL</text>
+  <rect id="preview-tile-GYROACCEL" x="60" y="480" width="128" height="128" rx="25" fill="#0878d1"/>
+  <g id="GYROACCEL" transform="translate(76 496) scale(4)">
+    <path d="M12 3 L12 21 M3 12 L21 12 M9 6 L12 3 L15 6 M18 9 L21 12 L18 15 M9 18 L12 21 L15 18 M6 9 L3 12 L6 15 M9 9 L15 15" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text id="preview-label-GYROACCEL" x="124" y="631" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#15243a">GYROACCEL</text>
+  <rect id="preview-tile-ORIENTATION" x="236" y="480" width="128" height="128" rx="25" fill="#0878d1"/>
+  <g id="ORIENTATION" transform="translate(252 496) scale(4)">
+    <path d="M7 3 L15 3 Q17 3 17 5 L17 13 Q17 15 15 15 L7 15 Q5 15 5 13 L5 5 Q5 3 7 3 Z M3 17 Q4 21 10 21 L20 21 M17 18 L20 21 L17 22" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text id="preview-label-ORIENTATION" x="300" y="631" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#15243a">ORIENTATION</text>
+  <rect id="preview-tile-POWER" x="412" y="480" width="128" height="128" rx="25" fill="#0878d1"/>
+  <g id="POWER" transform="translate(428 496) scale(4)">
+    <path d="M4 7 L18 7 L18 17 L4 17 Z M18 10 L21 10 L21 14 L18 14 M11 8 L8 12 L13 12 L10 16" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text id="preview-label-POWER" x="476" y="631" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#15243a">POWER</text>
+  <rect id="preview-tile-AIR" x="588" y="480" width="128" height="128" rx="25" fill="#0878d1"/>
+  <g id="AIR" transform="translate(604 496) scale(4)">
+    <path d="M3 8 Q12 1 21 8 M6 12 Q12 7 18 12 M9 16 Q12 13 15 16 M12 20 L12 20" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text id="preview-label-AIR" x="652" y="631" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#15243a">AIR</text>
+  <rect id="preview-tile-PERF" x="764" y="480" width="128" height="128" rx="25" fill="#0878d1"/>
+  <g id="PERF" transform="translate(780 496) scale(4)">
+    <path d="M3 17 C3 5 21 5 21 17 M5 17 L19 17 M12 16 L17 10 M12 16 L12 16" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text id="preview-label-PERF" x="828" y="631" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#15243a">PERF</text>
+  <rect id="preview-tile-REGISTRY" x="940" y="480" width="128" height="128" rx="25" fill="#0878d1"/>
+  <g id="REGISTRY" transform="translate(956 496) scale(4)">
+    <path d="M4 4 L9 4 L9 9 L4 9 Z M15 4 L20 4 L20 9 L15 9 Z M9 16 L15 16 L15 21 L9 21 Z M6 9 L6 12 L18 12 L18 9 M12 12 L12 16" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text id="preview-label-REGISTRY" x="1004" y="631" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#15243a">REGISTRY</text>
+  <rect id="preview-tile-LOG" x="60" y="656" width="128" height="128" rx="25" fill="#0878d1"/>
+  <g id="LOG" transform="translate(76 672) scale(4)">
+    <path d="M5 3 L15 3 L19 7 L19 21 L5 21 Z M15 3 L15 7 L19 7 M8 11 L16 11 M8 15 L16 15 M8 18 L13 18" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text id="preview-label-LOG" x="124" y="807" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#15243a">LOG</text>
+  <rect id="preview-tile-APPMGR" x="236" y="656" width="128" height="128" rx="25" fill="#0878d1"/>
+  <g id="APPMGR" transform="translate(252 672) scale(4)">
+    <path d="M3 4 L10 4 L10 11 L3 11 Z M14 4 L21 4 L21 11 L14 11 Z M3 15 L10 15 L10 22 L3 22 Z M14 18 L21 18 M17 15 L17 22" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text id="preview-label-APPMGR" x="300" y="807" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#15243a">APPMGR</text>
+  <rect id="preview-tile-THEME" x="412" y="656" width="128" height="128" rx="25" fill="#0878d1"/>
+  <g id="THEME" transform="translate(428 672) scale(4)">
+    <path d="M12 3 C5 3 3 8 3 12 C3 18 7 21 12 21 C16 21 17 18 15 16 Q12 12 17 12 L19 12 Q22 12 21 9 C19 5 16 3 12 3 Z M7 9 L7 9 M11 6 L11 6 M16 7 L16 7 M7 15 L7 15" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text id="preview-label-THEME" x="476" y="807" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#15243a">THEME</text>
+  <rect id="preview-tile-ANIMATION" x="588" y="656" width="128" height="128" rx="25" fill="#0878d1"/>
+  <g id="ANIMATION" transform="translate(604 672) scale(4)">
+    <path d="M4 6 L12 6 L12 14 L4 14 Z M12 10 L20 10 L20 18 L12 18 Z M7 18 L7 21 L20 21 M15 3 L20 3 L20 7" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text id="preview-label-ANIMATION" x="652" y="807" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#15243a">ANIMATION</text>
+  <rect id="preview-tile-FOUNTAIN" x="764" y="656" width="128" height="128" rx="25" fill="#0878d1"/>
+  <g id="FOUNTAIN" transform="translate(780 672) scale(4)">
+    <path d="M12 21 L12 13 C12 5 5 4 3 10 M12 13 C12 5 19 4 21 10 M12 9 L12 3 M4 15 L4 16 M20 15 L20 16 M7 21 L17 21" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text id="preview-label-FOUNTAIN" x="828" y="807" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#15243a">FOUNTAIN</text>
+  <rect id="preview-tile-CONSOLE" x="940" y="656" width="128" height="128" rx="25" fill="#0878d1"/>
+  <g id="CONSOLE" transform="translate(956 672) scale(4)">
+    <path d="M3 5 L21 5 L21 19 L3 19 Z M6 9 L10 12 L6 15 M12 15 L18 15" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text id="preview-label-CONSOLE" x="1004" y="807" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#15243a">CONSOLE</text>
+  <rect id="preview-tile-HELLO" x="60" y="832" width="128" height="128" rx="25" fill="#0878d1"/>
+  <g id="HELLO" transform="translate(76 848) scale(4)">
+    <path d="M5 5 L5 19 M5 12 L11 12 M11 5 L11 19 M17 5 L17 14 M17 18 L17 19" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text id="preview-label-HELLO" x="124" y="983" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#15243a">HELLO</text>
+  <rect id="preview-tile-RAM" x="236" y="832" width="128" height="128" rx="25" fill="#0878d1"/>
+  <g id="RAM" transform="translate(252 848) scale(4)">
+    <path d="M3 7 L21 7 L21 17 L3 17 Z M6 10 L10 10 L10 14 L6 14 Z M14 10 L18 10 L18 14 L14 14 Z M6 17 L6 20 M10 17 L10 20 M14 17 L14 20 M18 17 L18 20" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text id="preview-label-RAM" x="300" y="983" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#15243a">RAM</text>
+  <rect id="preview-tile-FULLSCREEN" x="412" y="832" width="128" height="128" rx="25" fill="#0878d1"/>
+  <g id="FULLSCREEN" transform="translate(428 848) scale(4)">
+    <path d="M3 9 L3 3 L9 3 M15 3 L21 3 L21 9 M21 15 L21 21 L15 21 M9 21 L3 21 L3 15" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text id="preview-label-FULLSCREEN" x="476" y="983" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#15243a">FULLSCREEN</text>
+  <rect id="preview-tile-DOMOTICA" x="588" y="832" width="128" height="128" rx="25" fill="#0878d1"/>
+  <g id="DOMOTICA" transform="translate(604 848) scale(4)">
+    <path d="M3 11 L12 3 L21 11 M5 10 L5 21 L19 21 L19 10 M10 21 L10 15 L14 15 L14 21" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text id="preview-label-DOMOTICA" x="652" y="983" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#15243a">DOMOTICA</text>
+  <rect id="preview-tile-APPSTORE" x="764" y="832" width="128" height="128" rx="25" fill="#0878d1"/>
+  <g id="APPSTORE" transform="translate(780 848) scale(4)">
+    <path d="M5 8 L19 8 L21 21 L3 21 Z M8 8 L8 6 C8 1 16 1 16 6 L16 8 M9 15 L15 15 M12 12 L12 18" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text id="preview-label-APPSTORE" x="828" y="983" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#15243a">APPSTORE</text>
+  <rect id="preview-tile-FLAPPY" x="940" y="832" width="128" height="128" rx="25" fill="#0878d1"/>
+  <g id="FLAPPY" transform="translate(956 848) scale(4)">
+    <path d="M3 13 C3 8 8 5 13 7 Q17 8 18 11 L22 13 L17 15 C15 21 7 21 4 17 Z M5 13 Q9 10 12 14 Q9 18 5 16 M15 10 L15 10" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text id="preview-label-FLAPPY" x="1004" y="983" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#15243a">FLAPPY</text>
+  <rect id="preview-tile-POCKETCUBE" x="60" y="1008" width="128" height="128" rx="25" fill="#0878d1"/>
+  <g id="POCKETCUBE" transform="translate(76 1024) scale(4)">
+    <path d="M12 3 L21 8 L21 16 L12 21 L3 16 L3 8 Z M3 8 L12 13 L21 8 M12 13 L12 21" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text id="preview-label-POCKETCUBE" x="124" y="1159" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#15243a">POCKETCUBE</text>
+  <rect id="preview-tile-FENIX" x="236" y="1008" width="128" height="128" rx="25" fill="#0878d1"/>
+  <g id="FENIX" transform="translate(252 1024) scale(4)">
+    <path d="M4 8 L14 3 L21 10 L19 18 L9 21 L3 15 Z M4 8 L12 12 L21 10 M12 12 L9 21 M5 10 L7 14 L9 12 L10 16" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text id="preview-label-FENIX" x="300" y="1159" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#15243a">FENIX</text>
+  <rect id="preview-tile-TODO" x="412" y="1008" width="128" height="128" rx="25" fill="#0878d1"/>
+  <g id="TODO" transform="translate(428 1024) scale(4)">
+    <path d="M5 5 L19 5 L19 21 L5 21 Z M9 3 L15 3 L15 7 L9 7 Z M8 11 L10 13 L13 10 M8 17 L10 19 L13 16 M15 12 L17 12 M15 18 L17 18" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text id="preview-label-TODO" x="476" y="1159" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#15243a">TODO</text>
+  <rect id="preview-tile-EVENTTX" x="588" y="1008" width="128" height="128" rx="25" fill="#0878d1"/>
+  <g id="EVENTTX" transform="translate(604 1024) scale(4)">
+    <path d="M3 5 L21 5 L21 19 L3 19 Z M3 5 L12 12 L21 5 M12 15 L17 15 M15 13 L17 15 L15 17" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text id="preview-label-EVENTTX" x="652" y="1159" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#15243a">EVENTTX</text>
+  <rect id="preview-tile-EVENTRX" x="764" y="1008" width="128" height="128" rx="25" fill="#0878d1"/>
+  <g id="EVENTRX" transform="translate(780 1024) scale(4)">
+    <path d="M3 5 L21 5 L21 19 L3 19 Z M3 5 L12 12 L21 5 M17 15 L12 15 M14 13 L12 15 L14 17" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text id="preview-label-EVENTRX" x="828" y="1159" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#15243a">EVENTRX</text>
+  <rect id="preview-tile-SPECTACLE" x="940" y="1008" width="128" height="128" rx="25" fill="#0878d1"/>
+  <g id="SPECTACLE" transform="translate(956 1024) scale(4)">
+    <path d="M12 2 L15 9 L22 12 L15 15 L12 22 L9 15 L2 12 L9 9 Z M4 3 L4 6 M2 4 L6 4 M20 18 L20 22 M18 20 L22 20" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text id="preview-label-SPECTACLE" x="1004" y="1159" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="#15243a">SPECTACLE</text>
+</svg>

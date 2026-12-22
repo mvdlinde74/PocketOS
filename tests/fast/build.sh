@@ -10,6 +10,9 @@ esac
 ROOT=.
 . ./src/sources.sh
 sh tests/fast/check_contracts.sh
+# Verify the editable design master and checked-in, freestanding path table.
+python3 -B tools/extract_launcher_icons.py --check
+python3 -B tests/test_extract_launcher_icons.py
 # Guard the app composition boundary: new built-ins must register as a
 # separate source, not reintroduce a unity build or become unlinked.
 for app_source in src/apps/*/*.cpp; do
