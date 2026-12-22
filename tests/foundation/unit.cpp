@@ -992,9 +992,32 @@ TEST(Fenix_SilkLifecycleOnNativePortrait){
     EXPECT_TRUE(pocketos::shell_launch_app(*os,"FENIX"));
     step();step();
     EXPECT_STREQ(os->state_->apps[os->state_->current_app].id,"FENIX");
+    PocketOSEvent activate{};
+#if POCKET_OS_FENIX_ISLAND
+    const auto island=platform.fb;
+    step();step();EXPECT_TRUE(platform.fb!=island);
+    // Island uses a sky gradient, not the original cube's gray background.
+    EXPECT_TRUE(platform.fb.front()!=0x8410);
+    // SILK drag and release should not advance the scene, even when a
+    // short drag is classified as a Tap.
+    activate.type=PocketOSEventType::DragStart;
+    pocketos::dispatch_shell_event(*os,activate);
+    activate.type=PocketOSEventType::Drag;activate.dx=24;
+    pocketos::dispatch_shell_event(*os,activate);
+    activate.type=PocketOSEventType::Tap;
+    pocketos::dispatch_shell_event(*os,activate);
+    activate.type=PocketOSEventType::DragEnd;
+    pocketos::dispatch_shell_event(*os,activate);step();
+    EXPECT_TRUE(platform.fb.front()!=0x8410);
+    activate.type=PocketOSEventType::DragStart;activate.dx=0;
+    pocketos::dispatch_shell_event(*os,activate);
+    activate.type=PocketOSEventType::Tap;activate.x=180;activate.y=220;
+    pocketos::dispatch_shell_event(*os,activate);step();
+    EXPECT_EQ(platform.fb.front(),0x8410);
+#endif
     const auto cube=platform.fb;
     step();step();EXPECT_TRUE(platform.fb!=cube);
-    PocketOSEvent activate{};activate.type=PocketOSEventType::KeyActivate;
+    activate.type=PocketOSEventType::KeyActivate;
     pocketos::dispatch_shell_event(*os,activate);step();
     bool red=false,green=false,gold=false;
     for(uint16_t pixel:platform.fb){red|=pixel==RED;green|=pixel==GREEN;gold|=pixel==0xfea0;}
@@ -1005,6 +1028,10 @@ TEST(Fenix_SilkLifecycleOnNativePortrait){
     activate.type=PocketOSEventType::SwipeUp;
     pocketos::dispatch_shell_event(*os,activate);step();
     EXPECT_STREQ(os->state_->apps[os->state_->current_app].id,"LAUNCHER");
+#if POCKET_OS_FENIX_ISLAND
+    EXPECT_TRUE(pocketos::shell_launch_app(*os,"FENIX"));step();step();
+    EXPECT_TRUE(platform.fb.front()!=0x8410);
+#endif
 }
 #endif
 
