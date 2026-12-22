@@ -7,6 +7,16 @@
 
 namespace {
 
+// Two pixels in one store. The word is copied in, not written through a
+// uint32_t pointer, so this holds with strict aliasing as well; `aligned`
+// is on a four-byte boundary.
+inline void store_pair(uint16_t* aligned, uint32_t pair) {
+#if defined(__GNUC__)
+    aligned = static_cast<uint16_t*>(__builtin_assume_aligned(aligned, 4));
+#endif
+    memcpy(aligned, &pair, sizeof pair);
+}
+
 inline void span_fill(uint16_t* dst, int count, uint16_t color) {
     if (!dst || count <= 0) return;
 
@@ -18,10 +28,17 @@ inline void span_fill(uint16_t* dst, int count, uint16_t color) {
     }
     const uint32_t pair = static_cast<uint32_t>(color) |
                           (static_cast<uint32_t>(color) << 16);
-    auto* pairs = reinterpret_cast<uint32_t*>(dst);
-    const int pair_count = count >> 1;
-    for (int i = 0; i < pair_count; ++i) pairs[i] = pair;
-    if (count & 1) dst[pair_count * 2] = color;
+    // Four stores per step: the loop itself was half the cost of a fill.
+    uint16_t* const blocks_end = dst + (count & ~7);
+    for (; dst != blocks_end; dst += 8) {
+        store_pair(dst, pair);
+        store_pair(dst + 2, pair);
+        store_pair(dst + 4, pair);
+        store_pair(dst + 6, pair);
+    }
+    uint16_t* const pairs_end = dst + (count & 6);
+    for (; dst != pairs_end; dst += 2) store_pair(dst, pair);
+    if (count & 1) *dst = color;
 }
 
 inline void hline_clipped(uint16_t* pixels, int width, int height,
