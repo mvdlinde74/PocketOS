@@ -46,6 +46,13 @@ void driver_video_update(DriverContext& c) {
         const bool landscape = orientation == 90 || orientation == 270;
         const bool currently_landscape = c.platform().video_width >
                                          c.platform().video_height;
+        // A page-flipping provider may switch to a logical work buffer
+        // even for a 180-degree change (same dimensions). Preserve first.
+        const bool switch_page=c.platform().video_unpreserved_pages;
+        if(switch_page){
+            (void)s->graphics.pixels();
+            if(c.platform().video_orientation)c.platform().video_orientation(c.platform().user,orientation);
+        }
         if (landscape != currently_landscape) {
             const uint16_t old_width = c.platform().video_width;
             c.platform().video_width = c.platform().video_height;
@@ -60,7 +67,13 @@ void driver_video_update(DriverContext& c) {
             c.push("height", PocketOSValue::integer(c.platform().video_height));
             c.os()->invalidate();
         }
-        if (c.platform().video_orientation) {
+        if(switch_page&&landscape==currently_landscape){
+            size_t cap=0;
+            uint16_t* next=c.platform().video_framebuffer?c.platform().video_framebuffer(c.platform().user,&cap):nullptr;
+            if(next&&next!=s->graphics.pixels())s->graphics.attach(next,cap,c.platform().video_width,c.platform().video_height);
+            c.os()->invalidate();
+        }
+        if (!switch_page && c.platform().video_orientation) {
             c.platform().video_orientation(c.platform().user, orientation);
         }
     }
@@ -93,8 +106,9 @@ bool driver_video_present(PocketOS& os) {
         size_t capacity = 0;
         uint16_t* next = P(&os).video_framebuffer(P(&os).user, &capacity);
         if (next && next != s->graphics.pixels()) {
-            s->graphics.attach(next, capacity,
-                               P(&os).video_width, P(&os).video_height);
+            if(P(&os).video_unpreserved_pages)s->graphics.attach_next(next,capacity);
+            else s->graphics.attach(next, capacity,
+                                    P(&os).video_width, P(&os).video_height);
         }
     }
     const uint32_t end_us = P(&os).micros
@@ -130,8 +144,9 @@ void driver_video_frame_complete(PocketOS& os, uint32_t now_ms) {
                  "fps %.1f frame %.1fms", s->fps, s->video_frame_ms);
 #if defined(POCKETOS_VIDEO_PROFILE_DRAW) && POCKETOS_VIDEO_PROFILE_DRAW
         core_log(os, LogLevel::Debug, "VIDEO",
-                 "draw_us %lu blit_us %lu", static_cast<unsigned long>(s->draw_us),
-                 static_cast<unsigned long>(s->hw.video_blit_us));
+                 "draw_us %lu", static_cast<unsigned long>(s->draw_us));
+        core_log(os, LogLevel::Debug, "VIDEO",
+                 "blit_us %lu", static_cast<unsigned long>(s->hw.video_blit_us));
 #endif
     }
 

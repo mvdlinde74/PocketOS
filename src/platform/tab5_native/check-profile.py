@@ -27,6 +27,7 @@ def mismatches(profile, actual):
     want["CONFIG_ESP32P4_REV_MIN_1"] = "y"
     want["CONFIG_BSP_SD_FORMAT_ON_MOUNT_FAIL"] = "n"
     want["CONFIG_BSP_LCD_USE_DMA2D"] = "n"
+    want["CONFIG_BSP_LCD_DPI_BUFFER_NUMS"] = "2"
     want["CONFIG_SPIRAM"] = "y"
     want["CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY"] = "y"
     want["CONFIG_FATFS_LFN_HEAP"] = "y"

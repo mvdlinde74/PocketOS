@@ -145,10 +145,15 @@ class Graphics {
 public:
     Graphics() = default;
     void attach(uint16_t*buffer,size_t capacity,int width,int height);
+    // A provider-owned back page may still hold the previous image. Keep the
+    // displayed page read-only until a partial draw needs its pixels.
+    void attach_next(uint16_t*buffer,size_t capacity);
     bool ready()const{return pixels_&&capacity_>=(size_t)width_*height_;}
     int width()const{return width_;} int height()const{return height_;}
-    const uint16_t* pixels()const{return pixels_;}
-    uint16_t* pixels(){return pixels_;}
+    const uint16_t* pixels()const{return previous_?previous_:pixels_;}
+    uint16_t* pixels(){preserve();return pixels_;}
+    // For a compositor which explicitly promises to replace every pixel.
+    uint16_t* overwrite_pixels(){previous_=nullptr;return pixels_;}
     int stride()const{return width_;}
 
     void begin_frame();
@@ -158,6 +163,7 @@ public:
     void clear(uint16_t c);
     void pixel(int x,int y,uint16_t c);
     void line(int x0,int y0,int x1,int y1,uint16_t c);
+    void graph_gradient(int x0,int y0,int x1,int y1,int floor,const uint16_t (&palette)[71]);
     void rect(int x,int y,int w,int h,uint16_t c);
     void fill_rect(int x,int y,int w,int h,uint16_t c);
     void round_rect(int x,int y,int w,int h,int r,uint16_t c,bool fill);
@@ -187,10 +193,12 @@ public:
                         int rotation_degrees=0);
     void fade_to(uint16_t color,uint8_t amount);
 private:
+    void preserve(){if(previous_)restore_previous();}
+    void restore_previous();
     void damage(int x,int y,int w,int h);
     void glyph(const PocketOSFont&font,int x,int y,int scale,uint16_t c,uint8_t ch);
     static uint8_t mask_sample(const PocketOSSurface&surface,int x,int y);
-    uint16_t*pixels_=nullptr;size_t capacity_=0;int width_=0,height_=0;DamageRect damage_={};
+    uint16_t*pixels_=nullptr;const uint16_t* previous_=nullptr;size_t capacity_=0;int width_=0,height_=0;DamageRect damage_={};
 #if defined(POCKETOS_GRAPHICS_PRESERVED_CLEAR) && POCKETOS_GRAPHICS_PRESERVED_CLEAR
     // Opt-in history for page-flipped framebuffers. It lets clear() restore
     // only regions changed on that particular page's previous use.
