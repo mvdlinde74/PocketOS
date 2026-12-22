@@ -5,7 +5,7 @@
 
 static int TESTS=0,ASSERTIONS=0,FAILED=0;
 #define TEST(name) static void name(); static struct reg_##name{reg_##name(){register_test(#name,name);}} reginst_##name; static void name()
-typedef void(*test_fn)();struct test_case{const char*name;test_fn fn;};static test_case CASES[256];static int CASE_COUNT=0;static void register_test(const char*n,test_fn f){if(CASE_COUNT>=256)abort();CASES[CASE_COUNT++]={n,f};}
+typedef void(*test_fn)();struct test_case{const char*name;test_fn fn;};static test_case CASES[256];static int CASE_COUNT=0;static void register_test(const char*n,test_fn f){if(CASE_COUNT>=int(sizeof CASES/sizeof CASES[0])){fprintf(stderr,"test.h: no room for test %s, make CASES larger\n",n);abort();}CASES[CASE_COUNT++]={n,f};}
 #define EXPECT_TRUE(x) do{++ASSERTIONS;if(!(x)){++FAILED;printf("  FAIL %s:%d EXPECT_TRUE(%s)\n",__FILE__,__LINE__,#x);}}while(0)
 #define EXPECT_FALSE(x) EXPECT_TRUE(!(x))
 #define EXPECT_EQ(a,b) do{++ASSERTIONS;auto _a=(a);auto _b=(b);if(!(_a==_b)){++FAILED;printf("  FAIL %s:%d EXPECT_EQ(%s,%s) got %lld vs %lld\n",__FILE__,__LINE__,#a,#b,(long long)_a,(long long)_b);}}while(0)

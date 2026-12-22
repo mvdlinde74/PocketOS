@@ -91,7 +91,9 @@ Sampling adds between one and two percent, so take totals from `count`.
 while a page is swiped away and back, and under a SILK notification. Each
 catalogue app is launched through the console command the device uses:
 `<APP> open` covers the launch and the SILK transition, `<APP>` the steady
-frames after it. FENIX is also measured after one tap, in its 2D scene.
+frames after it. FENIX opens on the island where the target has it; it is
+also measured after a tap, on the crown cube, and after the next tap, in
+its 2D scene.
 
 The columns are million instructions for the first frame, the mean, the
 cheapest and the dearest frame, and the deepest stack use in bytes. The TSV

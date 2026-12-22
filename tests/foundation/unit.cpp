@@ -268,6 +268,51 @@ TEST(Graphics_FillRectClipsAndPreservesUntouchedPixels) {
     f.expect(clipped);
 }
 
+TEST(Graphics_FillsEverySpanLengthAtBothAlignments) {
+    using namespace pocketos;
+    // A fill writes two pixels per store and four stores per step once the
+    // address is on a four-byte boundary. Every span from 0 to 27 pixels at
+    // every offset, in a row that starts on such a boundary and in one that
+    // starts two bytes after it: the span holds the ink, every other pixel
+    // keeps its own value, and the guard words on both sides survive. The
+    // ink has two different bytes, so clear() takes the same path.
+    constexpr int N=27;
+    constexpr uint16_t FRONT=0xA55A,BACK=0x5AA5,INK=0x1234;
+    alignas(4) uint16_t memory[N+4];
+    for(int shift=1;shift<=2;++shift)for(int x=0;x<=N;++x)for(int w=0;x+w<=N;++w){
+        uint16_t* row=memory+shift;
+        row[-1]=FRONT;row[N]=BACK;
+        for(int i=0;i<N;++i)row[i]=uint16_t(0x0841*(i+1));
+        Graphics g;
+        g.attach(row,N,N,1);
+        g.begin_frame();
+        g.fill_rect(x,0,w,1,INK);
+        bool same=row[-1]==FRONT&&row[N]==BACK&&g.damage().valid==(w>0);
+        for(int i=0;i<N&&same;++i)same=row[i]==((i>=x&&i<x+w)?INK:uint16_t(0x0841*(i+1)));
+        if(!same){
+            std::fprintf(stderr,"fill_rect: shift %d, span of %d at %d\n",shift,w,x);
+            EXPECT_TRUE(same);
+            return;
+        }
+    }
+    for(int shift=1;shift<=2;++shift)for(int size=1;size<=N;++size){
+        uint16_t* row=memory+shift;
+        row[-1]=FRONT;row[size]=BACK;
+        for(int i=0;i<size;++i)row[i]=uint16_t(0x0841*(i+1));
+        Graphics g;
+        g.attach(row,size,size,1);
+        g.begin_frame();
+        g.clear(INK);
+        bool same=row[-1]==FRONT&&row[size]==BACK;
+        for(int i=0;i<size&&same;++i)same=row[i]==INK;
+        if(!same){
+            std::fprintf(stderr,"clear: shift %d, frame of %d\n",shift,size);
+            EXPECT_TRUE(same);
+            return;
+        }
+    }
+}
+
 TEST(Graphics_CircleAndFillCircleHaveExactRasterFootprints) {
     PrimitiveFrame<7,7> f;
     auto& g=f.graphics;
@@ -817,6 +862,135 @@ TEST(Resources_CrownKeepsNestedRGB565SurfaceAndRenders) {
     bool has_artwork = false;
     for (uint16_t pixel : framebuffer) if (pixel != 0xFFFF) has_artwork = true;
     EXPECT_TRUE(has_artwork);
+}
+
+#include "resources/images/crown_vector.h"
+#include <cmath>
+// sample() is the drawing of the crown: outside, gold, or one of three
+// jewels. A Row keeps the work of one height and must answer as sample()
+// does, also exactly on the outline and one float to either side of it.
+TEST(Resources_CrownRowAnswersAsThePointSampler) {
+    using namespace pocketos_crown;
+    constexpr int points = sizeof(outline) / sizeof(outline[0]);
+    // Known places: outside, in the gold, and the heart of each jewel.
+    EXPECT_EQ(Row(1.f).sample(1.f), 0);
+    EXPECT_EQ(Row(40.f).sample(32.f), 1);
+    EXPECT_EQ(Row(40.f).sample(8.f), 0);
+    for (int i = 0; i < 3; ++i) EXPECT_EQ(Row(jewels[i].y).sample(jewels[i].x), i + 2);
+    // The rim of a jewel is jewel. This place lies on the rim of the first
+    // to the last bit; the next height down is gold.
+    const float rim = jewels[0].y + jewels[0].r;
+    EXPECT_TRUE(rim - jewels[0].y == jewels[0].r);
+    EXPECT_EQ(Row(rim).sample(jewels[0].x), 2);
+    EXPECT_EQ(Row(std::nextafter(rim, 64.f)).sample(jewels[0].x), 1);
+
+    unsigned compared = 0, differ = 0, unfit = 0, seen[5] = {};
+    const auto same = [&](const Row& row, float x, float y) {
+        const int expected = sample(x, y);
+        ++compared;
+        ++seen[expected];
+        if (row.sample(x) != expected) ++differ;
+    };
+    const auto row = [&](float y) {
+        const Row row(y);
+        if (!row.fits()) ++unfit;
+        for (int quarter = 4 * 8; quarter <= 4 * 56; ++quarter) same(row, quarter / 4.f, y);
+        // At the height of a corner the outline is crossed at that corner.
+        for (const Point& corner : outline) {
+            if (corner.y != y) continue;
+            same(row, corner.x, y);
+            same(row, std::nextafter(corner.x, 0.f), y);
+            same(row, std::nextafter(corner.x, 64.f), y);
+        }
+    };
+    for (const Point& corner : outline) {
+        row(corner.y);
+        row(std::nextafter(corner.y, 0.f));
+        row(std::nextafter(corner.y, 64.f));
+    }
+    for (int eighth = 0; eighth <= 8 * 64; ++eighth) row(eighth / 8.f);
+    // The samples the App Store takes: two each way in each of 64 by 64 cells.
+    for (int y = 0; y < 128; ++y) {
+        const float height = y / 2 + (y % 2 + .5f) / 2;
+        const Row row(height);
+        if (!row.fits()) ++unfit;
+        for (int x = 0; x < 128; ++x) same(row, x / 2 + (x % 2 + .5f) / 2, height);
+    }
+    EXPECT_EQ(differ, 0u);
+    EXPECT_EQ(unfit, 0u);
+    EXPECT_TRUE(compared > 240000u);
+    for (unsigned count : seen) EXPECT_TRUE(count > 1000u);
+
+    // A row without the room for its crossings says so and still answers.
+    // Height 20 crosses the outline four times; height 2 lies above the crown.
+    unsigned crossings = 0;
+    for (int i = 0, j = points - 1; i < points; j = i++)
+        if ((outline[i].y > 20.f) != (outline[j].y > 20.f)) ++crossings;
+    EXPECT_EQ(crossings, 4u);
+    const RowOf<3> narrow(20.f);
+    const RowOf<4> exact(20.f);
+    const RowOf<1> above(2.f);
+    EXPECT_TRUE(!narrow.fits());
+    EXPECT_TRUE(exact.fits());
+    EXPECT_TRUE(above.fits());
+    unsigned gold = 0, jewel = 0;
+    for (int quarter = 0; quarter <= 4 * 64; ++quarter) {
+        const float x = quarter / 4.f;
+        const int expected = sample(x, 20.f);
+        EXPECT_EQ(narrow.sample(x), expected);
+        EXPECT_EQ(exact.sample(x), expected);
+        EXPECT_EQ(above.sample(x), 0);
+        if (expected == 1) ++gold;
+        if (expected == 3) ++jewel;
+    }
+    EXPECT_TRUE(gold > 20u);
+    EXPECT_TRUE(jewel > 20u);
+}
+
+// The masks of the title crown: sixteen samples a pixel. The first mask is
+// how much of the pixel the crown covers, the other three how much of that
+// each jewel takes. The masks are stated here from sample(), the drawing.
+TEST(Resources_CrownCacheMasksFollowThePointSampler) {
+    using namespace pocketos_crown;
+    constexpr uint8_t untouched = 0xa5;
+    auto cache = std::make_unique<Cache>();
+    auto expected = std::make_unique<Cache>();
+    const auto fresh = [&] {
+        memset(cache->masks, untouched, sizeof cache->masks);
+        memset(expected->masks, untouched, sizeof expected->masks);
+    };
+    fresh();
+    EXPECT_TRUE(!cache->render(0));
+    EXPECT_TRUE(!cache->render(Cache::limit + 1));
+    EXPECT_EQ(cache->size, 0);
+    EXPECT_EQ(memcmp(cache->masks, expected->masks, sizeof cache->masks), 0);
+
+    unsigned covered = 0, jewelled = 0;
+    for (int n : {1, 2, 3, 5, 12, 28, 43, 64, Cache::limit}) {
+        fresh();
+        for (int y = 0; y < n; ++y) for (int x = 0; x < n; ++x) {
+            unsigned counts[5] = {};
+            for (int sy = 0; sy < 4; ++sy) for (int sx = 0; sx < 4; ++sx)
+                ++counts[sample((x + (sx + 0.5f) / 4) * 64 / n, (y + (sy + 0.5f) / 4) * 64 / n)];
+            const unsigned inside = 16 - counts[0];
+            expected->masks[0][y * n + x] = static_cast<uint8_t>(inside * 255 / 16);
+            for (int jewel = 1; jewel < 4; ++jewel)
+                expected->masks[jewel][y * n + x] =
+                    static_cast<uint8_t>(inside ? counts[jewel + 1] * 255 / inside : 0);
+            if (inside) ++covered;
+            if (counts[2] || counts[3] || counts[4]) ++jewelled;
+        }
+        EXPECT_TRUE(cache->render(n));
+        EXPECT_EQ(cache->size, n);
+        // Every byte: the masks, and all that lies past them in the cache.
+        EXPECT_EQ(memcmp(cache->masks, expected->masks, sizeof cache->masks), 0);
+        // The same size again is kept, not drawn again.
+        cache->masks[0][0] = untouched;
+        EXPECT_TRUE(cache->render(n));
+        EXPECT_EQ(cache->masks[0][0], untouched);
+    }
+    EXPECT_TRUE(covered > 3000u);
+    EXPECT_TRUE(jewelled > 300u);
 }
 
 
@@ -3098,6 +3272,54 @@ TEST(AppContext_ServiceTypesBoundsAndInstanceStrings) {
     EXPECT_STREQ(ca.service_string("TEST","str"),"123456789012345678901234567890123456789");
 }
 
+TEST(GUI_ListItemLiesOnItsShadowThatShowsBelowAndToTheRight) {
+    // A list item is a rounded box with a bar at its left end. Its shadow is
+    // the same box three pixels to the right and down, behind it. Every pixel
+    // of the frame is held to that: for an item with room for the rim of its
+    // shadow, one that just has that room, one too low for it, a tall one
+    // and one in a narrow frame. A pixel lies in a rounded box when it lies
+    // in the box and, in a corner, in the circle of that corner.
+    TestPlatformState platform;auto os=make_os(platform);
+    auto& g=os->state_->graphics;
+    const auto in_box=[](int px,int py,int x,int y,int w,int h){
+        constexpr int r=16;
+        if(px<x||py<y||px>=x+w||py>=y+h)return false;
+        const int cx=px<x+r?x+r:px>x+w-r-1?x+w-r-1:px;
+        const int cy=py<y+r?y+r:py>y+h-r-1?y+h-r-1:py;
+        return (px-cx)*(px-cx)+(py-cy)*(py-cy)<=r*r;
+    };
+    constexpr uint16_t FRAME=0x2945;
+    const uint16_t item=os->theme_color(pocketos::ThemeBackgroundHigh);
+    const uint16_t shadow=pocketos::mix565(os->theme_color(pocketos::ThemeBackgroundLow),
+                                           os->theme_color(pocketos::ThemeStandardLow),18);
+    const uint16_t bar=pocketos::rgb565(220,75,65);
+    EXPECT_TRUE(item!=FRAME&&shadow!=FRAME&&shadow!=item&&bar!=item);
+    const int cases[][3]={{368,448,74},{368,448,43},{368,448,40},{368,448,120},{68,200,74}};
+    for(const auto& one:cases){
+        const int W=one[0],H=one[1],row_height=one[2],width=W-34;
+        std::vector<uint16_t> frame(size_t(W)*H);
+        g.attach(frame.data(),frame.size(),W,H);
+        PocketOSListViewLayout layout;
+        layout.first=0;layout.last=1;layout.top=40;layout.bottom=H;layout.row_height=row_height;layout.item_count=2;
+        g.clear(FRAME);g.begin_frame();
+        pocketos::gui_list_item(*os,layout,1,"",nullptr,nullptr,true);
+        const int y=layout.top+row_height,height=row_height-8;
+        std::vector<uint16_t> expected(frame.size(),FRAME);
+        for(int py=0;py<H;++py)for(int px=0;px<W;++px){
+            uint16_t& pixel=expected[size_t(py)*W+px];
+            if(in_box(px,py,15,y+3,width,height))pixel=shadow;
+            if(in_box(px,py,12,y,width,height))pixel=item;
+            if(px>=12&&px<16&&py>=y&&py<y+height)pixel=bar;
+        }
+        EXPECT_TRUE(graphics_test::matches_rgb565(frame.data(),frame.size(),W,H,W,expected.data(),expected.size()));
+        // The damage is the item and its shadow together.
+        const auto damage=g.damage();
+        EXPECT_TRUE(damage.valid);
+        EXPECT_EQ(damage.x,12);EXPECT_EQ(damage.y,y);EXPECT_EQ(damage.w,width+3);EXPECT_EQ(damage.h,height+3);
+    }
+    g.attach(platform.fb.data(),platform.fb.size(),368,448);
+}
+
 TEST(AppContext_ListCallsAndEmptySelectionAreBounded) {
     TestPlatformState platform;auto os=make_os(platform);
     PocketOSAppContext c(os.get(),"APPMGR");
@@ -4535,6 +4757,305 @@ TEST(Graphics_NativeHeightGlyphClipsAtEveryEdgeFirstAndRepeated) {
     }
 }
 
+namespace {
+// A frame with guard rows before and after it, for drawings that are
+// clipped: a row that is drawn above or below the frame lands in a guard row.
+struct GuardedFrame {
+    static constexpr uint16_t GUARD=0xA55A;
+    const int width, height;
+    const size_t guard, pixels;
+    std::vector<uint16_t> memory;
+    pocketos::Graphics graphics;
+    GuardedFrame(int w,int h,int guard_rows)
+        : width(w), height(h), guard(static_cast<size_t>(w)*guard_rows),
+          pixels(static_cast<size_t>(w)*h), memory(guard+pixels+guard,GUARD) {
+        graphics.attach(memory.data()+guard,pixels,w,h);
+    }
+    // The frame is the expected image and every guard word is as it was.
+    bool shows(const std::vector<uint16_t>& expected) const {
+        for(size_t i=0;i<guard;++i) {
+            if(memory[i]==GUARD && memory[guard+pixels+i]==GUARD)continue;
+            std::fprintf(stderr,"A guard row around the frame has changed\n");
+            return false;
+        }
+        return graphics_test::matches_rgb565(memory.data()+guard,pixels,width,height,width,
+                                             expected.data(),expected.size());
+    }
+};
+}
+
+TEST(Graphics_GlyphAtTwiceItsCellHeightIsTheCellWithTheMeansBetween) {
+    using namespace pocketos;
+    // A glyph at twice the height of its atlas cell can be worked out by
+    // hand: every other pixel is a cell pixel, and a pixel between is the
+    // mean of the two or four cell pixels around it, halves rounded up. Past
+    // the last cell pixel the edge of the cell repeats. The small font fits
+    // a glyph cache slot at this size and the big font does not, so with a
+    // cache the cached and the direct drawing are held to the same rule.
+    // Each position is drawn twice: the second drawing of a cached glyph
+    // comes from the cache. The first position leaves half of the glyph
+    // outside the frame, so that a cache entry is first filled for a glyph
+    // that is only partly visible. The guard rows are as many as the glyph
+    // is high, so every row of it that is drawn outside the frame shows.
+    struct Glyph { PocketOSTextSize size; char character; };
+    const Glyph glyphs[]={{PocketOSTextSize::Small,'W'},{PocketOSTextSize::Big,'8'},
+                          {PocketOSTextSize::Big,':'}};
+    constexpr uint16_t BG=0x1234, INK=0xFFFF;
+    for(const auto& glyph : glyphs) {
+        const auto& font=pocket_os_system_font(glyph.size);
+        EXPECT_EQ(font.atlas->format==PocketOSSurfaceFormat::Mask2Bpp,true);
+        const int cw=font.cell_width, ch=font.cell_height, w=2*cw, h=2*ch;
+        const int W=w+5, H=h+3;
+        const int index=glyph.character-font.char_start;
+        const int ax=(index%font.atlas_columns)*cw, ay=(index/font.atlas_columns)*ch;
+        const auto* atlas=static_cast<const uint8_t*>(font.atlas->data);
+        // The cell pixel at (x,y); past the right and the lower edge, the edge.
+        const auto cell=[&](int x,int y) {
+            if(x>=cw)x=cw-1;
+            if(y>=ch)y=ch-1;
+            const size_t p=static_cast<size_t>(ay+y)*font.atlas->width+ax+x;
+            return unsigned((atlas[p/4]>>(6-2*(p%4)))&3u)*85u;
+        };
+        const auto alpha=[&](int dx,int dy) {
+            const int x=dx/2, y=dy/2;
+            if(dx%2==0 && dy%2==0)return cell(x,y);
+            if(dy%2==0)return (cell(x,y)+cell(x+1,y)+1)/2;
+            if(dx%2==0)return (cell(x,y)+cell(x,y+1)+1)/2;
+            return (cell(x,y)+cell(x+1,y)+cell(x,y+1)+cell(x+1,y+1)+2)/4;
+        };
+        GuardedFrame frame(W,H,h);
+        auto& g=frame.graphics;
+        const char text[]={glyph.character,0};
+        const int positions[][2]={
+            {-w/2,-h/2},{2,1},{-3,2},{W-4,1},{1,-5},{2,H-6},{-2,-3},{W-3,H-4},
+            {-w,1},{W,1},{1,-h},{1,H}
+        };
+        for(const auto& position : positions) {
+            const int x=position[0], y=position[1];
+            std::vector<uint16_t> expected(static_cast<size_t>(W)*H,BG);
+            for(int dy=0;dy<h;++dy) for(int dx=0;dx<w;++dx) {
+                const int px=x+dx, py=y+dy;
+                if(px<0 || py<0 || px>=W || py>=H)continue;
+                expected[static_cast<size_t>(py)*W+px]=reference_blend_rgb565(BG,INK,alpha(dx,dy));
+            }
+            const int left=x<0?0:x, top=y<0?0:y;
+            const int right=x+w<W?x+w:W, bottom=y+h<H?y+h:H;
+            for(int pass=0;pass<2;++pass) {
+                g.clear(BG);
+                g.begin_frame();
+                g.text_at_height(x,y,glyph.size,h,INK,text);
+                EXPECT_TRUE(frame.shows(expected));
+                const auto damage=g.damage();
+                if(right<=left || bottom<=top) {
+                    EXPECT_FALSE(damage.valid);
+                } else {
+                    EXPECT_TRUE(damage.valid);
+                    EXPECT_EQ(damage.x,left);EXPECT_EQ(damage.y,top);
+                    EXPECT_EQ(damage.w,right-left);EXPECT_EQ(damage.h,bottom-top);
+                }
+            }
+        }
+    }
+}
+
+TEST(Graphics_EnlargedGlyphIsTheBilinearBlendOfItsCell) {
+    using namespace pocketos;
+    // Glyphs taller than their atlas cell, at heights that are no multiple of
+    // it. Pixel (dx,dy) of a glyph lies at (dx*cw/w, dy*ch/h) in its cell,
+    // counted down to a whole 1/256 of a cell pixel, and takes the bilinear
+    // blend of the four cell pixels around that point, rounded to the
+    // nearest alpha with halves up. The reference works that out per pixel
+    // in floating point, which is exact here: the weights are multiples of
+    // 1/256. It never divides its work over rows, steps or an ink box. The
+    // first position leaves part of the glyph outside the frame, and the
+    // frame has guard rows, as above.
+    struct Case { PocketOSTextSize size; int height; char character; };
+    const Case cases[]={
+        {PocketOSTextSize::Small,18,'W'},  // one more than the cell height
+        {PocketOSTextSize::Small,24,'g'},  // the Tab5's small text
+        {PocketOSTextSize::Small,61,'@'},
+        {PocketOSTextSize::Big,34,'8'},    // one more than the cell height
+        {PocketOSTextSize::Big,48,'0'},    // the Tab5's big text
+        {PocketOSTextSize::Big,77,'j'},
+        {PocketOSTextSize::Big,116,'7'},   // the Alarm digits on a Tab5
+        {PocketOSTextSize::Big,116,'-'},
+        {PocketOSTextSize::Big,116,' '},   // no ink at all
+    };
+    constexpr uint16_t BG=0x1234, INK=0xFFFF;
+    for(const auto& item : cases) {
+        const auto& font=pocket_os_system_font(item.size);
+        EXPECT_EQ(font.atlas->format==PocketOSSurfaceFormat::Mask2Bpp,true);
+        const int cw=font.cell_width, ch=font.cell_height, h=item.height;
+        const int w=(cw*h+ch-1)/ch;
+        EXPECT_TRUE(h>ch);
+        const int W=w+6, H=h+4;
+        const int index=item.character-font.char_start;
+        const int ax=(index%font.atlas_columns)*cw, ay=(index/font.atlas_columns)*ch;
+        const auto* atlas=static_cast<const uint8_t*>(font.atlas->data);
+        const auto cell=[&](int x,int y) {
+            const size_t p=static_cast<size_t>(ay+y)*font.atlas->width+ax+x;
+            return double(((atlas[p/4]>>(6-2*(p%4)))&3u)*85u);
+        };
+        const auto alpha=[&](int dx,int dy) {
+            const double u=(dx*cw*256/w)/256.0, v=(dy*ch*256/h)/256.0;
+            const int x0=static_cast<int>(u), y0=static_cast<int>(v);
+            const int x1=x0+1<cw?x0+1:x0, y1=y0+1<ch?y0+1:y0;
+            const double tx=u-x0, ty=v-y0;
+            const double upper=cell(x0,y0)*(1.0-tx)+cell(x1,y0)*tx;
+            const double lower=cell(x0,y1)*(1.0-tx)+cell(x1,y1)*tx;
+            return static_cast<unsigned>(upper*(1.0-ty)+lower*ty+0.5);
+        };
+        GuardedFrame frame(W,H,h);
+        auto& g=frame.graphics;
+        const char text[]={item.character,0};
+        const int positions[][2]={{-w/2,-h/3},{3,2},{W-w/3,H-h/2},{-w+1,H-1},{W-1,-h+1}};
+        bool ink=false;
+        for(const auto& position : positions) {
+            const int x=position[0], y=position[1];
+            std::vector<uint16_t> expected(static_cast<size_t>(W)*H,BG);
+            for(int dy=0;dy<h;++dy) for(int dx=0;dx<w;++dx) {
+                const int px=x+dx, py=y+dy;
+                if(px<0 || py<0 || px>=W || py>=H)continue;
+                const unsigned coverage=alpha(dx,dy);
+                ink|=coverage!=0;
+                expected[static_cast<size_t>(py)*W+px]=reference_blend_rgb565(BG,INK,coverage);
+            }
+            for(int pass=0;pass<2;++pass) {
+                g.clear(BG);
+                g.begin_frame();
+                g.text_at_height(x,y,item.size,h,INK,text);
+                EXPECT_TRUE(frame.shows(expected));
+            }
+        }
+        EXPECT_EQ(ink,item.character!=' ');
+    }
+}
+
+TEST(Graphics_GlyphThatTakesOverACacheSlotIsDrawnWhole) {
+    using namespace pocketos;
+    // A glyph cache slot notes which part of its glyph holds ink, and only
+    // that part is drawn. When another glyph takes the slot over, the note
+    // must become that of the new glyph. A small '`' and a big '@' at the
+    // height of their atlas cells have the same usual slot in a cache of 64
+    // or of 128 slots, and a glyph gives its slot up once it has been idle
+    // for two frames. So the '@' takes the slot of the '`', whose ink is a
+    // corner of its cell, and after that the '`' takes it back. At the height
+    // of its cell a glyph is the packed atlas samples themselves. Without a
+    // cache, and with one that has no slot this large, the drawings are held
+    // to the same pixels.
+    struct Glyph { PocketOSTextSize size; char character; };
+    const Glyph order[]={{PocketOSTextSize::Small,'`'},{PocketOSTextSize::Big,'@'},
+                         {PocketOSTextSize::Big,'@'},{PocketOSTextSize::Small,'`'},
+                         {PocketOSTextSize::Small,'`'}};
+    const auto& small=pocket_os_system_font(PocketOSTextSize::Small);
+    const auto& big=pocket_os_system_font(PocketOSTextSize::Big);
+    // The usual slot of a glyph follows from its character, its height and
+    // the height of its cell: here the last two are the same number.
+    EXPECT_EQ(('`'*37+small.cell_height*18)%128,('@'*37+big.cell_height*18)%128);
+    constexpr uint16_t BG=0x1234, INK=0xFFFF;
+    constexpr int X=2, Y=1;
+    const int W=big.cell_width+5, H=big.cell_height+3;
+    GuardedFrame frame(W,H,1);
+    auto& g=frame.graphics;
+    for(const auto& glyph : order) {
+        const auto& font=pocket_os_system_font(glyph.size);
+        EXPECT_EQ(font.atlas->format==PocketOSSurfaceFormat::Mask2Bpp,true);
+        const int cw=font.cell_width, ch=font.cell_height;
+        const int index=glyph.character-font.char_start;
+        const int ax=(index%font.atlas_columns)*cw, ay=(index/font.atlas_columns)*ch;
+        const auto* atlas=static_cast<const uint8_t*>(font.atlas->data);
+        std::vector<uint16_t> expected(static_cast<size_t>(W)*H,BG);
+        bool ink_at_the_cell_edge=false;
+        for(int dy=0;dy<ch;++dy) for(int dx=0;dx<cw;++dx) {
+            const size_t p=static_cast<size_t>(ay+dy)*font.atlas->width+ax+dx;
+            const unsigned alpha=((atlas[p/4]>>(6-2*(p%4)))&3u)*85u;
+            ink_at_the_cell_edge|=alpha && (dx==0 || dx==cw-1);
+            expected[static_cast<size_t>(Y+dy)*W+X+dx]=reference_blend_rgb565(BG,INK,alpha);
+        }
+        // Each of the two has ink where the other has none: the '`' in the
+        // first column of its cell, the '@' in the last column of its own.
+        EXPECT_TRUE(ink_at_the_cell_edge);
+        const char text[]={glyph.character,0};
+        g.clear(BG);
+        g.begin_frame();
+        g.begin_frame();
+        g.text_at_height(X,Y,glyph.size,ch,INK,text);
+        EXPECT_TRUE(frame.shows(expected));
+        const auto damage=g.damage();
+        EXPECT_TRUE(damage.valid);
+        EXPECT_EQ(damage.x,X);EXPECT_EQ(damage.y,Y);
+        EXPECT_EQ(damage.w,cw);EXPECT_EQ(damage.h,ch);
+    }
+}
+
+TEST(Graphics_PartlyCoveredTextPixelBlendsWithTheColourUnderIt) {
+    using namespace pocketos;
+    // A partly covered pixel of a glyph is the blend of the ink with the
+    // colour that lies under that pixel, whatever was drawn before. A
+    // renderer may keep blends for an ink on a background, so this test
+    // makes it hard to keep them well. The frame has two colours, left and
+    // right of a line through the middle of the glyphs. The steps change the
+    // ink and swap the two colours, come back to a pair that was drawn
+    // before, and use more pairs than a renderer is likely to keep.
+    // Two 'W's under each other in one call, at twice the cell height of the
+    // small font: there the coverage can be worked out by hand, as above,
+    // and with a glyph cache the glyph is drawn from it.
+    const auto& font=pocket_os_system_font(PocketOSTextSize::Small);
+    EXPECT_EQ(font.atlas->format==PocketOSSurfaceFormat::Mask2Bpp,true);
+    const int cw=font.cell_width, ch=font.cell_height, w=2*cw, h=2*ch;
+    constexpr int X=3, Y=1;
+    const int W=w+7, H=2*h+3, SPLIT=X+w/2;
+    const int index='W'-font.char_start;
+    const int ax=(index%font.atlas_columns)*cw, ay=(index/font.atlas_columns)*ch;
+    const auto* atlas=static_cast<const uint8_t*>(font.atlas->data);
+    const auto cell=[&](int x,int y) {
+        if(x>=cw)x=cw-1;
+        if(y>=ch)y=ch-1;
+        const size_t p=static_cast<size_t>(ay+y)*font.atlas->width+ax+x;
+        return unsigned((atlas[p/4]>>(6-2*(p%4)))&3u)*85u;
+    };
+    const auto alpha=[&](int dx,int dy) {
+        const int x=dx/2, y=dy/2;
+        if(dx%2==0 && dy%2==0)return cell(x,y);
+        if(dy%2==0)return (cell(x,y)+cell(x+1,y)+1)/2;
+        if(dx%2==0)return (cell(x,y)+cell(x,y+1)+1)/2;
+        return (cell(x,y)+cell(x+1,y)+cell(x,y+1)+cell(x+1,y+1)+2)/4;
+    };
+    constexpr uint16_t inks[]={0xFFFF,0x0000,0xF800,0x07E0,0x001F,0x8410};
+    constexpr uint16_t grounds[][2]={{0x1234,0xCDEF},{0xCDEF,0x1234},{0x0000,0x1234}};
+    // Each step: the ink, and the colours left and right of the line.
+    constexpr int steps[][2]={
+        {0,0},{0,0},              // a pair, and the same pair again
+        {1,0},                    // another ink on the same colours
+        {0,1},                    // the first ink with the colours swapped
+        {0,0},                    // the first pair once more
+        {2,0},{3,0},{4,0},{5,0},  // more pairs than the first ones
+        {0,0},{1,0},{0,1},{5,1},  // and earlier pairs after those
+        {0,2},{1,2},{1,2}         // black under the ink, and black on black
+    };
+    GuardedFrame frame(W,H,1);
+    auto& g=frame.graphics;
+    uint16_t* pixels=frame.memory.data()+frame.guard;
+    for(const auto& step : steps) {
+        const uint16_t ink=inks[step[0]];
+        std::vector<uint16_t> expected(static_cast<size_t>(W)*H);
+        for(int py=0;py<H;++py) for(int px=0;px<W;++px) {
+            const uint16_t under=grounds[step[1]][px<SPLIT?0:1];
+            pixels[static_cast<size_t>(py)*W+px]=under;
+            const int dx=px-X, dy=(py-Y)%h;
+            const bool glyph=dx>=0 && dx<w && py>=Y && py<Y+2*h;
+            expected[static_cast<size_t>(py)*W+px]=glyph?reference_blend_rgb565(under,ink,alpha(dx,dy)):under;
+        }
+        g.begin_frame();
+        g.text_at_height(X,Y,PocketOSTextSize::Small,h,ink,"W\nW");
+        EXPECT_TRUE(frame.shows(expected));
+        const auto damage=g.damage();
+        EXPECT_TRUE(damage.valid);
+        EXPECT_EQ(damage.x,X);EXPECT_EQ(damage.y,Y);
+        EXPECT_EQ(damage.w,w);EXPECT_EQ(damage.h,2*h);
+    }
+}
+
 TEST(Graphics_FadeToBlendsRunsAndSinglePixelsAlike) {
     // Equal neighbours, lone pixels, a run over a row end and a run that
     // ends the frame: every pixel receives the blend of its own value.
@@ -4595,6 +5116,95 @@ TEST(Graphics_FadeToBlendsRunsAndSinglePixelsAlike) {
     g.begin_frame();
     g.fade_to(0x39E7,96);
     f.expect(expected);
+}
+
+TEST(Graphics_FadeToLeavesTheBackgroundAndBlendsLongRuns) {
+    // A run of fifteen that crosses the row end, one lone pixel, a run of
+    // eight that ends the frame. White fading to white stays white; the lone
+    // black pixel becomes 1/3 white. Then the same frame towards black: both
+    // long runs are blended, the black pixel stays.
+    PrimitiveFrame<12,2> f;
+    auto& g=f.graphics;
+    constexpr uint16_t THIRD=0x52AA, TWO_THIRDS=0xA554;
+    const uint16_t before[]={
+        WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE,
+        WHITE, WHITE, WHITE, BLACK, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE
+    };
+    const uint16_t to_white[]={
+        WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE,
+        WHITE, WHITE, WHITE, THIRD, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE
+    };
+    const uint16_t to_black[]={
+        TWO_THIRDS, TWO_THIRDS, TWO_THIRDS, TWO_THIRDS, TWO_THIRDS, TWO_THIRDS,
+        TWO_THIRDS, TWO_THIRDS, TWO_THIRDS, TWO_THIRDS, TWO_THIRDS, TWO_THIRDS,
+        TWO_THIRDS, TWO_THIRDS, TWO_THIRDS, BLACK,      TWO_THIRDS, TWO_THIRDS,
+        TWO_THIRDS, TWO_THIRDS, TWO_THIRDS, TWO_THIRDS, TWO_THIRDS, TWO_THIRDS
+    };
+    for(int i=0;i<12*2;++i)f.storage[1+i]=before[i];
+    g.begin_frame();
+    g.fade_to(WHITE,85);
+    f.expect(to_white);
+    EXPECT_TRUE(g.damage().valid);
+    EXPECT_EQ(g.damage().x,0);EXPECT_EQ(g.damage().y,0);
+    EXPECT_EQ(g.damage().w,12);EXPECT_EQ(g.damage().h,2);
+    for(int i=0;i<12*2;++i)f.storage[1+i]=before[i];
+    g.begin_frame();
+    g.fade_to(BLACK,85);
+    f.expect(to_black);
+}
+
+TEST(Graphics_FadeToEveryRunAndDitherAtBothAlignments) {
+    using namespace pocketos;
+    // Pixels are taken a pair per load, four pairs per step, once the
+    // address is on a four-byte boundary. One run of every length from 0 to
+    // 26 at every offset, flat and as a dither of two colours, in a frame
+    // that starts on such a boundary and in one that starts two bytes after
+    // it, with pixels that all differ around it. Each pixel must be the
+    // scalar blend of its own value, and the guard words before and behind
+    // the frame must survive, also when the two behind it repeat the last
+    // pair of the frame and so look like more of its last run.
+    constexpr int N=34;
+    alignas(4) uint16_t memory[N+4];
+    constexpr uint16_t FRONT=0xA55A,BACK=0x5AA5,FLAT=0x39E7,OTHER=0xC618;
+    // The run fades to itself, to the colour next to it, to another colour,
+    // is replaced, is too little to change a pixel, or fades until both its
+    // colours are black.
+    struct Fade{uint16_t color;uint8_t amount;};
+    const Fade fades[]={{FLAT,96},{FLAT-1,96},{0xF81F,96},{0xF81F,255},{WHITE,1},{BLACK,254}};
+    for(int shift=1;shift<=2;++shift)for(int dither=0;dither<2;++dither)
+    for(int length=0;length<=26;++length)for(int start=0;start+length<=N;++start)
+    for(const Fade& fade:fades)for(int echo=0;echo<2;++echo){
+        uint16_t* frame=memory+shift;
+        uint16_t before[N];
+        for(int i=0;i<N;++i){
+            const bool run=i>=start&&i<start+length;
+            before[i]=!run?uint16_t(0x0841*(i+1)):dither&&((i-start)&1)?OTHER:FLAT;
+        }
+        const uint16_t behind[2]={echo?before[N-2]:BACK,echo?before[N-1]:BACK};
+        frame[-1]=FRONT;frame[N]=behind[0];frame[N+1]=behind[1];
+        for(int i=0;i<N;++i)frame[i]=before[i];
+        Graphics g;
+        g.attach(frame,N,N,1);
+        g.begin_frame();
+        g.fade_to(fade.color,fade.amount);
+        bool same=frame[-1]==FRONT&&frame[N]==behind[0]&&frame[N+1]==behind[1];
+        for(int i=0;i<N&&same;++i)same=frame[i]==reference_blend_rgb565(before[i],fade.color,fade.amount);
+        if(!same){
+            std::fprintf(stderr,"fade_to: shift %d, %s of %d at %d, to %04x by %d, echo %d\n",shift,
+                         dither?"dither":"run",length,start,unsigned(fade.color),int(fade.amount),echo);
+            EXPECT_TRUE(same);
+            return;
+        }
+    }
+    // The two colours of the dither keep their places: the blend of a pair
+    // is not the blend of its first pixel twice. And the fades do what the
+    // list above says of them.
+    EXPECT_TRUE(reference_blend_rgb565(FLAT,0xF81F,96)!=reference_blend_rgb565(OTHER,0xF81F,96));
+    EXPECT_EQ(reference_blend_rgb565(FLAT,FLAT-1,96),FLAT-1);
+    EXPECT_EQ(reference_blend_rgb565(FLAT,BLACK,254),BLACK);
+    EXPECT_EQ(reference_blend_rgb565(OTHER,BLACK,254),BLACK);
+    EXPECT_EQ(reference_blend_rgb565(FLAT,WHITE,1),FLAT);
+    EXPECT_EQ(reference_blend_rgb565(OTHER,WHITE,1),OTHER);
 }
 
 TEST(Graphics_FullFrameImageCopiesFromOverlappingPixels) {
