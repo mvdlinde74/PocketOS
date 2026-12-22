@@ -77,7 +77,12 @@ const server=createServer({html,pkg,onRequest:url=>calls.push(url)});
  await launch('LAUNCHER');await click(292,92);await waitApp('SYSTEM');
  await click(400,448);await waitApp('CORE');
  // Real compiled guest, real Web Audio timeline. No speaker claim.
- await launch('RIDDIM');await click(290,16);await click(716,25);
+ await launch('RIDDIM');
+ const padPixel=()=>app.nativePixels()[160*800+190];
+ assert.equal(await page.evaluate(padPixel),0xe75d,'RIDDIM starts in the V2 step sequencer');
+ await click(190,170);await page.waitForFunction(()=>app.nativePixels()[160*800+190]===0x047f);
+ await click(190,170);await page.waitForFunction(()=>app.nativePixels()[160*800+190]===0xe75d);
+ await click(716,25);
  await page.waitForFunction(()=>streamFrames>44100,null,{timeout:20000});
  assert.ok(await page.evaluate(()=>pcmTransport.mode==='stream'&&pcmTransport.sources.size<=6&&streamNonSilent));
  await click(716,25);await page.waitForFunction(()=>pcmTransport.mode==='idle');
@@ -113,7 +118,7 @@ const server=createServer({html,pkg,onRequest:url=>calls.push(url)});
  await page.waitForFunction(n=>pcmTransport.mode==='loop'&&pcmFrames>n,beforeGain);
  await click(710,25);await page.waitForFunction(()=>pcmTransport.mode==='idle');
  await click(48,25);
- await launch('LAUNCHER');
+ await click(48,25);await waitApp('LAUNCHER');
  // Real browser key events must cross the original guest INPUT service.
  await launch('INPUT');
  await page.locator('#keyboard').click();

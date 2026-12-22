@@ -31,7 +31,7 @@ The goal is to make the same software feel at home on a desktop, a small embedde
 
 ## Start PocketOS
 
-**[▶ Boot PocketOS](https://vincentteuben.github.io/PocketOS/)** — the official browser build starts automatically on a compatible browser, with no account or installation. Tap **Enable sound** if wanted. If automatic start fails, use [manual boot](https://vincentteuben.github.io/PocketOS/?manual=1).
+**[▶ Boot PocketOS](https://vincentteuben.github.io/PocketOS/)** — the official browser build starts automatically on a compatible browser, with no account or installation. Audio activates with the first normal browser interaction (subject to browser autoplay policy). If automatic start fails, use [manual boot](https://vincentteuben.github.io/PocketOS/?manual=1).
 
 Or ask your preferred LLM (short command for a host that can retrieve the protocol):
 

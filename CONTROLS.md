@@ -75,7 +75,7 @@ The flag is runtime state; it is not a new persistent boot preference.
 
 RIDDIM exception: both vertical swipes go to the workstation (including
 its legacy and V2 editors), irrespective of the configured SILK action.
-Use V2 **V1**, then **HOME**; Escape remains an explicit system exit.
+Use **HOME** directly from the sequencer; Escape remains an explicit system exit.
 Other apps, HOME and PULSE keep the normal mappings.
 
 System: horizontal swipes, Left/Right and page keys cycle diagnostic pages
@@ -211,8 +211,8 @@ No generic keyboard text-entry, PULSE hotkey or unsupported keys are promised.
 
 ## 5. Interactive WebAssembly — browser / iPad
 
-Target: atum_interactive. The [public browser runner](https://vincentteuben.github.io/PocketOS/) starts automatically without audio; Start PocketOS retries and Enable sound requests audio. Additional controls are in the diagnostics disclosure. The developer candidate retains manual IGNITE. Browser host buttons IGNITE, PAUSE/RESUME,
-REBOOT, ENABLE KEYBOARD and ENABLE SOUND; separate audio diagnostics.
+Target: atum_interactive. The [public browser runner](https://vincentteuben.github.io/PocketOS/) starts automatically; the first real touch, mouse click or keypress activates Web Audio within the browser gesture policy. Start PocketOS retries boot. RETRY AUDIO remains in diagnostics for backend recovery; sensors, microphone and HTTP are not enabled automatically. The developer candidate retains manual IGNITE. Browser host buttons IGNITE, PAUSE/RESUME,
+REBOOT and ENABLE KEYBOARD; separate audio diagnostics.
 The optional [native HiDPI page](https://vincentteuben.github.io/PocketOS/hidpi.html)
 uses a separate 1600×960 guest framebuffer and matching RAITH kernel; it retains
 the same input actions and maps CSS pointer coordinates to actual guest pixels.
@@ -321,9 +321,9 @@ text input is not implemented. Physical acceptance remains pending.
 Tap a finished task to choose **Delete** or **Re-open**. Re-open returns it to Inbox.
 
 
-### RIDDIM SYNTH V2 (candidate integration)
+### RIDDIM compact synth editor (legacy layout)
 
-On supported touch/pointer layouts, tap SYNTH V2 in the RIDDIM top row
+On supported compact touch/pointer layouts, tap SYNTH in the RIDDIM top row
 (minimum width 340; the editor also requires sufficient height). Tap PATTERN
 to return. Tap an oscillator to select it. Tap a rotary knob to advance
 10% of its normalized travel (wrap at maximum), or drag horizontally for
@@ -394,14 +394,18 @@ package diagnostics still require the local, configured HTTP backend and
 can fetch/run the original hello.pos fixture; no download or installation
 happens on opening Store or Chronicles.
 
-## RIDDIM V2 workspace (opt-in candidate)
+## RIDDIM V2 workspace (default)
 
-On an at-least 800×480 framebuffer, tap **RIDDIM V2** in the existing
-RIDDIM header. **V1** returns to the legacy app. The V2 session is retained
-in RAM; opening it does not migrate or overwrite V1 banks.
+RIDDIM opens directly into the V2 workspace on framebuffers at least 800×480.
+Smaller framebuffers retain the compact legacy layout; there is no version switch.
+The V2 session is retained in RAM; opening it does not migrate or overwrite V1 banks.
 
-- Tracker: select a cell with tap or focused arrows; activate the selected
-  cell or tap **KEYBOARD ENTRY** to enter notes. Drag to scroll (vertical swipes stay within RIDDIM). **NEW** creates an empty 16-step pattern;
+- Sequencer: tap a blue/gray pad to toggle its note in the selected pattern;
+  tap a channel name to select it without changing notes. The selected pad can
+  be edited precisely with **KEYBOARD ENTRY**. For patterns longer than 16 steps,
+  use the arrows above the channel names to page through steps. Pads may be
+  changed during continuous streaming and are published at a safe pattern
+  boundary; stop first on clip-only targets. **NEW** creates an empty 16-step pattern;
   previous/next select a pattern. **EDIT** edits the selected channel's
   existing instrument; source buttons add channels only after Apply/Select.
 - Keyboard: tap/touch a note or use the focused keyboard navigation to enter
@@ -412,12 +416,12 @@ in RAM; opening it does not migrate or overwrite V1 banks.
   editable during audition; the newest PCM edit queues at the next one-second
   loop boundary on compatible providers (otherwise immediate safe replacement
   where supported). Apply stops audition and assigns the draft to the song;
-  Tracker stops audition and discards an unapplied draft.
+  Pads stops audition and discards an unapplied draft.
 - Bank: choose a local synth preset or browse the 128-program mapped synth
   bank. During Audition Loop, tap another instrument to immediately replace
   the repeating preview without pressing Stop (already queued device audio
   may drain; providers that reject direct replacement use the next loop).
-  Page and bank controls stay available during audition. Select/Tracker stop
+  Page and bank controls stay available during audition. Select/Pads stop
   the audition. No General MIDI hardware/soundfont is claimed.
 - Sampler: built-in kick or Load WAV from `apps/riddim-sample.wav` (PCM16
   mono/stereo, at most 32768 interleaved samples, bounded file size); drag
@@ -429,14 +433,14 @@ in RAM; opening it does not migrate or overwrite V1 banks.
   Gain, Normalize, trim markers, mode and the other knobs remain editable during Audition Loop
   with the same loop-boundary PCM update as Synth. Stop before changing the
   source sample; Record detaches audition before capture on capable targets.
-  Select and Tracker stop the audition before leaving the editor.
+  Select and Pads stop the audition before leaving the editor.
   REC N/A is disabled because PCM capture is not available in this adapter.
 - Mixer: previous/next channel, gain/pan knobs, mute/solo and master gain;
   meter displays measured peak of the last successful render, not live audio.
 - Song Arrangement: add the currently selected pattern, remove/move rows,
   adjust repeats. Play Loop previews an arrangement clip up to four seconds.
 - Playback: Play Loop/Stop; stop before arrangement edits.
-  Synth, Bank and Sampler audition support live draft edits and stop on Apply/Select/Tracker. Audition
+  Synth, Bank and Sampler audition support live draft edits and stop on Apply/Select/Pads. Audition
   Loop is a repeating one-second clip; no live recording. Project is a
   nonfunctional information screen. No V2 save/load/share yet.
 
@@ -447,16 +451,16 @@ qualified by that test.
 
 ## RIDDIM V2 continuous Player and local projects
 
-These controls supersede the opt-in workspace's clip-only limitations on
+These controls supersede the workspace's clip-only limitations on
 RAITH NULL and the hosted Linux/Windows adapter using the native 44.1 kHz
 PCM pull source. On other targets the existing bounded loop preview remains;
 no continuous capture/streaming support is assumed.
 
 - **Play** loops the selected pattern; on Arrangement it plays the complete
   ordered list once (including repeats and release tails), then stops.
-  A moving tracker-row highlight follows the Player's sample-frame cursor.
+  A moving step-column highlight follows the Player's sample-frame cursor.
   Stop cancels playback and cuts voices, detaches the source.
-- **REC** arms/disarms tracker note recording. Play a pattern/song, enter
+- **REC** arms/disarms sequencer note recording. Play a pattern/song, enter
   Keyboard Entry, then play notes. Completed notes are quantized and copied
   into the Song by the control thread. Queue overflow is visible. This is
   note recording, not microphone audio recording.
@@ -483,7 +487,7 @@ bounded clip loop. A physical listening/latency test is required per target.
 - Instrument Bank opens the GM-numbered **software** map (001–128 in
   16 families). Previous/next browse families; the bank button switches
   to the original eight internal patches. Audition and Select use the
-  same synth runtime as the tracker. GM-like labels are not a claim of
+  same synth runtime as the sequencer. GM-like labels are not a claim of
   authentic acoustic instruments or General MIDI hardware compatibility.
   Unavailable external banks disable Audition/Select until the user switches
   to a supported local bank.
@@ -496,20 +500,21 @@ bounded clip loop. A physical listening/latency test is required per target.
   recording rather than silently replacing other channels' sample.
 - Physical playback/capture tests remain required; unavailable backends
   do not offer recording. Android foreground loss detaches active capture
-  and continuous playback; returning to RIDDIM can reopen V2.
+  and continuous playback; returning to RIDDIM reopens the workspace.
 
 ## RIDDIM V2 — interactive browser WASM
 
-- From the original interactive PocketOS browser launcher, launch RIDDIM,
-  then tap **RIDDIM V2**. If the context is blocked, use the existing
-  **Enable sound** browser button. Play/Stop and instrument audition operate
-  on the bounded Web Audio provider; no sound is requested on public cold boot.
+- From the original interactive PocketOS browser launcher, launch RIDDIM.
+  The V2 workspace opens immediately; normal browser interaction activates audio.
+  If the context remains blocked, use **Retry audio** in diagnostics. Play/Stop
+  and instrument audition use the bounded Web Audio provider; no bypass of the
+  browser gesture policy is attempted on public cold boot.
 - Sampler **Record** is an explicit browser microphone request (secure
   origin, enabled sound, supported capture API). The diagnostics show
   permission pending, recording or error; Stop records only delivered
   samples. Late grants after Stop are released. No live monitoring.
 - Pause, page hide, leaving RIDDIM and reboot detach active audio; an
-  interrupted take is discarded. Reopen V2 after a host interruption.
+  interrupted take is discarded. Normal interaction retries the audio context after a host interruption.
   The original guest controls, bank keys and note/project formats are unchanged.
 ## Waveshare ESP32-S3-Touch-AMOLED-1.8 V1
 

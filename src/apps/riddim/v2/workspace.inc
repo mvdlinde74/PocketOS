@@ -3,11 +3,11 @@
 namespace riddim_workspace {
 using namespace riddim::v2;
 using namespace pocketos;
-enum Screen { Tracker, SynthScreen, BankScreen, SampleScreen, Keyboard, Mixer, Arrangement, Project };
+enum Screen { Sequencer, SynthScreen, BankScreen, SampleScreen, Keyboard, Mixer, Arrangement, Project };
 enum Action { Back=1, Play, Audition, BpmDown, BpmUp, AddSynth, AddBank, AddSample, Edit, Keys,
               MixView, OrderView, ProjectView, Previous, Next, NewPattern, Apply, Erase, Rest,
               OctDown, OctUp, Mute, Solo, MasterDown, MasterUp, Load, Mode, Builtin, OrderAdd,
-              OrderRemove, OrderUp, OrderDown, RepeatDown, RepeatUp, RecordToggle, SaveProject, LoadProject, VelDown, VelUp, LengthDown, LengthUp, ReleaseCell, MasterMute, BankPrevious, BankNext, BankSwitch, CaptureToggle, Normalize, WaveBase=100, BankBase=120 };
+              OrderRemove, OrderUp, OrderDown, RepeatDown, RepeatUp, RecordToggle, SaveProject, LoadProject, VelDown, VelUp, LengthDown, LengthUp, ReleaseCell, MasterMute, BankPrevious, BankNext, BankSwitch, CaptureToggle, Normalize, StepPrevious, StepNext, Home, WaveBase=100, BankBase=120 };
 struct Button { PocketGUIRect r; int action; };
 struct Workspace {
     SongStore song;
@@ -38,9 +38,10 @@ struct Workspace {
     static constexpr uint32_t capture_capacity=32768;
     PatternId pattern_id{};
     unsigned bank_page=0,pattern_index=0,order_index=0,octave=4,velocity=100,note_steps=1;
-    Screen screen=Tracker;
+    Screen screen=Sequencer;
     Instrument draft{};
-    PocketGUIDataGrid grid,order_grid;
+    DataGridModel selection;
+    PocketGUIDataGrid order_grid;
     PocketGUIPianoKeyboard keyboard;
     PocketGUIWaveformView waveform;
     PocketGUIKnob knobs[6];
@@ -58,10 +59,9 @@ struct Workspace {
     Button buttons[40]{};
     unsigned button_count=0,knob_count=0;
     bool playing=false,auditioning=false,has_report=false;
-    const char* status="SELECT A CELL OR ADD A CHANNEL";
+    const char* status="TAP A PAD TO TOGGLE / TAP CHANNEL TO SELECT";
     unsigned width=800,height=480;
     Workspace(){
-        grid.set_source(gridText,gridAction,this);grid.set_style(gridStyle);grid.set_focused(true);
         order_grid.set_source(orderText,orderAction,this);order_grid.set_focused(true);
         keyboard.set_callback(note,this);keyboard.set_focused(true);keyboard.set_range(60,84);
         waveform.set_callback(trim,this);
@@ -81,7 +81,7 @@ struct Workspace {
         for(unsigned row=0;row<16;row+=4){
             seed(row,0,36);seed(row,1,row%8?67:60);seed(row,2,60);
         }
-        grid.model().dimensions(16,3);grid.model().select({0,0});
+        selection.dimensions(16,3);selection.select({0,0});
     }
     void seed(unsigned row,unsigned col,uint8_t pitch){
         Channel c{};if(song.channelAt(col,c)==Result::Ok)
@@ -93,41 +93,12 @@ struct Workspace {
         Channel c{};c.name=i.name;c.instrument=id;c.mix.gain_centidb=-1000;ChannelId cid{};
         r=song.addChannel(c,cid);if(r!=Result::Ok)song.removeInstrument(id);return r;
     }
-    Channel channel()const{Channel c{};song.channelAt(grid.model().selection().column,c);return c;}
+    Channel channel()const{Channel c{};song.channelAt(selection.selection().column,c);return c;}
     Pattern pattern()const{Pattern p{};findPattern(song,pattern_id,p);return p;}
     static bool resolve(void* user,SampleId id,PcmAsset& a){
         auto& self=*static_cast<Workspace*>(user);
         if(id==self.kick_id){a={self.kick,7680,16000,1};return true;}
         if(id&&id==self.import_id){a=self.import_asset;return true;}return false;
-    }
-    static void gridText(void* user,DataGridLabel kind,DataGridCell cell,char* text,size_t n){
-        auto& self=*static_cast<Workspace*>(user);
-        if(kind==DataGridLabel::RowHeader){snprintf(text,n,"%02u",unsigned(cell.row));return;}
-        Channel ch{};if(self.song.channelAt(cell.column,ch)!=Result::Ok)return;
-        if(kind==DataGridLabel::ColumnHeader){snprintf(text,n,"%s",ch.name.value);return;}
-        size_t count=0;self.song.eventCount(self.pattern_id,count);
-        for(size_t j=0;j<count;++j){Event e{};self.song.eventAt(self.pattern_id,j,e);
-            if(e.channel==ch.id&&e.tick==cell.row*ticks_per_step){
-                if(e.type==EventType::Release){snprintf(text,n,"OFF");return;}
-                static const char* notes[]={"C-","C#","D-","D#","E-","F-","F#","G-","G#","A-","A#","B-"};
-                snprintf(text,n,"%s%d",notes[e.pitch%12],int(e.pitch/12)-1);return;
-            }
-        }
-        snprintf(text,n,"---");
-    }
-    static DataGridStyle gridStyle(void* user,DataGridLabel kind,DataGridCell cell){
-        auto& self=*static_cast<Workspace*>(user);Channel c{};Instrument i{};
-        if(kind==DataGridLabel::Cell&&self.streaming&&self.transport.pattern==self.pattern_id&&
-           (self.transport.mode==TransportMode::Pattern||self.transport.mode==TransportMode::Song)&&
-           cell.row==self.transport.local_tick/ticks_per_step)return {true,false,0xc67f,0};
-        if(kind==DataGridLabel::ColumnHeader&&self.song.channelAt(cell.column,c)==Result::Ok&&
-            findInstrument(self.song,c.instrument,i)==Result::Ok)
-            return {true,true,uint16_t(i.type==InstrumentType::Synth?0xf9aa:i.type==InstrumentType::Bank?0xff23:0x9f16),0x18e3};
-        return {};
-    }
-    static void gridAction(void* user,DataGridAction a,DataGridCell){
-        auto& self=*static_cast<Workspace*>(user);
-        if(a==DataGridAction::Activate&&(!self.playing||self.streaming))self.screen=Keyboard;
     }
     static void orderText(void* user,DataGridLabel kind,DataGridCell cell,char* text,size_t n){
         auto& self=*static_cast<Workspace*>(user);
@@ -151,8 +122,8 @@ struct Workspace {
             }
             return;
         }
-        auto pos=self.grid.model().selection();auto c=self.channel();
-        if(!c.id||!self.grid.model().valid(pos))return;
+        auto pos=self.selection.selection();auto c=self.channel();
+        if(!c.id||!self.selection.valid(pos))return;
         if(self.streaming){
             Held* target=nullptr;
             for(auto& h:self.held)if(h.token.value==token){
@@ -166,7 +137,7 @@ struct Workspace {
         if(self.playing)return; // recording delivers completed notes from Player
         auto r=self.song.putEvent(self.pattern_id,{c.id,pos.row*ticks_per_step,EventType::Note,pitch,uint8_t(self.velocity),Tick(self.note_steps*ticks_per_step)});
         self.status=r==Result::Ok?"NOTE ENTERED":"NOTE CAPACITY REACHED";
-        if(r==Result::Ok){self.grid.model().move(1,0);self.dirty_song=true;}
+        if(r==Result::Ok){self.selection.move(1,0);self.dirty_song=true;}
     }
     static void trim(void* user,WaveformRange r){
         auto& self=*static_cast<Workspace*>(user);self.draft.sample.start_frame=r.start;self.draft.sample.end_frame=r.end;
@@ -296,7 +267,7 @@ struct Workspace {
         import_asset=a.import?PcmAsset{imported,a.frames,a.rate,a.channels}:PcmAsset{};
         wave_bin_count=0;wave_source={};waveform.clear();
         Pattern p{};song.patternAt(0,p);pattern_id=p.id;pattern_index=order_index=0;
-        grid.model().dimensions(p.steps,uint32_t(song.channelCount()));grid.model().select({0,0});
+        selection.dimensions(p.steps,uint32_t(song.channelCount()));selection.select({0,0});
         dirty_song=true;has_report=false;status="PROJECT LOADED";
     }
     static void streamRender(void* user,int16_t* out,size_t n){static_cast<Workspace*>(user)->player.render(out,n);}
@@ -450,33 +421,107 @@ struct Workspace {
         snprintf(knob_text[i],sizeof knob_text[i],fmt,display);k.set_label(name,knob_text[i]);k.render(c);
         if(knob_count<=i)knob_count=i+1;
     }
+    // V1-style 16-step pads, driven exclusively by the V2 SongStore.
+    // Shared design-space geometry is used for painting and hit testing.
+    static constexpr unsigned pad_columns=16;
+    unsigned pageStart()const{auto p=selection.selection();return selection.valid(p)?(p.row/pad_columns)*pad_columns:0;}
+    int padRowHeight()const{return song.channelCount()?240/int(song.channelCount()):30;}
+    PocketGUIRect padRect(unsigned row,unsigned step)const{
+        return rect(136+int(step)*41,150+int(row)*padRowHeight(),41-(step%4==3?5:3),padRowHeight()-4);
+    }
+    PocketGUIRect channelRect(unsigned row)const{return rect(8,150+int(row)*padRowHeight(),120,padRowHeight()-4);}
+    void paintPad(PocketOSAppContext& c,PocketGUIRect r,unsigned step,bool on,bool release,bool selected,bool head){
+        c.ui_round_rect(r.x,r.y,r.w,r.h,6,on?0x047f:(step%8<4?0xe75d:0xcedb));
+        if(selected)c.fill_rect(r.x+2,r.y+r.h-4,r.w-4,2,0,0x18e3);
+        if(head)c.fill_rect(r.x+2,r.y+2,r.w-4,2,0,on?0xffff:0x047f);
+        if(on)c.ui_fill_circle(r.x+r.w/2,r.y+r.h/2,4,0xffff);
+        else if(release)riddim_label(c,r.x,r.y,r.w,r.h,"OFF",0x18e3);
+    }
+    void renderPads(PocketOSAppContext& c){
+        const auto p=pattern();const auto count=unsigned(song.channelCount());
+        if(selection.rows()!=p.steps||selection.columns()!=count)selection.dimensions(p.steps,count);
+        if(!selection.valid(selection.selection())&&count)selection.select({0,0});
+        const unsigned first=pageStart();const auto selected=selection.selection();
+        if(p.steps>pad_columns){
+            button(c,8,120,54,26,"<",StepPrevious);button(c,70,120,58,26,">",StepNext);
+        }else label(c,8,120,120,26,"CHANNEL");
+        // Scan events once, not once per pad. The maximum is 8x16 cells.
+        EventType cells[SongStore::channel_capacity][pad_columns]{};
+        bool occupied[SongStore::channel_capacity][pad_columns]{};
+        Channel channels[SongStore::channel_capacity]{};
+        for(unsigned row=0;row<count;++row)song.channelAt(row,channels[row]);
+        size_t events=0;song.eventCount(pattern_id,events);
+        for(size_t i=0;i<events;++i){Event e{};song.eventAt(pattern_id,i,e);const unsigned step=e.tick/ticks_per_step;
+            if(e.tick%ticks_per_step||step<first||step>=first+pad_columns)continue;
+            for(unsigned row=0;row<count;++row)if(channels[row].id==e.channel){cells[row][step-first]=e.type;occupied[row][step-first]=true;break;}
+        }
+        for(unsigned step=0;step<pad_columns&&first+step<p.steps;++step){
+            char number[8];snprintf(number,sizeof number,"%u",first+step+1);
+            label(c,136+int(step)*41,120,38,26,number,0x18e3);
+        }
+        for(unsigned row=0;row<count;++row){
+            auto r=channelRect(row);const bool picked=selected.column==row;
+            c.ui_round_rect(r.x,r.y,r.w,r.h,6,picked?0x047f:0xe75d);
+            riddim_label(c,r.x,r.y,r.w,r.h,channels[row].name.value,picked?0xffff:0x18e3);
+            for(unsigned step=0;step<pad_columns&&first+step<p.steps;++step){
+                const bool on=occupied[row][step]&&cells[row][step]==EventType::Note;
+                const bool off=occupied[row][step]&&cells[row][step]==EventType::Release;
+                const bool head=streaming&&transport.pattern==pattern_id&&
+                    (transport.mode==TransportMode::Pattern||transport.mode==TransportMode::Song)&&
+                    first+step==transport.local_tick/ticks_per_step;
+                paintPad(c,padRect(row,step),step,on,off,selected==DataGridCell{first+step,row},head);
+            }
+        }
+    }
+    bool padEvent(PocketOSAppContext& c,const PocketOSEvent& e){
+        if(e.type!=PocketOSEventType::Tap)return false;
+        const unsigned first=pageStart(),steps=pattern().steps;
+        for(unsigned row=0;row<song.channelCount();++row){
+            if(channelRect(row).contains(e.x,e.y)){selection.select({selection.valid(selection.selection())?selection.selection().row:first,row});c.invalidate();return true;}
+            for(unsigned step=0;step<pad_columns&&first+step<steps;++step){
+                if(!padRect(row,step).contains(e.x,e.y))continue;
+                selection.select({first+step,row});
+                if(playing&&!streaming){status="STOP TO EDIT PADS";c.invalidate();return true;}
+                const auto ch=channel();const Tick tick=(first+step)*ticks_per_step;
+                auto result=song.eraseEvent(pattern_id,ch.id,tick);
+                if(result==Result::NotFound){
+                    // Default pitch matches the original seeded channel; keyboard
+                    // entry can still assign any pitch to the selected step.
+                    Instrument i{};findInstrument(song,ch.instrument,i);
+                    const uint8_t pitch=i.type==InstrumentType::Synth?36:60;
+                    result=song.putEvent(pattern_id,{ch.id,tick,EventType::Note,pitch,uint8_t(velocity),ticks_per_step});
+                }
+                if(result==Result::Ok){dirty_song=true;has_report=false;status=playing?"PAD EDIT / NEXT PATTERN":"PAD UPDATED";}
+                else status="PAD CAPACITY REACHED";
+                c.invalidate();return true;
+            }
+        }
+        return false;
+    }
     void render(PocketOSAppContext& c){
         stream_supported=c.supports_stream_pcm();serviceStream(c);
         if(capturing){if(player_detail::load(captured_count)>=capture_capacity)finishCapture(c,true);else c.invalidate();}
         width=c.width();height=c.height();button_count=knob_count=0;c.clear(0xffff);
-        static const char* titles[]={"RIDDIM V2","SYNTH V1","INSTRUMENT BANK","SAMPLER V1","KEYBOARD ENTRY","MIXER","SONG ARRANGEMENT","PROJECT"};
-        button(c,8,8,88,36,screen==Tracker?"V1":"< TRACKER",Back);
+        static const char* titles[]={"RIDDIM","SYNTH","INSTRUMENT BANK","SAMPLER","KEYBOARD ENTRY","MIXER","SONG ARRANGEMENT","PROJECT"};
+        button(c,8,8,88,36,screen==Sequencer?"HOME":"< PADS",screen==Sequencer?Home:Back);
         label(c,100,8,400,36,titles[screen],0x047f);
         if(screen==SynthScreen||screen==BankScreen||screen==SampleScreen){
             const bool available=screen!=BankScreen||draft.bank.program<bankCount(draft.bank);
             button(c,648,8,144,36,playing?"STOP":available?"AUDITION LOOP":"AUDITION N/A",
                    playing||available?Audition:0,playing||available?0x047f:0xe75d,playing||available?0xffff:0x18e3);
         }
-        else if(screen==Tracker||screen==Mixer||screen==Arrangement||screen==Keyboard){
+        else if(screen==Sequencer||screen==Mixer||screen==Arrangement||screen==Keyboard){
             button(c,648,8,144,36,playing?"STOP":stream_supported?"PLAY":"PLAY LOOP",Play,0x047f,0xffff);
             if(stream_supported)button(c,512,8,128,36,recording?"REC ON":"REC",RecordToggle,recording?0xf9aa:0xe75d);
         }
-        if(screen==Tracker){
+        if(screen==Sequencer){
             button(c,8,52,124,62,"PROJECT",ProjectView);
             button(c,140,52,152,62,"~  SYNTH",AddSynth,0xe985,0xffff);
             button(c,300,52,152,62,"INSTRUMENT",AddBank,0xfea0);
             button(c,460,52,152,62,"||| SAMPLE",AddSample,0x1d27,0xffff);
             char b[20];snprintf(b,sizeof b,"%u BPM",song.bpm());
             button(c,620,52,40,62,"-",BpmDown);label(c,662,52,86,62,b);button(c,750,52,42,62,"+",BpmUp);
-            grid.set_bounds(rect(8,124,784,266));grid.set_geometry(int(124*width/800),int(24*height/480),int(42*width/800),int(30*height/480));
-            if(grid.model().rows()!=pattern().steps||grid.model().columns()!=song.channelCount())
-                grid.model().dimensions(pattern().steps,uint32_t(song.channelCount()));
-            grid.render(c);
+            renderPads(c);
             button(c,8,400,52,38,"<",Previous);label(c,62,400,64,38,pattern().name.value);button(c,128,400,52,38,">",Next);
             button(c,188,400,60,38,"NEW",NewPattern);button(c,256,400,80,38,"EDIT",Edit);
             button(c,344,400,88,38,"MIXER",MixView);button(c,440,400,88,38,"SONG",OrderView);
@@ -540,7 +585,7 @@ struct Workspace {
             knob(c,2,548,308,224,90,"RELEASE",p.release_ms/5000.f,"%d ms",p.release_ms);
             button(c,8,406,784,34,"SELECT",Apply,0x047f,0xffff);
         }else if(screen==Keyboard){
-            auto pos=grid.model().selection();char b[80];snprintf(b,sizeof b,"%s  /  STEP %02u",channel().name.value,unsigned(pos.row));
+            auto pos=selection.selection();char b[80];snprintf(b,sizeof b,"%s  /  STEP %02u",channel().name.value,unsigned(pos.row+1));
             label(c,8,52,248,48,b);
             char v[32],l[32];snprintf(v,sizeof v,"VEL %u",velocity);snprintf(l,sizeof l,"LEN %u",note_steps);
             button(c,264,56,48,40,"-",VelDown);label(c,314,52,104,48,v);button(c,420,56,48,40,"+",VelUp);
@@ -558,7 +603,7 @@ struct Workspace {
             button(c,656,280,136,42,song.master().mute?"MASTER MUTED":"MASTER MUTE",MasterMute,song.master().mute?0xf9aa:0xe75d);
             char m[80];snprintf(m,sizeof m,"MASTER %d cdb / %s",song.master().gain_centidb,streaming?"LIVE BLOCK PEAK":"LAST RENDER PEAK (NOT LIVE)");label(c,8,326,784,30,m);
             meter.set_bounds(rect(8,360,784,76));
-            auto col=grid.model().selection().column;
+            auto col=selection.selection().column;
             Level peak{};
             if(streaming){player.level(ch.id,peak);}
             else if(has_report&&col<song.channelCount())peak=report.channels[col];
@@ -574,7 +619,7 @@ struct Workspace {
             button(c,8,352,120,40,"ADD PATTERN",OrderAdd);button(c,136,352,112,40,"REMOVE",OrderRemove);
             button(c,256,352,104,40,"MOVE UP",OrderUp);button(c,368,352,104,40,"MOVE DOWN",OrderDown);
             button(c,480,352,152,40,"REPEATS -",RepeatDown);button(c,640,352,152,40,"REPEATS +",RepeatUp);
-            label(c,8,398,784,40,stream_supported?"SELECT PATTERN IN TRACKER; SONG PLAYS ONCE":"SELECT PATTERN IN TRACKER; ARRANGEMENT PREVIEW MAX 4s");
+            label(c,8,398,784,40,stream_supported?"SELECT PATTERN IN SEQUENCER; SONG PLAYS ONCE":"SELECT PATTERN IN SEQUENCER; ARRANGEMENT PREVIEW MAX 4s");
         }else{
             label(c,8,90,784,80,song.name().value);label(c,8,180,784,60,"LOCAL PROJECT / WAV ASSET INCLUDED");
             button(c,8,270,380,70,"SAVE PROJECT",SaveProject,0x047f,0xffff);
@@ -618,7 +663,7 @@ struct Workspace {
     }
     void action(PocketOSAppContext& c,int a){
         if(a==CaptureToggle){toggleCapture(c);return;}
-        if(capturing){if(a==Back&&finishCapture(c,false)){screen=Tracker;}return;}
+        if(capturing){if(a==Back&&finishCapture(c,false)){screen=Sequencer;}return;}
         if(a==Play){play(c,screen==Arrangement);return;}
         if(a==Audition){audition(c);return;}
         if(a==RecordToggle){
@@ -643,10 +688,10 @@ struct Workspace {
             // storage can be reused. A failed stop preserves the editor.
             if(a==Back||a==Apply){if(!stop(c))return;}
         }
-        if(playing&&(!streaming||(a!=Back&&a!=Keys&&a!=MixView&&a!=OrderView&&a!=Previous&&a!=Next&&a!=Mute&&a!=Solo&&a!=MasterDown&&a!=MasterUp&&a!=MasterMute&&a!=VelUp&&a!=VelDown&&a!=LengthDown&&a!=LengthUp&&a!=BpmDown&&a!=BpmUp&&a!=OctDown&&a!=OctUp))){
+        if(playing&&(!streaming||(a!=Back&&a!=Keys&&a!=MixView&&a!=OrderView&&a!=Previous&&a!=Next&&a!=Mute&&a!=Solo&&a!=MasterDown&&a!=MasterUp&&a!=MasterMute&&a!=VelUp&&a!=VelDown&&a!=LengthDown&&a!=LengthUp&&a!=BpmDown&&a!=BpmUp&&a!=OctDown&&a!=OctUp&&a!=StepPrevious&&a!=StepNext))){
             status="STOP TO EDIT INSTRUMENTS OR ARRANGEMENT";return;
         }
-        if(a==Back){keyboard.cancel();waveform.cancel();for(auto& k:knobs)k.cancel();grid.set_focused(true);screen=Tracker;return;}
+        if(a==Back){keyboard.cancel();waveform.cancel();for(auto& k:knobs)k.cancel();screen=Sequencer;return;}
         if(a>=WaveBase&&a<WaveBase+5){draft.synth.waveform=Waveform(a-WaveBase);return;}
         switch(a){
         case AddSynth:editor(InstrumentType::Synth,false);break;
@@ -658,27 +703,28 @@ struct Workspace {
                 status="BANK UNAVAILABLE / SWITCH TO A LOCAL BANK";return;
             }
             const auto r=draft.id?song.updateInstrument(draft):add(draft);
-            if(r==Result::Ok){grid.model().dimensions(pattern().steps,uint32_t(song.channelCount()));
-                if(!draft.id)grid.model().select({0,uint32_t(song.channelCount()-1)});
-                screen=Tracker;status="INSTRUMENT APPLIED";has_report=false;
+            if(r==Result::Ok){selection.dimensions(pattern().steps,uint32_t(song.channelCount()));
+                if(!draft.id)selection.select({0,uint32_t(song.channelCount()-1)});
+                screen=Sequencer;status="INSTRUMENT APPLIED";has_report=false;
             }else status="INSTRUMENT INVALID OR CAPACITY REACHED";
             break;}
         case BpmDown:case BpmUp:song.setBpm(uint16_t(riddim_clamp(int(song.bpm())+(a==BpmUp?1:-1),60,400)));has_report=false;break;
         case Keys:screen=Keyboard;if(c.supports_stream_pcm())ensureStream(c);break;case MixView:screen=Mixer;break;case OrderView:screen=Arrangement;break;case ProjectView:screen=Project;break;
         case Previous:case Next:{
             int delta=a==Next?1:-1;
-            if(screen==Mixer)grid.model().move(0,delta);
+            if(screen==Mixer)selection.move(0,delta);
             else{pattern_index=unsigned(riddim_clamp(int(pattern_index)+delta,0,int(song.patternCount()-1)));
-                Pattern p{};song.patternAt(pattern_index,p);pattern_id=p.id;grid.model().dimensions(p.steps,uint32_t(song.channelCount()));has_report=false;}
+                Pattern p{};song.patternAt(pattern_index,p);pattern_id=p.id;selection.dimensions(p.steps,uint32_t(song.channelCount()));has_report=false;}
             break;}
+        case StepPrevious:case StepNext:selection.move(a==StepNext?16:-16,0);break;
         case NewPattern:{
             has_report=false;
             Pattern p{};char b[12];snprintf(b,sizeof b,"P%02u",unsigned(song.patternCount()+1));p.name.assign(b);PatternId id{};
-            if(song.addPattern(p,id)==Result::Ok){pattern_index=unsigned(song.patternCount()-1);pattern_id=id;grid.model().select({0,0});status="PATTERN CREATED";}else status="PATTERN CAPACITY REACHED";break;}
-        case Erase:{auto ch=channel();auto pos=grid.model().selection();if(ch.id)song.eraseEvent(pattern_id,ch.id,pos.row*ticks_per_step);has_report=false;break;}
-        case Rest:grid.model().move(1,0);break;
-        case ReleaseCell:{auto ch=channel();const auto pos=grid.model().selection();
-            if(ch.id&&song.putEvent(pattern_id,{ch.id,pos.row*ticks_per_step,EventType::Release,0,0,0})==Result::Ok){dirty_song=true;grid.model().move(1,0);has_report=false;}break;}
+            if(song.addPattern(p,id)==Result::Ok){pattern_index=unsigned(song.patternCount()-1);pattern_id=id;selection.select({0,0});status="PATTERN CREATED";}else status="PATTERN CAPACITY REACHED";break;}
+        case Erase:{auto ch=channel();auto pos=selection.selection();if(ch.id)song.eraseEvent(pattern_id,ch.id,pos.row*ticks_per_step);has_report=false;break;}
+        case Rest:selection.move(1,0);break;
+        case ReleaseCell:{auto ch=channel();const auto pos=selection.selection();
+            if(ch.id&&song.putEvent(pattern_id,{ch.id,pos.row*ticks_per_step,EventType::Release,0,0,0})==Result::Ok){dirty_song=true;selection.move(1,0);has_report=false;}break;}
         case VelDown:case VelUp:velocity=unsigned(riddim_clamp(int(velocity)+(a==VelUp?8:-8),1,127));break;
         case LengthDown:case LengthUp:note_steps=unsigned(riddim_clamp(int(note_steps)+(a==LengthUp?1:-1),1,256));break;
         case OctDown:case OctUp:octave=unsigned(riddim_clamp(int(octave)+(a==OctUp?1:-1),0,7));keyboard.set_range(12+octave*12,36+octave*12);break;
@@ -713,7 +759,7 @@ struct Workspace {
                 c.invalidate();return true;
             }
         }
-        if(screen==Tracker&&grid.event(c,e)){if(screen==Keyboard&&c.supports_stream_pcm())ensureStream(c);return true;}
+        if(screen==Sequencer&&padEvent(c,e))return true;
         if(screen==Keyboard&&keyboard.event(c,e)){has_report=false;return true;}
         if(screen==SampleScreen){
             const auto start=draft.sample.start_frame,end=draft.sample.end_frame;
@@ -746,7 +792,7 @@ static bool open(PocketOSAppContext& c){
 #endif
     }
     if(!workspace)return false;
-    workspace->screen=Tracker;active=true;c.invalidate();return true;
+    workspace->screen=Sequencer;active=true;c.invalidate();return true;
 }
 static void exit(PocketOSAppContext& c){
     if(workspace&&active){workspace->finishCapture(c,false);workspace->stop(c);workspace->keyboard.cancel();workspace->waveform.cancel();for(auto& k:workspace->knobs)k.cancel();}

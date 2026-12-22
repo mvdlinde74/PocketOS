@@ -265,7 +265,7 @@ class BrowserMicCapture {
     }
     start(){
         const ac=this.context(),media=this.media();
-        if(!ac||ac.state!=='running'||!media?.getUserMedia||!ac.createScriptProcessor){this.onStatus('Microphone unavailable: enable sound and use a secure origin.');return false;}
+        if(!ac||ac.state!=='running'||!media?.getUserMedia||!ac.createScriptProcessor){this.onStatus('Microphone unavailable: audio must be active on a secure origin.');return false;}
         this.stop();this.active=true;const generation=this.generation;
         this.onStatus('Microphone: requesting permission');
         // Asynchronous request is fenced by generation; a late grant after

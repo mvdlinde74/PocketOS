@@ -903,7 +903,38 @@ int32_t run(void* opaque){
             if(!capture(*t,"riddim-pattern.ppm"))return -20;
             PocketOSAppContext app(os.get(),"RIDDIM");
             auto& current=s->apps[s->current_app];
-            if(!current.fullscreen || t->native[0]!=pocketos::rgb565(18,23,29))return -20;
+            if(!current.fullscreen)return -20;
+            if(app.width()>=800&&app.height()>=480){
+                // The default large-screen RIDDIM is now the real V2 workspace,
+                // with V1-style pads. Send native scaled taps through SILK.
+                auto tap=[&](int x,int y){
+                    PocketOSEvent e{};e.type=PocketOSEventType::Tap;
+                    e.x=static_cast<int16_t>(x*app.width()/800);
+                    e.y=static_cast<int16_t>(y*app.height()/480);
+                    return pocketos::dispatch_shell_event(*os,e)==pocketos::SilkDispatchResult::Handled&&tick(*os,*t,2);
+                };
+                const auto pad=[&](){return t->native[size_t(160*app.height()/480)*app.width()+190*app.width()/800];};
+                if(t->native[0]!=0xffff||pad()!=0xe75d||!tap(190,170)||pad()!=0x047f||!tap(190,170)||pad()!=0xe75d)return -20;
+                const auto before=t->stream_frames;
+                if(!tap(716,25)||!t->stream_render||t->pcm||!tick(*os,*t,8)||t->stream_frames<=before)return -33;
+                if(!tap(386,420)||!capture(*t,"riddim-mixer.ppm")||!t->stream_render)return -14;
+                if(!tap(48,25)||!tap(716,25)||t->stream_render||t->pcm)return -33;
+                std::puts("RIDDIM default V2 pad RGB565, native PCM stream, mixer and stop PASS");
+                // The V2 synth audition is still real stereo PCM with live edits
+                // queued at the loop boundary, and stop fences borrowed clips.
+                if(!tap(216,83)||!tap(710,25)||!t->pcm_loop||!t->pcm||t->pcm_rate!=16000||t->pcm_channels!=2||t->pcm_count!=16000)return -18;
+                const auto* old_pcm=t->pcm;
+                if(!tap(210,190)||!t->pcm_loop||t->pcm!=old_pcm||!t->pending_frames)return -18;
+                if(std::equal(old_pcm,old_pcm+2*t->pcm_count,t->loop_clips[1-t->loop_clip_index].data()))return -18;
+                if(!tap(710,25)||t->pcm_loop||t->pcm||t->pending_frames||!tap(48,25))return -18;
+                if(!tap(68,83)||!tap(160,300))return -16;
+                std::vector<uint8_t> project(66560);size_t n=0;
+                if(!app.read_file("apps/riddim-v2.project",project.data(),project.size(),n)||!n||!tap(600,300)||!tap(48,25))return -16;
+                if(!tap(716,25)||!t->stream_render||!tap(48,25)||!tick(*os,*t,18)||!active(*os,"LAUNCHER")||t->stream_render||t->pcm_loop)return -20;
+                std::puts("RIDDIM V2 live audition edit, project storage and direct HOME stream cleanup PASS");
+            }else{
+            // Legacy compact layouts retain their own original UI regressions.
+            if(t->native[0]!=pocketos::rgb565(18,23,29))return -20;
             PocketOSEvent preview{};
             preview.type=PocketOSEventType::Tap;
             preview.x=50;preview.y=52;
@@ -980,19 +1011,10 @@ int32_t run(void* opaque){
             for(size_t i=25600;i<51200;++i)nonzero|=t->pcm[i]!=0;
             if(!nonzero||!tap(60,132)||!tap(510,87))return -19;
             std::puts("RIDDIM song arrangement, playback and storage PASS");
-            if(app.width()>=800&&app.height()>=480){
-                if(!tap(292,17)||!tick(*os,*t,2))return -33;
-                const int play_x=int(app.width())*720/800,play_y=int(app.height())*25/480;
-                const auto before=t->stream_frames;
-                if(!tap(play_x,play_y)||!t->stream_render||t->pcm||!tick(*os,*t,8)||t->stream_frames<=before)return -33;
-                if(!tap(play_x,play_y)||t->stream_render||!tick(*os,*t,2))return -33;
-                // Return to the accepted V1 without leaving a borrowed source.
-                if(!tap(int(app.width())*48/800,int(app.height())*25/480)||!tick(*os,*t,2)||t->stream_render)return -33;
-                std::puts("RIDDIM V2 RAITH native PCM stream start, consume, stop, V1 fallback PASS");
-            }
             if(!tap(320,52)||!t->pcm_loop)return -20;
             if(!tap(int(app.width())-48,17)||!tick(*os,*t,18)||!active(*os,"LAUNCHER")||t->pcm_loop)return -20;
-            std::puts("RIDDIM fullscreen HOME and loop cleanup PASS");
+            std::puts("RIDDIM compact fullscreen HOME and loop cleanup PASS");
+            }
         }
 #endif
 #if POCKET_OS_APP_SPECTACLE
