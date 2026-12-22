@@ -21,14 +21,14 @@ html[data-public-boot="true"] details{margin:12px 0}
 <noscript>PocketOS needs JavaScript and WebAssembly. Open this page in a normal browser with JavaScript enabled. <a href="https://github.com/vincentteuben/PocketOS">Official source</a>.</noscript>
 <canvas id="screen" tabindex="0" width="800" height="480" aria-label="PocketOS display"></canvas>
 <p id="publicStatus" role="status" hidden>Starting PocketOS…</p>
-<button id="start">IGNITE</button> <button id="pause" disabled>PAUSE</button> <button id="sound" disabled>ENABLE SOUND</button>
+<button id="start">IGNITE</button> <button id="pause" disabled>PAUSE</button>
 <details id="diagnostics" open><summary>Controls and diagnostics</summary>
-<p id="status" role="status">Ready. Start from a user gesture to enable sound.</p>
+<p id="status" role="status">Ready. Audio starts with the first normal interaction.</p>
 <button id="motion">ENABLE MOTION</button><p id="motionStatus" role="status">IMU not enabled.</p>
 <button id="battery">CHECK BATTERY</button><p id="batteryStatus" role="status">Battery not requested.</p>
 <button id="http">ENABLE LOCAL HTTP</button><p id="httpStatus" role="status">HTTP disabled. Requires configured same-origin API.</p>
 <button id="installBoot" disabled>INSTALL BOOT IMAGES</button><button id="clearBoot">CLEAR BOOT CACHE</button><p id="bootStatus" role="status">Embedded boot images available.</p>
-<p><button id="testSound">TEST SOUND</button><button id="replaySound" disabled>REPLAY GUEST PCM</button></p>
+<p><button id="sound" disabled>RETRY AUDIO</button> <button id="testSound">TEST SOUND</button><button id="replaySound" disabled>REPLAY GUEST PCM</button></p>
 <p><button id="mediaTest">TEST MEDIA WAV</button><button id="mediaGuest" disabled>PLAY GUEST WAV</button><button id="mediaMode">ENABLE MEDIA MODE</button></p>
 <audio id="mediaAudio" controls preload="none"></audio><p id="mediaStatus" role="status">Independent HTML media path not tested.</p>
 <p id="audioStatus" role="status">Audio not started.</p>
@@ -117,13 +117,24 @@ async function enableSound(){
   if(ac.state!=="running"){
    // Call resume synchronously inside the user gesture, but do not hang boot if Safari leaves it pending.
    const resume=ac.resume();
-   await Promise.race([resume,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("Resume pending: tap TEST SOUND")),1500);})]);
+   await Promise.race([resume,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("Resume pending: audio will retry on the next interaction")),1500);})]);
   }
  }catch(e){audioError=e.message||String(e);}
  finally{clearTimeout(timer);}
  audioStatus();
 }
 $("sound").onclick=enableSound;
+// WebKit permits touch activation on pointerup, Chromium mouse activation on
+// pointerdown, and both permit keyboard activation. Retry after interruptions;
+// do not create an AudioContext or request microphone/media permission on load.
+function activateAudio(e){
+ if(!e.isTrusted||audio.ready()||!running||e.target===$('sound'))return;
+ if(e.type==='pointerdown'&&e.pointerType!=='mouse')return;
+ if(e.type==='pointerup'&&e.pointerType==='mouse')return;
+ if(e.type==='keydown'&&(e.repeat||e.altKey||e.ctrlKey||e.metaKey))return;
+ void enableSound();
+}
+for(const type of ['pointerdown','pointerup','click','keydown'])document.addEventListener?.(type,activateAudio,true);
 $("testSound").onclick=async()=>{
  // Independent host diagnostic, not guest PCM or evidence of audible output.
  const pending=enableSound();
@@ -249,7 +260,7 @@ function boot(){stopAudio();pcmFrames=0;streamFrames=0;streamNonSilent=false;las
 function resume(){running=true;epoch=performance.now()-elapsed;const ticket=++generation;$('pause').textContent='PAUSE';
 function tick(now){if(!running||ticket!==generation)return;try{
  elapsed=Math.max(elapsed,Math.round(now-epoch));if(queue.length)app.touch(...queue.shift());
- present(app.frame(elapsed));if(publicBoot){const name=app.active()==='APPSTORE'?'PocketOS Store':'PocketOS';const message=audio.ready()?name+' is running.':name+' is running. Tap Enable sound if you want audio.';if($('publicStatus').textContent!==message)$('publicStatus').textContent=message;}if(keyboardEnabled)keyStatus();if(app.reset()){boot();epoch=now;}
+ present(app.frame(elapsed));if(publicBoot){const name=app.active()==='APPSTORE'?'PocketOS Store':'PocketOS';const message=name+' is running.';if($('publicStatus').textContent!==message)$('publicStatus').textContent=message;}if(keyboardEnabled)keyStatus();if(app.reset()){boot();epoch=now;}
  $('status').textContent='ATUM → RAITH → PocketOS | '+app.active()+' | '+app.count()+' apps | '+app.blits()+' blits\nAudio '+(audio.ready()?'ready':'unavailable')+' | Storage '+(storage.ready()?'ready':'unavailable');
  // SILK must finish normally. Run the fixed command only after a real
  // launcher frame. The next frame presents the actual guest APPSTORE.
@@ -268,7 +279,7 @@ async function startPocketOS(userGesture){if(bootBusy)return;running=false;++gen
  boot();$('start').textContent='REBOOT';$('start').disabled=false;$('pause').disabled=false;$('command').disabled=$('submit').disabled=false;resume();
 }catch(e){fail(e);}finally{bootBusy=false;bootControls();}}
 $('start').onclick=()=>startPocketOS(true);
-$('pause').onclick=()=>{if(!app)return;if(running){running=false;++generation;cancelInput();suspendGuestAudio();$('pause').textContent='RESUME';$('publicStatus').textContent='PocketOS is paused. Tap Resume.';}else resume();};
+$('pause').onclick=()=>{if(!app)return;if(running){running=false;++generation;cancelInput();suspendGuestAudio();$('pause').textContent='RESUME';$('publicStatus').textContent='PocketOS is paused. Tap Resume.';}else{void enableSound();resume();}};
 function coords(e){const r=screen.getBoundingClientRect();return [Math.max(0,Math.min(screen.width-1,Math.floor((e.clientX-r.left)*screen.width/r.width))),Math.max(0,Math.min(screen.height-1,Math.floor((e.clientY-r.top)*screen.height/r.height)))];}
 function push(d,e,move=false){const item=[d,...coords(e)];if(move&&queue.length&&queue[queue.length-1][0]&&queue[queue.length-1].move)queue.pop();item.move=move;queue.push(item);}
 screen.onpointerdown=e=>{if(!running||pointer!==null)return;screen.focus({preventScroll:true});pointer=e.pointerId;screen.setPointerCapture(pointer);push(true,e);};

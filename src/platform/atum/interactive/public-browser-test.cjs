@@ -43,9 +43,14 @@ const server=http.createServer((req,res)=>{
   const x=box.x+76*box.width/800,y=box.y+92*box.height/480;
   if(engine==='webkit')await page.touchscreen.tap(x,y);else await page.mouse.click(x,y,{delay:100});
   await waitApp('TODO');
-  await page.locator('#sound').click();
+  assert.equal(await page.locator('#sound').isVisible(),false,'Audio retry must not be a primary boot control');
   await page.waitForFunction(()=>audio.ready(),null,{timeout:10000});
   await page.reload();await waitApp('LAUNCHER');
+  assert.equal(await page.evaluate(()=>!!ac),false,'Reload remains gesture-safe');
+  const reloadBox=await page.locator('#screen').boundingBox();
+  if(engine==='webkit')await page.touchscreen.tap(reloadBox.x+76*reloadBox.width/800,reloadBox.y+92*reloadBox.height/480);
+  else await page.mouse.click(reloadBox.x+76*reloadBox.width/800,reloadBox.y+92*reloadBox.height/480,{delay:100});
+  await waitApp('TODO');await page.waitForFunction(()=>audio.ready(),null,{timeout:10000});
   await page.goto(url+'?manual=1');
   assert.match(await page.locator('#publicStatus').textContent(),/Tap Start PocketOS/);
   assert.equal(await page.evaluate(()=>!!app),false);
@@ -269,6 +274,6 @@ const server=http.createServer((req,res)=>{
   await retry.waitForFunction(()=>document.querySelector('#publicStatus').textContent.includes('could not start'));
   await retry.locator('#start').click();
   await waitGuest(retry,'LAUNCHER');
-  console.log(engine+' PASS | public cold auto-boot | actual guest pixels and launcher interaction | no auto-audio or API | explicit sound | reload | manual mode | failure/retry | four command handoffs | original Info card');
+  console.log(engine+' PASS | public cold auto-boot | actual guest pixels and launcher interaction | no audio before gesture or implicit API | first canvas gesture audio | reload | manual mode | failure/retry | four command handoffs | original Info card');
  }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(e=>{console.error(e);process.exitCode=1;});

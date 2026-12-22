@@ -104,7 +104,11 @@ launch('CONSOLE');assert.ok(app.command('version'));tick(4);assert.equal(app.act
 launch('LAUNCHER');assert.equal(app.command('app launch NO_SUCH_APP'),false);
 assert.ok(app.blits()>0);
 // Real guest RIDDIM UI -> native callback -> 44.1 kHz browser stream.
-launch('RIDDIM');tap(290,16);tap(716,25);tick(10);
+launch('RIDDIM');
+const padPixel=()=>app.nativePixels()[160*800+190];
+assert.equal(padPixel(),0xe75d,'RIDDIM must open directly in the V2 sequencer');
+tap(190,170);assert.equal(padPixel(),0x047f);tap(190,170);assert.equal(padPixel(),0xe75d);
+tap(716,25);tick(10);
 assert.ok(streaming&&streamFrames>44100&&streamSound,'RIDDIM V2 stream did not deliver nonzero PCM');
 tap(716,25);assert.equal(streaming,false);const stopped=streamFrames;tick(8);assert.equal(streamFrames,stopped);
 // The V2 synth remains interactive during the audition; its queued PCM comes
@@ -118,8 +122,9 @@ const previousAudition=queuedPcm.slice();
 tap(728,80);assert.ok(looping&&queuedPcm.some((v,i)=>v!==previousAudition[i]),'Live waveform edit must update PCM');
 swipe(600,180,600,270);assert.equal(app.active(),'RIDDIM','RIDDIM downward drag must not leave the workstation');
 tap(710,25);assert.equal(looping,false);tap(48,25);
+tap(48,25);assert.equal(app.active(),'LAUNCHER','RIDDIM HOME returns directly to launcher');
 launch('HELLO');swipe(400,350,400,140);assert.equal(app.active(),'LAUNCHER','Normal apps retain SILK HOME');
-launch('RIDDIM');tap(290,16);
+launch('RIDDIM');
 console.log('RIDDIM V2 live synth audition and local vertical gesture ownership PASS');
 
 tap(370,83);tap(710,25);assert.ok(looping,'Bank audition did not reach loop provider');tap(710,25);
@@ -140,7 +145,7 @@ tap(710,25);assert.equal(looping,false);
 tap(705,75);tick(10);assert.equal(capturing,false,'full capture must auto-stop');
 tap(400,423);tap(68,83);tap(160,300);
 const project=files.get('apps/riddim-v2.project');assert.ok(project&&project.length>65536,'recorded project was not written through extended bounded storage');
-cold();launch('RIDDIM');tap(290,16);tap(68,83);tap(600,300);tap(48,25);tap(716,25);tick(3);
+cold();launch('RIDDIM');tap(68,83);tap(600,300);tap(48,25);tap(716,25);tick(3);
 assert.ok(streaming);app.suspendAudio();assert.equal(streaming,false);assert.equal(capturing,false);
 console.log('Interactive candidate PASS | 34 apps launched | RIDDIM V2 stream, bank loop, captured project and detach | browser connection status | battery valid/unavailable | IMU valid/unavailable | PERF 31 cases | PocketCube save | RTC and IPC payload | launcher and HELLO touch | TODO storage | startup PCM | RGB565 exact | two cold boots | CRC rejection');
 
@@ -149,7 +154,7 @@ console.log('Interactive candidate PASS | 34 apps launched | RIDDIM V2 stream, b
 async function testAudioGesture(){
  const html=fs.readFileSync(path.join(__dirname,'pocketos.html'),'utf8');
  const js=html.match(/<script>([\s\S]*)<\/script>/)[1];
- const nodes=new Map();
+ const nodes=new Map(), listeners=new Map();
  function node(id){if(!nodes.has(id))nodes.set(id,{textContent:'',getContext:()=>({createImageData:()=>({data:new Uint8ClampedArray(800*480*4)})})});return nodes.get(id);}
  let created=0,resumes=0,starts=0;
  class AudioDouble{
@@ -159,14 +164,18 @@ async function testAudioGesture(){
   createBuffer(c,n){return {getChannelData:()=>new Float32Array(n)};}
   createBufferSource(){return {connect(){},start(){++starts;}};}
  }
- const api=new Function('window','document','BrowserPcmTransport','BrowserMicCapture',js+'\nreturn {audio,context:()=>ac,waveBytes};')({AudioContext:AudioDouble},{getElementById:node,documentElement:{dataset:{publicBoot:'false'}}},BrowserPcmTransport,BrowserMicCapture);
+ const api=new Function('window','document','BrowserPcmTransport','BrowserMicCapture',js+'\nreturn {audio,context:()=>ac,waveBytes,startForTest:()=>{running=true;}};')({AudioContext:AudioDouble},{getElementById:node,documentElement:{dataset:{publicBoot:'false'}},addEventListener:(type,fn)=>listeners.set(type,fn)},BrowserPcmTransport,BrowserMicCapture);
  const wav=api.waveBytes(new Int16Array([0,32767,-32768,123]),22050,2);
  const dv=new DataView(wav.buffer);assert.equal(Buffer.from(wav.slice(0,4)).toString(),'RIFF');assert.equal(dv.getUint16(22,true),2);assert.equal(dv.getUint32(24,true),22050);assert.equal(dv.getUint32(40,true),8);assert.equal(dv.getInt16(48,true),-32768);
- await node('sound').onclick();assert.equal(created,1);assert.equal(resumes,1);assert.ok(api.audio.ready());
+ api.startForTest();assert.equal(created,0);
+ const gesture=(type,props={})=>listeners.get(type)({type,isTrusted:true,target:node('screen'),...props});
+ gesture('pointerdown',{pointerType:'touch'});assert.equal(created,0);
+ gesture('pointerup',{pointerType:'touch',isTrusted:false});assert.equal(created,0);
+ gesture('pointerup',{pointerType:'touch'});assert.equal(created,1);assert.equal(resumes,1);assert.ok(api.audio.ready());
  assert.ok(api.audio.pcm(new Int16Array([0,100,-100,0]),22050,1));assert.equal(starts,1);
  assert.match(node('audioStatus').textContent,/PCM frames queued: 4/);
  api.context().state='suspended';assert.equal(api.audio.ready(),false);
- await node('sound').onclick();assert.equal(created,1);assert.equal(resumes,2);assert.ok(api.audio.ready());
+ gesture('pointerdown',{pointerType:'mouse'});assert.equal(created,1);assert.equal(resumes,2);assert.ok(api.audio.ready());
  assert.match(node('audioStatus').textContent,/PCM frames queued: 4/);
  api.context().state='suspended';
  assert.equal(api.audio.pcm(new Int16Array([0,200,-200,0]),22050,1),false);

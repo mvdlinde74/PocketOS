@@ -629,17 +629,22 @@ static bool riddim_sv_event(PocketOSAppContext& c,const PocketOSEvent& e,bool ta
     return false;
 }
 static void riddim_update(PocketOSAppContext& c){
-    if(riddim_workspace::active){
-        if(riddim_workspace::available(c)){riddim_workspace::workspace->render(c);return;}
-        riddim_workspace::exit(c);
-    }
+    if(riddim_workspace::available(c)){
+        if(riddim_workspace::active){riddim_workspace::workspace->render(c);return;}
+        // A compact-to-large resize cannot leave the legacy PCM loop borrowing
+        // its clip while the default workspace starts.
+        if(!riddim_looping||c.stop_pcm_loop()){
+            riddim_looping=riddim_song_playing=false;
+            if(riddim_workspace::open(c)){riddim_workspace::workspace->render(c);return;}
+        }
+        riddim_status="WORKSPACE MEMORY UNAVAILABLE";
+    }else if(riddim_workspace::active)riddim_workspace::exit(c);
     const int playhead=riddim_playhead(c);
     if(playhead>=0)c.invalidate();
     // Fullscreen workstation: Silk chrome is suppressed by the catalogue.
     c.clear(c.rgb565(18,23,29));
     c.text(12,8,riddim_font,riddim_ink(c),"RIDDIM");
-    if(riddim_sv_tab_visible(c)){pocketos::PocketGUIButton tab({104,4,126,26},riddim_synth_editor?"PATTERN":"SYNTH V2");tab.set_selected(riddim_synth_editor);tab.render(c);}
-    if(riddim_workspace::available(c))riddim_button(c,240,4,112,26,"RIDDIM V2");
+    if(riddim_sv_tab_visible(c)){pocketos::PocketGUIButton tab({104,4,126,26},riddim_synth_editor?"PATTERN":"SYNTH");tab.set_selected(riddim_synth_editor);tab.render(c);}
     riddim_button(c,int(c.width())-88,4,80,26,"HOME");
     const int cell=riddim_cell(c), row=riddim_row(c);
     if(cell<10 || row<12){if(riddim_synth_editor)riddim_synth_view(c);return;}
@@ -731,16 +736,11 @@ static void riddim_update(PocketOSAppContext& c){
 static bool riddim_event(PocketOSAppContext& c,const PocketOSEvent& e){
     if(riddim_workspace::active){
         auto& w=*riddim_workspace::workspace;
-        if(w.screen==riddim_workspace::Tracker&&e.type==PocketOSEventType::Tap&&w.rect(8,8,88,36).contains(e.x,e.y)){
-            if(w.stop(c)){riddim_workspace::exit(c);c.invalidate();}return true;
+        if(w.screen==riddim_workspace::Sequencer&&e.type==PocketOSEventType::Tap&&w.rect(8,8,88,36).contains(e.x,e.y)){
+            if(w.stop(c))return c.launch_app("LAUNCHER");
+            c.invalidate();return true;
         }
         return w.event(c,e);
-    }
-    if(riddim_workspace::available(c)&&e.type==PocketOSEventType::Tap&&e.x>=240&&e.x<352&&e.y>=4&&e.y<30){
-        if(riddim_looping&&!c.stop_pcm_loop()){riddim_status="STOP UNAVAILABLE";c.invalidate();return true;}
-        riddim_looping=riddim_song_playing=false;
-        if(!riddim_workspace::open(c)){riddim_status="V2 MEMORY UNAVAILABLE";c.invalidate();}
-        return true;
     }
     const bool tap=e.type==PocketOSEventType::Tap;
     if(tap && e.y>=4 && e.y<30 && e.x>=int(c.width())-88 && e.x<int(c.width())-8)

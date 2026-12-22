@@ -133,13 +133,51 @@ static void test_button_fixture(PocketOSAppContext& c,Workspace& w){
     assert(w.buttons[0].r.contains(3,2)&&w.buttons[0].r.contains(5,3));
     assert(!w.buttons[0].r.contains(6,3)&&!w.buttons[0].r.contains(3,4));
 }
+static void test_pads(PocketOSAppContext& c,Workspace& w){
+    // Exact fixture independently specifies inactive pad, selected underline,
+    // active playhead and the untouched guard pixels.
+    constexpr uint16_t U=0xa55a,G=0xe75d,B=0x047f;
+    screen(10,8);pixels.assign(80,U);
+    w.paintPad(c,{1,1,8,6},0,false,false,true,true);
+    const uint16_t expected[]={
+        U,U,U,U,U,U,U,U,U,U,
+        U,G,G,G,G,G,G,G,G,U,
+        U,G,G,G,G,G,G,G,G,U,
+        U,G,G,B,B,B,B,G,G,U,
+        U,G,G,B,B,B,B,G,G,U,
+        U,G,G,G,G,G,G,G,G,U,
+        U,G,G,G,G,G,G,G,G,U,
+        U,U,U,U,U,U,U,U,U,U,
+    };
+    // In this tiny fixture the playhead overlaps the selection underline.
+    assert(graphics_test::matches_rgb565(pixels.data(),pixels.size(),sw,sh,sw,expected));
+    screen(800,480);w.render(c);
+    size_t n=0;assert(w.song.eventCount(w.pattern_id,n)==Result::Ok);const auto original=n;
+    tap(c,190,170);assert(w.selection.selection()== (DataGridCell{1,0}));
+    assert(w.song.eventCount(w.pattern_id,n)==Result::Ok&&n==original+1);
+    assert(pixels[160*800+180]==B);
+    tap(c,190,170);assert(w.song.eventCount(w.pattern_id,n)==Result::Ok&&n==original);
+    assert(pixels[160*800+180]==G);
+    tap(c,148,170);assert(w.song.eventCount(w.pattern_id,n)==Result::Ok&&n==original-1);
+    tap(c,148,170);assert(w.song.eventCount(w.pattern_id,n)==Result::Ok&&n==original);
+    tap(c,55,240);assert(w.selection.selection().column==1);
+    w.selection.select({0,0});
+    // Existing longer V2 projects keep access to all pages, not only bar 1.
+    auto pat=w.pattern();pat.steps=32;assert(w.song.updatePattern(pat)==Result::Ok);
+    tap(c,95,132);assert(w.pageStart()==16);
+    tap(c,190,170);assert(w.selection.selection()== (DataGridCell{17,0}));
+    assert(w.song.eventCount(w.pattern_id,n)==Result::Ok&&n==original+1);
+    tap(c,190,170);assert(w.song.eventCount(w.pattern_id,n)==Result::Ok&&n==original);
+    tap(c,30,132);assert(w.pageStart()==0);
+    pat.steps=16;assert(w.song.updatePattern(pat)==Result::Ok);w.selection.select({0,0});
+}
 static unsigned nonzero(){unsigned sum=0;for(size_t i=0;i<borrowed_frames*2;++i)sum+=borrowed[i]!=0;return sum;}
 }
 int main(){
     PocketOSAppContext c(nullptr,"RIDDIM");
     screen(799,480);assert(!open(c));screen(800,480);assert(open(c));auto& w=*workspace;
     assert(validateSong(w.song)==Result::Ok&&w.song.channelCount()==3);
-    test_button_fixture(c,w);
+    test_button_fixture(c,w);test_pads(c,w);
     screen(800,480);w.render(c);
     tap(c,716,25);assert(w.playing&&borrowed_frames==25600&&nonzero()>100);
     const auto n=nonzero();tap(c,772,84);assert(w.song.bpm()==150&&nonzero()==n);
@@ -171,8 +209,8 @@ int main(){
     tap(c,210,190);assert(w.playing&&borrowed==replacement&&queued!=replaced);
     assert(std::equal(replaced.begin(),replaced.end(),borrowed));
     stop_available=false;tap(c,400,423);assert(w.playing&&w.screen==SynthScreen);
-    stop_available=true; // Apply stops the audition before returning to the tracker.
-    tap(c,400,423);assert(w.screen==Tracker&&w.song.channelCount()==4&&!w.playing&&!borrowed);
+    stop_available=true; // Apply stops the audition before returning to the sequencer.
+    tap(c,400,423);assert(w.screen==Sequencer&&w.song.channelCount()==4&&!w.playing&&!borrowed);
     tap(c,370,83);assert(w.screen==BankScreen);tap(c,590,125);assert(w.draft.bank.program==1);
     for(int i=0;i<15;++i){tap(c,752,70);}
     tap(c,590,345);assert(w.draft.bank.program==127);
@@ -257,14 +295,14 @@ int main(){
     // Import remains blocked during playback; SELECT must detach before commit.
     tap(c,520,75);assert(!w.import_id&&w.playing);
     stop_available=false;tap(c,400,423);assert(w.screen==SampleScreen&&w.playing);
-    stop_available=true;tap(c,48,25);assert(w.screen==Tracker&&!w.playing&&!borrowed);
+    stop_available=true;tap(c,48,25);assert(w.screen==Sequencer&&!w.playing&&!borrowed);
     tap(c,530,83);assert(w.screen==SampleScreen);
     tap(c,520,75);assert(w.import_id&&w.draft.sample.end_frame==2&&w.waveform.model().peak_count()==2);
     tap(c,400,280);assert(w.draft.sample.mode==SampleMode::Loop);
     tap(c,400,423);assert(w.song.channelCount()==6);
     tap(c,660,420);assert(w.screen==Keyboard);
-    auto cell=w.grid.model().selection();tap(c,28,345);assert(w.grid.model().selection().row==cell.row+1);
-    tap(c,710,404);assert(w.screen==Tracker);
+    auto cell=w.selection.selection();tap(c,28,345);assert(w.selection.selection().row==cell.row+1);
+    tap(c,710,404);assert(w.screen==Sequencer);
     tap(c,386,420);assert(w.screen==Mixer);tap(c,90,302);assert(w.channel().mix.mute);
     tap(c,48,25);tap(c,214,420);assert(w.song.patternCount()==2);
     tap(c,482,420);assert(w.screen==Arrangement);tap(c,68,370);assert(w.song.orderCount()==2);
