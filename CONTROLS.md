@@ -51,14 +51,19 @@ Returning from an app to HOME slides the actual last presented RGB565 frame
 upward (240 ms), holds an empty launcher for 40 ms, then flies the launcher
 icons into their final positions (280 ms), from double size and fully
 transparent to normal size and fully opaque. The title bar returns when
-the launcher appears; a short HOME sound accompanies the exit. Other apps open with an icon-and-name panel that recedes downward
-(240 ms). F4 or a theme-mode control reveals the new theme with a 220 ms
-horizontal wipe. A new pointer press or navigation key settles the app/theme
-reveal immediately so it cannot make the app feel unresponsive. Toasts enter
+the launcher appears; a short descending HOME sound accompanies the exit.
+Launching an app from HOME reverses that choreography: launcher icons fly
+out from normal size/opaque to double size/transparent (280 ms), the empty
+launcher holds (40 ms), then the actual new app frame slides down into view
+(240 ms). An ascending confirmation chime accompanies app launch. Direct
+app-to-app switches retain the short icon-and-name panel (240 ms).
+F4 or a theme-mode control reveals the new theme with a 220 ms horizontal
+wipe. A new pointer press or navigation key settles an app-to-app/theme
+reveal immediately; the structural HOME/launcher departure gates input. Toasts enter
 upwards (up to 180 ms) and retain their existing expiration fade.
 No additional framebuffers are allocated for any of these effects.
 
-Taps and activation of moving HOME/PULSE controls are suppressed, including
+Taps and activation of moving HOME, app launch and PULSE controls are suppressed, including
 touches begun while moving; a swipe or F3 can still reverse PULSE. Horizontal
 PULSE navigation can retarget the logical destination; sliders accept input
 when settled. Gestures and keyboard mappings themselves are unchanged.

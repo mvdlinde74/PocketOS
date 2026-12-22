@@ -61,4 +61,18 @@ inline uint32_t home_icon_progress(uint32_t elapsed){
     return elapsed<=start?0:smoothstep_q10(elapsed-start,home_flight_ms);
 }
 
+// Launch is the inverse HOME choreography: the live launcher grid expands
+// and fades out, holds empty, then the freshly rendered app descends.
+constexpr uint32_t launch_flight_ms=home_flight_ms;
+constexpr uint32_t launch_empty_ms=home_empty_ms;
+constexpr uint32_t launch_slide_ms=home_slide_ms;
+constexpr uint32_t launch_reveal_ms=launch_flight_ms+launch_empty_ms+launch_slide_ms;
+inline uint32_t launch_icon_progress(uint32_t elapsed){
+    return motion_one-smoothstep_q10(elapsed,launch_flight_ms);
+}
+inline int launch_slide_offset(int height,uint32_t elapsed){
+    constexpr uint32_t start=launch_flight_ms+launch_empty_ms;
+    return elapsed<=start?height:height-motion_pixels(height,smoothstep_q10(elapsed-start,launch_slide_ms));
+}
+
 } // namespace pocketos

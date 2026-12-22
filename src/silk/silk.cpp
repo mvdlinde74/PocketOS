@@ -406,12 +406,14 @@ void sample_shell_motion(PocketOS& os,SilkState& silk) {
     silk.quick_actions_progress=float(position)/motion_one;
     if(position!=previous)os.invalidate();
     const auto* core=S(&os);
-    if(silk.home_reveal && (!os.animations_enabled() ||
-                            core->graphics.width()!=silk.home_width ||
-                            core->graphics.height()!=silk.home_height ||
-                            core->display_orientation!=silk.home_orientation ||
-                            os.clock_millis()-silk.home_started_ms>=home_reveal_ms)){
-        silk.home_reveal=false;
+    if((silk.home_reveal||silk.launcher_departure) &&
+       (!os.animations_enabled() ||
+        core->graphics.width()!=silk.home_width ||
+        core->graphics.height()!=silk.home_height ||
+        core->display_orientation!=silk.home_orientation ||
+        os.clock_millis()-(silk.home_reveal?silk.home_started_ms:silk.launch_started_ms)>=
+            (silk.home_reveal?home_reveal_ms:launch_reveal_ms))){
+        silk.home_reveal=silk.launcher_departure=false;
         animate(os,&silk.app_transition,1.0f,0);
     }
     if(silk.app_reveal&&(!os.animations_enabled()||os.clock_millis()-silk.app_started_ms>=app_reveal_ms)){
@@ -430,6 +432,10 @@ PocketOSPageSlide sample_pulse_pages(PocketOS& os,SilkState& silk){
 void set_quick_actions_open(PocketOS& os, SilkState& silk, bool open) {
     sample_shell_motion(os,silk);
     if (silk.quick_actions_open == open) return;
+    if(open&&silk.launcher_departure){
+        silk.launcher_departure=false;
+        animate(os,&silk.app_transition,1.0f,0);
+    }
     if (open && silk.pulse_slide.position()==0) {silk.quick_actions_page = 0;silk.pulse_pages.cancel();}
     silk.quick_actions_open = open;
     silk.pulse_slide.set(os.clock_millis(),os.animations_enabled(),open);
@@ -460,6 +466,9 @@ void switch_app(PocketOS& os, SilkState& silk, int next) {
     if (next >= static_cast<int>(state->app_count)) next = 0;
     if (next == state->current_app) return;
     const bool home=str_eq(state->apps[next].id,"LAUNCHER");
+    const bool animate_frame=os.animations_enabled()&&state->graphics.ready()&&!state->boot_active;
+    const bool depart=!home&&str_eq(state->apps[state->current_app].id,"LAUNCHER")&&animate_frame;
+    silk.launcher_source=state->current_app;
     silk.home_offset=0;
     silk.home_width=state->graphics.width();
     silk.home_height=state->graphics.height();
@@ -481,17 +490,19 @@ void switch_app(PocketOS& os, SilkState& silk, int next) {
     state->current_app = next;
     PocketOSAppContext new_context(&os, state->apps[next].id);
     if (state->apps[next].init) state->apps[next].init(new_context);
-    silk.home_reveal = home && os.animations_enabled() && state->graphics.ready() && !state->boot_active;
-    silk.app_reveal = !home && os.animations_enabled();
-    silk.home_started_ms=silk.app_started_ms=os.clock_millis();
+    silk.home_reveal = home && animate_frame;
+    silk.launcher_departure=depart;
+    silk.app_reveal = !home && !depart && os.animations_enabled();
+    silk.home_started_ms=silk.launch_started_ms=silk.app_started_ms=os.clock_millis();
     silk.theme_reveal=false;
     silk.app_transition = 0.0f;
-    animate(os, &silk.app_transition, 1.0f, home?home_reveal_ms:app_reveal_ms);
+    animate(os, &silk.app_transition, 1.0f, home?home_reveal_ms:depart?launch_reveal_ms:app_reveal_ms);
     os.invalidate();
-    if(home){
-        if(!os.app_play_pcm(home_sound.samples,home_sound_frames,home_sound_sample_rate,1))
-            os.app_beep(540,36);
-    }else os.app_beep(820,16);
+    // The pair is available even with visual motion disabled. The platform
+    // audio contract still owns mute, volume and the immutable PCM lifetime.
+    if(!state->hw.audio_ready||state->audio_muted||
+       !os.app_play_pcm(transition_sound(!home).samples,home_sound_frames,home_sound_sample_rate,1))
+        os.app_beep(home?540:820,36);
 }
 
 void shell_button(PocketOS& os, Silk& owner, SilkState& silk, bool right) {
@@ -718,15 +729,15 @@ void render_theme_reveal(PocketOS& os,const SilkState& silk) {
     g.fill_rect(silk.theme_to_dark?x:x+remaining-edge,0,edge,h,os.theme_color(ThemeAccentHigh));
 }
 
-void render_title_bar(PocketOS& os, const SilkState& silk) {
+void render_title_bar(PocketOS& os, const SilkState& silk,int app_index) {
     auto* state = S(&os);
     if (!state->service_registry.get_bool("/SILK/titlebar",
                                           silk.title_bar_on) ||
         !state->app_count ||
-        state->apps[state->current_app].fullscreen) return;
+        state->apps[app_index].fullscreen) return;
     Graphics& graphics = state->graphics;
     const int width = graphics.width();
-    PocketOSApp& app = state->apps[state->current_app];
+    PocketOSApp& app = state->apps[app_index];
     const bool home = str_eq(app.id, "LAUNCHER");
     const auto tokens = home ? launcher_display_tokens(width,graphics.height()) :
                                display_tokens(width,graphics.height());
@@ -877,7 +888,7 @@ SilkDispatchResult Silk::dispatch(PocketOS& os, const PocketOSEvent& event,
     sample_shell_motion(os,silk);
     const bool pulse_moving=silk.pulse_slide.moving();
     const bool page_moving=sample_pulse_pages(os,silk).active();
-    const bool moving=pulse_moving||page_moving||silk.home_reveal;
+    const bool moving=pulse_moving||page_moving||silk.home_reveal||silk.launcher_departure;
     if(event.type==Type::DragStart||event.type==Type::Tap||
        (event.type>=Type::KeyLeft&&event.type<=Type::KeyEscape)){
         if(silk.app_reveal){silk.app_reveal=false;animate(os,&silk.app_transition,1.0f,0);}
@@ -890,7 +901,7 @@ SilkDispatchResult Silk::dispatch(PocketOS& os, const PocketOSEvent& event,
     }
     // HOME owns the whole visual transition; do not move or select tiles
     // while the empty launcher or flying grid is being presented.
-    if(silk.home_reveal&&(event.type==Type::SwipeLeft||event.type==Type::SwipeRight||
+    if((silk.home_reveal||silk.launcher_departure)&&(event.type==Type::SwipeLeft||event.type==Type::SwipeRight||
        (event.type>=Type::KeyLeft&&event.type<=Type::KeyPreviousPage)))
         return Result::Handled;
     if((moving||transition_touch_) &&
@@ -996,6 +1007,7 @@ SilkDispatchResult Silk::dispatch(PocketOS& os, const PocketOSEvent& event,
         case SilkRoute::ActiveApp: break;
     }
 
+    if(silk.launcher_departure)return Result::Handled;
     PocketOSApp& app = state->apps[state->current_app];
     PocketOSAppContext context(&os, app.id);
     if (app.event && app.event(context, event)) {
@@ -1055,8 +1067,31 @@ void Silk::update(PocketOS& os) {
     }
 }
 
-bool Silk::render_home_slide(PocketOS& os) {
+// Group opacity is shared by the same launcher grid in either direction.
+static void fade_launcher(PocketOS& os,uint32_t progress){
+    if(progress>0&&progress<motion_one)
+        S(&os)->graphics.fade_to(os.theme_color(ThemeBackgroundLow),
+            static_cast<uint8_t>(((motion_one-progress)*255u+512u)/motion_one));
+}
+
+bool Silk::render_before_app(PocketOS& os) {
+    if(!state_.home_reveal&&!state_.launcher_departure)return false;
     sample_shell_motion(os,state_);
+    if(state_.launcher_departure){
+        const auto elapsed=os.clock_millis()-state_.launch_started_ms;
+        if(elapsed>=launch_flight_ms+launch_empty_ms)return false;
+        const auto progress=launch_icon_progress(elapsed);
+        if(progress==motion_one)return true; // exact last visible launcher frame
+        auto* core=S(&os);
+        auto& launcher=core->apps[state_.launcher_source];
+        // Its own page/focus and private memory survive the lifecycle switch.
+        // The destination is already the logical app; do not activate it again.
+        PocketOSAppContext context(&os,launcher.id);
+        if(launcher.update)launcher.update(context);
+        fade_launcher(os,progress);
+        render_title_bar(os,state_,state_.launcher_source);
+        return true;
+    }
     if(!state_.home_reveal)return false;
     const uint32_t elapsed=os.clock_millis()-state_.home_started_ms;
     if(elapsed>=home_slide_ms)return false;
@@ -1072,9 +1107,13 @@ bool Silk::render_home_slide(PocketOS& os) {
 }
 
 uint32_t Silk::home_icon_progress(PocketOS& os) const {
-    return state_.home_reveal&&os.animations_enabled()
-        ? pocketos::home_icon_progress(os.clock_millis()-state_.home_started_ms)
-        : motion_one;
+    if(os.animations_enabled()){
+        if(state_.launcher_departure)
+            return launch_icon_progress(os.clock_millis()-state_.launch_started_ms);
+        if(state_.home_reveal)
+            return pocketos::home_icon_progress(os.clock_millis()-state_.home_started_ms);
+    }
+    return motion_one;
 }
 
 void Silk::render(PocketOS& os) {
@@ -1089,19 +1128,14 @@ void Silk::render(PocketOS& os) {
     const int bar_height=(launcher?launcher_display_tokens(w,h):display_tokens(w,h)).titlebar;
     // Fade the moving launcher grid onto its own background. The title
     // bar and shell overlays are not part of this icon-only fade.
-    if(silk.home_reveal){
-        const uint32_t progress=home_icon_progress(os);
-        if(progress>0&&progress<motion_one)
-            state->graphics.fade_to(os.theme_color(ThemeBackgroundLow),
-                static_cast<uint8_t>(((motion_one-progress)*255u+512u)/motion_one));
-    }
-    if(pulse_visible<bar_height)render_title_bar(os,silk);
+    if(silk.home_reveal)fade_launcher(os,home_icon_progress(os));
+    if(pulse_visible<bar_height)render_title_bar(os,silk,state->current_app);
     render_console_overlay(os);
     if(silk.app_reveal){
         const int remaining=h-motion_pixels(h,smoothstep_q10(os.clock_millis()-silk.app_started_ms,app_reveal_ms));
         render_app_reveal(os,remaining);
     }
-    else if (!silk.home_reveal && silk.app_transition < 0.999f && !controls_visible) {
+    else if (!silk.home_reveal && !silk.launcher_departure && silk.app_transition < 0.999f && !controls_visible) {
         state->graphics.fade_to(os.theme_color(ThemeBackgroundLow),
             static_cast<uint8_t>((1.0f - silk.app_transition) * 255.0f));
     }
@@ -1153,6 +1187,12 @@ void Silk::render(PocketOS& os) {
         g.text(10,60+h,size,0xffff,line);
     }
 #endif
+    // A real, complete app frame is drawn normally before translating it
+    // down into view from above. Reuse the exact HOME RGB565 compositor:
+    // offscreen distance decreases to zero, so no frame copy is retained.
+    if(silk.launcher_departure)
+        state->graphics.slide_up(launch_slide_offset(h,os.clock_millis()-silk.launch_started_ms),
+                                 os.theme_color(ThemeBackgroundLow));
 }
 
 void Silk::begin_page_slide(PocketOS& os,int from,int to,int source_focus,int direction,int total) {
@@ -1168,15 +1208,15 @@ PocketOSPageSlide Silk::page_slide(PocketOS& os,int destination,int total) {
 }
 
 void Silk::begin_transition(PocketOS& os) {
-    state_.home_reveal=false;
+    state_.home_reveal=state_.launcher_departure=false;
     state_.app_reveal=false;
     state_.app_transition = 0.0f;
     animate(os, &state_.app_transition, 1.0f, 220);
 }
 
 void Silk::begin_theme_transition(PocketOS& os,uint16_t old_background,bool to_dark) {
-    if(state_.home_reveal){
-        state_.home_reveal=false;
+    if(state_.home_reveal||state_.launcher_departure){
+        state_.home_reveal=state_.launcher_departure=false;
         animate(os,&state_.app_transition,1.0f,0);
     }
     state_.theme_reveal=os.animations_enabled()&&!S(&os)->boot_active;
@@ -1193,7 +1233,7 @@ void Silk::finish_motion(PocketOS& os) {
     state_.pulse_pages.cancel();
     state_.pulse_slide.sample(os.clock_millis(),false);
     state_.quick_actions_progress=float(state_.pulse_slide.position())/motion_one;
-    state_.home_reveal=state_.app_reveal=state_.theme_reveal=false;
+    state_.home_reveal=state_.launcher_departure=state_.app_reveal=state_.theme_reveal=false;
     animate(os,&state_.app_transition,1.0f,0);
     animate(os,&state_.control_feedback,1.0f,0);
 }
