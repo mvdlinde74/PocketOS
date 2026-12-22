@@ -187,6 +187,23 @@ int main(){
     tap(c,120,70);assert(bankCount(w.draft.bank)==128&&w.draft.bank.program==0);
     tap(c,720,26);assert(w.playing&&borrowed&&borrowed_frames==w.audition_frames);
     assert(std::any_of(borrowed,borrowed+2*borrowed_frames,[](int16_t v){return v!=0;}));
+    assert(w.liveDraftAudition()&&borrowed[0]==0&&borrowed[2*borrowed_frames-1]==0);
+    // Rapid bank browsing replaces the sounding immutable slot immediately;
+    // no Stop, no deferred one-second boundary, no song edit until Select.
+    const std::vector<int16_t> bankInitial(borrowed,borrowed+2*borrowed_frames);
+    const auto* bankPtr=borrowed;
+    tap(c,590,125);assert(w.playing&&w.draft.bank.program==1&&borrowed!=bankPtr&&queued.empty());
+    assert(!std::equal(bankInitial.begin(),bankInitial.end(),borrowed));
+    bankPtr=borrowed;tap(c,752,70);assert(w.bank_page==1&&borrowed==bankPtr);
+    tap(c,200,125);assert(w.playing&&w.draft.bank.program==8&&borrowed!=bankPtr);
+    tap(c,120,70);assert(w.playing&&bankCount(w.draft.bank)==8&&w.draft.bank.program==0);
+    for(unsigned j=0;j<4;++j){
+        const auto* old=borrowed;tap(c,(j%2)?200:590,198);
+        assert(w.playing&&borrowed!=old&&queued.empty());
+    }
+    assert(w.song.channelCount()==4);
+    stop_available=false;tap(c,400,423);assert(w.screen==BankScreen&&w.playing);
+    stop_available=true;
     tap(c,720,26);assert(!w.playing&&!borrowed);
     tap(c,400,423);assert(w.song.channelCount()==5);
     tap(c,530,83);assert(w.screen==SampleScreen&&w.waveform.model().available());
@@ -280,8 +297,40 @@ int main(){
     receive_pcm(capture_user,captured,512,16000);
     tap(c,705,75);assert(!rec.capturing&&!receive_pcm&&rec.import_id&&rec.import_asset.frames==512);
     assert(rec.import_asset.samples[0]==-256&&rec.import_asset.samples[511]==255&&rec.waveform.model().available());
+    // Selection excludes louder samples elsewhere; normalize quietly recorded
+    // PCM far beyond the old +12 dB bound while retaining original samples.
+    rec.waveform.set_trim({246,267});Workspace::trim(&rec,{246,267});
+    assert(rec.selected_peak==10);
+    tap(c,710,25);assert(rec.playing);
+    const std::vector<int16_t> quiet(borrowed,borrowed+2*borrowed_frames);
+    tap(c,660,280);
+    const auto normalized=rec.draft.sample.gain_centidb;
+    assert(normalized>1200&&normalized<sample_gain_max&&rec.playing);
+    assert(rec.draft.sample.start_frame==246&&rec.draft.sample.end_frame==267);
+    assert(rec.waveform.model().trim().start==246&&rec.waveform.model().trim().end==267);
+    assert(rec.import_asset.samples[246]==-10&&rec.import_asset.samples[266]==10);
+    assert(rec.import_asset.samples[0]==-256&&rec.import_asset.samples[511]==255);
+    WaveformPeak amplified{};assert(rec.waveform.model().peak_at(246,512,amplified));
+    assert(amplified.low<=-29170&&amplified.low>=-29204&&amplified.high==amplified.low);
+    assert(!queued.empty()&&queued!=quiet&&std::equal(quiet.begin(),quiet.end(),borrowed));
+    // Silent single-frame selection does not generate infinite gain or PCM.
+    tap(c,710,25);
+    rec.waveform.set_trim({256,257});Workspace::trim(&rec,{256,257});
+    tap(c,660,280);assert(rec.draft.sample.gain_centidb==normalized&&rec.selected_peak==0);
+    rec.waveform.set_trim({246,267});Workspace::trim(&rec,{246,267});
+    tap(c,660,280);
     tap(c,400,423);tap(c,68,83);tap(c,160,300);assert(!saved_project.empty());
     tap(c,600,300);assert(rec.import_asset.frames==512&&rec.import_asset.samples[511]==255);
+    Channel savedChannel{};Instrument saved{};
+    assert(rec.song.channelAt(rec.song.channelCount()-1,savedChannel)==Result::Ok);
+    assert(findInstrument(rec.song,savedChannel.instrument,saved)==Result::Ok);
+    assert(saved.sample.gain_centidb==normalized&&saved.sample.start_frame==246&&saved.sample.end_frame==267);
+    // Stereo peak sees both channels and the negative full-scale sentinel.
+    const int16_t stereo[]={100,-32768,-25,40,1200,5};
+    const PcmAsset pcm{stereo,3,16000,2};
+    assert(samplePeak(pcm,0,1)==32768&&samplePeak(pcm,1,2)==40&&samplePeak(pcm,2,3)==1200);
+    assert(samplePeak(pcm,2,4)==0&&sampleGainForPeak(0,29204)==0);
+    assert(sampleGainForPeak(32768,29204)==-101||sampleGainForPeak(32768,29204)==-100);
     exit(c);delete workspace;workspace=nullptr;
     assert(open(c));tap(c,530,83);tap(c,705,75);assert(receive_pcm);
     for(unsigned j=0;j<64;++j)receive_pcm(capture_user,captured,512,16000);

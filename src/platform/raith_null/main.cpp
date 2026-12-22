@@ -1,6 +1,7 @@
 #include "pocketos/internal.h"
 #include "pocketos/managed_resources.h"
 #include "pocketos/app_file.h"
+#include "audio_fill.h"
 #if POCKET_OS_APP_ALARM
 #include "apps/alarm/model.h"
 #include "pocketos/toggle_model.h"
@@ -141,6 +142,8 @@ struct Adapter {
     unsigned screenshot_seq=0;
 #endif
     uint64_t audio_frames=0, audio_anchor=0;
+    pocketos::PcmEdgeRamp pcm_edge;
+    int16_t last_pcm_left=0,last_pcm_right=0;
     const int16_t* pcm=nullptr;
     uint64_t pcm_count=0, pcm_cursor=0;
     uint32_t pcm_rate=0;
@@ -164,15 +167,17 @@ Adapter& a(void* p){return *static_cast<Adapter*>(p);}
 
 void audio_update(Adapter& t) {
     auto& vm=t.vm;
+#ifdef POCKETOS_RAITH_LINUX
+    // Prime the device on the first update after Play, then refill only
+    // available queue space. A time-only budget starts at zero and loses
+    // fractional/late frames; a full bounded queue absorbs host jitter.
+    if(!t.stream_render&&!t.tone_left&&(!t.pcm||t.pcm_cursor/Audio::SAMPLE_RATE>=t.pcm_count))return;
+    const uint32_t count=pocketos::desktop_audio_fill(vm.audio.available());
+    if(!count)return;
+#else
     const uint64_t now=vm.timer.micros();
     const uint64_t due=(now-t.audio_anchor)*Audio::SAMPLE_RATE/1000000;
     if(!due)return;
-#ifdef POCKETOS_RAITH_LINUX
-    const uint32_t count=static_cast<uint32_t>(std::min<uint64_t>(std::min<uint64_t>(due,vm.audio.available()),4096));
-    if(!count) return;
-    // Never clear pending real PCM to make room for a new frame.
-    t.audio_anchor=now;
-#else
     const uint32_t count=static_cast<uint32_t>(std::min<uint64_t>(due,4096));
     t.audio_anchor=now;
     // The deterministic NULL sink consumes previous frames.
@@ -202,6 +207,7 @@ void audio_update(Adapter& t) {
             const auto idx=(t.pcm_cursor/Audio::SAMPLE_RATE)*t.pcm_channels;
             block[2*i]=t.pcm[idx];
             block[2*i+1]=t.pcm[idx+(t.pcm_channels==2)];
+            t.pcm_edge.apply(block[2*i],block[2*i+1]);
             t.pcm_cursor+=t.pcm_rate;
             if(t.pcm_loop && t.pcm_cursor>=t.pcm_count*Audio::SAMPLE_RATE){
                 t.pcm_cursor%=t.pcm_count*Audio::SAMPLE_RATE;
@@ -222,7 +228,9 @@ void audio_update(Adapter& t) {
             generated=i+1;
         }
     }
-    t.audio_frames+=vm.audio.write(block.data(),generated);
+    const uint32_t written=vm.audio.write(block.data(),generated);
+    t.audio_frames+=written;
+    if(written){t.last_pcm_left=block[2*(written-1)];t.last_pcm_right=block[2*(written-1)+1];}
 }
 
 void update(void* p,PocketOSPlatformState* s) {
@@ -434,6 +442,8 @@ bool play(void* p,const int16_t* data,size_t count,uint32_t rate,uint8_t channel
     if(!t.vm.audio.ready()) return false;
 #endif
     if(t.stream_render)return false;
+    const bool replacing=t.pcm&&t.pcm_cursor/Audio::SAMPLE_RATE<t.pcm_count;
+    t.pcm_edge.begin(replacing?t.last_pcm_left:0,replacing?t.last_pcm_right:0);
     t.pcm=data;t.pcm_count=count;t.pcm_cursor=0;t.pcm_rate=rate;t.pcm_channels=channels;t.pcm_loop=false;t.pending_frames=0;
     return true;
 }

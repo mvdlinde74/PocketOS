@@ -36,7 +36,8 @@ constexpr bool validSamplePatch(const SamplePatch& p, const Sample& s) {
     return p.sample && p.sample == s.id && p.start_frame < p.end_frame &&
            p.end_frame <= s.frames && p.root_note <= 127 &&
            p.pitch_semitones >= -48 && p.pitch_semitones <= 48 &&
-           validGain(p.gain_centidb) && p.mode <= SampleMode::Loop;
+           p.gain_centidb >= sample_gain_min && p.gain_centidb <= sample_gain_max &&
+           p.mode <= SampleMode::Loop;
 }
 inline bool validPattern(const Pattern& p) {
     return p.id && p.name.valid() && p.steps && p.steps <= max_steps;

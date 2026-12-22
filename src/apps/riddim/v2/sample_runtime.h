@@ -12,6 +12,28 @@ struct PcmAsset {
     uint32_t frames=0,rate=0;
     uint8_t channels=0;
 };
+// Calculate peak on the *exclusive* marker interval across all channels.
+// Widen before abs so the valid PCM16 value -32768 cannot overflow.
+inline uint32_t samplePeak(const PcmAsset& a,uint32_t start,uint32_t end){
+    if(!a.samples||!a.channels||a.channels>2||start>=end||end>a.frames)return 0;
+    uint32_t peak=0;
+    for(size_t i=size_t(start)*a.channels;i<size_t(end)*a.channels;++i){
+        const int32_t v=a.samples[i];const uint32_t magnitude=uint32_t(v<0?-v:v);
+        if(magnitude>peak)peak=magnitude;
+    }
+    return peak;
+}
+inline int16_t sampleGainForPeak(uint32_t peak,uint32_t target){
+    if(!peak||!target)return 0; // silence stays silent
+    // Floor instead of rounding up: normalized PCM does not exceed target.
+    const float db=floorf(2000.f*log10f(float(target)/float(peak)));
+    return db<sample_gain_min?sample_gain_min:db>sample_gain_max?sample_gain_max:int16_t(db);
+}
+inline float sampleAmplitude(int16_t gain){return powf(10.f,gain/2000.f);}
+inline int16_t scaleSample(int16_t sample,float gain){
+    const float value=sample*gain;
+    return value>=32767.f?32767:value<=-32768.f?-32768:int16_t(value);
+}
 struct WavInfo {uint32_t frames=0,rate=0;uint8_t channels=0;size_t data_offset=0;};
 inline uint16_t wav16(const uint8_t* p){return uint16_t(p[0])|(uint16_t(p[1])<<8);}
 inline uint32_t wav32(const uint8_t* p){return uint32_t(wav16(p))|(uint32_t(wav16(p+2))<<16);}
@@ -66,7 +88,7 @@ public:
            asset.frames!=meta.frames||asset.rate!=meta.sample_rate||asset.channels!=meta.channels||
            !voices||voices>8)return Result::Invalid;
         patch_=patch;asset_=asset;rate_=format.sample_rate;count_=voices;
-        gain_=powf(10.0f,patch.gain_centidb/2000.0f);
+        gain_=sampleAmplitude(patch.gain_centidb);
         release_=uint32_t((uint64_t(patch.release_ms)*rate_+999)/1000);
         panic(0);return Result::Ok;
     }
