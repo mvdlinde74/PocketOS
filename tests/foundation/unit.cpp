@@ -156,6 +156,51 @@ TEST(Graphics_FillRectClipsAndPreservesUntouchedPixels) {
     f.expect(clipped);
 }
 
+TEST(Graphics_FillsEverySpanLengthAtBothAlignments) {
+    using namespace pocketos;
+    // A fill writes two pixels per store and four stores per step once the
+    // address is on a four-byte boundary. Every span from 0 to 27 pixels at
+    // every offset, in a row that starts on such a boundary and in one that
+    // starts two bytes after it: the span holds the ink, every other pixel
+    // keeps its own value, and the guard words on both sides survive. The
+    // ink has two different bytes, so clear() takes the same path.
+    constexpr int N=27;
+    constexpr uint16_t FRONT=0xA55A,BACK=0x5AA5,INK=0x1234;
+    alignas(4) uint16_t memory[N+4];
+    for(int shift=1;shift<=2;++shift)for(int x=0;x<=N;++x)for(int w=0;x+w<=N;++w){
+        uint16_t* row=memory+shift;
+        row[-1]=FRONT;row[N]=BACK;
+        for(int i=0;i<N;++i)row[i]=uint16_t(0x0841*(i+1));
+        Graphics g;
+        g.attach(row,N,N,1);
+        g.begin_frame();
+        g.fill_rect(x,0,w,1,INK);
+        bool same=row[-1]==FRONT&&row[N]==BACK&&g.damage().valid==(w>0);
+        for(int i=0;i<N&&same;++i)same=row[i]==((i>=x&&i<x+w)?INK:uint16_t(0x0841*(i+1)));
+        if(!same){
+            std::fprintf(stderr,"fill_rect: shift %d, span of %d at %d\n",shift,w,x);
+            EXPECT_TRUE(same);
+            return;
+        }
+    }
+    for(int shift=1;shift<=2;++shift)for(int size=1;size<=N;++size){
+        uint16_t* row=memory+shift;
+        row[-1]=FRONT;row[size]=BACK;
+        for(int i=0;i<size;++i)row[i]=uint16_t(0x0841*(i+1));
+        Graphics g;
+        g.attach(row,size,size,1);
+        g.begin_frame();
+        g.clear(INK);
+        bool same=row[-1]==FRONT&&row[size]==BACK;
+        for(int i=0;i<size&&same;++i)same=row[i]==INK;
+        if(!same){
+            std::fprintf(stderr,"clear: shift %d, frame of %d\n",shift,size);
+            EXPECT_TRUE(same);
+            return;
+        }
+    }
+}
+
 TEST(Graphics_CircleAndFillCircleHaveExactRasterFootprints) {
     PrimitiveFrame<7,7> f;
     auto& g=f.graphics;
@@ -4078,6 +4123,76 @@ TEST(Graphics_FadeToBlendsRunsAndSinglePixelsAlike) {
     g.begin_frame();
     g.fade_to(0x39E7,96);
     f.expect(expected);
+}
+
+TEST(Graphics_FadeToLeavesTheBackgroundAndBlendsLongRuns) {
+    // A run of fifteen that crosses the row end, one lone pixel, a run of
+    // eight that ends the frame. White fading to white stays white; the lone
+    // black pixel becomes 1/3 white. Then the same frame towards black: both
+    // long runs are blended, the black pixel stays.
+    PrimitiveFrame<12,2> f;
+    auto& g=f.graphics;
+    constexpr uint16_t THIRD=0x52AA, TWO_THIRDS=0xA554;
+    const uint16_t before[]={
+        WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE,
+        WHITE, WHITE, WHITE, BLACK, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE
+    };
+    const uint16_t to_white[]={
+        WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE,
+        WHITE, WHITE, WHITE, THIRD, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE
+    };
+    const uint16_t to_black[]={
+        TWO_THIRDS, TWO_THIRDS, TWO_THIRDS, TWO_THIRDS, TWO_THIRDS, TWO_THIRDS,
+        TWO_THIRDS, TWO_THIRDS, TWO_THIRDS, TWO_THIRDS, TWO_THIRDS, TWO_THIRDS,
+        TWO_THIRDS, TWO_THIRDS, TWO_THIRDS, BLACK,      TWO_THIRDS, TWO_THIRDS,
+        TWO_THIRDS, TWO_THIRDS, TWO_THIRDS, TWO_THIRDS, TWO_THIRDS, TWO_THIRDS
+    };
+    for(int i=0;i<12*2;++i)f.storage[1+i]=before[i];
+    g.begin_frame();
+    g.fade_to(WHITE,85);
+    f.expect(to_white);
+    EXPECT_TRUE(g.damage().valid);
+    EXPECT_EQ(g.damage().x,0);EXPECT_EQ(g.damage().y,0);
+    EXPECT_EQ(g.damage().w,12);EXPECT_EQ(g.damage().h,2);
+    for(int i=0;i<12*2;++i)f.storage[1+i]=before[i];
+    g.begin_frame();
+    g.fade_to(BLACK,85);
+    f.expect(to_black);
+}
+
+TEST(Graphics_FadeToEveryRunLengthAtBothAlignments) {
+    using namespace pocketos;
+    // Runs are compared a pair of pixels per load, eight pixels per step,
+    // once the address is on a four-byte boundary. One run of every length
+    // from 0 to 26 at every offset, in a frame that starts on such a boundary
+    // and in one that starts two bytes after it, with pixels that all differ
+    // around it. Each pixel must be the scalar blend of its own value, and
+    // the guard words before and behind the frame must survive.
+    constexpr int N=34;
+    alignas(4) uint16_t memory[N+4];
+    constexpr uint16_t FRONT=0xA55A,BACK=0x5AA5,FLAT=0x39E7;
+    for(int shift=1;shift<=2;++shift)for(int length=0;length<=26;++length)
+    for(int start=0;start+length<=N;++start)for(int fade=0;fade<3;++fade){
+        // The run fades to itself, to another colour, or is replaced.
+        const uint16_t color=fade==0?FLAT:0xF81F;
+        const uint8_t amount=fade==2?255:96;
+        uint16_t* frame=memory+shift;
+        uint16_t before[N];
+        for(int i=0;i<N;++i)before[i]=(i>=start&&i<start+length)?FLAT:uint16_t(0x0841*(i+1));
+        frame[-1]=FRONT;frame[N]=BACK;
+        for(int i=0;i<N;++i)frame[i]=before[i];
+        Graphics g;
+        g.attach(frame,N,N,1);
+        g.begin_frame();
+        g.fade_to(color,amount);
+        bool same=frame[-1]==FRONT&&frame[N]==BACK;
+        for(int i=0;i<N&&same;++i)same=frame[i]==reference_blend_rgb565(before[i],color,amount);
+        if(!same){
+            std::fprintf(stderr,"fade_to: shift %d, run of %d at %d, fade %d\n",shift,length,start,fade);
+            EXPECT_TRUE(same);
+            return;
+        }
+    }
 }
 
 TEST(Graphics_FullFrameImageCopiesFromOverlappingPixels) {

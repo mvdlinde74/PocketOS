@@ -7,6 +7,16 @@
 
 namespace {
 
+// Two pixels in one store. The word is copied in, not written through a
+// uint32_t pointer, so this holds with strict aliasing as well; `aligned`
+// is on a four-byte boundary.
+inline void store_pair(uint16_t* aligned, uint32_t pair) {
+#if defined(__GNUC__)
+    aligned = static_cast<uint16_t*>(__builtin_assume_aligned(aligned, 4));
+#endif
+    memcpy(aligned, &pair, sizeof pair);
+}
+
 inline void span_fill(uint16_t* dst, int count, uint16_t color) {
     if (!dst || count <= 0) return;
 
@@ -18,10 +28,47 @@ inline void span_fill(uint16_t* dst, int count, uint16_t color) {
     }
     const uint32_t pair = static_cast<uint32_t>(color) |
                           (static_cast<uint32_t>(color) << 16);
-    auto* pairs = reinterpret_cast<uint32_t*>(dst);
-    const int pair_count = count >> 1;
-    for (int i = 0; i < pair_count; ++i) pairs[i] = pair;
-    if (count & 1) dst[pair_count * 2] = color;
+    // Four stores per step: the loop itself was half the cost of a fill.
+    uint16_t* const blocks_end = dst + (count & ~7);
+    for (; dst != blocks_end; dst += 8) {
+        store_pair(dst, pair);
+        store_pair(dst + 2, pair);
+        store_pair(dst + 4, pair);
+        store_pair(dst + 6, pair);
+    }
+    uint16_t* const pairs_end = dst + (count & 6);
+    for (; dst != pairs_end; dst += 2) store_pair(dst, pair);
+    if (count & 1) *dst = color;
+}
+
+// Two pixels as one word, for comparing a pair at a time. The pixels are
+// copied out, not read through a uint32_t pointer, so this holds with
+// strict aliasing as well; `aligned` is on a four-byte boundary.
+inline uint32_t pixel_pair(const uint16_t* aligned) {
+#if defined(__GNUC__)
+    aligned = static_cast<const uint16_t*>(__builtin_assume_aligned(aligned, 4));
+#endif
+    uint32_t pair;
+    memcpy(&pair, aligned, sizeof pair);
+    return pair;
+}
+
+// How many of the `count` pixels from `pixels` on have this colour, before
+// the first that does not.
+inline size_t span_run(const uint16_t* pixels, size_t count, uint16_t color) {
+    size_t n = 0;
+    if (n < count && (reinterpret_cast<uintptr_t>(pixels) & 3u)) {
+        if (pixels[0] != color) return 0;
+        n = 1;
+    }
+    const uint32_t pair = static_cast<uint32_t>(color) |
+                          (static_cast<uint32_t>(color) << 16);
+    while (count - n >= 8 && pixel_pair(pixels + n) == pair &&
+           pixel_pair(pixels + n + 2) == pair &&
+           pixel_pair(pixels + n + 4) == pair &&
+           pixel_pair(pixels + n + 6) == pair) n += 8;
+    while (n < count && pixels[n] == color) ++n;
+    return n;
 }
 
 inline void hline_clipped(uint16_t* pixels, int width, int height,
@@ -1198,13 +1245,23 @@ void Graphics::image_colorkey(const PocketOSImage& img, int x, int y,
 void Graphics::fade_to(uint16_t color, uint8_t amount) {
     if (!ready() || amount == 0) return;
     uint16_t* dst = pixels_;
-    const uint16_t* const end = dst + static_cast<size_t>(width_) * height_;
+    size_t left = static_cast<size_t>(width_) * height_;
     // Interface frames are mostly flat. The blend depends on the pixel alone,
-    // so one result serves for as long as the pixel repeats.
-    while (dst < end) {
+    // so one result serves for as long as the pixel repeats. A run that the
+    // blend leaves as it is, such as the background fading to itself, is
+    // only read.
+    while (left) {
         const uint16_t pixel = *dst;
-        const uint16_t mixed = mix565(pixel, color, amount);
-        do *dst++ = mixed; while (dst < end && *dst == pixel);
+        const uint16_t mixed = pixel == color ? pixel : mix565(pixel, color, amount);
+        if (left > 1 && dst[1] == pixel) {
+            const size_t run = 2 + span_run(dst + 2, left - 2, pixel);
+            if (mixed != pixel) span_fill(dst, static_cast<int>(run), mixed);
+            dst += run;
+            left -= run;
+        } else {
+            *dst++ = mixed;
+            --left;
+        }
     }
     damage(0, 0, width_, height_);
 }
