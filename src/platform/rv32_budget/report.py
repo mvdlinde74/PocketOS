@@ -61,7 +61,7 @@ def compare(base_path, new_path, limit):
     _, base, _ = parse(base_path)
     _, new, _ = parse(new_path)
     worse = []
-    print(f"{'scenario':<22}{'base':>10}{'new':>10}{'change':>9}  frame")
+    print(f"{'scenario':<22}{'base':>10}{'new':>10}{'change':>9}  frames")
     for name, row in new.items():
         if name not in base:
             print(f"{name:<22}{'':>10}{millions(row['mean'])}      new")

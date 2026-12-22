@@ -252,8 +252,9 @@ void platform_text(void*, const char*) {}
 // ---------------------------------------------------------------------------
 // Scenarios
 // ---------------------------------------------------------------------------
-uint32_t frame_hash() {
-    uint32_t hash = 2166136261u;
+// Every pixel of every frame of a scenario goes into one hash, so "same"
+// in a comparison means that no frame changed, not only the last one.
+uint32_t frame_hash(uint32_t hash) {
     for (uint16_t pixel : pixels) hash = (hash ^ pixel) * 16777619u;
     return hash;
 }
@@ -276,6 +277,7 @@ struct Measure {
     const char* name;
     unsigned frames = 0;
     uint64_t first = 0, sum = 0, low = ~uint64_t(0), high = 0;
+    uint32_t hash = 2166136261u;
     explicit Measure(const char* scenario) : name(scenario) { stack_paint(); }
     void add(uint64_t cost) {
         if (!frames) first = cost;
@@ -283,13 +285,14 @@ struct Measure {
         sum += cost;
         if (cost < low) low = cost;
         if (cost > high) high = cost;
+        hash = frame_hash(hash);
     }
     void run(unsigned count) { for (unsigned i = 0; i < count; ++i) add(frame()); }
     ~Measure() {
         if (!frames) return;
         printf("F\t%s\t%u\t%llu\t%llu\t%llu\t%llu\t%08lx\t%lu\t%lu\n", name, frames,
                (unsigned long long)first, (unsigned long long)(sum / frames),
-               (unsigned long long)low, (unsigned long long)high, (unsigned long)frame_hash(),
+               (unsigned long long)low, (unsigned long long)high, (unsigned long)hash,
                (unsigned long)stack_used(), (unsigned long)heap_used());
         profile_report(name, sum);
     }

@@ -28,7 +28,7 @@ sh build.sh rv32-budget toolchain            # fetch the pinned compiler (307 MB
 
 `count` writes `build/<options>-<size>/budget.tsv` next to this file. Copy it
 before a change, then `compare` prints the difference per scenario, says
-whether the last frame still has the same pixels, and fails when a scenario
+whether every frame still has the same pixels, and fails when a scenario
 costs more than 0.5% extra. `frames=N` sets the number of steady frames
 (default 30).
 
@@ -95,7 +95,8 @@ frames after it. FENIX is also measured after one tap, in its 2D scene.
 
 The columns are million instructions for the first frame, the mean, the
 cheapest and the dearest frame, and the deepest stack use in bytes. The TSV
-also holds a hash of the last frame and the heap in use.
+also holds one hash over every pixel of every frame of the scenario, and
+the heap in use.
 
 ## How it works
 
