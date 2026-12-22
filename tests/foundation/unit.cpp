@@ -4018,6 +4018,163 @@ TEST(Graphics_NativeHeightGlyphClipsAtEveryEdgeFirstAndRepeated) {
     }
 }
 
+TEST(Graphics_GlyphAtTwiceItsCellHeightIsTheCellWithTheMeansBetween) {
+    using namespace pocketos;
+    // A glyph at twice the height of its atlas cell can be worked out by
+    // hand: every other pixel is a cell pixel, and a pixel between is the
+    // mean of the two or four cell pixels around it, halves rounded up. Past
+    // the last cell pixel the edge of the cell repeats. The small font fits
+    // a glyph cache slot at this size and the big font does not, so with a
+    // cache the cached and the direct drawing are held to the same rule.
+    // Each position is drawn twice: the second drawing of a cached glyph
+    // comes from the cache. The first position leaves half of the glyph
+    // outside the frame, so that a cache entry is first filled for a glyph
+    // that is only partly visible.
+    struct Glyph { PocketOSTextSize size; char character; };
+    const Glyph glyphs[]={{PocketOSTextSize::Small,'W'},{PocketOSTextSize::Big,'8'},
+                          {PocketOSTextSize::Big,':'}};
+    constexpr uint16_t BG=0x1234, INK=0xFFFF, FRONT=0xA55A, BACK=0x5AA5;
+    for(const auto& glyph : glyphs) {
+        const auto& font=pocket_os_system_font(glyph.size);
+        EXPECT_EQ(font.atlas->format==PocketOSSurfaceFormat::Mask2Bpp,true);
+        const int cw=font.cell_width, ch=font.cell_height, w=2*cw, h=2*ch;
+        const int W=w+5, H=h+3;
+        const int index=glyph.character-font.char_start;
+        const int ax=(index%font.atlas_columns)*cw, ay=(index/font.atlas_columns)*ch;
+        const auto* atlas=static_cast<const uint8_t*>(font.atlas->data);
+        // The cell pixel at (x,y); past the right and the lower edge, the edge.
+        const auto cell=[&](int x,int y) {
+            if(x>=cw)x=cw-1;
+            if(y>=ch)y=ch-1;
+            const size_t p=static_cast<size_t>(ay+y)*font.atlas->width+ax+x;
+            return unsigned((atlas[p/4]>>(6-2*(p%4)))&3u)*85u;
+        };
+        const auto alpha=[&](int dx,int dy) {
+            const int x=dx/2, y=dy/2;
+            if(dx%2==0 && dy%2==0)return cell(x,y);
+            if(dy%2==0)return (cell(x,y)+cell(x+1,y)+1)/2;
+            if(dx%2==0)return (cell(x,y)+cell(x,y+1)+1)/2;
+            return (cell(x,y)+cell(x+1,y)+cell(x,y+1)+cell(x+1,y+1)+2)/4;
+        };
+        std::vector<uint16_t> memory(static_cast<size_t>(W)*H+2,BG);
+        memory.front()=FRONT;
+        memory.back()=BACK;
+        Graphics g;
+        g.attach(memory.data()+1,memory.size()-2,W,H);
+        const char text[]={glyph.character,0};
+        const int positions[][2]={
+            {-w/2,-h/2},{2,1},{-3,2},{W-4,1},{1,-5},{2,H-6},{-2,-3},{W-3,H-4},
+            {-w,1},{W,1},{1,-h},{1,H}
+        };
+        for(const auto& position : positions) {
+            const int x=position[0], y=position[1];
+            std::vector<uint16_t> expected(static_cast<size_t>(W)*H,BG);
+            for(int dy=0;dy<h;++dy) for(int dx=0;dx<w;++dx) {
+                const int px=x+dx, py=y+dy;
+                if(px<0 || py<0 || px>=W || py>=H)continue;
+                expected[static_cast<size_t>(py)*W+px]=reference_blend_rgb565(BG,INK,alpha(dx,dy));
+            }
+            const int left=x<0?0:x, top=y<0?0:y;
+            const int right=x+w<W?x+w:W, bottom=y+h<H?y+h:H;
+            for(int pass=0;pass<2;++pass) {
+                g.clear(BG);
+                g.begin_frame();
+                g.text_at_height(x,y,glyph.size,h,INK,text);
+                EXPECT_TRUE(graphics_test::matches_rgb565(memory.data()+1,memory.size()-2,W,H,W,
+                                                          expected.data(),expected.size()));
+                EXPECT_EQ(memory.front(),FRONT);
+                EXPECT_EQ(memory.back(),BACK);
+                const auto damage=g.damage();
+                if(right<=left || bottom<=top) {
+                    EXPECT_FALSE(damage.valid);
+                } else {
+                    EXPECT_TRUE(damage.valid);
+                    EXPECT_EQ(damage.x,left);EXPECT_EQ(damage.y,top);
+                    EXPECT_EQ(damage.w,right-left);EXPECT_EQ(damage.h,bottom-top);
+                }
+            }
+        }
+    }
+}
+
+TEST(Graphics_EnlargedGlyphIsTheBilinearBlendOfItsCell) {
+    using namespace pocketos;
+    // Glyphs taller than their atlas cell, at heights that are no multiple of
+    // it. Pixel (dx,dy) of a glyph lies at (dx*cw/w, dy*ch/h) in its cell,
+    // counted down to a whole 1/256 of a cell pixel, and takes the bilinear
+    // blend of the four cell pixels around that point, rounded to the
+    // nearest alpha with halves up. The reference works that out per pixel
+    // in floating point, which is exact here: the weights are multiples of
+    // 1/256. It never divides its work over rows, steps or an ink box. The
+    // first position leaves part of the glyph outside the frame, as above.
+    struct Case { PocketOSTextSize size; int height; char character; };
+    const Case cases[]={
+        {PocketOSTextSize::Small,18,'W'},  // one more than the cell height
+        {PocketOSTextSize::Small,24,'g'},  // the Tab5's small text
+        {PocketOSTextSize::Small,61,'@'},
+        {PocketOSTextSize::Big,34,'8'},    // one more than the cell height
+        {PocketOSTextSize::Big,48,'0'},    // the Tab5's big text
+        {PocketOSTextSize::Big,77,'j'},
+        {PocketOSTextSize::Big,116,'7'},   // the Alarm digits on a Tab5
+        {PocketOSTextSize::Big,116,'-'},
+        {PocketOSTextSize::Big,116,' '},   // no ink at all
+    };
+    constexpr uint16_t BG=0x1234, INK=0xFFFF, FRONT=0xA55A, BACK=0x5AA5;
+    for(const auto& item : cases) {
+        const auto& font=pocket_os_system_font(item.size);
+        EXPECT_EQ(font.atlas->format==PocketOSSurfaceFormat::Mask2Bpp,true);
+        const int cw=font.cell_width, ch=font.cell_height, h=item.height;
+        const int w=(cw*h+ch-1)/ch;
+        EXPECT_TRUE(h>ch);
+        const int W=w+6, H=h+4;
+        const int index=item.character-font.char_start;
+        const int ax=(index%font.atlas_columns)*cw, ay=(index/font.atlas_columns)*ch;
+        const auto* atlas=static_cast<const uint8_t*>(font.atlas->data);
+        const auto cell=[&](int x,int y) {
+            const size_t p=static_cast<size_t>(ay+y)*font.atlas->width+ax+x;
+            return double(((atlas[p/4]>>(6-2*(p%4)))&3u)*85u);
+        };
+        const auto alpha=[&](int dx,int dy) {
+            const double u=(dx*cw*256/w)/256.0, v=(dy*ch*256/h)/256.0;
+            const int x0=static_cast<int>(u), y0=static_cast<int>(v);
+            const int x1=x0+1<cw?x0+1:x0, y1=y0+1<ch?y0+1:y0;
+            const double tx=u-x0, ty=v-y0;
+            const double upper=cell(x0,y0)*(1.0-tx)+cell(x1,y0)*tx;
+            const double lower=cell(x0,y1)*(1.0-tx)+cell(x1,y1)*tx;
+            return static_cast<unsigned>(upper*(1.0-ty)+lower*ty+0.5);
+        };
+        std::vector<uint16_t> memory(static_cast<size_t>(W)*H+2,BG);
+        memory.front()=FRONT;
+        memory.back()=BACK;
+        Graphics g;
+        g.attach(memory.data()+1,memory.size()-2,W,H);
+        const char text[]={item.character,0};
+        const int positions[][2]={{-w/2,-h/3},{3,2},{W-w/3,H-h/2},{-w+1,H-1},{W-1,-h+1}};
+        bool ink=false;
+        for(const auto& position : positions) {
+            const int x=position[0], y=position[1];
+            std::vector<uint16_t> expected(static_cast<size_t>(W)*H,BG);
+            for(int dy=0;dy<h;++dy) for(int dx=0;dx<w;++dx) {
+                const int px=x+dx, py=y+dy;
+                if(px<0 || py<0 || px>=W || py>=H)continue;
+                const unsigned coverage=alpha(dx,dy);
+                ink|=coverage!=0;
+                expected[static_cast<size_t>(py)*W+px]=reference_blend_rgb565(BG,INK,coverage);
+            }
+            for(int pass=0;pass<2;++pass) {
+                g.clear(BG);
+                g.begin_frame();
+                g.text_at_height(x,y,item.size,h,INK,text);
+                EXPECT_TRUE(graphics_test::matches_rgb565(memory.data()+1,memory.size()-2,W,H,W,
+                                                          expected.data(),expected.size()));
+                EXPECT_EQ(memory.front(),FRONT);
+                EXPECT_EQ(memory.back(),BACK);
+            }
+        }
+        EXPECT_EQ(ink,item.character!=' ');
+    }
+}
+
 TEST(Graphics_FadeToBlendsRunsAndSinglePixelsAlike) {
     // Equal neighbours, lone pixels, a run over a row end and a run that
     // ends the frame: every pixel receives the blend of its own value.
