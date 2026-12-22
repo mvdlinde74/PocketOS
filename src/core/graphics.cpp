@@ -585,6 +585,20 @@ void Graphics::clear(uint16_t c) {
     damage_ = {0, 0, width_, height_, true};
 }
 
+void Graphics::slide_up(int rows,uint16_t background) {
+    if(!ready()||rows<=0)return;
+    if(rows>=height_){clear(background);return;}
+    const size_t exposed=size_t(rows)*width_;
+    const size_t remaining=size_t(height_-rows)*width_;
+    // On a page-flipping provider read directly from the displayed page. On
+    // a single buffer copy_pixels handles overlapping addresses safely.
+    const uint16_t* source=static_cast<const Graphics&>(*this).pixels();
+    uint16_t* destination=overwrite_pixels();
+    copy_pixels(destination,source+exposed,remaining);
+    span_fill(destination+remaining,static_cast<int>(exposed),background);
+    damage(0,0,width_,height_);
+}
+
 void Graphics::pixel(int x, int y, uint16_t c) {
     if (!ready() || x < 0 || y < 0 || x >= width_ || y >= height_) return;
     preserve();

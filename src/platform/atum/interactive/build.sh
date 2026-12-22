@@ -29,8 +29,18 @@ compile_guest() {
     -Wl,--export=pocket_network_status -Wl,--export=pocket_power_percent -Wl,--export=pocket_power_charging -Wl,--export=pocket_imu_ready -Wl,--export=pocket_imu_roll -Wl,--export=pocket_heap_test -Wl,--export=pocket_perf_complete -Wl,--export=pocket_clock_text -Wl,--export=pocket_ipc_payload -Wl,--export=pocket_reset -Wl,--export=pocket_command_buffer -Wl,--export=pocket_command \
     -o "$destination/pocketos.wasm"
 }
+check_boot_budget() {
+    raith_bytes=$(wc -c < "$1/raith.img")
+    pocket_bytes=$(wc -c < "$1/pocketos.img")
+    printf 'ATUM BOOT budget: RAITH %s/4096 bytes; PocketOS %s/1044480 bytes\n' "$raith_bytes" "$pocket_bytes"
+    if [ "$raith_bytes" -gt 4096 ] || [ "$pocket_bytes" -gt 1044480 ]; then
+        echo 'ATUM BOOT image exceeds pinned 1 MiB storage layout' >&2
+        exit 1
+    fi
+}
 compile_guest "$OUT"
 python3 "$WEB/render.py" "$OUT" --pack
+check_boot_budget "$OUT"
 node "$TARGET/audio-test.cjs"
 node "$TARGET/test.cjs" "$OUT"
 python3 "$TARGET/render.py" "$OUT"
@@ -53,6 +63,7 @@ cp "$OUT/burner.wasm" "$HD/"
      -Wl,--export=raith_height -Wl,--export=raith_pixels -o "$HD/raith.wasm"
 compile_guest "$HD" -DPOCKETOS_WEB_HIDPI=1
 python3 "$WEB/render.py" "$HD" --pack
+check_boot_budget "$HD"
 node "$TARGET/hidpi-test.cjs" "$HD"
 python3 "$TARGET/render.py" "$HD" --hidpi
 printf 'Interactive native HiDPI candidate: %s\n' "$HD/pocketos.html"

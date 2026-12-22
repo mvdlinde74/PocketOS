@@ -98,3 +98,5 @@ are four times larger. The standard runner and embedded framebuffer budgets
 are unchanged. Node tests use the real compiled pair, verify exact full-frame
 transport, launcher touch, TODO hardware input and TIME/RIDDIM; device FPS,
 visual acceptance and app-by-app HiDPI layout qualification remain separate.
+
+The interactive and HiDPI browser guests use the 160×36 palette/RLE boot wordmark (same nine animated slices and relative layout, reduced source resolution). Native targets retain the full-resolution resource. The build reports and checks both BOOT image sizes against the unchanged pinned ATUM layout: RAITH ≤ 4096 bytes, PocketOS ≤ 1,044,480 bytes, including headers. Regenerate the compact asset with `python3 tools/generate_compact_boot_logo.py`.

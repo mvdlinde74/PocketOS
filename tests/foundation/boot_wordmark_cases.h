@@ -1,5 +1,6 @@
 #pragma once
 #include "core/boot_logo_filter.h"
+#include "resources/images/pocketos_boot_logo_compact_rle.h"
 
 // Hand-authored 2x2 palette RLE: one red pixel, three transparent pixels.
 // On enlargement, centre samples interpolate each axis at 0,64,192,256.
@@ -77,4 +78,51 @@ TEST(BootWordmark_ApprovedRleWorkBudget) {
         EXPECT_EQ(work.decoded_pixels,size_t(sw)*boot_logo::HEIGHT);
         EXPECT_EQ(work.destination_samples,size_t(dw)*dh);
     }
+}
+
+TEST(BootWordmark_CompactInteractiveAssetBudgetAndSlices) {
+    // The browser build selects the compact resource; native targets retain
+    // the approved full-resolution wordmark. Verify all nine animated slices
+    // still render and honor the exact original palette and transparent gaps.
+    using namespace pocketos;
+    namespace small = boot_logo_compact;
+    EXPECT_EQ(small::WIDTH,160);
+    EXPECT_EQ(small::HEIGHT,36);
+    EXPECT_EQ(small::SLICE_COUNT,9u);
+    EXPECT_TRUE(small::RLE_BYTES<=3100u);
+    for(size_t i=0;i<16;++i)EXPECT_EQ(small::PALETTE[i],boot_logo::PALETTE[i]);
+    constexpr int w=small::WIDTH*4,h=small::HEIGHT*4;
+    constexpr uint16_t bg=0x07e0;
+    std::vector<uint16_t> fb(size_t(w)*h,bg);
+    Graphics g;g.attach(fb.data(),fb.size(),w,h);
+    size_t bytes=0;
+    int previous_right=0;
+    for(const auto& slice:small::SLICES){
+        EXPECT_TRUE(slice.left>=previous_right&&slice.right>slice.left&&slice.right<=small::WIDTH);
+        const auto sw=slice.right-slice.left;
+        size_t length=0;bool ink=false;
+        for(size_t i=0;i<slice.run_count;++i){
+            EXPECT_TRUE((slice.runs[i]>>4)>0);
+            length+=slice.runs[i]>>4;
+            ink|=(slice.runs[i]&15)!=small::BACKGROUND_INDEX;
+        }
+        EXPECT_EQ(length,size_t(sw)*small::HEIGHT);
+        EXPECT_TRUE(ink);
+        bytes+=slice.run_count*sizeof(uint16_t);
+        EXPECT_TRUE(boot_logo::draw_filtered(g,slice.runs,slice.run_count,
+            sw,small::HEIGHT,slice.left*4,0,sw*4,h,small::PALETTE));
+        bool non_background=false;
+        for(int y=0;y<h;++y)
+            for(int x=slice.left*4;x<slice.right*4;++x)
+                non_background|=fb[size_t(y)*w+x]!=bg;
+        EXPECT_TRUE(non_background);
+        bool gap_unchanged=true;
+        for(int y=0;y<h;++y)
+            for(int x=previous_right*4;x<slice.left*4;++x)
+                gap_unchanged&=fb[size_t(y)*w+x]==bg;
+        EXPECT_TRUE(gap_unchanged);
+        previous_right=slice.right;
+    }
+    EXPECT_EQ(bytes,small::RLE_BYTES);
+    EXPECT_EQ(previous_right,small::WIDTH);
 }

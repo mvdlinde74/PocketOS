@@ -2,6 +2,7 @@
 #include "pocketos/gui.h"
 #include "pocketos/display_profile.h"
 #include "pocketos/game.h"
+#include "silk/home_sound.h"
 #if !defined(POCKET_OS_FREESTANDING)
 #include "resources/images/crown_vector.h"
 #endif
@@ -404,7 +405,11 @@ void sample_shell_motion(PocketOS& os,SilkState& silk) {
     const auto position=silk.pulse_slide.sample(os.clock_millis(),os.animations_enabled());
     silk.quick_actions_progress=float(position)/motion_one;
     if(position!=previous)os.invalidate();
+    const auto* core=S(&os);
     if(silk.home_reveal && (!os.animations_enabled() ||
+                            core->graphics.width()!=silk.home_width ||
+                            core->graphics.height()!=silk.home_height ||
+                            core->display_orientation!=silk.home_orientation ||
                             os.clock_millis()-silk.home_started_ms>=home_reveal_ms)){
         silk.home_reveal=false;
         animate(os,&silk.app_transition,1.0f,0);
@@ -454,6 +459,11 @@ void switch_app(PocketOS& os, SilkState& silk, int next) {
     if (next < 0) next = static_cast<int>(state->app_count) - 1;
     if (next >= static_cast<int>(state->app_count)) next = 0;
     if (next == state->current_app) return;
+    const bool home=str_eq(state->apps[next].id,"LAUNCHER");
+    silk.home_offset=0;
+    silk.home_width=state->graphics.width();
+    silk.home_height=state->graphics.height();
+    silk.home_orientation=state->display_orientation;
     state->silk.forget_text_edit(os);
     state->silk.cancel_page_slide();
     PocketOSAppContext old_context(&os, state->apps[state->current_app].id);
@@ -471,15 +481,17 @@ void switch_app(PocketOS& os, SilkState& silk, int next) {
     state->current_app = next;
     PocketOSAppContext new_context(&os, state->apps[next].id);
     if (state->apps[next].init) state->apps[next].init(new_context);
-    const bool home=str_eq(state->apps[next].id,"LAUNCHER");
-    silk.home_reveal = home && os.animations_enabled();
+    silk.home_reveal = home && os.animations_enabled() && state->graphics.ready() && !state->boot_active;
     silk.app_reveal = !home && os.animations_enabled();
     silk.home_started_ms=silk.app_started_ms=os.clock_millis();
     silk.theme_reveal=false;
     silk.app_transition = 0.0f;
     animate(os, &silk.app_transition, 1.0f, home?home_reveal_ms:app_reveal_ms);
     os.invalidate();
-    os.app_beep(820, 16);
+    if(home){
+        if(!os.app_play_pcm(home_sound.samples,home_sound_frames,home_sound_sample_rate,1))
+            os.app_beep(540,36);
+    }else os.app_beep(820,16);
 }
 
 void shell_button(PocketOS& os, Silk& owner, SilkState& silk, bool right) {
@@ -666,39 +678,8 @@ bool title_crown(Graphics& g,int x,int y,int size,uint16_t gold) {
     return false;
 #endif
 }
-// A branded shutter recedes upwards to reveal the live launcher. Keep the
-// title crown cache at one size while the shutter covers the title bar.
-void render_home_reveal(PocketOS& os,int visible) {
-    auto& g=S(&os)->graphics;
-    if(visible<=0)return;
-    const int w=g.width(),h=g.height(),y=visible-h;
-    const uint16_t bg=os.theme_color(ThemeBackgroundHigh);
-    const uint16_t fg=os.theme_color(ThemeStandardHigh);
-    const uint16_t accent=os.theme_color(ThemeAccentHigh);
-    g.fill_rect(0,0,w,visible,bg);
-    const int edge=clamp_int(h/160,1,4);
-    g.fill_rect(0,visible-edge,w,edge,accent);
-    const int side=w<h?w:h;
-    const int crown=clamp_int(side/4,1,96);
-    const int font=clamp_int(side/14,1,40);
-    const char* name="PocketOS";
-    const auto style=PocketOSTextSize::Normal;
-    const int name_w=g.text_width_at_height(name,style,font);
-    const bool wordmark=name_w<=w-4 && crown+font+4<=h;
-    const int gap=wordmark?clamp_int(side/40,2,14):0;
-    const int logo_y=y+(h-crown-(wordmark?font+gap:0))/2;
-    if(logo_y+crown>0){
-        const int x=(w-crown)/2;
-        if(!title_crown(g,x,logo_y,crown,rgb565(242,192,52)))
-            g.image_colorkey(pocket_os_crown_image(),x,logo_y,crown,crown,0xffff);
-    }
-    if(wordmark && logo_y+crown+gap+font>0)
-        g.text_at_height((w-name_w)/2,logo_y+crown+gap,style,font,fg,name);
-}
-
-// Opening a regular app: its icon and name ride a short downward reveal,
-// contrasting with HOME's upward crown reveal. Application input can settle
-// the effect immediately rather than making a user wait for decoration.
+// Opening a regular app retains its short downward icon-and-name reveal.
+// Application input can settle the effect immediately.
 void render_app_reveal(PocketOS& os,int visible) {
     auto* s=S(&os);auto& g=s->graphics;
     if(visible<=0||!s->app_count)return;
@@ -863,7 +844,10 @@ void Silk::home(PocketOS& os) {
     auto& silk = state_;
     auto* state = S(&os);
     if (!state->app_count || state->boot_active) return;
-    if (silk.quick_actions_open) set_quick_actions_open(os, silk, false);
+    // If already on HOME, close PULSE normally. On an app exit switch_app
+    // resets PULSE itself, leaving only the HOME chime (no second beep).
+    if (silk.quick_actions_open && str_eq(state->apps[state->current_app].id,"LAUNCHER"))
+        set_quick_actions_open(os, silk, false);
     launch(os, "LAUNCHER");
 }
 void Silk::toggle_pulse(PocketOS& os) {
@@ -904,6 +888,11 @@ SilkDispatchResult Silk::dispatch(PocketOS& os, const PocketOSEvent& event,
     if(event.type==Type::DragEnd && transition_touch_){
         transition_touch_=false;return Result::Handled;
     }
+    // HOME owns the whole visual transition; do not move or select tiles
+    // while the empty launcher or flying grid is being presented.
+    if(silk.home_reveal&&(event.type==Type::SwipeLeft||event.type==Type::SwipeRight||
+       (event.type>=Type::KeyLeft&&event.type<=Type::KeyPreviousPage)))
+        return Result::Handled;
     if((moving||transition_touch_) &&
        (event.type==Type::Tap||event.type==Type::DragStart||event.type==Type::Drag||event.type==Type::KeyActivate))
         return Result::Handled;
@@ -1066,26 +1055,53 @@ void Silk::update(PocketOS& os) {
     }
 }
 
+bool Silk::render_home_slide(PocketOS& os) {
+    sample_shell_motion(os,state_);
+    if(!state_.home_reveal)return false;
+    const uint32_t elapsed=os.clock_millis()-state_.home_started_ms;
+    if(elapsed>=home_slide_ms)return false;
+    auto& graphics=S(&os)->graphics;
+    const int offset=home_slide_offset(graphics.height(),elapsed);
+    // Incremental translation gives exactly the same pixels as translating
+    // the original frame, without retaining an extra full-size framebuffer.
+    if(offset>state_.home_offset){
+        graphics.slide_up(offset-state_.home_offset,os.theme_color(ThemeBackgroundLow));
+        state_.home_offset=offset;
+    }
+    return true;
+}
+
+uint32_t Silk::home_icon_progress(PocketOS& os) const {
+    return state_.home_reveal&&os.animations_enabled()
+        ? pocketos::home_icon_progress(os.clock_millis()-state_.home_started_ms)
+        : motion_one;
+}
+
 void Silk::render(PocketOS& os) {
     auto& silk = state_;
     auto* state = S(&os);
     sample_shell_motion(os,silk);
     const int h=state->graphics.height();
-    const int home_visible=silk.home_reveal?home_panel_height(h,os.clock_millis()-silk.home_started_ms):0;
     const int pulse_visible=motion_pixels(h,silk.pulse_slide.position());
     const bool controls_visible=silk.quick_actions_open||pulse_visible>0;
     const int w=state->graphics.width();
     const bool launcher=state->app_count && str_eq(state->apps[state->current_app].id,"LAUNCHER");
     const int bar_height=(launcher?launcher_display_tokens(w,h):display_tokens(w,h)).titlebar;
-    // Do not rasterize title icons that the opaque slide will cover.
-    if(home_visible<bar_height && pulse_visible<bar_height)render_title_bar(os,silk);
+    // Fade the moving launcher grid onto its own background. The title
+    // bar and shell overlays are not part of this icon-only fade.
+    if(silk.home_reveal){
+        const uint32_t progress=home_icon_progress(os);
+        if(progress>0&&progress<motion_one)
+            state->graphics.fade_to(os.theme_color(ThemeBackgroundLow),
+                static_cast<uint8_t>(((motion_one-progress)*255u+512u)/motion_one));
+    }
+    if(pulse_visible<bar_height)render_title_bar(os,silk);
     render_console_overlay(os);
-    if(home_visible>0)render_home_reveal(os,home_visible);
-    else if(silk.app_reveal){
+    if(silk.app_reveal){
         const int remaining=h-motion_pixels(h,smoothstep_q10(os.clock_millis()-silk.app_started_ms,app_reveal_ms));
         render_app_reveal(os,remaining);
     }
-    else if (silk.app_transition < 0.999f && !controls_visible) {
+    else if (!silk.home_reveal && silk.app_transition < 0.999f && !controls_visible) {
         state->graphics.fade_to(os.theme_color(ThemeBackgroundLow),
             static_cast<uint8_t>((1.0f - silk.app_transition) * 255.0f));
     }
@@ -1159,6 +1175,10 @@ void Silk::begin_transition(PocketOS& os) {
 }
 
 void Silk::begin_theme_transition(PocketOS& os,uint16_t old_background,bool to_dark) {
+    if(state_.home_reveal){
+        state_.home_reveal=false;
+        animate(os,&state_.app_transition,1.0f,0);
+    }
     state_.theme_reveal=os.animations_enabled()&&!S(&os)->boot_active;
     state_.theme_previous_bg=old_background;
     state_.theme_to_dark=to_dark;

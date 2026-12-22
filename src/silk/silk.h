@@ -32,6 +32,7 @@ struct SilkState {
     bool theme_to_dark=false;
     bool home_reveal = false;
     uint32_t home_started_ms = 0;
+    int home_offset=0, home_width=0, home_height=0, home_orientation=0;
     float control_feedback = 1.0f;
     int feedback_x = 0, feedback_y = 0;
     bool quick_actions_open = false;
@@ -65,6 +66,9 @@ public:
     SilkDispatchResult dispatch(PocketOS& os, const PocketOSEvent& event,
                                 const SilkNotification* notification = nullptr);
     static constexpr uint8_t notification_capacity = 8; // waiting, plus the active toast
+    // Before any app draws: move the actual previous frame, never a placeholder.
+    bool render_home_slide(PocketOS& os);
+    uint32_t home_icon_progress(PocketOS& os) const;
     void render(PocketOS& os);
     bool launch(PocketOS& os, const char* app_id);
     bool escape(PocketOS& os);

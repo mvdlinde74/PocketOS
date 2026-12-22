@@ -135,16 +135,52 @@ static void remember_launcher_body(PocketOSAppContext& c,int top){
 }
 #endif
 
+// HOME arrival: enlarge the grid about the centre of its content area,
+// then let each icon converge radially on its exact normal hit rectangle.
+// A common scale keeps the tiles and labels from colliding during flight.
+// Progress (already eased by Silk) is fixed point, with 1024 as identity.
+struct LauncherFlight {
+    uint32_t progress;
+    int origin_x, origin_y;
+    bool active() const { return progress < 1024; }
+    int scaled(int n) const {
+        if(!active())return n;
+        const int product=n*(2048-static_cast<int>(progress));
+        return (product+(product>=0?512:-512))/1024;
+    }
+    int x(int center) const { return origin_x+scaled(center-origin_x); }
+    int y(int center) const { return origin_y+scaled(center-origin_y); }
+    int raster_size(int normal) const {
+        // Render a fixed, bounded master mask during the short animation;
+        // avoid rerasterizing paths at each changing physical size. The
+        // settled path still rasterizes exactly at the final physical size.
+        // The web/compact single-slot targets cannot retain every icon's
+        // master between frames. Reuse normal-sized masks on those targets
+        // rather than increasing their transient path rasterization cost.
+        if(POCKETOS_LAUNCHER_ICON_CACHE_SLOTS==1 || !active() ||
+           normal<pocketos_launcher_icons::min_size ||
+           normal>pocketos_launcher_icons::max_size) return normal;
+        const int doubled=normal*2;
+        return doubled<pocketos_launcher_icons::max_size ?
+            doubled : pocketos_launcher_icons::max_size;
+    }
+};
+
 static void draw_page(PocketOSAppContext& c,const LauncherLayout& layout,
                       const pocketos_launcher::VisibleCatalogue& catalogue,
-                      int page,int focus,int pressed_slot,int offset) {
+                      int page,int focus,int pressed_slot,int offset,uint32_t progress=1024) {
+    const LauncherFlight flight{progress,layout.width/2,(layout.top+layout.bottom)/2};
     if(offset<=-layout.width||offset>=layout.width)return;
     const int page_count=layout.page_count;
     for (int slot = 0; slot < layout.page_size; ++slot) {
         const int column=slot%layout.columns,row=slot/layout.columns;
-        const int tile_x=layout.x(column)+offset,tile_y=layout.y(row);
-        const int tile_width=layout.tile_width,tile_height=layout.tile_height;
+        const int tile_width=flight.scaled(layout.tile_width),tile_height=flight.scaled(layout.tile_height);
+        const int center_x=flight.x(layout.x(column)+offset+layout.tile_width/2);
+        const int center_y=flight.y(layout.y(row)+layout.tile_height/2);
+        const int tile_x=center_x-tile_width/2,tile_y=center_y-tile_height/2;
         if(tile_x>=layout.width||tile_x+tile_width<=0)continue;
+        if(flight.active() && (tile_y>=layout.height ||
+            tile_y+tile_height+flight.scaled(layout.label_gap)+flight.scaled(layout.label_height)<=0))continue;
         const int item = catalogue.at(1 + page * layout.page_size + slot);
         if (item < 0) break;
         char key[24];
@@ -152,13 +188,15 @@ static void draw_page(PocketOSAppContext& c,const LauncherLayout& layout,
         const char* id = c.service_string("APPMGR", key, "?");
         snprintf(key, sizeof(key), "item%d_name", item);
         const char* display_name = c.service_string("APPMGR", key, id);
-        const int center_x = tile_x + tile_width / 2;
         const auto size = PocketOSTextSize::Normal;
         char fitted[40];
-        launcher_fit_label(c, launcher_label(display_name), size, layout.label_height, tile_width, fitted);
+        // Fit using settled dimensions; keep exactly the same label as the
+        // tile shrinks (no text popping in or out due to integer rounding).
+        launcher_fit_label(c, launcher_label(display_name), size, layout.label_height, layout.tile_width, fitted);
         const bool show_label = fitted[0] != 0;
-        const int gap = layout.label_gap;
-        const int radius = layout.radius;
+        const int gap = flight.scaled(layout.label_gap);
+        const int radius = flight.scaled(layout.radius);
+        const int label_height = flight.scaled(layout.label_height);
         snprintf(key,sizeof(key),"item%d_accent",item);
         const uint16_t base=static_cast<uint16_t>(c.service_int("APPMGR",key,c.theme_color(ACC1)));
         const uint16_t accent=base?base:c.theme_color(ACC1);
@@ -167,31 +205,32 @@ static void draw_page(PocketOSAppContext& c,const LauncherLayout& layout,
         c.ui_round_rect(tile_x, tile_y, tile_width, tile_height, radius, tile_color);
         if (slot == focus)
             c.rect(tile_x, tile_y, tile_width, tile_height, c.theme_color(STD1));
-        // Rasterize paths at the final physical size; no bitmap enlargement.
-        // Small icons and unknown application IDs keep the original mask fallback.
-        const int vector_size = layout.icon;
+        // Settled paths rasterize at their final physical size. Flight uses a
+        // fixed master mask; small icons and unknown IDs keep the fallback.
+        const int vector_size = flight.raster_size(layout.icon);
         // Desktop targets retain one mask per visible slot. Embedded targets
         // default to a single scratch mask, keeping their existing RAM budget.
         auto& icon_raster = launcher_icon_masks()[slot % POCKETOS_LAUNCHER_ICON_CACHE_SLOTS];
         const bool vector = icon_raster.render(id, vector_size);
-        const int fallback_size = layout.icon;
-        const int icon_size = vector ? vector_size : (fallback_size > 0 ? fallback_size : 1);
+        const int desired_size = flight.scaled(layout.icon);
+        const int icon_size = desired_size > 0 ? desired_size : 1;
         const int icon_x = tile_x + (tile_width - icon_size) / 2;
         const int icon_y = tile_y + (tile_height - icon_size) / 2;
         const uint16_t ink = strcmp(id, "TODO") == 0 ? 0xFFFF : launcher_icon_color(tile_color);
         if (vector) {
             const PocketOSSurface surface{PocketOSSurfaceFormat::Mask4Bpp,
-                static_cast<uint16_t>(icon_size), static_cast<uint16_t>(icon_size),
-                static_cast<size_t>((icon_size * icon_size + 1) / 2), icon_raster.pixels};
+                static_cast<uint16_t>(vector_size), static_cast<uint16_t>(vector_size),
+                static_cast<size_t>((vector_size * vector_size + 1) / 2), icon_raster.pixels};
             const PocketOSImage image{PocketOSImageType::Mask, &surface};
-            c.draw_image(image, icon_x, icon_y, 1, ink);
+            if(vector_size==icon_size) c.draw_image(image, icon_x, icon_y, 1, ink);
+            else c.draw_image_scaled(image, icon_x, icon_y, icon_size, icon_size, ink);
         } else {
             c.draw_image_scaled(pocket_os_app_icon(id), icon_x, icon_y,
                                 icon_size, icon_size, ink);
         }
         if (show_label)
-            c.text_at_height(center_x - c.text_width_at_height(fitted, size, layout.label_height) / 2,
-                   tile_y + tile_height + gap, size, layout.label_height, c.theme_color(STD1), fitted);
+            c.text_at_height(center_x - c.text_width_at_height(fitted, size, label_height) / 2,
+                   tile_y + tile_height + gap, size, label_height, c.theme_color(STD1), fitted);
     }
     if (layout.dots > 0) {
         if (layout.direct_pages()) {
@@ -223,6 +262,10 @@ static void draw_page(PocketOSAppContext& c,const LauncherLayout& layout,
 static void launcher_update(PocketOSAppContext& c) {
     auto* state=launcher_state(c);
     if (!state) return;
+    const uint32_t progress=c.home_icon_progress();
+    // The titlebar is drawn afterward by Silk. At zero, the launcher body is
+    // deliberately empty; no cache or transient tile drawing is performed.
+    if(progress==0){c.clear(c.theme_color(BG0));return;}
     const auto catalogue=launcher_catalogue(c);
     const int total=catalogue.count;
 #if POCKET_OS_APP_SPECTACLE
@@ -233,24 +276,39 @@ static void launcher_update(PocketOSAppContext& c) {
         const LauncherSingleTile tile(c);
         const uint16_t accent = static_cast<uint16_t>(c.service_int("APPMGR", "item1_accent", c.theme_color(ACC1)));
         if (tile.side > 0) {
-            c.fill_rect(tile.x, tile.y, tile.side, tile.side, pocketos::display_tokens(c.width(),c.height()).radius, accent);
-            const int desired = pocketos::display_tokens(c.width(),c.height()).icon;
-            const int icon_size = desired < tile.side ? desired : tile.side;
-            const int ix = tile.x + (tile.side-icon_size)/2;
-            const int iy = tile.y + (tile.side-icon_size)/2;
+            const LauncherFlight flight{progress,c.width()/2,c.height()/2};
+            const int side=flight.scaled(tile.side);
+            const int x=flight.x(tile.x+tile.side/2)-side/2;
+            const int y=flight.y(tile.y+tile.side/2)-side/2;
+            const auto tokens=pocketos::display_tokens(c.width(),c.height());
+            c.fill_rect(x, y, side, side, flight.scaled(tokens.radius), accent);
+            const int desired = tokens.icon;
+            const int normal_icon_size = desired < tile.side ? desired : tile.side;
+            const int icon_size = flight.scaled(normal_icon_size);
+            const int raster_size = flight.raster_size(normal_icon_size);
+            const int ix = x + (side-icon_size)/2;
+            const int iy = y + (side-icon_size)/2;
             auto& mask = launcher_icon_masks()[0];
             const uint16_t ink = launcher_icon_color(accent);
-            if (icon_size > 0 && mask.render("SPECTACLE", icon_size)) {
+            if (icon_size > 0 && mask.render("SPECTACLE", raster_size)) {
                 const PocketOSSurface surface{PocketOSSurfaceFormat::Mask4Bpp,
-                    static_cast<uint16_t>(icon_size), static_cast<uint16_t>(icon_size),
-                    static_cast<size_t>((icon_size*icon_size+1)/2), mask.pixels};
+                    static_cast<uint16_t>(raster_size), static_cast<uint16_t>(raster_size),
+                    static_cast<size_t>((raster_size*raster_size+1)/2), mask.pixels};
                 const PocketOSImage image{PocketOSImageType::Mask, &surface};
-                c.draw_image(image, ix, iy, 1, ink);
+                if(raster_size==icon_size) c.draw_image(image, ix, iy, 1, ink);
+                else c.draw_image_scaled(image, ix, iy, icon_size, icon_size, ink);
             } else if (icon_size > 0) {
                 c.draw_image_scaled(pocket_os_app_icon("SPECTACLE"), ix, iy,
                                     icon_size, icon_size, ink);
             }
-            c.center_text("Spectacle", tile.label_y, PocketOSTextSize::Normal, c.theme_color(STD1));
+            if(flight.active()) {
+                const auto size=PocketOSTextSize::Normal;
+                const int height=flight.scaled(c.text_height(size));
+                c.text_at_height((c.width()-c.text_width_at_height("Spectacle",size,height))/2,
+                    y+side+flight.scaled(3),size,height,c.theme_color(STD1),"Spectacle");
+            } else {
+                c.center_text("Spectacle", tile.label_y, PocketOSTextSize::Normal, c.theme_color(STD1));
+            }
         }
         c.center_text("ENTER / SPACE", tile.hint_y, PocketOSTextSize::Small, c.theme_color(STD1));
         return;
@@ -260,6 +318,12 @@ static void launcher_update(PocketOSAppContext& c) {
     const int page_count = layout.page_count;
     if (state[Page] >= page_count) state[Page] = page_count - 1;
     if (!layout.valid()) { c.cancel_page_slide();c.clear(c.theme_color(BG0)); return; }
+    if(progress<1024){
+        c.clear(c.theme_color(BG0));
+        draw_page(c,layout,catalogue,state[Page],-1,-1,0,progress);
+        // The animated body must never become, or reuse, a settled layer.
+        return;
+    }
     const auto slide=c.page_slide(state[Page],total);
     if(slide.active()){
         c.clear(c.theme_color(BG0));

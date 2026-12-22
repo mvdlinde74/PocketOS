@@ -47,11 +47,18 @@ private:
 constexpr uint32_t app_reveal_ms=240;
 constexpr uint32_t theme_reveal_ms=220;
 constexpr uint32_t toast_enter_ms=180;
-constexpr uint32_t home_reveal_ms=320;
-constexpr uint32_t home_hold_ms=60;
-inline int home_panel_height(int height,uint32_t elapsed){
-    if(elapsed<=home_hold_ms)return height;
-    return height-motion_pixels(height,smoothstep_q10(elapsed-home_hold_ms,home_reveal_ms-home_hold_ms));
+// HOME keeps the last presented app frame intact while it slides out,
+// then holds the bare launcher before revealing the icon grid.
+constexpr uint32_t home_slide_ms=240;
+constexpr uint32_t home_empty_ms=40;
+constexpr uint32_t home_flight_ms=280;
+constexpr uint32_t home_reveal_ms=home_slide_ms+home_empty_ms+home_flight_ms;
+inline int home_slide_offset(int height,uint32_t elapsed){
+    return motion_pixels(height,smoothstep_q10(elapsed,home_slide_ms));
+}
+inline uint32_t home_icon_progress(uint32_t elapsed){
+    constexpr uint32_t start=home_slide_ms+home_empty_ms;
+    return elapsed<=start?0:smoothstep_q10(elapsed-start,home_flight_ms);
 }
 
 } // namespace pocketos
