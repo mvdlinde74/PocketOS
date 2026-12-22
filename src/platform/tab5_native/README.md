@@ -69,9 +69,19 @@ are cached in external RAM. The exact scene key includes orientation,
 page, catalogue labels and accents, theme, touch press and keyboard focus.
 SILK is rendered separately each frame; applications are still updated normally.
 
-Portrait presents read the complete damaged row band directly from the
-logical framebuffer, avoiding a staging copy. Rotated frames retain verified
-PPA rotation and the CPU fallback. On-device `VIDEO` logs provide
-`draw_us` and `blit_us`; `PRESENT` adds direct submissions and mean
-preparation and panel submission times. These are measurements, not a
-guaranteed frame rate.
+Portrait renders directly into one of two panel-owned RGB565 pages. ESP-IDF
+5.5.2 submits that address with cache writeback, without copying to another
+framebuffer. A whole-frame DMA refresh fence protects the scanout page
+before reuse. Partial drawing lazily restores the previous frame only when
+needed; complete overwrites skip that copy. Rotation still requires one
+PPA or CPU transform, directly to the inactive panel page. If the driver
+cannot expose both pages or a refresh callback, the existing copy path is
+retained. A runtime fence failure quarantines the pages until restart.
+The PlatformIO wrapper migrates an existing single-page generated config.
+
+On-device `VIDEO` logs separately report `draw_us` and `blit_us`; `PRESENT`
+reports mean preparation, panel submission and fence wait (`avg_fence_us`),
+plus the number of page flips. Verify stable VIDEO history over several
+minutes, all four orientations, absence of display artefacts, and a steady
+frame rate on the actual device. The host pixel and page-ownership tests
+are not hardware acceptance or a guaranteed frame rate.

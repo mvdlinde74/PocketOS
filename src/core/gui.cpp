@@ -236,8 +236,9 @@ void gui_line_graph(PocketOS& os, int x, int y, int w, int h,
     Graphics& target = graphics(os);
     if (!accent) accent = color(os, ThemeAccentHigh);
     gui_panel(os, x, y, w, h, 18, false);
-    // A compact vertical gradient under every segment. Drawing vertical lines
-    // avoids heap-backed paths and keeps the result deterministic on MCUs.
+    uint16_t palette[71];
+    const uint16_t base=color(os,ThemeBackgroundHigh);
+    for(unsigned i=0;i<71;++i)palette[i]=mix565(base,accent,uint8_t(i));
     for (int i = 1; i < count; ++i) {
         const int x0 = x + 10 + (i - 1) * (w - 20) / (count - 1);
         const int x1 = x + 10 + i * (w - 20) / (count - 1);
@@ -245,20 +246,8 @@ void gui_line_graph(PocketOS& os, int x, int y, int w, int h,
             clamp_float(values[i - 1], 0.0f, 1.0f) * (h - 20));
         const int y1 = y + h - 10 - static_cast<int>(
             clamp_float(values[i], 0.0f, 1.0f) * (h - 20));
-        const int left = x0 < x1 ? x0 : x1;
-        const int right = x0 < x1 ? x1 : x0;
-        for (int px = left; px <= right; ++px) {
-            const float t = right == left ? 0.0f
-                : (px - left) / static_cast<float>(right - left);
-            const int curve_y = static_cast<int>(y0 + (y1 - y0) * t);
-            const int floor = y + h - 9;
-            for (int py = curve_y + 1; py < floor; py += 2) {
-                const uint8_t amount = static_cast<uint8_t>(
-                    70.0f * (floor - py) / (floor - curve_y + 1));
-                target.pixel(px, py, mix565(color(os, ThemeBackgroundHigh),
-                                             accent, amount));
-            }
-        }
+        if(x0<=x1)target.graph_gradient(x0,y0,x1,y1,y+h-9,palette);
+        else target.graph_gradient(x1,y0,x0,y1,y+h-9,palette);
         target.line(x0, y0, x1, y1, accent);
     }
 }

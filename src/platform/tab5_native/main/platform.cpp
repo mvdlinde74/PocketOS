@@ -22,6 +22,7 @@
 #include "bmi270.h"
 #include "esp_codec_dev.h"
 #include "esp_lcd_panel_ops.h"
+#include "esp_lcd_mipi_dsi.h"
 #include "esp_lcd_touch.h"
 #include "driver/i2c_master.h"
 #include "driver/uart.h"
@@ -112,7 +113,10 @@ struct Board {
     std::atomic<int> volume{50}, mic_level{0}, wifi_result{0};
     std::atomic<bool> scan_running{false}, speaker_healthy{false}, mic_healthy{false};
     RadioGate radio;
-    uint16_t *frame=nullptr,*stage=nullptr;
+    uint16_t *frame=nullptr,*stage=nullptr,*scratch=nullptr;
+    ScanoutPages scanout;
+    SemaphoreHandle_t refresh_done=nullptr;
+    uint32_t flip_count=0;uint64_t fence_us=0;
     int rotation=0;
     uint32_t last_sensor=0,last_slow=0,wifi_join_started=0;
     bool serial=false, force_full=true, video_fault=false;
@@ -282,6 +286,34 @@ void ppa_extra_bench(){
 }
 
 #endif
+// ESP-IDF 5.5.2 on this pre-rev3 P4 calls on_refresh_done from
+// the whole-frame DMA completion ISR, after selecting the new link list.
+// It is NOT the color-transfer callback (which fires synchronously).
+bool IRAM_ATTR scanout_refresh(esp_lcd_panel_handle_t,esp_lcd_dpi_panel_event_data_t*,void* user){
+    BaseType_t woken=pdFALSE;
+    xSemaphoreGiveFromISR(static_cast<SemaphoreHandle_t>(user),&woken);
+    return woken==pdTRUE;
+}
+void init_scanout() {
+    void *first=nullptr,*second=nullptr;
+    // v5.5.2's variadic getter reads a trailing argument; supply a sentinel.
+    if(esp_lcd_dpi_panel_get_frame_buffer(b.lcd.panel,2,&first,&second,
+            static_cast<void**>(nullptr))!=ESP_OK||!first||!second||first==second){
+        ESP_LOGW(TAG,"SCANOUT unavailable; synchronous copy fallback");return;
+    }
+    b.refresh_done=xSemaphoreCreateBinary();
+    if(!b.refresh_done)return;
+    esp_lcd_dpi_panel_event_callbacks_t callbacks{};
+    callbacks.on_refresh_done=scanout_refresh;
+    if(esp_lcd_dpi_panel_register_event_callbacks(b.lcd.panel,&callbacks,b.refresh_done)!=ESP_OK||
+       xSemaphoreTake(b.refresh_done,pdMS_TO_TICKS(150))!=pdTRUE){
+        ESP_LOGW(TAG,"SCANOUT refresh unavailable; synchronous copy fallback");return;
+    }
+    if(!b.scanout.init(static_cast<uint16_t*>(first),static_cast<uint16_t*>(second)))return;
+    b.frame=b.scanout.writable();
+    // IDF initializes both pages to zero; only the inactive page is writable.
+    ESP_LOGI(TAG,"SCANOUT two panel-owned RGB565 pages; DMA refresh fenced");
+}
 void update(void*,PocketOSPlatformState* s);
 bool init(void*,PocketOSPlatformState* s){
     b.frame=static_cast<uint16_t*>(heap_caps_aligned_alloc(128,Pixels*2,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
@@ -312,6 +344,7 @@ bool init(void*,PocketOSPlatformState* s){
         ppa_extra_bench();
     }
 #endif
+    b.scratch=b.frame;
     const bool i2c=bsp_i2c_init()==ESP_OK;
     bsp_display_config_t display{};
     display.dsi_bus.lane_bit_rate_mbps=BSP_LCD_MIPI_DSI_LANE_BITRATE_MBPS;
@@ -322,6 +355,7 @@ bool init(void*,PocketOSPlatformState* s){
     }
     log_status("DSI RGB565",b.ready.video);
     if(!b.ready.video){heap_caps_free(b.frame);heap_caps_free(b.stage);b.frame=b.stage=nullptr;return false;}
+    init_scanout();
     if(i2c){
         bsp_touch_config_t cfg{};
         b.ready.touch=bsp_touch_new(&cfg,&b.touchscreen)==ESP_OK;
@@ -449,6 +483,54 @@ void blit(void*,int x,int y,int w,int h,const uint16_t* p,int stride){
     size_t off=size_t(y)*stride+x;
     if(p!=b.frame+off)return;
     Rect damage{x,y,w,h},physical_damage{};
+    // With panel-owned pages the IDF detects the address and skips its
+    // CPU copy. A rotated frame needs one physical transform, directly
+    // into the inactive panel page, never a further staging-to-LCD copy.
+    if(b.scanout.ready()){
+        const uint32_t start=us(nullptr);
+        uint16_t* page=b.scanout.writable();
+        if(!page)return;
+        auto route=PresentPath::Software;
+        if(b.rotation!=0){
+            route=present(b.accelerator,page,Pixels,b.rotation,
+                {0,0,width(b.rotation),height(b.rotation)},b.frame,Pixels,width(b.rotation),physical_damage);
+            if(route==PresentPath::Rejected)return;
+            damage={0,0,width(b.rotation),height(b.rotation)};
+        }else if(page!=b.frame)return;
+        const uint32_t submit_start=us(nullptr);
+        if(!b.scanout.submit(page))return;
+        // Full cache writeback is intentional: a deferred logical restore
+        // may have written pixels outside the app damage on this back page.
+        const bool ok=esp_lcd_panel_draw_bitmap(b.lcd.panel,0,0,PW,PH,page)==ESP_OK;
+        const uint32_t submitted=us(nullptr);
+        // Discard any event from BEFORE or DURING draw_bitmap; wait for a
+        // subsequent DMA completion that has selected the submitted page.
+        // ISR and the app run on the installing core (CPU0).
+        if(ok)xSemaphoreTake(b.refresh_done,0);
+        if(!ok||xSemaphoreTake(b.refresh_done,pdMS_TO_TICKS(150))!=pdTRUE||!b.scanout.complete()){
+            b.scanout.fault();b.video_fault=true;b.frame=b.scratch;
+            ESP_LOGE(TAG,"SCANOUT fence failed; pages quarantined, restart to recover");return;
+        }
+        const uint32_t end=us(nullptr);
+        if(b.rotation==0)b.frame=b.scanout.writable();
+        ++b.flip_count;b.fence_us+=end-submitted;
+        const bool full=b.force_full||size_t(damage.w)*damage.h==Pixels;
+        b.force_full=false;
+        b.prepare_us+=submit_start-start;b.submit_us+=submitted-submit_start;
+        if(b.rotation==0)++b.direct_count;
+        if(route==PresentPath::Accelerated)++b.ppa_count;
+        if(full){++b.full_count;b.full_us+=end-start;}else{++b.partial_count;b.partial_us+=end-start;}
+        if((b.full_count+b.partial_count)%120==0){
+            ESP_LOGI(TAG,"PRESENT count full=%lu partial=%lu ppa=%lu avg_full_us=%llu avg_partial_us=%llu direct=%lu avg_prepare_us=%llu avg_submit_us=%llu flips=%lu avg_fence_us=%llu",
+              (unsigned long)b.full_count,(unsigned long)b.partial_count,(unsigned long)b.ppa_count,
+              (unsigned long long)(b.full_count?b.full_us/b.full_count:0),
+              (unsigned long long)(b.partial_count?b.partial_us/b.partial_count:0),
+              (unsigned long)b.direct_count,(unsigned long long)(b.prepare_us/b.flip_count),
+              (unsigned long long)(b.submit_us/b.flip_count),(unsigned long)b.flip_count,
+              (unsigned long long)(b.fence_us/b.flip_count));
+        }
+        return;
+    }
     if(b.force_full){damage={0,0,width(b.rotation),height(b.rotation)};p=b.frame;off=0;}
     const uint32_t start=us(nullptr);
     const uint16_t* band=portrait_band(b.frame,Pixels,b.rotation,damage,physical_damage);
@@ -485,7 +567,21 @@ void blit(void*,int x,int y,int w,int h,const uint16_t* p,int stride){
           (unsigned long long)(b.submit_us/(uint64_t(b.full_count)+b.partial_count)));
     }
 }
-void orientation(void*,int r){if(!rotation_ok(r))return;const int panel=panel_rotation(r);if(panel!=b.rotation){b.rotation=panel;b.force_full=true;}}
+void orientation(void*,int r){
+    if(!rotation_ok(r))return;
+    const int panel=panel_rotation(r);
+    if(panel==b.rotation)return;
+    if(b.scanout.ready()){
+        // Core materialized the last logical frame before asking us to
+        // change its layout. These copies occur only on orientation changes.
+        if(b.rotation==0&&panel!=0){
+            memcpy(b.scratch,b.frame,Pixels*2);b.frame=b.scratch;
+        }else if(b.rotation!=0&&panel==0){
+            b.frame=b.scanout.writable();memcpy(b.frame,b.scratch,Pixels*2);
+        }
+    }
+    b.rotation=panel;b.force_full=true;
+}
 void brightness(void*,int n){if(b.ready.video)bsp_display_brightness_set(n<0?0:n>100?100:n);}
 void tone(void*,int hz,int duration){Tone t;if(b.speaker_healthy&&b.tones&&tone_begin(t,hz,duration)){AudioCommand c{hz,duration};xQueueSend(b.tones,&c,0);}}
 void volume(void*,int v){b.volume=v<0?0:v>100?100:v;}
@@ -533,7 +629,7 @@ void restart(void*){esp_restart();}
 }
 PocketOSPlatform pocket_os_platform_default(){
     PocketOSPlatform p{};p.user=&b;p.video_width=tab5::PW;p.video_height=tab5::PH;p.button_count=0;
-    p.init=init;p.update=update;p.millis=ms;p.micros=us;p.delay_ms=delay_ms;p.video_framebuffer=fb;
+    p.init=init;p.update=update;p.millis=ms;p.micros=us;p.delay_ms=delay_ms;p.video_framebuffer=fb;p.video_unpreserved_pages=true;
     p.video_blit_rgb565=blit;p.video_orientation=orientation;p.video_brightness=brightness;
     p.storage_read=storage_read;p.storage_write=storage_write;p.audio_tone=tone;p.audio_volume=volume;
     p.network_scan=scan;p.network_http=network_http;p.serial_write=serial_write;p.console_write=serial_write;p.restart=restart;return p;

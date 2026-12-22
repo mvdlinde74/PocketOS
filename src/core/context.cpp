@@ -105,7 +105,7 @@ bool PocketOSAppContext::draw_rgb565_frame(uint16_t w,uint16_t h,
     // Record raw writes in damage AND preserved-clear history (including
     // failed callbacks). The next same-color clear must restore this region.
     g.mark_damage(0,0,w,h);
-    if (!render(user,g.pixels())) { g.clear(0); return false; }
+    if (!render(user,writes_all_pixels?g.overwrite_pixels():g.pixels())) { g.clear(0); return false; }
     return true;
 }
 

@@ -72,6 +72,31 @@ inline const uint16_t* portrait_band(const uint16_t* frame,size_t count,int r,Re
     out={0,damage.y,PW,damage.h};
     return frame+size_t(damage.y)*PW;
 }
+// Two driver-owned scanout pages. A submitted page and the old front are
+// both immutable until a post-submit DMA refresh completes. On timeout
+// neither is writable; the platform must use a separate scratch buffer.
+class ScanoutPages {
+    uint16_t* pages_[2]={};
+    unsigned front_=0;
+    bool pending_=false,failed_=false;
+public:
+    bool init(uint16_t* a,uint16_t* b) {
+        if(!a||!b||a==b)return false;
+        pages_[0]=a;pages_[1]=b;front_=0;pending_=failed_=false;return true;
+    }
+    bool ready()const{return pages_[0]&&!failed_;}
+    uint16_t* writable()const{return ready()&&!pending_?pages_[front_^1u]:nullptr;}
+    const uint16_t* front()const{return ready()?pages_[front_]:nullptr;}
+    bool submit(const uint16_t* page){
+        if(!page||page!=writable())return false;
+        pending_=true;return true;
+    }
+    bool complete(){
+        if(!ready()||!pending_)return false;
+        front_^=1u;pending_=false;return true;
+    }
+    void fault(){failed_=true;pending_=false;}
+};
 // RTC RX8130CE: seconds, minutes, hours BCD; VLF marks invalid clock.
 struct Clock { int h,m,s; };
 inline bool bcd(uint8_t raw,int max,int& out){if((raw&15)>9||(raw>>4)>9)return false;const int n=(raw>>4)*10+(raw&15);if(n>max)return false;out=n;return true;}
