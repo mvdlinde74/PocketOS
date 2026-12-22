@@ -79,7 +79,10 @@ void draw_fitted(Graphics& target, int x, int y, int max_width,
 void gui_page(PocketOS& os, const char* title, const char* subtitle) {
     Graphics& target = graphics(os);
     target.clear(color(os, ThemeBackgroundLow));
-
+    gui_page_header(os,title,subtitle);
+}
+void gui_page_header(PocketOS& os,const char* title,const char* subtitle) {
+    Graphics& target=graphics(os);
     int title_max_width = target.width() - PAGE_MARGIN * 2;
     if (subtitle && subtitle[0]) {
         char fitted_subtitle[32];
@@ -239,16 +242,21 @@ void gui_line_graph(PocketOS& os, int x, int y, int w, int h,
     uint16_t palette[71];
     const uint16_t base=color(os,ThemeBackgroundHigh);
     for(unsigned i=0;i<71;++i)palette[i]=mix565(base,accent,uint8_t(i));
-    for (int i = 1; i < count; ++i) {
+    const auto point_y=[&](int i){
+        return y+h-10-static_cast<int>(clamp_float(values[i],0.0f,1.0f)*(h-20));
+    };
+    for (int i = 1; i < count;) {
         const int x0 = x + 10 + (i - 1) * (w - 20) / (count - 1);
-        const int x1 = x + 10 + i * (w - 20) / (count - 1);
-        const int y0 = y + h - 10 - static_cast<int>(
-            clamp_float(values[i - 1], 0.0f, 1.0f) * (h - 20));
-        const int y1 = y + h - 10 - static_cast<int>(
-            clamp_float(values[i], 0.0f, 1.0f) * (h - 20));
+        const int y0=point_y(i-1),y1=point_y(i);
+        // Flat runs draw the exact same stripes and line, but walk long
+        // contiguous rows instead of revisiting dozens of tiny spans.
+        int last=i;
+        if(y0==y1&&w>=20)while(last+1<count&&point_y(last+1)==y0)++last;
+        const int x1=x+10+last*(w-20)/(count-1);
         if(x0<=x1)target.graph_gradient(x0,y0,x1,y1,y+h-9,palette);
         else target.graph_gradient(x1,y0,x0,y1,y+h-9,palette);
         target.line(x0, y0, x1, y1, accent);
+        i=last+1;
     }
 }
 

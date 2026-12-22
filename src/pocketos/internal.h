@@ -151,9 +151,11 @@ public:
     bool ready()const{return pixels_&&capacity_>=(size_t)width_*height_;}
     int width()const{return width_;} int height()const{return height_;}
     const uint16_t* pixels()const{return previous_?previous_:pixels_;}
-    uint16_t* pixels(){preserve();return pixels_;}
+    uint16_t* pixels(){preserve();invalidate_retained();return pixels_;}
+    // The provider reads the complete writable page, never modifies it.
+    const uint16_t* present_pixels(){preserve();return pixels_;}
     // For a compositor which explicitly promises to replace every pixel.
-    uint16_t* overwrite_pixels(){previous_=nullptr;return pixels_;}
+    uint16_t* overwrite_pixels(){previous_=nullptr;invalidate_retained();return pixels_;}
     int stride()const{return width_;}
 
     void begin_frame();
@@ -161,6 +163,18 @@ public:
     // Native RGB565 compositors writing through pixels() must report their clipped bounds.
     void mark_damage(int x,int y,int w,int h){damage(x,y,w,h);}
     void clear(uint16_t c);
+    // Exact, page-local opaque region reuse. The caller must draw that region
+    // over a known background and use a key covering all visual inputs.
+    // On a miss nothing is modified. On a hit all pixels outside it are cleared.
+    bool clear_retaining(int x,int y,int w,int h,uint16_t bg,const void* key,size_t bytes);
+    void remember_region(int x,int y,int w,int h,const void* key,size_t bytes);
+    uint32_t retained_hits()const{
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+        return retained_hits_;
+#else
+        return 0;
+#endif
+    }
     void pixel(int x,int y,uint16_t c);
     void line(int x0,int y0,int x1,int y1,uint16_t c);
     void graph_gradient(int x0,int y0,int x1,int y1,int floor,const uint16_t (&palette)[71]);
@@ -195,6 +209,21 @@ public:
 private:
     void preserve(){if(previous_)restore_previous();}
     void restore_previous();
+    void bind_surface(uint16_t*,size_t,int,int);
+    void invalidate_retained();
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+    static constexpr size_t RetainedKeyBytes=128;
+    struct RetainedRegion {
+        uint16_t* page=nullptr;
+        DamageRect rect{};
+        size_t bytes=0;
+        uint8_t key[RetainedKeyBytes]{};
+    };
+    RetainedRegion retained_[2]{};
+    unsigned next_retained_=0;
+    uint32_t retained_hits_=0;
+    RetainedRegion* retained_page();
+#endif
     void damage(int x,int y,int w,int h);
     void glyph(const PocketOSFont&font,int x,int y,int scale,uint16_t c,uint8_t ch);
     static uint8_t mask_sample(const PocketOSSurface&surface,int x,int y);
@@ -328,6 +357,7 @@ inline PocketOSPlatform&P(PocketOS*os){return os->platform_;}
 
 // GUI implementation.
 void gui_page(PocketOS&os,const char*title,const char*subtitle);
+void gui_page_header(PocketOS&os,const char*title,const char*subtitle);
 void gui_panel(PocketOS&os,int x,int y,int w,int h,int radius,bool elevated);
 void gui_button(PocketOS&os,int x,int y,int w,int h,const char*label,bool pressed,bool selected);
 void gui_toggle(PocketOS&os,int x,int y,int w,bool on);

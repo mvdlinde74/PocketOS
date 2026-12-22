@@ -85,3 +85,29 @@ plus the number of page flips. Verify stable VIDEO history over several
 minutes, all four orientations, absence of display artefacts, and a steady
 frame rate on the actual device. The host pixel and page-ownership tests
 are not hardware acceptance or a guaranteed frame rate.
+
+
+### Single-core retained rendering
+
+PocketOS continues to run the application, SILK, platform polling and
+presentation in the CPU0 app_main task. No additional rendering task is
+used. The existing ESP-IDF and peripheral worker tasks are unchanged.
+
+The two writable pages each retain metadata for one opaque region. VIDEO
+uses the exact quantized graph heights and colors as its key; the launcher
+uses the generation of its exact scene. After a match the surrounding
+background is cleared, without touching or copying the retained region.
+Overlapping writes (including SILK overlays), explicit framebuffer
+attachment and raw mutable access invalidate the affected cached region.
+A miss uses the original complete raster path. Rotated frames still need
+their verified physical transform. The extra unconditional RTOS delay
+after a successful fenced flip is skipped (periodic yielding remains);
+the normal SleepyCore budget is unchanged. Expander input reads use one
+masked I2C transaction per chip.
+
+`PERF retained_hits` is a cumulative count of real region reuse, not a
+frame-rate claim. Compare `app_us`, `draw_us`, `platform_us` and
+`avg_fence_us` during steady VIDEO and launcher operation. Open and close
+quick settings and toast overlays, swipe launcher pages and test themes
+and rotation; check for stale pixels. Native hardware acceptance is separate
+from host parity tests.
