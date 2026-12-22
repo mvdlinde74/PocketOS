@@ -5,6 +5,7 @@
 #include "graphics_fixture.h"
 #include <algorithm>
 #include <assert.h>
+#include <float.h>
 #include <math.h>
 #include <stdio.h>
 #include <vector>
@@ -307,6 +308,85 @@ static void fenix_perspective_step_fixture(){
     const uint16_t crossing[]={G,G,R,R,G,G,R,R,G,G,R,R,G,G,R,R};
     assert(graphics_test::matches_rgb565(pixels,16,4,4,4,crossing));
 }
+static void fenix_texel_run_fixture(){
+    // Texels that repeat along a row and texels that change, in half light.
+    // U runs from 0 to 1 across eight pixels at one depth, so the centres
+    // select texel .25, .75, 1.25 up to 3.75 of a row of five: each of the
+    // first four, twice. Black comes first and comes again after white, so
+    // a lit colour that is kept from one pixel to the next has to follow
+    // the texel. The view starts out green: black here is drawn black.
+    uint16_t pixels[64];for(auto& p:pixels)p=G;
+    fenix::triangle_face_t strip[]={square[0],square[1]};
+    strip[0].v1.tc.u=strip[1].v0.tc.u=strip[1].v1.tc.u=1;
+    const uint16_t ramp[]={B,R,W,B,W};
+    const fenix::texture_t row{ramp,5,5,1};
+    // Lit from behind with half ambient light: half of every channel.
+    fenix::config_t cfg{};cfg.light={0,0,1};cfg.ambient=.5f;
+    assert(fenix::fenix3d_render_model(cfg,{pixels,64,8,8,8},{2,strip,{}},&row,{{0,0,-1},2,2,.05f}));
+    constexpr uint16_t HalfR=0x7800,HalfW=0x7bef;  // 15/0/0 and 15/31/15
+    const uint16_t line[]={B,B,HalfR,HalfR,HalfW,HalfW,B,B};
+    uint16_t expected[64];
+    for(int i=0;i<64;++i)expected[i]=line[i%8];
+    assert(graphics_test::matches_rgb565(pixels,64,8,8,8,expected));
+}
+static void fenix_texture_edge_fixture(){
+    // Texture coordinates beyond the texture show its edge. U and V run from
+    // -.5 to 1.5 across and down eight pixels at one depth, so the centres
+    // lie at -.375, -.125, .125 up to 1.375. Kept within 0 to 1 and times 4
+    // that is 0, 0, .5, 1.5, 2.5, 3.5, 4 and 4: texel 0, 0, 0, 1, 2, 3, 4
+    // and 4 of five, in both directions.
+    uint16_t pixels[64];for(auto& p:pixels)p=B;
+    fenix::triangle_face_t wide[]={square[0],square[1]};
+    for(auto& face:wide)for(auto* p:{&face.v0,&face.v1,&face.v2})
+        p->tc={p->pos.x>0?1.5f:-.5f,p->pos.y<0?1.5f:-.5f};
+    // Every texel has a colour of its own, the blues from 1 to 25: the next
+    // texel in a row is one step of blue on.
+    uint16_t texels[25];
+    for(int i=0;i<25;++i)texels[i]=uint16_t(i+1);
+    const fenix::texture_t tex{texels,25,5,5};
+    fenix::config_t cfg{};cfg.flat_shading=false;
+    assert(fenix::fenix3d_render_model(cfg,{pixels,64,8,8,8},{2,wide,{}},&tex,{{0,0,-1},2,2,.05f}));
+    const int index[]={0,0,0,1,2,3,4,4};
+    uint16_t expected[64];
+    for(int y=0;y<8;++y)for(int x=0;x<8;++x)expected[y*8+x]=texels[index[y]*5+index[x]];
+    assert(graphics_test::matches_rgb565(pixels,64,8,8,8,expected));
+}
+static void fenix_depth_range_property(){
+    // The depth of a pixel of a face lies between the depths of the corners
+    // of that face. Every corner here lies on the centre of a pixel, where
+    // the depth of the pixel is that of the corner but for rounding, and
+    // rounding must not carry it past. The view is 32 high with a focal scale
+    // of 16 pixels and the depths are eighths, so the corners project exactly.
+    // Seen from the origin without a turn, the depth of a corner is its Z.
+    // The bounds go through 1/Z and back, as the depth of a pixel does.
+    constexpr int w=32,h=32;
+    uint16_t pixels[w*h];float depth[w*h];
+    fenix::config_t cfg{};cfg.backface_culling=false;cfg.flat_shading=false;cfg.show_textures=false;
+    const fenix::camera_t cam{{0,0,0},1,1,.05f};
+    uint32_t seed=1;
+    const auto pick=[&](int count){
+        seed=seed*1664525u+1013904223u;
+        return int((seed>>8)%uint32_t(count));
+    };
+    int drawn=0;
+    for(int k=0;k<2000;++k){
+        fenix::triangle_face_t face{{},{},{},{0,0,-1}};
+        float nearest=FLT_MAX,farthest=0;
+        for(auto* p:{&face.v0,&face.v1,&face.v2}){
+            const float z=1+pick(25)/8.f;
+            p->pos={(pick(w)+.5f-w/2)/16*z,(h/2-(pick(h)+.5f))/16*z,z};
+            nearest=fminf(nearest,z);farthest=fmaxf(farthest,z);
+        }
+        const float low=1.f/(1.f/nearest),high=1.f/(1.f/farthest);
+        assert(fenix::fenix3d_render_model(cfg,{pixels,size_t(w*h),w,h,w},{1,&face,{}},nullptr,cam,depth,size_t(w*h)));
+        for(const float z:depth){
+            if(z==FLT_MAX)continue;
+            assert(z>=low&&z<=high);
+            ++drawn;
+        }
+    }
+    assert(drawn>100000);
+}
 static void fenix_seam_property(){
     // A bumpy sheet larger than the view. The sheet has no openings, so any
     // background pixel is a crack between two faces that share an edge.
@@ -364,6 +444,7 @@ int main(int argc,char** argv){
     raster_fixture();raster_coverage_fixture();vector_fixture();fenix_fixture();fenix_near_clip_fixture();
     fenix_camera_fixture();fenix_light_fixture();fenix_shared_depth_fixture(1);fenix_shared_depth_fixture(3);
     fenix_last_pixel_fixture();fenix_band_fixture();fenix_perspective_step_fixture();fenix_seam_property();
+    fenix_texel_run_fixture();fenix_texture_edge_fixture();fenix_depth_range_property();
     crown_scene(800,480,argc>1?argv[1]:nullptr);
     crown_scene(480,800,nullptr);crown_scene(1600,960,nullptr);crown_scene(240,135,nullptr);crown_scene(368,448,nullptr);
     puts("Native graphics: exact RGB565 fixtures, depth, clipping, guards and animation PASS");

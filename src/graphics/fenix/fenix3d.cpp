@@ -72,6 +72,14 @@ unsigned clip_near(const triangle_face_t& face,float near_z,triangle_point_t (&o
 }
 // NaN becomes low, so the result is always safe to convert to an integer.
 float clamp(float x,float low,float high){return x>low?(x<high?x:high):low;}
+// The same for the range from 0 to 1, where most texture coordinates lie
+// already. A float from +0 to 1 is one whose bits, read as an unsigned
+// number, are at most those of 1: a negative float and a NaN have more.
+float clamp_unit(float x){
+    uint32_t bits;
+    memcpy(&bits,&x,sizeof bits);
+    return bits<=0x3f800000u?x:clamp(x,0,1);
+}
 // 16.16 light level. 65536 leaves every channel unchanged.
 uint16_t modulate_color(uint16_t c,uint32_t light){
     const uint32_t r=c>>11,g=(c>>5)&63,b=c&31;
@@ -142,8 +150,11 @@ bool draw_textured_triangle_face(const config_t& cfg,surface_t s,const triangle_
     const bool solid=!textured||(tf.v0.tc.u==tf.v1.tc.u&&tf.v1.tc.u==tf.v2.tc.u&&
                                  tf.v0.tc.v==tf.v1.tc.v&&tf.v1.tc.v==tf.v2.tc.v);
     const float tw=textured?float(tex->width-1):0,th=textured?float(tex->height-1):0;
+    // Read here once: in the pixel loops they would be read per pixel.
+    const uint16_t* const texels=textured?tex->data:nullptr;
+    const size_t texture_width=textured?size_t(tex->width):0;
     const auto texel=[&](float u,float v){
-        return tex->data[size_t(clamp(v,0,1)*th)*tex->width+size_t(clamp(u,0,1)*tw)];
+        return texels[size_t(clamp_unit(v)*th)*texture_width+size_t(clamp_unit(u)*tw)];
     };
     uint16_t color=0x667b;
     if(textured&&solid)color=texel(tf.v0.tc.u,tf.v0.tc.v);
@@ -152,6 +163,14 @@ bool draw_textured_triangle_face(const config_t& cfg,surface_t s,const triangle_
     // Interpolated texels are 16.16; wider textures keep the exact path.
     if(textured&&(tex->width>32768||tex->height>32768))step=1;
     const auto z_at=[&](float dx){return 1.f/clamp(iz.at(dx),farthest,nearest);};
+    // Neighbouring pixels mostly show the same texel. Its lit colour is
+    // worked out once and serves until another texel comes. Black stays
+    // black in any light, which is where this starts.
+    uint16_t lit_texel=0,lit_color=0;
+    const auto lit=[&](uint16_t t){
+        if(t!=lit_texel){lit_texel=t;lit_color=modulate_color(t,light);}
+        return lit_color;
+    };
     for(int y=minY;y<=maxY;++y){
         const float py=y+.5f;
         int first=minX,last=maxX;
@@ -168,11 +187,23 @@ bool draw_textured_triangle_face(const config_t& cfg,surface_t s,const triangle_
         iz.set_row(py-c.y);
         if(!solid){pu.set_row(py-c.y);pv.set_row(py-c.y);}
         if(step<=1){
-            for(int x=first;x<=last;++x){
-                const float dx=x+.5f-c.x,z=z_at(dx);
-                if(zs){if(!(z<zs[x-ox]))continue;zs[x-ox]=z;}
-                out[x-ox]=solid?color:modulate_color(texel(pu.at(dx)*z,pv.at(dx)*z),light);
-            }
+            const auto pixels=[&](auto z_of){
+                for(int x=first;x<=last;++x){
+                    const float dx=x+.5f-c.x,z=z_of(dx);
+                    if(zs){if(!(z<zs[x-ox]))continue;zs[x-ox]=z;}
+                    out[x-ox]=solid?color:lit(texel(pu.at(dx)*z,pv.at(dx)*z));
+                }
+            };
+            // 1/z is linear along a row, and rounding keeps its order. When
+            // it lies within the range of the face at both ends of the span,
+            // it does at every pixel between, and the clamp of z_at changes
+            // nothing there.
+            const auto within=[&](int x){
+                const float value=iz.at(x+.5f-c.x);
+                return value>=farthest&&value<=nearest;
+            };
+            if(within(first)&&within(last))pixels([&](float dx){return 1.f/iz.at(dx);});
+            else pixels(z_at);
             continue;
         }
         // Divide only where the row crosses a multiple of step in the view,
@@ -194,8 +225,8 @@ bool draw_textured_triangle_face(const config_t& cfg,surface_t s,const triangle_
             for(int i=0;i<count;++i,++x){
                 const float pixel_z=z+z_step*i;
                 if(zs){if(!(pixel_z<zs[x-ox]))continue;zs[x-ox]=pixel_z;}
-                out[x-ox]=solid?color:modulate_color(
-                    tex->data[size_t((v+v_step*i)>>16)*tex->width+size_t((u+u_step*i)>>16)],light);
+                out[x-ox]=solid?color:lit(
+                    texels[size_t((v+v_step*i)>>16)*texture_width+size_t((u+u_step*i)>>16)]);
             }
             z=end_z;u=end_u;v=end_v;
         }
