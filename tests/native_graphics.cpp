@@ -71,6 +71,16 @@ static void vector_fixture(){
     for(int i=0;i<4;++i)assert(storage[i*5+5]==Guard);
     assert(storage[0]==Guard&&storage[21]==Guard);
 }
+static void packed_rgb565_pattern_fixture(){
+    // Odd base, odd count, alternating native colors; unchanged guards.
+    alignas(4) uint16_t data[10];
+    for(auto& p:data)p=Guard;
+    pocketos_graphics::fill_rgb565_pattern(data+1,7,R,G);
+    const uint16_t expected[]={Guard,R,G,R,G,R,G,R,Guard,Guard};
+    assert(graphics_test::matches_rgb565(data,10,10,1,10,expected));
+    pocketos_graphics::fill_rgb565_pattern(data+8,0,B,W);
+    assert(graphics_test::matches_rgb565(data,10,10,1,10,expected));
+}
 static void fenix_fixture(){
     uint16_t storage[22];for(auto& x:storage)x=Guard;
     for(int y=0;y<4;++y)for(int x=0;x<4;++x)storage[1+y*5+x]=B;
@@ -87,6 +97,20 @@ static void fenix_fixture(){
     // Pixel centers with x+y <= 3 lie within the triangle.
     const uint16_t expected[]={W,W,W,W,W,W,W,B,W,W,B,B,W,B,B,B};
     assert(graphics_test::matches_rgb565(storage+1,20,4,4,5,expected));
+    // The prepared path must independently match the same hand-written
+    // image, including a non-tight stride across two depth bands.
+    fenix::prepared_face_t scratch[1];
+    fenix::prepared_model_t prepared{scratch,1};
+    assert(fenix::fenix3d_prepare_model(cfg,4,4,model,cam,prepared));
+    assert(prepared.count==1&&prepared.view_width==4&&prepared.view_height==4);
+    for(int y=0;y<4;++y)for(int x=0;x<4;++x)storage[1+y*5+x]=B;
+    for(int y=0;y<4;y+=2)assert(fenix::fenix3d_render_prepared(cfg,
+        {storage+1+y*5,10,4,2,5,4,4,0,y},prepared,&tex,depth,8));
+    assert(graphics_test::matches_rgb565(storage+1,20,4,4,5,expected));
+    assert(!fenix::fenix3d_render_prepared(cfg,s,prepared,&tex,depth,15));
+    assert(!fenix::fenix3d_render_prepared(cfg,{storage+1,20,4,4,5,5,4},prepared,&tex,depth,16));
+    fenix::prepared_model_t insufficient{scratch,0};
+    assert(!fenix::fenix3d_prepare_model(cfg,4,4,model,cam,insufficient)&&insufficient.count==0);
     assert(!fenix::fenix3d_render_model(cfg,s,model,&tex,cam,depth,15));
     assert(!fenix::fenix3d_render_model(cfg,{storage+1,19,4,4,5},model,&tex,cam));
     for(int i=0;i<4;++i)assert(storage[i*5+5]==Guard);
@@ -131,6 +155,14 @@ static void fenix_near_clip_fixture(){
     assert(graphics_test::matches_rgb565(storage+1,20,4,4,5,expected));
     assert(stats.triangles_rendered==1&&stats.triangles_skipped==0);
     for(int x=0;x<4;++x)assert(depth[x]>depth[4+x]&&depth[4+x]>=1);
+    fenix::prepared_face_t scratch[1];
+    fenix::prepared_model_t prepared{scratch,1};
+    assert(fenix::fenix3d_prepare_model(cfg,4,4,m,cam,prepared));
+    assert(prepared.count==1&&scratch[0].count==4);
+    d.clear(B);
+    for(int y=0;y<4;y+=2)assert(fenix::fenix3d_render_prepared(cfg,
+        {storage+1+y*5,10,4,2,5,4,4,0,y},prepared,&tex,depth,8));
+    assert(graphics_test::matches_rgb565(storage+1,20,4,4,5,expected));
 
     // One retained and two rejected vertices: retained triangular polygon.
     d.clear(B);
@@ -270,6 +302,16 @@ static void fenix_band_fixture(){
             assert(fenix::fenix3d_render_model(cfg,{parts.data()+y*w,size_t(w*band),w,band,w,w,h,0,y},
                                                cube,&fenix::crown_texture,{},strip.data(),strip.size()));
         assert(full==parts);
+        // Prepared geometry is independent of the order/number of bands.
+        fenix::prepared_face_t scratch[12];
+        fenix::prepared_model_t prepared{scratch,12};
+        assert(fenix::fenix3d_prepare_model(cfg,w,h,cube,{},prepared));
+        assert(prepared.count>0&&prepared.count<=12);
+        std::fill(parts.begin(),parts.end(),0);
+        for(int y=h-band;y>=0;y-=band)
+            assert(fenix::fenix3d_render_prepared(cfg,{parts.data()+y*w,size_t(w*band),w,band,w,w,h,0,y},
+                                                  prepared,&fenix::crown_texture,strip.data(),strip.size()));
+        assert(full==parts);
     }
 }
 static void fenix_perspective_step_fixture(){
@@ -378,11 +420,11 @@ static void island_scene(int w,int h){
     assert(bands.front()==Guard&&bands.back()==Guard);
 }
 int main(int argc,char** argv){
-    raster_fixture();raster_coverage_fixture();vector_fixture();fenix_fixture();fenix_near_clip_fixture();
+    raster_fixture();raster_coverage_fixture();vector_fixture();packed_rgb565_pattern_fixture();fenix_fixture();fenix_near_clip_fixture();
     fenix_camera_fixture();fenix_light_fixture();fenix_shared_depth_fixture(1);fenix_shared_depth_fixture(3);
     fenix_last_pixel_fixture();fenix_band_fixture();fenix_perspective_step_fixture();fenix_seam_property();
     crown_scene(800,480,argc>1?argv[1]:nullptr);
     crown_scene(480,800,nullptr);crown_scene(1600,960,nullptr);crown_scene(240,135,nullptr);crown_scene(368,448,nullptr);
-    island_scene(800,480);island_scene(368,448);
+    island_scene(800,480);island_scene(368,448);island_scene(720,1280);
     puts("Native graphics: exact RGB565 fixtures, depth, clipping, guards and animation PASS");
 }
