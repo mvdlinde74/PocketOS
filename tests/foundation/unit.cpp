@@ -4215,6 +4215,95 @@ TEST(Graphics_FadeToBlendsRunsAndSinglePixelsAlike) {
     f.expect(expected);
 }
 
+TEST(Graphics_FadeToLeavesTheBackgroundAndBlendsLongRuns) {
+    // A run of fifteen that crosses the row end, one lone pixel, a run of
+    // eight that ends the frame. White fading to white stays white; the lone
+    // black pixel becomes 1/3 white. Then the same frame towards black: both
+    // long runs are blended, the black pixel stays.
+    PrimitiveFrame<12,2> f;
+    auto& g=f.graphics;
+    constexpr uint16_t THIRD=0x52AA, TWO_THIRDS=0xA554;
+    const uint16_t before[]={
+        WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE,
+        WHITE, WHITE, WHITE, BLACK, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE
+    };
+    const uint16_t to_white[]={
+        WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE,
+        WHITE, WHITE, WHITE, THIRD, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE, WHITE
+    };
+    const uint16_t to_black[]={
+        TWO_THIRDS, TWO_THIRDS, TWO_THIRDS, TWO_THIRDS, TWO_THIRDS, TWO_THIRDS,
+        TWO_THIRDS, TWO_THIRDS, TWO_THIRDS, TWO_THIRDS, TWO_THIRDS, TWO_THIRDS,
+        TWO_THIRDS, TWO_THIRDS, TWO_THIRDS, BLACK,      TWO_THIRDS, TWO_THIRDS,
+        TWO_THIRDS, TWO_THIRDS, TWO_THIRDS, TWO_THIRDS, TWO_THIRDS, TWO_THIRDS
+    };
+    for(int i=0;i<12*2;++i)f.storage[1+i]=before[i];
+    g.begin_frame();
+    g.fade_to(WHITE,85);
+    f.expect(to_white);
+    EXPECT_TRUE(g.damage().valid);
+    EXPECT_EQ(g.damage().x,0);EXPECT_EQ(g.damage().y,0);
+    EXPECT_EQ(g.damage().w,12);EXPECT_EQ(g.damage().h,2);
+    for(int i=0;i<12*2;++i)f.storage[1+i]=before[i];
+    g.begin_frame();
+    g.fade_to(BLACK,85);
+    f.expect(to_black);
+}
+
+TEST(Graphics_FadeToEveryRunAndDitherAtBothAlignments) {
+    using namespace pocketos;
+    // Pixels are taken a pair per load, four pairs per step, once the
+    // address is on a four-byte boundary. One run of every length from 0 to
+    // 26 at every offset, flat and as a dither of two colours, in a frame
+    // that starts on such a boundary and in one that starts two bytes after
+    // it, with pixels that all differ around it. Each pixel must be the
+    // scalar blend of its own value, and the guard words before and behind
+    // the frame must survive, also when the two behind it repeat the last
+    // pair of the frame and so look like more of its last run.
+    constexpr int N=34;
+    alignas(4) uint16_t memory[N+4];
+    constexpr uint16_t FRONT=0xA55A,BACK=0x5AA5,FLAT=0x39E7,OTHER=0xC618;
+    // The run fades to itself, to the colour next to it, to another colour,
+    // is replaced, is too little to change a pixel, or fades until both its
+    // colours are black.
+    struct Fade{uint16_t color;uint8_t amount;};
+    const Fade fades[]={{FLAT,96},{FLAT-1,96},{0xF81F,96},{0xF81F,255},{WHITE,1},{BLACK,254}};
+    for(int shift=1;shift<=2;++shift)for(int dither=0;dither<2;++dither)
+    for(int length=0;length<=26;++length)for(int start=0;start+length<=N;++start)
+    for(const Fade& fade:fades)for(int echo=0;echo<2;++echo){
+        uint16_t* frame=memory+shift;
+        uint16_t before[N];
+        for(int i=0;i<N;++i){
+            const bool run=i>=start&&i<start+length;
+            before[i]=!run?uint16_t(0x0841*(i+1)):dither&&((i-start)&1)?OTHER:FLAT;
+        }
+        const uint16_t behind[2]={echo?before[N-2]:BACK,echo?before[N-1]:BACK};
+        frame[-1]=FRONT;frame[N]=behind[0];frame[N+1]=behind[1];
+        for(int i=0;i<N;++i)frame[i]=before[i];
+        Graphics g;
+        g.attach(frame,N,N,1);
+        g.begin_frame();
+        g.fade_to(fade.color,fade.amount);
+        bool same=frame[-1]==FRONT&&frame[N]==behind[0]&&frame[N+1]==behind[1];
+        for(int i=0;i<N&&same;++i)same=frame[i]==reference_blend_rgb565(before[i],fade.color,fade.amount);
+        if(!same){
+            std::fprintf(stderr,"fade_to: shift %d, %s of %d at %d, to %04x by %d, echo %d\n",shift,
+                         dither?"dither":"run",length,start,unsigned(fade.color),int(fade.amount),echo);
+            EXPECT_TRUE(same);
+            return;
+        }
+    }
+    // The two colours of the dither keep their places: the blend of a pair
+    // is not the blend of its first pixel twice. And the fades do what the
+    // list above says of them.
+    EXPECT_TRUE(reference_blend_rgb565(FLAT,0xF81F,96)!=reference_blend_rgb565(OTHER,0xF81F,96));
+    EXPECT_EQ(reference_blend_rgb565(FLAT,FLAT-1,96),FLAT-1);
+    EXPECT_EQ(reference_blend_rgb565(FLAT,BLACK,254),BLACK);
+    EXPECT_EQ(reference_blend_rgb565(OTHER,BLACK,254),BLACK);
+    EXPECT_EQ(reference_blend_rgb565(FLAT,WHITE,1),FLAT);
+    EXPECT_EQ(reference_blend_rgb565(OTHER,WHITE,1),OTHER);
+}
+
 TEST(Graphics_FullFrameImageCopiesFromOverlappingPixels) {
     using namespace pocketos;
     // A full-frame RGB565 image may lie over the frame it is drawn into. The

@@ -29,6 +29,30 @@ inline void span_fill(uint16_t* dst, int count, uint16_t color) {
     if (count & 1) dst[pair_count * 2] = color;
 }
 
+// Two pixels as one word, for comparing a pair at a time. The pixels are
+// copied out, not read through a uint32_t pointer, so this holds with
+// strict aliasing as well; `aligned` is on a four-byte boundary.
+inline uint32_t pixel_pair(const uint16_t* aligned) {
+#if defined(__GNUC__)
+    aligned = static_cast<const uint16_t*>(__builtin_assume_aligned(aligned, 4));
+#endif
+    uint32_t pair;
+    memcpy(&pair, aligned, sizeof pair);
+    return pair;
+}
+
+// How many of the `count` pairs from `aligned` on are this pair, before the
+// first that is not.
+inline size_t pair_run(const uint16_t* aligned, size_t count, uint32_t pair) {
+    size_t n = 0;
+    while (count - n >= 4 && pixel_pair(aligned + 2 * n) == pair &&
+           pixel_pair(aligned + 2 * n + 2) == pair &&
+           pixel_pair(aligned + 2 * n + 4) == pair &&
+           pixel_pair(aligned + 2 * n + 6) == pair) n += 4;
+    while (n < count && pixel_pair(aligned + 2 * n) == pair) ++n;
+    return n;
+}
+
 inline void hline_clipped(uint16_t* pixels, int width, int height,
                           int x0, int x1, int y, uint16_t color) {
     if (!pixels || y < 0 || y >= height) return;
@@ -1466,14 +1490,48 @@ void Graphics::fade_to(uint16_t color, uint8_t amount) {
     if(amount==255){clear(color);return;}
     preserve();
     uint16_t* dst = pixels_;
-    const uint16_t* const end = dst + static_cast<size_t>(width_) * height_;
-    // Interface frames are mostly flat. The blend depends on the pixel alone,
-    // so one result serves for as long as the pixel repeats.
-    while (dst < end) {
-        const uint16_t pixel = *dst;
-        const uint16_t mixed = mix565(pixel, color, amount);
-        do *dst++ = mixed; while (dst < end && *dst == pixel);
+    size_t left = static_cast<size_t>(width_) * height_;
+    const auto blend = [color, amount](uint16_t pixel) {
+        return pixel == color ? pixel : mix565(pixel, color, amount);
+    };
+    // Pixels are taken two at a time, as one word on a four-byte boundary.
+    if (left && (reinterpret_cast<uintptr_t>(dst) & 3u)) {
+        *dst = blend(*dst);
+        ++dst;
+        --left;
     }
+    // Interface frames are mostly flat, and a dithered one repeats two
+    // colours. The blend depends on the pixel alone, so one blended pair
+    // serves for as long as the pair repeats. A run that the blend leaves as
+    // it is, such as the background fading to itself, is only read.
+    while (left >= 2) {
+        const uint16_t first = dst[0], second = dst[1];
+        const uint16_t mixed_first = blend(first);
+        const uint16_t mixed_second = second == first ? mixed_first : blend(second);
+        const uint32_t pair = pixel_pair(dst);
+        if (left < 4 || pixel_pair(dst + 2) != pair) {
+            // A pair on its own.
+            dst[0] = mixed_first;
+            dst[1] = mixed_second;
+            dst += 2;
+            left -= 2;
+            continue;
+        }
+        const size_t pairs = 2 + pair_run(dst + 4, left / 2 - 2, pair);
+        if (mixed_first != first || mixed_second != second) {
+            if (mixed_first == mixed_second) {
+                span_fill(dst, static_cast<int>(2 * pairs), mixed_first);
+            } else {
+                for (size_t i = 0; i < pairs; ++i) {
+                    dst[2 * i] = mixed_first;
+                    dst[2 * i + 1] = mixed_second;
+                }
+            }
+        }
+        dst += 2 * pairs;
+        left -= 2 * pairs;
+    }
+    if (left) *dst = blend(*dst);
     damage(0, 0, width_, height_);
 }
 
