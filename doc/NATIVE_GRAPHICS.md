@@ -71,3 +71,20 @@ physical qualification. Text and runtime SVG parsing are not enabled in the
 native KEHMRA path-only profile. Original RASTA and KEHMRA repositories and
 Spectacle’s independently pinned Demo dependencies are not modified. FENIX
 wireframe/normal-arrow debug modes are not included in this rendering profile.
+
+### Single-core FENIX preparation and span writes
+
+The island uses caller-owned, bounded projected-face scratch (one record per
+source face, including a possible four-vertex near-clipped polygon). Each
+model is transformed, projected and lit once per frame. The banded depth
+buffer, source order, exact perspective samples and RGB565 shading remain
+unchanged. Band rasterization skips projected faces outside that band. The
+static sea-floor heights are reused; native pattern spans use aligned paired
+pixel stores with odd-width/stride guards. The cube retains exact texel
+sampling and reuses the last lit texel color. The additional projected scratch
+is approximately 155 KiB, allocated with the island's existing static storage
+(PSRAM on Tab5), not a new framebuffer or rendering task.
+
+FAST checks the prepared path against the same independent RGB565 fixture as
+the immediate renderer, and checks reverse band traversal, clipping, strided
+guards and the 720x1280 island. Host timing is not physical Tab5 acceptance.

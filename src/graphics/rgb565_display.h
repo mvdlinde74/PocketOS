@@ -1,5 +1,6 @@
 #pragma once
 #include "rasta/include/display.h"
+#include "rgb565_span.h"
 #include <stddef.h>
 
 // Non-owning native RGB565 pixel surface, clipped including stride/guards.
@@ -33,7 +34,7 @@ public:
         if(x<0)x=0;
         if(end>get_resolution_x())end=get_resolution_x();
         const uint16_t color=native(c);
-        for(;x<end;++x)data_[size_t(y)*stride_+x]=color;
+        if(x<end)fill_rgb565_pattern(data_+size_t(y)*stride_+x,size_t(end-x),color,color);
     }
 private:
     bool inside(int x,int y) const {
