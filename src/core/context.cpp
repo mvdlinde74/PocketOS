@@ -95,10 +95,16 @@ bool PocketOSAppContext::copy_rgb565_frame(uint16_t w,uint16_t h,uint16_t* out,s
 // Native full-screen app compositor: no extra framebuffer, no platform access.
 bool PocketOSAppContext::draw_rgb565_frame(uint16_t w,uint16_t h,
         bool (*render)(void*,uint16_t*),void* user) {
+    return draw_rgb565_frame(w,h,render,user,false);
+}
+bool PocketOSAppContext::draw_rgb565_frame(uint16_t w,uint16_t h,
+        bool (*render)(void*,uint16_t*),void* user,bool writes_all_pixels) {
     auto& g=os_->state_->graphics;
     if (!render || !g.ready() || g.width()!=w || g.height()!=h) return false;
-    // Clear marks the full screen dirty before allowing the bounded renderer.
-    g.clear(0);
+    if(!writes_all_pixels)g.clear(0);
+    // Record raw writes in damage AND preserved-clear history (including
+    // failed callbacks). The next same-color clear must restore this region.
+    g.mark_damage(0,0,w,h);
     if (!render(user,g.pixels())) { g.clear(0); return false; }
     return true;
 }

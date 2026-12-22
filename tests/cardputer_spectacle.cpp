@@ -41,7 +41,7 @@ int main(){
     PocketOS os(p);assert(os.init());
     step(os,90);assert(active(os,"LAUNCHER"));
     const char* expected[]={"LAUNCHER","SPECTACLE","CORE","VIDEO","INPUT",
-        "FOUNTAIN","HELLO","RAM","FULLSCREEN"};
+        "FOUNTAIN","HELLO","RAM","FULLSCREEN","FENIX"};
     auto* state=pocketos::S(&os);
     assert(state->app_count==sizeof(expected)/sizeof(expected[0]));
     for(size_t i=0;i<state->app_count;++i)
@@ -72,5 +72,13 @@ int main(){
     assert(active(os,"FOUNTAIN"));
     const auto before=presents;step(os,5);assert(presents>before);
     pocketos::dispatch_shell_event(os,home);step(os,5);assert(active(os,"LAUNCHER"));
-    std::printf("PASS | nine apps | ten distinct chapters | return/relaunch | FOUNTAIN resources | RAITH alias | %u presents\n",presents);
+    assert(pocketos::shell_launch_app(os,"FENIX"));step(os,3);
+    assert(active(os,"FENIX"));const auto cube=hash();step(os,2);assert(hash()!=cube);
+    pocketos::dispatch_shell_event(os,activate);step(os,1);
+    bool red=false,green=false,gold=false;
+    for(auto color:fb){red|=color==0xf800;green|=color==0x07e0;gold|=color==0xfea0;}
+    assert(red&&green&&gold);const auto paths=hash();step(os,2);assert(hash()==paths);
+    pocketos::dispatch_shell_event(os,activate);step(os,2);assert(hash()!=paths);
+    pocketos::dispatch_shell_event(os,home);step(os,5);assert(active(os,"LAUNCHER"));
+    std::printf("PASS | ten apps | FENIX cube and 2D modes | ten distinct chapters | return/relaunch | FOUNTAIN resources | RAITH alias | %u presents\n",presents);
 }

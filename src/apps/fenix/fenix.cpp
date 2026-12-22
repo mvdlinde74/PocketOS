@@ -10,7 +10,7 @@ bool paths=false;
 void init(PocketOSAppContext& c){x=.9f;y=3.14f/4.f;last=c.millis();paths=false;}
 void update(PocketOSAppContext& c){
     pocketos_fenix::Scene scene{c.width(),c.height(),x,y,paths};
-    if(!c.draw_rgb565_frame(c.width(),c.height(),pocketos_fenix::render,&scene))return;
+    if(!c.draw_rgb565_frame(c.width(),c.height(),pocketos_fenix::render,&scene,true))return;
     const uint32_t now=c.millis(),elapsed=now-last;last=now;
     const float dt=float(elapsed>100?100:elapsed)*.001f;
     if(!paths){

@@ -273,10 +273,15 @@ public:
     // Snapshot the complete logical RGB565 layer into caller-owned storage.
     // Exact dimensions and sufficient capacity are required; no pointer escapes.
     bool copy_rgb565_frame(uint16_t w, uint16_t h, uint16_t* out, size_t pixels) const;
-    // Synchronous full-frame renderer; exact dimensions only. The callback must
-    // write all native RGB565 words and must never retain the borrowed pointer.
+    // Synchronous RGB565 compositor, exact dimensions, no retained pointer.
+    // The existing overload clears to black before rendering (letterbox).
     bool draw_rgb565_frame(uint16_t w, uint16_t h,
                            bool (*render)(void*, uint16_t*), void* user);
+    // Complete-frame renderers can opt out of the redundant clear. They
+    // must write every visible pixel on success. A failure clears to black.
+    bool draw_rgb565_frame(uint16_t w, uint16_t h,
+                           bool (*render)(void*, uint16_t*), void* user,
+                           bool writes_all_pixels);
     void draw_sprite(const PocketOSImage& image,int x,int y,int width,int height,
                      uint16_t alpha_key=0xF81F,bool flip_x=false,bool flip_y=false,
                      int rotation_degrees=0);

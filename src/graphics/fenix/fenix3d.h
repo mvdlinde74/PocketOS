@@ -20,6 +20,8 @@ struct render_stats_t {uint32_t triangles_rendered=0,triangles_skipped=0;};
 // The depth buffer is optional. If supplied, capacity must be width*height
 // floats; it is cleared each call. Without depth, caller supplies convex
 // culled or correctly preordered geometry. The caller clears the surface.
+// Near-plane clipping is performed before projection; render stats count
+// original input faces, even when a clipped face becomes two triangles.
 bool fenix3d_render_model(const config_t&,surface_t, const model_t&,const texture_t*,
                          const camera_t&,float* depth=nullptr,size_t depth_capacity=0,
                          render_stats_t* stats=nullptr);

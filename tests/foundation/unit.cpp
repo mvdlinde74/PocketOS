@@ -839,6 +839,67 @@ std::unique_ptr<PocketOS> make_os(TestPlatformState& st){
 }
 }
 
+TEST(Graphics_NativeFrameCoverageAndFailureDamage){
+    TestPlatformState platform;
+    uint16_t storage[]={0xa55a,RED,RED,RED,RED,0x5aa5};
+    auto os=make_os(platform);
+    auto& g=os->state_->graphics;
+    g.attach(storage+1,4,2,2);
+    PocketOSAppContext ctx(os.get(),"FENIX");
+    struct Probe {uint16_t initial;bool succeeds;};
+    auto render=[](void* user,uint16_t* out){
+        auto& p=*static_cast<Probe*>(user);
+        p.initial=out[0];
+        out[0]=GREEN;out[1]=BLUE;out[2]=WHITE;out[3]=RED;
+        return p.succeeds;
+    };
+    Probe p{0,true};
+    g.begin_frame();
+    EXPECT_TRUE(ctx.draw_rgb565_frame(2,2,render,&p,true));
+    EXPECT_EQ(p.initial,RED); // complete-frame mode did not preclear
+    const uint16_t painted[]={GREEN,BLUE,WHITE,RED};
+    EXPECT_TRUE(graphics_test::matches_rgb565(storage+1,4,2,2,2,painted));
+    EXPECT_TRUE(g.damage().valid);EXPECT_EQ(g.damage().w,2);EXPECT_EQ(g.damage().h,2);
+    // Existing partial renderer semantics remain black before the callback.
+    EXPECT_TRUE(ctx.draw_rgb565_frame(2,2,render,&p));
+    EXPECT_EQ(p.initial,BLACK);
+    EXPECT_TRUE(graphics_test::matches_rgb565(storage+1,4,2,2,2,painted));
+    // The full raw framebuffer must be restored by a subsequent clear,
+    // including when preserved-clear history is enabled.
+    g.clear(BLACK);
+    const uint16_t blank[]={BLACK,BLACK,BLACK,BLACK};
+    EXPECT_TRUE(graphics_test::matches_rgb565(storage+1,4,2,2,2,blank));
+    p.succeeds=false;
+    EXPECT_FALSE(ctx.draw_rgb565_frame(2,2,render,&p,true));
+    EXPECT_TRUE(graphics_test::matches_rgb565(storage+1,4,2,2,2,blank));
+    EXPECT_TRUE(g.damage().valid);EXPECT_EQ(g.damage().w,2);EXPECT_EQ(g.damage().h,2);
+    EXPECT_FALSE(ctx.draw_rgb565_frame(1,2,render,&p,true));
+    EXPECT_EQ(storage[0],0xa55a);EXPECT_EQ(storage[5],0x5aa5);
+}
+
+#if POCKET_OS_APP_FENIX
+TEST(Fenix_SilkLifecycleOnNativePortrait){
+    TestPlatformState platform;auto os=make_os(platform);
+    auto step=[&](){platform.ms+=90;platform.us=platform.ms*1000;os->loop();};
+    EXPECT_TRUE(pocketos::shell_launch_app(*os,"FENIX"));
+    step();step();
+    EXPECT_STREQ(os->state_->apps[os->state_->current_app].id,"FENIX");
+    const auto cube=platform.fb;
+    step();step();EXPECT_TRUE(platform.fb!=cube);
+    PocketOSEvent activate{};activate.type=PocketOSEventType::KeyActivate;
+    pocketos::dispatch_shell_event(*os,activate);step();
+    bool red=false,green=false,gold=false;
+    for(uint16_t pixel:platform.fb){red|=pixel==RED;green|=pixel==GREEN;gold|=pixel==0xfea0;}
+    EXPECT_TRUE(red&&green&&gold);
+    const auto paths=platform.fb;step();EXPECT_TRUE(platform.fb==paths);
+    activate.type=PocketOSEventType::Tap;activate.x=180;activate.y=220;
+    pocketos::dispatch_shell_event(*os,activate);step();EXPECT_TRUE(platform.fb!=paths);
+    activate.type=PocketOSEventType::SwipeUp;
+    pocketos::dispatch_shell_event(*os,activate);step();
+    EXPECT_STREQ(os->state_->apps[os->state_->current_app].id,"LAUNCHER");
+}
+#endif
+
 // RC1 tests/pocket_os_loop.cpp: catalogue count updated from 28 to 31
 // for the current full linux_sdl profile. Other assertions unchanged.
 TEST(CoreLoop_SchedulesAndPresents){
