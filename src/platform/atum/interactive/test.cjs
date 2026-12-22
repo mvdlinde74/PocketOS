@@ -5,6 +5,7 @@ const {bootInteractive,BrowserPcmTransport,BrowserMicCapture}=require('./host.js
 const inputs=['burner.wasm','raith.img','pocketos.img'].map(n=>fs.readFileSync(path.join(process.argv[2],n)));
 const files=new Map();
 let pcmFrames=0, writes=0, nonSilent=false;
+const transitions=[];
 let streaming=false,streamFrames=0,streamSound=false,looping=false,capturing=false,captureRead=0;
 let loopPcm=null,queuedPcm=null,loopQueues=0;
 let seconds=12*3600+34*60+56;
@@ -27,7 +28,13 @@ const devices={
             looping=mode!==0;return true;},
         captureStart:on=>{capturing=on;captureRead=0;return true;},
         captureRead:n=>{if(!capturing||captureRead++>=64)return new Int16Array(0);return new Int16Array(n).fill(5000);},
-        pcm:(b,r,c)=>{assert.ok(b instanceof Int16Array);assert.ok(r>=8000&&r<=192000);assert.ok(c===1||c===2);assert.equal(b.length%c,0);pcmFrames+=b.length/c;nonSilent ||= b.some(sample=>sample!==0);return true;}}
+        pcm:(b,r,c)=>{assert.ok(b instanceof Int16Array);assert.ok(r>=8000&&r<=192000);assert.ok(c===1||c===2);assert.equal(b.length%c,0);pcmFrames+=b.length/c;nonSilent ||= b.some(sample=>sample!==0);
+            if(r===16000&&c===1&&b.length===2880){
+                let hash=2166136261;
+                for(const v of b){hash=Math.imul(hash^(v&255),16777619);hash=Math.imul(hash^((v>>>8)&255),16777619);}
+                transitions.push(hash>>>0);
+            }
+            return true;}}
 };
 let app,ms;
 function cold(){app=bootInteractive(...inputs,devices);ms=0;assert.equal(app.count(),34);tick(300);assert.equal(app.active(),'LAUNCHER');}
@@ -47,10 +54,20 @@ function swipe(x,y,x2,y2){app.touch(true,x,y);tick(3);app.touch(true,x2,y2);tick
 function launch(id){assert.ok(app.command('app launch '+id));tick(24);settleTransition();assert.equal(app.active(),id);}
 cold();
 tap(2,90);assert.equal(app.active(),'LAUNCHER','Blank margin must not launch an app');
-tap(76,92);assert.equal(app.active(),'TODO','Pinned first launcher tile did not dispatch tap');
+const beforeLaunch=transitions.length;
+app.touch(true,76,92);tick(3);app.touch(false,76,92);tick(4);
+assert.equal(app.active(),'TODO','Pinned first launcher tile did not dispatch tap');
+assert.ok(app.transitionActive(),'Launcher departure must report structural motion');
+assert.deepEqual(transitions.slice(beforeLaunch),[0xd7712d78],'Native launch confirmation PCM must play once');
+app.touch(true,400,440);tick(2);app.touch(false,400,440);tick(2);
+assert.equal(app.textFocus(),false,'A tap during launcher departure must not enter the incoming app');
+assert.ok(app.transitionActive(),'Early tap must not settle launcher departure');
+settleTransition();
+assert.equal(transitions.length,beforeLaunch+1,'Ignored mid-transition tap must not retrigger confirmation');
 // HOME changes identity immediately but still protects the moving launcher.
 assert.ok(app.command('app launch LAUNCHER'));
 assert.equal(app.active(),'LAUNCHER');assert.ok(app.transitionActive(),'HOME must report its actual reveal');
+assert.deepEqual(transitions.slice(beforeLaunch),[0xd7712d78,0xa88fc47e],'HOME must retain original cancel PCM');
 app.touch(true,184,92);tick(2);app.touch(false,184,92);tick(2);
 assert.equal(app.active(),'LAUNCHER','A tap during HOME must not launch a hidden tile');
 assert.ok(app.transitionActive(),'Early tap must not settle HOME');

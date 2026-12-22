@@ -323,7 +323,7 @@ public:
     void begin_page_slide(int from,int to,int source_focus,int direction,int total);
     PocketOSPageSlide page_slide(int destination,int total);
     void cancel_page_slide();
-    // HOME icon flight, eased Q10 progress: 0 = empty, 1024 = steady.
+    // HOME/launch icon flight, eased Q10 progress: 0 = empty, 1024 = steady.
     uint32_t home_icon_progress() const;
     bool launch_app(const char* app_id);
     void restart();

@@ -569,7 +569,7 @@ bool command(Computer& vm,const std::string& line){
 bool active(PocketOS& os,const char* id){
     auto* s=pocketos::S(&os);
     return !s->boot_active&&s->app_count&&s->current_app>=0&&
-        size_t(s->current_app)<s->app_count&&!std::strcmp(s->apps[s->current_app].id,id)&&s->silk.view().app_transition>=0.999f;
+        size_t(s->current_app)<s->app_count&&!std::strcmp(s->apps[s->current_app].id,id)&&!s->silk.transition_active();
 }
 #ifdef POCKETOS_RAITH_LINUX
 void write_be32(std::ostream& out,uint32_t v){
@@ -739,6 +739,16 @@ bool tick(PocketOS& os,Adapter& t,unsigned count){
     }
     return true;
 }
+// Smoke checks need a settled live frame before interacting with an app.
+// Keep the original minimum sample window, then follow Silk's transition
+// state (bounded so a stuck transition still fails acceptance).
+bool tick_app(PocketOS& os,Adapter& t,const char* id){
+    if(!tick(os,t,18))return false;
+    for(unsigned i=0;i<32&&!active(os,id);++i){
+        if(!tick(os,t,1))return false;
+    }
+    return active(os,id);
+}
 struct Context {
     int32_t (*entry)(void*);
     Bootloader* boot=nullptr;
@@ -815,7 +825,7 @@ int32_t run(void* opaque){
     std::vector<std::string> apps;
     for(size_t i=0;i<s->app_count;++i)apps.emplace_back(s->apps[i].id);
     for(const auto& id:apps){
-        if(!command(*vm,"app launch "+id+"\n")||!tick(*os,*t,18)||!active(*os,id.c_str())){
+        if(!command(*vm,"app launch "+id+"\n")||!tick_app(*os,*t,id.c_str())){
             std::fprintf(stderr,"App smoke failed: %s\n",id.c_str());return -3;
         }
 #if POCKET_OS_APP_ALARM
@@ -844,9 +854,9 @@ int32_t run(void* opaque){
 #ifndef POCKETOS_RAITH_LINUX
             Clock::DateTime previous{};
             if(!vm->clock.get(previous)||!vm->clock.set({{2026,12,16},{6,29,55}}))return -31;
-            if(!command(*vm,"app launch TIME\n")||!tick(*os,*t,18)||!active(*os,"TIME"))return -31;
-            if(!vm->clock.set({{2026,12,16},{6,30,0}})||!tick(*os,*t,18)||!active(*os,"TIME")||std::strcmp(s->silk.view().alert_source,"ALARM"))return -31;
-            if(!command(*vm,"app launch ALARM\n")||!tick(*os,*t,18)||!active(*os,"ALARM"))return -31;
+            if(!command(*vm,"app launch TIME\n")||!tick_app(*os,*t,"TIME"))return -31;
+            if(!vm->clock.set({{2026,12,16},{6,30,0}})||!tick_app(*os,*t,"TIME")||std::strcmp(s->silk.view().alert_source,"ALARM"))return -31;
+            if(!command(*vm,"app launch ALARM\n")||!tick_app(*os,*t,"ALARM"))return -31;
             if(!tap(3*w/4,top+body/2+body/8)||!vm->clock.set(previous))return -31;
             std::puts("Alarm scheduled alert while another app is active PASS");
 #endif
@@ -930,7 +940,7 @@ int32_t run(void* opaque){
                 if(!tap(68,83)||!tap(160,300))return -16;
                 std::vector<uint8_t> project(66560);size_t n=0;
                 if(!app.read_file("apps/riddim-v2.project",project.data(),project.size(),n)||!n||!tap(600,300)||!tap(48,25))return -16;
-                if(!tap(716,25)||!t->stream_render||!tap(48,25)||!tick(*os,*t,18)||!active(*os,"LAUNCHER")||t->stream_render||t->pcm_loop)return -20;
+                if(!tap(716,25)||!t->stream_render||!tap(48,25)||!tick_app(*os,*t,"LAUNCHER")||t->stream_render||t->pcm_loop)return -20;
                 std::puts("RIDDIM V2 live audition edit, project storage and direct HOME stream cleanup PASS");
             }else{
             // Legacy compact layouts retain their own original UI regressions.
@@ -1012,7 +1022,7 @@ int32_t run(void* opaque){
             if(!nonzero||!tap(60,132)||!tap(510,87))return -19;
             std::puts("RIDDIM song arrangement, playback and storage PASS");
             if(!tap(320,52)||!t->pcm_loop)return -20;
-            if(!tap(int(app.width())-48,17)||!tick(*os,*t,18)||!active(*os,"LAUNCHER")||t->pcm_loop)return -20;
+            if(!tap(int(app.width())-48,17)||!tick_app(*os,*t,"LAUNCHER")||t->pcm_loop)return -20;
             std::puts("RIDDIM compact fullscreen HOME and loop cleanup PASS");
             }
         }
@@ -1056,7 +1066,7 @@ int32_t run(void* opaque){
         if(id=="FOUNTAIN"&&!capture(*t,"fountain.ppm"))return -4;
         std::printf("APP PASS | %s\n",id.c_str());
     }
-    if(!command(*vm,"app launch HELLO\n")||!tick(*os,*t,18)||!active(*os,"HELLO")||!capture(*t,"hello.ppm"))return -5;
+    if(!command(*vm,"app launch HELLO\n")||!tick_app(*os,*t,"HELLO")||!capture(*t,"hello.ppm"))return -5;
     // Storage and HTTP travel through the same platform ABI used by apps.
     const char data[]="null";char out[8]={};size_t n=0;
     auto p=platform(*t);
@@ -1112,7 +1122,7 @@ int32_t run(void* opaque){
     std::puts("RESOURCE | external P565 validation, endian decode, binary and cache lifetime PASS");
     // Real STORAGE app lifecycle: verify the four decoded colors survive
     // GUI scaling and the platform framebuffer presentation.
-    if(!command(*vm,"app launch STORAGE\n")||!tick(*os,*t,18)||!active(*os,"STORAGE"))return -40;
+    if(!command(*vm,"app launch STORAGE\n")||!tick_app(*os,*t,"STORAGE"))return -40;
     const auto& g=s->graphics;
     if(g.width()!=W||g.height()!=H)return -40;
     const auto* frame=g.pixels();
@@ -1123,7 +1133,7 @@ int32_t run(void* opaque){
        frame[(py+112)*W+px+112]!=0xffff ||
        !equal_pixels(*t)||!capture(*t,"resource-preview.ppm"))return -41;
     std::puts("RESOURCE | STORAGE preview renders exact RGB565 quadrants PASS");
-    if(!command(*vm,"app launch HELLO\n")||!tick(*os,*t,18)||!active(*os,"HELLO"))return -40;
+    if(!command(*vm,"app launch HELLO\n")||!tick_app(*os,*t,"HELLO"))return -40;
     // Use a real application context, not a bypass around kernel policy.
     PocketOSAppContext store(os.get(),"APPSTORE");
     File* raw_file=nullptr;
@@ -1155,12 +1165,12 @@ int32_t run(void* opaque){
     if(!tick(*os,*t,3))return -8;
     vm->touch.update(1,W/2,270,false);
     if(!tick(*os,*t,4)||!s->silk.view().alert_active)return -9;
-    if(!command(*vm,"app launch LAUNCHER\n")||!tick(*os,*t,18)||!active(*os,"LAUNCHER"))return -10;
+    if(!command(*vm,"app launch LAUNCHER\n")||!tick_app(*os,*t,"LAUNCHER"))return -10;
 #ifdef POCKETOS_RAITH_LINUX
     // Exercise the real host keyboard queue, including the app exit lifecycle.
-    if(!command(*vm,"app launch HELLO\n")||!tick(*os,*t,18)||!active(*os,"HELLO"))return -22;
+    if(!command(*vm,"app launch HELLO\n")||!tick_app(*os,*t,"HELLO"))return -22;
     vm->keyboard.inject(41,true);vm->keyboard.inject(41,false);
-    if(!tick(*os,*t,18)||!active(*os,"LAUNCHER")||s->silk.view().quick_actions_open||s->silk.view().quick_actions_progress>0.01f)return -22;
+    if(!tick_app(*os,*t,"LAUNCHER")||s->silk.view().quick_actions_open||s->silk.view().quick_actions_progress>0.01f)return -22;
     vm->keyboard.inject(41,true);vm->keyboard.inject(41,false);
     os->loop();
     if(!host_escape(*os,*t))return -22;
@@ -1178,7 +1188,9 @@ int32_t run(void* opaque){
             unsigned(POCKETOS_SERVICE_REGISTRY_CAPACITY));
         vm->keyboard.inject(static_cast<uint16_t>(57+n),true);
         vm->keyboard.inject(static_cast<uint16_t>(57+n),false);
-        const bool ok=tick(*os,*t,frames);
+        bool ok=tick(*os,*t,frames);
+        for(unsigned i=0;ok&&i<32&&s->silk.transition_active();++i)ok=tick(*os,*t,1);
+        ok=ok&&!s->silk.transition_active();
         std::fprintf(stderr,"F%u | tick=%u app=%s pulse=%u dark=%u orient=%d mute=%u perf=%u\n",
             unsigned(n),unsigned(ok),s->apps[s->current_app].id,unsigned(s->silk.view().quick_actions_open),
             unsigned(s->theme_dark),s->display_orientation,unsigned(t->host_muted),
@@ -1190,7 +1202,7 @@ int32_t run(void* opaque){
         std::fputs("Hosted service registry exhausted before key acceptance\n",stderr);
         return -23;
     }
-    if(!command(*vm,"app launch HELLO\n")||!tick(*os,*t,18)||!fn(2)||!active(*os,"LAUNCHER"))return key_fail(2);
+    if(!command(*vm,"app launch HELLO\n")||!tick_app(*os,*t,"HELLO")||!fn(2)||!active(*os,"LAUNCHER"))return key_fail(2);
     if(!fn(3)||!s->silk.view().quick_actions_open||!fn(3)||s->silk.view().quick_actions_open)return key_fail(3);
     const bool dark=s->theme_dark;
     if(!fn(4)||s->theme_dark==dark||!fn(4)||s->theme_dark!=dark)return key_fail(4);

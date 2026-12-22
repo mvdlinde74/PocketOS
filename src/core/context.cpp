@@ -119,7 +119,7 @@ void PocketOSAppContext::cancel_page_slide(){
 uint32_t PocketOSAppContext::home_icon_progress() const {
     auto* s=os_->state_;
     if(s&&s->app_count&&pocketos::str_eq(app_id_,"LAUNCHER")&&
-       pocketos::str_eq(app_id_,s->apps[s->current_app].id))
+       (pocketos::str_eq(app_id_,s->apps[s->current_app].id)||s->silk.view().launcher_departure))
         return s->silk.home_icon_progress(*os_);
     return pocketos::motion_one;
 }
