@@ -88,7 +88,7 @@ void*PocketOSAppContext::private_memory(size_t requested){return os_->app_privat
 bool PocketOSAppContext::copy_rgb565_frame(uint16_t w,uint16_t h,uint16_t* out,size_t pixels) const {
     const auto& g=os_->state_->graphics;
     if(!out||!g.ready()||g.width()!=w||g.height()!=h||pixels<size_t(w)*h)return false;
-    memmove(out,g.pixels(),size_t(w)*h*sizeof(uint16_t));
+    pocketos::copy_pixels(out,g.pixels(),size_t(w)*h);
     return true;
 }
 
