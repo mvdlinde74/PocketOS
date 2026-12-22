@@ -1,5 +1,7 @@
 #include "pocketos/internal.h"
 #include "apps/launcher/layout.h"
+#include "apps/app_state.h"
+#include "apps/video/history.h"
 #include <algorithm>
 #include "apps/launcher/catalogue.h"
 #include <cassert>
@@ -131,7 +133,7 @@ static void test(){
     CHECK(denied.service_int("APPMGR","count")==int(count));
     CHECK(!denied.copy_rgb565_frame(720,1280,f.fb.data(),f.fb.size()-1));
     CHECK(!denied.copy_rgb565_frame(1280,720,f.fb.data(),f.fb.size()));
-    std::fill(f.fb.begin(),f.fb.end(),0x1234);
+    pocketos::S(&os)->graphics.clear(0x1234);
     launcher.update(denied);
     CHECK(f.fb==initial);
     auto* core=pocketos::S(&os);
@@ -147,7 +149,7 @@ static void test(){
     CHECK(launcher.event(denied,{PocketOSEventType::SwipeLeft}));
     launcher.update(denied);CHECK(f.fb!=initial);
     const auto second=f.fb;
-    std::fill(f.fb.begin(),f.fb.end(),0x4321);
+    core->graphics.clear(0x4321);
     launcher.update(denied);CHECK(f.fb==second);
     CHECK(launcher.event(denied,{PocketOSEventType::SwipeRight}));
     launcher.update(denied);CHECK(f.fb==initial);
@@ -174,12 +176,65 @@ static void test(){
     core->graphics.attach(f.fb.data(),f.fb.size(),1280,720);
     launcher.update(denied);CHECK(f.fb!=initial);
     const auto landscape=f.fb;
-    std::fill(f.fb.begin(),f.fb.end(),0x5678);
+    core->graphics.clear(0x5678);
     launcher.update(denied);CHECK(f.fb==landscape);
     os.platform_.video_width=720;os.platform_.video_height=1280;
     core->graphics.attach(f.fb.data(),f.fb.size(),720,1280);
     launcher.update(denied);CHECK(f.fb==initial);
+    // Two actual retained back pages: title-bar overlay must not affect
+    // launcher body; an overlapping modal invalidates just that page.
+    std::vector<uint16_t> alternate(f.fb.size());
+    core->graphics.attach(f.fb.data(),f.fb.size(),720,1280);
+    launcher.update(denied);CHECK(f.fb==initial);
+    core->graphics.fill_rect(0,0,720,20,0xf800);
+    core->graphics.attach_next(alternate.data(),alternate.size());
+    launcher.update(denied);CHECK(alternate==initial);
+    core->graphics.attach_next(f.fb.data(),f.fb.size());
+    const auto launcher_hits=core->graphics.retained_hits();
+    launcher.update(denied);CHECK(f.fb==initial);
+    CHECK(core->graphics.retained_hits()==launcher_hits+1);
+    core->graphics.fill_rect(100,300,30,30,0xf800);
+    core->graphics.attach_next(alternate.data(),alternate.size());
+    launcher.update(denied);CHECK(alternate==initial);
+    core->graphics.attach_next(f.fb.data(),f.fb.size());
+    launcher.update(denied);CHECK(f.fb==initial);
     puts("PocketOS launcher: exact layer restoration, input, page, catalogue, orientation PASS");
+
+    // VIDEO exact retained/full render comparison at native portrait size.
+    CHECK(denied.launch_app("VIDEO"));
+    PocketOSAppContext video_context(&os,"VIDEO");
+    auto& video=core->apps[core->current_app];
+    CHECK(!strcmp(video.id,"VIDEO"));
+    {
+        pocketos_app::ScopedAppState<pocketos_app::VideoHistory> h(video_context);
+        CHECK(bool(h));
+        for(auto& sample:h.value.samples)sample=75.f;
+        h.value.started=true;h.value.last_ms=f.t;
+    }
+    set("/VIDEO/fps",PocketOSValue::real(9.6f));
+    set("/VIDEO/frame_ms",PocketOSValue::real(103.9f));
+    core->graphics.attach(f.fb.data(),f.fb.size(),720,1280);
+    video.update(video_context);
+    const auto full_video=f.fb;
+    core->graphics.attach_next(alternate.data(),alternate.size());
+    video.update(video_context);CHECK(alternate==full_video);
+    core->graphics.attach_next(f.fb.data(),f.fb.size());
+    const auto video_hits=core->graphics.retained_hits();
+    video.update(video_context);CHECK(f.fb==full_video);
+    CHECK(core->graphics.retained_hits()==video_hits+1);
+    core->graphics.fill_rect(100,300,30,30,0xf800);
+    core->graphics.attach_next(alternate.data(),alternate.size());
+    video.update(video_context);CHECK(alternate==full_video);
+    core->graphics.attach_next(f.fb.data(),f.fb.size());
+    video.update(video_context);CHECK(f.fb==full_video);
+    // Different telemetry, same quantized graph: compare to invalidated page.
+    set("/VIDEO/fps",PocketOSValue::real(27.5f));
+    set("/VIDEO/frame_ms",PocketOSValue::real(52.4f));
+    core->graphics.attach_next(alternate.data(),alternate.size());
+    video.update(video_context);
+    core->graphics.attach(f.fb.data(),f.fb.size(),720,1280);
+    video.update(video_context);CHECK(alternate==f.fb);
+    puts("PocketOS VIDEO: retained page parity, overlay and telemetry changes PASS");
     CHECK(app&&app->event&&app->update&&app->init&&app->exit);
     CHECK(denied.launch_app("HARDWARE"));
     PocketOSAppContext c(&os,"HARDWARE");CHECK(c.peripheral(hw::read(Op::Snapshot,s)).status==Status::Ok);

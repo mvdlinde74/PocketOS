@@ -232,6 +232,13 @@ public:
 
     // PocketGUI
     void gui_page(const char* title, const char* subtitle = nullptr);
+    // Draw the standard page header without clearing the body.
+    void gui_page_header(const char* title,const char* subtitle=nullptr);
+    // Optional opaque-region retention; providers without a cache return false.
+    // Keys are exact byte sequences (up to 128 bytes), including all visual inputs.
+    // Call before drawing other content; after a hit draw only outside the region.
+    bool reuse_opaque_region(int x,int y,int w,int h,uint16_t bg,const void* key,size_t bytes);
+    void remember_opaque_region(int x,int y,int w,int h,const void* key,size_t bytes);
     void gui_panel(int x,int y,int w,int h,int radius=22,bool elevated=false);
     void gui_button(int x,int y,int w,int h,const char* label,bool pressed=false,bool selected=false);
     void gui_toggle(int x,int y,int w,bool on);

@@ -120,3 +120,72 @@ TEST(Graphics_KehmraIconMaskCacheAndEdges) {
     for(size_t i=0;i<sizeof expected;++i)EXPECT_EQ(mask.pixels[i],expected[i]);
     EXPECT_FALSE(mask.render("TIME",pocketos_launcher_icons::max_size+1));
 }
+
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+TEST(Graphics_RetainedOpaqueRegionAlternatesPagesAndRejectsDamage) {
+    using namespace pocketos;
+    constexpr int W=5,H=4,N=W*H;
+    uint16_t a[N+2]{},b[N+2]{};
+    a[0]=b[0]=0xA55A;a[N+1]=b[N+1]=0x5AA5;
+    const uint16_t key[]={17,42},changed[]={17,43};
+    const uint16_t expected[]={
+        BLACK,BLACK,BLACK,BLACK,BLACK,
+        BLACK,RED,GREEN,BLUE,BLACK,
+        BLACK,WHITE,0x1234,RED,BLACK,
+        BLACK,BLACK,BLACK,BLACK,BLACK
+    };
+    Graphics g;g.attach(a+1,N,W,H);
+    auto draw=[&]{
+        g.clear(BLACK);
+        g.pixel(1,1,RED);g.pixel(2,1,GREEN);g.pixel(3,1,BLUE);
+        g.pixel(1,2,WHITE);g.pixel(2,2,0x1234);g.pixel(3,2,RED);
+        g.remember_region(1,1,3,2,key,sizeof(key));
+        g.pixel(0,0,GREEN); // overlays outside the opaque region are fine
+        EXPECT_TRUE(g.present_pixels()!=nullptr); // presentation does not mutate it
+    };
+    draw();g.attach_next(b+1,N);
+    EXPECT_FALSE(g.clear_retaining(1,1,3,2,BLACK,key,sizeof(key)));
+    draw();g.attach_next(a+1,N);
+    EXPECT_FALSE(g.clear_retaining(1,1,3,2,BLACK,changed,sizeof(changed)));
+    EXPECT_TRUE(g.clear_retaining(1,1,3,2,BLACK,key,sizeof(key)));
+    EXPECT_TRUE(graphics_test::matches_rgb565(a+1,N,W,H,W,expected));
+    EXPECT_EQ(b[1],GREEN); // active front unchanged
+    EXPECT_EQ(g.damage().w,W);EXPECT_EQ(g.damage().h,H);
+    g.pixel(2,2,BLUE); // overlay intersects the region
+    g.attach_next(b+1,N);
+    EXPECT_TRUE(g.clear_retaining(1,1,3,2,BLACK,key,sizeof(key)));
+    EXPECT_TRUE(graphics_test::matches_rgb565(b+1,N,W,H,W,expected));
+    g.attach_next(a+1,N);
+    EXPECT_FALSE(g.clear_retaining(1,1,3,2,BLACK,key,sizeof(key)));
+    draw();g.pixels()[0]=WHITE; // mutable access cannot promise retention
+    EXPECT_FALSE(g.clear_retaining(1,1,3,2,BLACK,key,sizeof(key)));
+    draw();g.attach(a+1,N,W,H); // explicit attach/orientation invalidates
+    EXPECT_FALSE(g.clear_retaining(1,1,3,2,BLACK,key,sizeof(key)));
+    EXPECT_EQ(a[0],0xA55A);EXPECT_EQ(b[0],0xA55A);
+    EXPECT_EQ(a[N+1],0x5AA5);EXPECT_EQ(b[N+1],0x5AA5);
+}
+
+TEST(GUI_FlatGraphRunsMatchSegmentedRaster) {
+    using namespace pocketos;
+    TestPlatformState st;auto os=make_os(st);
+    constexpr int W=90,H=72,N=W*H;
+    uint16_t actual[N]{},reference[N]{};
+    auto& g=os->state_->graphics;
+    const float values[]={0.0f,1.0f,1.0f,1.0f,0.5f,0.5f,0.0f,0.0f};
+    constexpr int count=sizeof(values)/sizeof(values[0]),x=3,y=4,w=84,h=62;
+    g.attach(actual,N,W,H);g.clear(BLACK);
+    gui_line_graph(*os,x,y,w,h,values,count,GREEN);
+    g.attach(reference,N,W,H);g.clear(BLACK);
+    gui_panel(*os,x,y,w,h,18,false);
+    uint16_t palette[71];for(int i=0;i<71;++i)
+        palette[i]=mix565(os->theme_color(ThemeBackgroundHigh),GREEN,uint8_t(i));
+    // Independent segmentation intentionally does not merge equal runs.
+    for(int i=1;i<count;++i){
+        const int x0=x+10+(i-1)*(w-20)/(count-1),x1=x+10+i*(w-20)/(count-1);
+        const int y0=y+h-10-int(values[i-1]*(h-20)),y1=y+h-10-int(values[i]*(h-20));
+        g.graph_gradient(x0,y0,x1,y1,y+h-9,palette);
+        g.line(x0,y0,x1,y1,GREEN);
+    }
+    EXPECT_TRUE(graphics_test::matches_rgb565(actual,N,W,H,W,reference));
+}
+#endif

@@ -641,5 +641,13 @@ extern "C" void app_main(){
     auto* os=new(mem) PocketOS(platform,hw::Provider{hw::Version,&b,peripheral_call,peripheral_release});
     if(!os->init()){ESP_LOGE(TAG,"PocketOS native boot failed");os->~PocketOS();heap_caps_free(mem);return;}
     ESP_LOGI(TAG,"PocketOS native ESP-IDF boot; no RAITH or Arduino");
-    for(;;){os->loop();platform.delay_ms(platform.user,1);}
+    // app_main runs on CPU0. A successful page flip already waited for
+    // refresh, and SleepyCore applies its own frame budget. Do not pay a
+    // second RTOS tick on top of it. Keep yielding on non-scanout loops and
+    // periodically even during sustained rendering for lower-priority tasks.
+    for(;;){
+        const uint32_t before=b.flip_count;
+        os->loop();
+        if(b.flip_count==before||(b.flip_count%16u)==0)platform.delay_ms(platform.user,1);
+    }
 }

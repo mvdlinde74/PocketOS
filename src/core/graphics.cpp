@@ -10,6 +10,10 @@ namespace {
 inline void span_fill(uint16_t* dst, int count, uint16_t color) {
     if (!dst || count <= 0) return;
 
+    if(count>=32&&uint8_t(color)==uint8_t(color>>8)){
+        memset(dst,uint8_t(color),size_t(count)*2);
+        return;
+    }
     // Align once, then write two RGB565 pixels per store. This matters on
     // external RAM targets and is also cheaper for long CPU-rendered spans.
     if (reinterpret_cast<uintptr_t>(dst) & 3u) {
@@ -240,6 +244,13 @@ inline void blend_mask_region(uint16_t* pixels, int target_width, int target_hei
 namespace pocketos {
 
 void Graphics::attach(uint16_t* b, size_t cap, int w, int h) {
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+    for(auto& region:retained_)region={};
+#endif
+    bind_surface(b,cap,w,h);
+}
+
+void Graphics::bind_surface(uint16_t* b, size_t cap, int w, int h) {
     previous_ = nullptr;
     pixels_ = b;
     capacity_ = cap;
@@ -276,10 +287,11 @@ void Graphics::attach(uint16_t* b, size_t cap, int w, int h) {
 void Graphics::attach_next(uint16_t* b,size_t cap) {
     if(!b||b==pixels_||cap<size_t(width_)*height_)return;
     const auto* displayed=static_cast<const Graphics&>(*this).pixels();
-    attach(b,cap,width_,height_);
+    bind_surface(b,cap,width_,height_);
     previous_=displayed;
 }
 void Graphics::restore_previous() {
+    invalidate_retained();
     copy_pixels(pixels_,previous_,size_t(width_)*height_);
     previous_=nullptr;
 #if defined(POCKETOS_GRAPHICS_PRESERVED_CLEAR) && POCKETOS_GRAPHICS_PRESERVED_CLEAR
@@ -307,6 +319,12 @@ void Graphics::damage(int x, int y, int w, int h) {
     x2 = clamp_int(x2, 0, width_);
     y2 = clamp_int(y2, 0, height_);
     if (x2 <= x || y2 <= y) return;
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+    if(auto* region=retained_page()) {
+        const auto& r=region->rect;
+        if(r.valid&&x<r.x+r.w&&r.x<x2&&y<r.y+r.h&&r.y<y2)region->rect.valid=false;
+    }
+#endif
     if (!damage_.valid) {
         damage_ = {x, y, x2 - x, y2 - y, true};
     } else {
@@ -350,8 +368,70 @@ void Graphics::damage(int x, int y, int w, int h) {
 #endif
 }
 
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+Graphics::RetainedRegion* Graphics::retained_page() {
+    for(auto& region:retained_)if(region.page==pixels_)return &region;
+    return nullptr;
+}
+#endif
+
+void Graphics::invalidate_retained() {
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+    if(auto* region=retained_page())region->rect.valid=false;
+#endif
+}
+
+bool Graphics::clear_retaining(int x,int y,int w,int h,uint16_t bg,const void* key,size_t bytes) {
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+    if(!ready()||!key||!bytes||bytes>RetainedKeyBytes)return false;
+    auto* cached=retained_page();
+    if(!cached||!cached->rect.valid||cached->bytes!=bytes)return false;
+    const auto& r=cached->rect;
+    if(r.x!=x||r.y!=y||r.w!=w||r.h!=h||memcmp(cached->key,key,bytes)!=0)return false;
+    // The full frame is now defined by the old back-page region plus
+    // the surrounding background. No read or copy from the active page.
+    previous_=nullptr;
+    auto fill=[bg](uint16_t* dst,int count){
+        if(uint8_t(bg)==uint8_t(bg>>8))memset(dst,uint8_t(bg),size_t(count)*2);
+        else span_fill(dst,count,bg);
+    };
+    fill(pixels_,y*width_);
+    if(x||x+w<width_)for(int row=y;row<y+h;++row){
+        auto* dst=pixels_+size_t(row)*width_;
+        if(x)fill(dst,x);
+        if(x+w<width_)fill(dst+x+w,width_-x-w);
+    }
+    fill(pixels_+size_t(y+h)*width_,(height_-y-h)*width_);
+    damage_={0,0,width_,height_,true};
+    ++retained_hits_;
+#if defined(POCKETOS_GRAPHICS_PRESERVED_CLEAR) && POCKETOS_GRAPHICS_PRESERVED_CLEAR
+    if(clear_history_index_>=0)clear_history_[clear_history_index_].background_valid=false;
+#endif
+    return true;
+#else
+    (void)x;(void)y;(void)w;(void)h;(void)bg;(void)key;(void)bytes;
+    return false;
+#endif
+}
+
+void Graphics::remember_region(int x,int y,int w,int h,const void* key,size_t bytes) {
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+    if(!ready()||previous_||!key||!bytes||bytes>RetainedKeyBytes||
+       x<0||y<0||w<=0||h<=0||w>width_||h>height_||x>width_-w||y>height_-h)return;
+    auto* cached=retained_page();
+    if(!cached){cached=&retained_[next_retained_];next_retained_=(next_retained_+1)%2;}
+    cached->page=pixels_;
+    cached->rect={x,y,w,h,true};
+    cached->bytes=bytes;
+    memcpy(cached->key,key,bytes);
+#else
+    (void)x;(void)y;(void)w;(void)h;(void)key;(void)bytes;
+#endif
+}
+
 void Graphics::clear(uint16_t c) {
     if (!ready()) return;
+    invalidate_retained();
     previous_=nullptr; // clear defines the entire new page; no restore needed
     uint16_t* dst = pixels_;
     const size_t total = static_cast<size_t>(width_) * height_;

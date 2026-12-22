@@ -95,9 +95,10 @@ bool driver_video_present(PocketOS& os) {
     const uint32_t start_us = P(&os).micros
         ? P(&os).micros(P(&os).user)
         : 0;
+    const uint16_t* frame=s->graphics.present_pixels();
     P(&os).video_blit_rgb565(
         P(&os).user, damage.x, damage.y, damage.w, damage.h,
-        s->graphics.pixels() + (size_t)damage.y * s->graphics.stride() + damage.x,
+        frame + (size_t)damage.y * s->graphics.stride() + damage.x,
         s->graphics.stride());
     // A zero-copy page-flipping platform can expose a different writable
     // framebuffer after presentation. Single-buffer platforms return the
@@ -105,7 +106,7 @@ bool driver_video_present(PocketOS& os) {
     if (P(&os).video_framebuffer) {
         size_t capacity = 0;
         uint16_t* next = P(&os).video_framebuffer(P(&os).user, &capacity);
-        if (next && next != s->graphics.pixels()) {
+        if (next && next != frame) {
             if(P(&os).video_unpreserved_pages)s->graphics.attach_next(next,capacity);
             else s->graphics.attach(next, capacity,
                                     P(&os).video_width, P(&os).video_height);

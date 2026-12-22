@@ -125,6 +125,12 @@ struct LauncherScene {
 static POCKETOS_LARGE_BSS uint16_t launcher_layer[POCKETOS_LAUNCHER_LAYER_CACHE_PIXELS];
 static LauncherScene cached_scene;
 static bool layer_valid=false;
+// Every exact scene change gets a new identity. No hash or pixel comparison.
+static uint64_t layer_generation=0;
+static void remember_launcher_body(PocketOSAppContext& c,int top){
+    const uint64_t key[]={0x4c41554e43484552ULL,layer_generation};
+    c.remember_opaque_region(0,top,c.width(),c.height()-top,key,sizeof(key));
+}
 #endif
 
 static void launcher_update(PocketOSAppContext& c) {
@@ -192,11 +198,15 @@ static void launcher_update(PocketOSAppContext& c) {
             tile.accent=static_cast<uint16_t>(c.service_int("APPMGR",key,scene.accent));
         }
         if(layer_valid&&cached_scene.equals(scene)){
+            const int top=pocketos::launcher_display_tokens(c.width(),c.height()).titlebar;
+            const uint64_t key[]={0x4c41554e43484552ULL,layer_generation};
+            if(c.reuse_opaque_region(0,top,c.width(),c.height()-top,scene.bg,key,sizeof(key)))return;
             const PocketOSSurface surface{PocketOSSurfaceFormat::RGB565,
                 static_cast<uint16_t>(scene.w),static_cast<uint16_t>(scene.h),
                 size_t(scene.w)*scene.h*sizeof(uint16_t),launcher_layer};
             const PocketOSImage image{PocketOSImageType::RGB565,&surface};
             c.draw_image(image,0,0);
+            remember_launcher_body(c,top);
             return;
         }
     }
@@ -284,7 +294,11 @@ static void launcher_update(PocketOSAppContext& c) {
     if(cacheable){
         layer_valid=c.copy_rgb565_frame(static_cast<uint16_t>(scene.w),
             static_cast<uint16_t>(scene.h),launcher_layer,POCKETOS_LAUNCHER_LAYER_CACHE_PIXELS);
-        if(layer_valid)cached_scene=scene;
+        if(layer_valid){
+            cached_scene=scene;
+            ++layer_generation;
+            remember_launcher_body(c,pocketos::launcher_display_tokens(c.width(),c.height()).titlebar);
+        }
     }
 #endif
 }
