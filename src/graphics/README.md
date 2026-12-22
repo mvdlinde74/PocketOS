@@ -20,14 +20,18 @@ the programmatic KEHMRA path kernel (no runtime SVG/XML parser or vector
 font parser; optional parser source remains present, but full standalone
 integration requires upstream dependencies and the separately licensed font asset). The shared RGB565 display adapter converts KEHMRA straight
 RGBA into native RGB565, without allocating an RGBA framebuffer.
-Existing PocketGUI render_quality paths are intentionally unchanged.
+PocketGUI and the vendored engines now share the allocation-free RASTA
+coverage/span kernel and KEHMRA finite-chord flattening kernel. UI clipping,
+damage and compact-device policy stay in PocketOS. The original Spectacle
+dependency pins remain independent; they are not replaced by this integration.
 
 FENIX: adapted original transform, projection, barycentric
 perspective-correct texture interpolation and flat shading. No Tisnatos or
 platform calls, no heap or global depth state. An optional caller-owned depth
 buffer supports overlapping triangles; depth-free mode is for culled convex
 meshes or preordered geometry. Camera looks along +Z; faces crossing the
-near plane are rejected (not geometrically clipped). The demo uses the
+near plane are clipped in camera space with interpolated UVs and a fixed
+four-vertex scratch polygon. Wholly hidden faces are rejected. The demo uses the
 original model and texture and the original scene's Z-coordinate flip.
 
 PROVENANCE: KEHMRA 6f5e5818b7938e3def1efd8a61552b5520e2b441

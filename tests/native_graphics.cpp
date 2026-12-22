@@ -21,6 +21,39 @@ static void raster_fixture(){
     for(int i=0;i<4;++i)assert(storage[i*5+5]==Guard);
     assert(storage[0]==Guard&&storage[21]==Guard);
 }
+static void raster_coverage_fixture(){
+    uint16_t storage[32];for(auto& x:storage)x=Guard;
+    pocketos_graphics::RGB565Display d(storage+1,30,5,5,6);
+    Rasta r(d);r.clear(B);r.fill_circle_aa(2,2,1,R);
+    constexpr uint16_t A=0x7800,C=0x1800;
+    // Original 8x8 grid, independent axis and corner coverage.
+    const uint16_t disk[]={B,B,B,B,B,B,C,A,C,B,B,A,R,A,B,B,C,A,C,B,B,B,B,B,B};
+    assert(graphics_test::matches_rgb565(storage+1,30,5,5,6,disk));
+    r.clear(B);r.line_aa(1,2,3,2,R);
+    constexpr uint16_t E=0xe000;
+    const uint16_t stroke[]={B,B,B,B,B,B,B,B,B,B,B,E,R,E,B,B,B,B,B,B,B,B,B,B,B};
+    assert(graphics_test::matches_rgb565(storage+1,30,5,5,6,stroke));
+    for(int y=0;y<5;++y)assert(storage[6+y*6]==Guard);
+    assert(storage[0]==Guard&&storage[31]==Guard);
+
+    // Qualify span acceleration structurally, not with a flaky wall-clock
+    // threshold. The filled interior must not fall back to per-pixel drawing.
+    struct CountingDisplay:Display {
+        int spans=0,pixel_writes=0,covered=0;
+        CountingDisplay():Display(128,128,PixelFormat::RGB565){}
+        void set_pixel(int x,int y,uint32_t)override{
+            assert(x>=0&&x<128&&y>=0&&y<128);++pixel_writes;
+        }
+        uint32_t get_pixel(int,int)const override{return B;}
+        const void* pixels()const override{return nullptr;}
+        void fill_span(int x,int y,int width,uint32_t)override{
+            assert(x>=0&&width>0&&x+width<=128&&y>=0&&y<128);
+            ++spans;covered+=width;
+        }
+    } counted;
+    Rasta(counted).fill_circle_aa(64,64,50,R);
+    assert(counted.spans>=90&&counted.covered>7300&&counted.pixel_writes<1000);
+}
 static void vector_fixture(){
     uint16_t storage[22];for(auto& x:storage)x=Guard;
     pocketos_graphics::RGB565Display r(storage+1,20,4,4,5);
@@ -73,6 +106,46 @@ static void fenix_fixture(){
     const uint16_t expected_depth[]={R,R,R,R,R,R,R,B,R,R,B,B,R,B,B,B};
     assert(graphics_test::matches_rgb565(storage+1,20,4,4,5,expected_depth));
 }
+static void fenix_near_clip_fixture(){
+    uint16_t storage[22];for(auto& x:storage)x=Guard;
+    pocketos_graphics::RGB565Display d(storage+1,20,4,4,5);
+    d.clear(B);
+    // With focal scale 2 and near Z=1, the retained vertices project to
+    // (0,0),(4,0),(4,2),(0,2). The behind-near vertex is discarded.
+    fenix::triangle_face_t face{{{-2,2,2},{0,0}},{{2,2,2},{1,0}},
+                               {{0,-2,0},{.5f,1}},{0,0,-1}};
+    fenix::model_t m{1,&face,{}};
+    fenix::surface_t surf{storage+1,20,4,4,5};
+    fenix::camera_t cam{{0,0,0},2,2,1};
+    fenix::config_t cfg{};cfg.flat_shading=false;cfg.backface_culling=false;
+    const uint16_t texels[]={R,G,W,B,W};
+    fenix::texture_t tex{texels,5,1,5};
+    float depth[16];fenix::render_stats_t stats{};
+    assert(fenix::fenix3d_render_model(cfg,surf,m,&tex,cam,depth,16,&stats));
+    // At the two pixel-center rows, reciprocal-Z interpolation gives V=.2
+    // and V=3/7. The sampled rows of a 5-high texture are therefore 0 and 1.
+    const uint16_t expected[]={R,R,R,R,G,G,G,G,B,B,B,B,B,B,B,B};
+    assert(graphics_test::matches_rgb565(storage+1,20,4,4,5,expected));
+    assert(stats.triangles_rendered==1&&stats.triangles_skipped==0);
+    for(int x=0;x<4;++x)assert(depth[x]>depth[4+x]&&depth[4+x]>=1);
+
+    // One retained and two rejected vertices: retained triangular polygon.
+    d.clear(B);
+    face={{{0,-2,2},{0,0}},{{-2,2,0},{0,0}},{{2,2,0},{0,0}},{0,0,-1}};
+    fenix::texture_t white{&W,1,1,1};
+    assert(fenix::fenix3d_render_model(cfg,surf,m,&white,cam,nullptr,0,&stats));
+    const uint16_t triangle[]={B,B,B,B,B,B,B,B,W,W,W,W,B,W,W,B};
+    assert(graphics_test::matches_rgb565(storage+1,20,4,4,5,triangle));
+    assert(stats.triangles_rendered==1);
+
+    d.clear(B);m.trans.translate.z=-3;
+    assert(fenix::fenix3d_render_model(cfg,surf,m,&white,cam,nullptr,0,&stats));
+    const uint16_t blank[16]={};
+    assert(graphics_test::matches_rgb565(storage+1,20,4,4,5,blank));
+    assert(stats.triangles_skipped==1);
+    for(int y=0;y<4;++y)assert(storage[5+y*5]==Guard);
+    assert(storage[0]==Guard&&storage[21]==Guard);
+}
 static void crown_scene(int w,int h,const char* image){
     const size_t n=size_t(w)*h;
     std::vector<uint16_t> pixels(n+2,Guard);
@@ -103,8 +176,8 @@ static void crown_scene(int w,int h,const char* image){
     printf("FENIX %dx%d: %.2f ms/frame (host only), RASTA + KEHMRA verification PASS\n",w,h,elapsed);
 }
 int main(int argc,char** argv){
-    raster_fixture();vector_fixture();fenix_fixture();
+    raster_fixture();raster_coverage_fixture();vector_fixture();fenix_fixture();fenix_near_clip_fixture();
     crown_scene(800,480,argc>1?argv[1]:nullptr);
-    crown_scene(480,800,nullptr);crown_scene(1600,960,nullptr);crown_scene(240,135,nullptr);
+    crown_scene(480,800,nullptr);crown_scene(1600,960,nullptr);crown_scene(240,135,nullptr);crown_scene(368,448,nullptr);
     puts("Native graphics: exact RGB565 fixtures, depth, clipping, guards and animation PASS");
 }

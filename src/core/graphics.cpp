@@ -558,39 +558,8 @@ struct SmoothTarget {
         span_fill(pixels+static_cast<size_t>(y)*width+lo,hi-lo+1,color);
     }
 
-    // One monotonically shrinking disk quadrant: full interior spans use
-    // the existing pair-store/hardware-independent fast path. Visit only
-    // fractional boundary pixels with the RASTA sample grid. For rounded
-    // rectangles, bridge the two circle centers with a solid span.
-    void cap_rows(int64_t left,int64_t right,int64_t top,int64_t bottom,
-                  int radius,int radius16,int first_dy,uint16_t color) const {
-        const int limit=square(radius16);
-        int outer=radius,full=radius;
-        for(int dy=first_dy;dy<=radius;++dy) {
-            const int near_y=square(near16(dy)),far_y=square(far16(dy));
-            while(outer>=0&&square(near16(outer))+near_y>limit)--outer;
-            while(full>=0&&square(far16(full))+far_y>limit)--full;
-            const int64_t yt=top-dy,yb=bottom+dy;
-            if((yt<0||yt>=height)&&(yb<0||yb>=height))continue;
-            if(full>=0||left<right) {
-                // In the non-full axis case (e.g. r=1 disc's top and
-                // bottom) leave the two axis pixels for exact blending.
-                const int64_t a=full>=0?left-full:left+1;
-                const int64_t b=full>=0?right+full:right-1;
-                span(a,b,yt,color);
-                if(yb!=yt)span(a,b,yb,color);
-            }
-            for(int dx=full+1;dx<=outer;++dx) {
-                const unsigned count=disk_samples(dx,dy,radius16);
-                blend(left-dx,yt,color,count);
-                if(left!=right||dx!=0)blend(right+dx,yt,color,count);
-                if(yb!=yt) {
-                    blend(left-dx,yb,color,count);
-                    if(left!=right||dx!=0)blend(right+dx,yb,color,count);
-                }
-            }
-        }
-    }
+    bool row_visible(int64_t y) const {return y>=0&&y<height;}
+
 };
 }
 
@@ -616,7 +585,7 @@ void Graphics::round_rect_aa(int x,int y,int w,int h,int radius,uint16_t color) 
     for(int64_t row=first;row<=last;++row)out.span(x,right,row,color);
     // Outer radius extends to the edge of the bounding pixel, so the
     // curved cap meets the fully covered straight side without a dark seam.
-    out.cap_rows(left_center,right_center,top_center,bottom_center,r,16*r+8,1,color);
+    render_quality::raster::cap_rows(out,left_center,right_center,top_center,bottom_center,r,16*r+8,1,color);
     damage(x,y,w,h);
 }
 
@@ -631,7 +600,7 @@ void Graphics::fill_circle_aa(int cx,int cy,int r,uint16_t color) {
         return;
     }
     const SmoothTarget out{pixels_,width_,height_};
-    out.cap_rows(cx,cx,cy,cy,r,16*r,0,color);
+    render_quality::raster::cap_rows(out,cx,cx,cy,cy,r,16*r,0,color);
     // Clip in the wide domain before exporting a damage rectangle.
     const int64_t x0=int64_t(cx)-r,y0=int64_t(cy)-r;
     const int64_t x1=int64_t(cx)+r+1,y1=int64_t(cy)+r+1;

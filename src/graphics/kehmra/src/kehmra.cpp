@@ -14,6 +14,7 @@
 #pragma GCC diagnostic ignored "-Wmisleading-indentation"
 #endif
 #include "../include/kehmra.h"
+#include "../include/curve_kernel.h"
 #include "../../engine_runtime.h"
 #include <float.h>
 #include <limits.h>
@@ -38,7 +39,7 @@ typedef char k_float_must_be_four_bytes[(sizeof(float)==4)?1:-1];
 #endif
 #define K_PI 3.14159265358979323846f
 /* Geometry and SVG numeric parsing use IEEE-754 binary32 throughout. */
-typedef struct { float x,y; } k_pt;
+using k_pt=curves::Point;
 typedef struct { size_t start,n; int closed; } k_sub;
 typedef struct { k_pt *p; k_sub *s; size_t n,cap,ns,scap; } k_path;
 typedef struct {
@@ -73,7 +74,6 @@ static int k_grow(KehmraContext *m,void **p,size_t *cap,size_t need,size_t item)
 static void k_reset(k_path *p){p->n=p->ns=0;}
 static void k_free(k_path *p){free(p->p);free(p->s);memset(p,0,sizeof *p);}
 static k_pt k_xy(float x,float y){k_pt p={x,y};return p;}
-static k_pt k_mid(k_pt a,k_pt b){return k_xy((a.x+b.x)*.5f,(a.y+b.y)*.5f);}
 static k_pt k_map(KehmraContext *m,float x,float y){k_pt p=k_xy(x*m->scale+m->ox,y*m->scale+m->oy); if(!isfinite(p.x)||!isfinite(p.y)||fabsf(p.x)>1e8f||fabsf(p.y)>1e8f)k_fail(m,KehmraStatus::invalid_argument);return p;}
 static void k_add(KehmraContext *m,k_path *p,k_pt a){
  if(m->err!=KehmraStatus::ok)return;
@@ -91,43 +91,17 @@ static int k_current(KehmraContext *m,k_path *p,k_pt *a){
 }
 static void k_line(KehmraContext *m,k_path *p,k_pt a){k_pt old;if(k_current(m,p,&old))k_add(m,p,a);}
 static void k_close(KehmraContext *m,k_path *p){if(!p->ns)k_fail(m,KehmraStatus::invalid_path);else p->s[p->ns-1].closed=1;}
-static int k_flat(k_pt a, k_pt b, k_pt control)
-{
-    const float limit = KEHMRA_FLATNESS * KEHMRA_FLATNESS;
-    const float dx = b.x - a.x, dy = b.y - a.y;
-    const float px = control.x - a.x, py = control.y - a.y;
-    const float projection = px * dx + py * dy;
-    const float length_squared = dx * dx + dy * dy;
-#if FLT_EVAL_METHOD == 2
-    /* The projected point is faster on x87 with excess precision. */
-    float t = length_squared ? projection / length_squared : 0;
-    if (t <= 0) t = 0;
-    if (t >= 1) t = 1;
-    const float x = px - t * dx, y = py - t * dy;
-    return x * x + y * y <= limit;
-#else
-    if (projection <= 0) return px * px + py * py <= limit;
-    if (projection >= length_squared) {
-        const float x = px - dx, y = py - dy;
-        return x * x + y * y <= limit;
-    }
-    /* Within the chord, compare squared perpendicular distance without
-       dividing by its squared length. */
-    const float cross = dx * py - dy * px;
-    return cross * cross <= limit * length_squared;
-#endif
-}
 static void k_quad(KehmraContext *m,k_path *p,k_pt a,k_pt b,k_pt c,unsigned depth){
- k_pt ab,bc,mid;if(m->err!=KehmraStatus::ok)return;
- if(k_flat(a,c,b)){k_add(m,p,c);return;}
- if(depth>=24){k_fail(m,KehmraStatus::limit);return;}ab=k_mid(a,b);bc=k_mid(b,c);mid=k_mid(ab,bc);
- k_quad(m,p,a,ab,mid,depth+1);k_quad(m,p,mid,bc,c,depth+1);
+    if(m->err!=KehmraStatus::ok)return;
+    const bool ok=curves::quadratic(a,b,c,KEHMRA_FLATNESS,24,false,
+        [&](k_pt,k_pt to){k_add(m,p,to);return m->err==KehmraStatus::ok;},depth);
+    if(!ok)k_fail(m,KehmraStatus::limit);
 }
 static void k_cubic(KehmraContext *m,k_path *p,k_pt a,k_pt b,k_pt c,k_pt d,unsigned depth){
- k_pt ab,bc,cd,abc,bcd,mid;if(m->err!=KehmraStatus::ok)return;
- if(k_flat(a,d,b)&&k_flat(a,d,c)){k_add(m,p,d);return;}
- if(depth>=24){k_fail(m,KehmraStatus::limit);return;}ab=k_mid(a,b);bc=k_mid(b,c);cd=k_mid(c,d);abc=k_mid(ab,bc);bcd=k_mid(bc,cd);mid=k_mid(abc,bcd);
- k_cubic(m,p,a,ab,abc,mid,depth+1);k_cubic(m,p,mid,bcd,cd,d,depth+1);
+    if(m->err!=KehmraStatus::ok)return;
+    const bool ok=curves::cubic(a,b,c,d,KEHMRA_FLATNESS,24,false,
+        [&](k_pt,k_pt to){k_add(m,p,to);return m->err==KehmraStatus::ok;},depth);
+    if(!ok)k_fail(m,KehmraStatus::limit);
 }
 static void k_append_quad(KehmraContext *m, k_path *path, k_pt a, k_pt b)
 {

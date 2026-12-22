@@ -468,5 +468,7 @@ See [target README](src/platform/waveshare_amoled_18/README.md).
 FENIX starts with the original rotating crown cube. Tap the scene or press
 the shared Activate key to switch between the 3D cube and native RASTA /
 KEHMRA 2D verification; repeat to return. Standard SILK Home/Back controls
-still leave the fullscreen app. Initial rollout: desktop/RAITH, interactive
-WASM, Android and native Tab5; compact hardware qualification is separate.
+still leave the fullscreen app. Available on desktop/RAITH, interactive WASM,
+Android, native Tab5, Cardputer ADV (Enter/Space to toggle, Escape/Backspace
+to leave) and Waveshare AMOLED (tap to toggle, common touch gestures to
+leave). Physical hardware qualification is separate.

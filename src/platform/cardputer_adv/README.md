@@ -27,8 +27,10 @@ start SPECTACLE; BACKSPACE returns to the launcher. ENTER again restarts the
 show. USB CONSOLE fallback: `app launch SPECTACLE` / `app launch LAUNCHER`
 with newline (115200). Keyboard controller register interface is ADV-specific;
 hardware input is unqualified. The show loops every 120 seconds (10 x 12 s).
-The candidate intentionally exposes only LAUNCHER and SPECTACLE, no sound,
-network, storage apps or claims of full PocketOS parity. The 240x135 launcher
+The current compact catalogue also includes FENIX (original rotating crown
+cube and native 2D engine demo); see [CONTROLS.md](../../../CONTROLS.md)
+for its controls. No sound, network, storage apps or claims of full PocketOS
+parity. The 240x135 launcher
 uses a compact tile without changing the existing desktop layout.
 
 ## Evidence and open gates

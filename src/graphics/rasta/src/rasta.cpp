@@ -9,6 +9,7 @@
 #endif
 #ifdef POCKETOS_ENGINE_BUILD
 #include "../include/rasta.h"
+#include "../include/raster_kernel.h"
 #include "../../engine_runtime.h"
 #include <limits.h>
 #ifdef __AVR__
@@ -51,12 +52,7 @@ void Rasta::line(int x1, int y1, int x2, int y2, uint32_t color)
 
 namespace
 {
-template <unsigned Range = 64>
-uint32_t mix(uint32_t dst, uint32_t src, unsigned coverage)
-{
-    return (dst * (Range - coverage) + src * coverage + Range / 2) / Range;
-}
-
+using raster::mix;
 template <unsigned Range = 64>
 uint32_t blend(Display::PixelFormat pf, uint32_t dst, uint32_t src, unsigned coverage)
 {
@@ -72,9 +68,7 @@ uint32_t blend(Display::PixelFormat pf, uint32_t dst, uint32_t src, unsigned cov
             return mix<Range>(dst & mask, src & mask, coverage);
         }
         case F::RGB565:
-            return (mix<Range>((dst >> 11) & 31, (src >> 11) & 31, coverage) << 11)
-                 | (mix<Range>((dst >> 5) & 63, (src >> 5) & 63, coverage) << 5)
-                 | mix<Range>(dst & 31, src & 31, coverage);
+            return raster::blend565<Range>(uint16_t(dst),uint16_t(src),coverage);
         case F::RGB888:
             return (mix<Range>((dst >> 16) & 255, (src >> 16) & 255, coverage) << 16)
                  | (mix<Range>((dst >> 8) & 255, (src >> 8) & 255, coverage) << 8)
@@ -145,41 +139,8 @@ void Rasta::line_aa(int x1, int y1, int x2, int y2, uint32_t color)
             // Large coordinates/segments retain the original reference path.
             if (dx <= 512 && fabs(dy) <= 512)
             {
-                const int32_t vx = int32_t(dx), vy = int32_t(dy);
-                const int32_t len = vx*vx + vy*vy;
-                const int32_t px0 = int32_t((double(x)-x1)*16)-7;
-                const int32_t py0 = int32_t((double(y)-y1)*16)-7;
-                for (int sy = 0; sy < 8; ++sy)
-                {
-                    const int32_t py = py0+2*sy;
-                    int32_t dot = px0*vx+py*vy;
-                    int32_t c = px0*vy-py*vx;
-                    for (int sx = 0; sx < 8; ++sx, dot+=2*vx, c+=2*vy)
-                    {
-                        const int32_t px = px0+2*sx;
-                        if (dot <= 0 || !len)
-                            coverage += px*px+py*py <= 64;
-                        else if (dot >= 16*len)
-                        {
-                            const int32_t ex=px-16*vx, ey=py-16*vy;
-                            coverage += ex*ex+ey*ey <= 64;
-                        }
-                        else
-                        {
-                            // Interior: distance² = cross² / length².
-                            const int32_t lhs=c*c, rhs=64*len;
-                            if (lhs<rhs) ++coverage;
-                            else if (lhs==rhs)
-                            {
-                                // Preserve the reference's FP boundary tie.
-                                const double fx=px/16.0, fy=py/16.0;
-                                const double t=(fx*dx+fy*dy)/length2;
-                                const double ex=fx-t*dx, ey=fy-t*dy;
-                                coverage += ex*ex+ey*ey<=0.25;
-                            }
-                        }
-                    }
-                }
+                coverage=raster::line_samples<true>(
+                    int32_t(double(x)-x1),int32_t(double(y)-y1),int32_t(dx),int32_t(dy));
             }
             else
                 for (int sy = 0; sy < 8; ++sy)
@@ -241,6 +202,25 @@ void draw_circle(Display& display, int cx, int cy, int r, uint32_t color,
         return;
     }
 
+    if(aa&&filled&&r<=raster::maximum_radius&&
+       display.get_pixel_format()==Display::PixelFormat::RGB565) {
+        struct Target {
+            Display& d;
+            bool row_visible(Coord y)const{return y>=0&&y<d.get_resolution_y();}
+            void span(Coord x0,Coord x1,Coord y,uint16_t c)const {
+                if(!row_visible(y))return;
+                x0=maximum<Coord>(0,x0);x1=minimum<Coord>(d.get_resolution_x()-1,x1);
+                if(x0<=x1)d.fill_span(int(x0),int(y),int(x1-x0+1),c);
+            }
+            void blend(Coord x,Coord y,uint16_t c,unsigned count)const {
+                if(row_visible(y)&&x>=0&&x<d.get_resolution_x()&&count)
+                    covered_pixel(d,int(x),int(y),c,count);
+            }
+        };
+        raster::cap_rows(Target{display},cx,cx,cy,cy,r,16L*r,0,uint16_t(color));
+        return;
+    }
+
     // Outline: one-pixel annulus; fill: disk. Sample only boundary pixels.
     const double outer = filled ? double(r) : r + 0.5;
     const double inner = filled ? 0.0 : r - 0.5;
@@ -261,8 +241,7 @@ void draw_circle(Display& display, int cx, int cy, int r, uint32_t color,
         for (Coord y=y0; y<=y1; ++y)
         {
             const int32_t dy=int32_t(y-cy)*16, ay=dy<0?-dy:dy;
-            const int32_t ny=maximum<int32_t>(0,ay-8), fy=ay+8;
-            const int32_t near_y=ny*ny, far_y=fy*fy, d2y=dy*dy;
+            const int32_t d2y=dy*dy;
             for (Coord x=x0; x<=x1; ++x)
             {
                 const int32_t dx=int32_t(x-cx)*16, ax=dx<0?-dx:dx;
@@ -272,22 +251,7 @@ void draw_circle(Display& display, int cx, int cy, int r, uint32_t color,
                     if(d2>=in2 && d2<=out2)display.set_pixel(int(x),int(y),color);
                     continue;
                 }
-                const int32_t nx=maximum<int32_t>(0,ax-8), fx=ax+8;
-                const int32_t nearest=nx*nx+near_y, farthest=fx*fx+far_y;
-                if(nearest>out2 || farthest<in2)continue;
-                unsigned coverage=0;
-                if(nearest>=in2 && farthest<=out2)coverage=64;
-                else
-                    for(int sy=0;sy<8;++sy)
-                    {
-                        const int32_t py=dy+2*sy-7, py2=py*py;
-                        for(int sx=0;sx<8;++sx)
-                        {
-                            const int32_t px=dx+2*sx-7;
-                            const int32_t d2=px*px+py2;
-                            coverage+=d2>=in2 && d2<=out2;
-                        }
-                    }
+                const unsigned coverage=raster::annulus_samples(ax/16,ay/16,outer16,inner16);
                 covered_pixel(display,int(x),int(y),color,coverage);
             }
         }
