@@ -44,7 +44,9 @@ assert.ok(files.get('apps/todo.dat').includes(72));exact();
 launch('TIME');assert.equal(app.clockText(),'12:34:56');
 launch('RIDDIM');
 // RIDDIM preserves its 800x480 reference layout at exactly 2x.
-tap(580,32);exact();
-launch('LAUNCHER');
+const pad=()=>app.nativePixels()[320*W+380];
+assert.equal(pad(),0xe75d);tap(380,340);exact();assert.equal(pad(),0x047f);
+tap(380,340);exact();assert.equal(pad(),0xe75d);
+tap(96,50);tick(10);assert.equal(app.active(),'LAUNCHER');exact();
 const sorted=timings.sort((a,b)=>a-b);
 console.log('Native 1600x960 HiDPI PASS | exact full RGB565 guest→RAITH | launcher→TODO touch/text | TIME | RIDDIM | median frame '+sorted[Math.floor(sorted.length/2)].toFixed(2)+' ms (host, not physical iPad)');
