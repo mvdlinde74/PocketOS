@@ -3916,6 +3916,108 @@ TEST(Graphics_FilteredGlyphCacheEvictionPreservesCompleteFrame) {
     EXPECT_TRUE(graphics_test::matches_rgb565(again,W*H,W,H,W,first));
 }
 
+TEST(Graphics_FilteredGlyphCacheStaysExactOverFramesWithMoreGlyphsThanSlots) {
+    using namespace pocketos;
+    // Two pictures take turns. The first has 186 glyphs of three heights,
+    // more than any cache profile has slots. The second has 73, some with the
+    // height and the characters of the first in the other font. Over the
+    // frames glyphs share slots, move to idle ones and come back after frames
+    // of other text. Every frame must equal the first frame of its picture.
+    // A consistency check like the one above, not a glyph oracle.
+    constexpr int W=768,H=64;
+    constexpr uint16_t BG=0x9d73,INK=0x18e3;
+    const char* line="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+    std::vector<uint16_t> expected[2],frame(W*H);
+    Graphics g;
+    const auto draw=[&](int picture) {
+        // Cleared before the frame begins: its damage is that of the text.
+        g.clear(BG);
+        g.begin_frame();
+        if(picture==0) {
+            g.text_at_height(1,1,PocketOSTextSize::Small,12,INK,line);
+            g.text_at_height(1,15,PocketOSTextSize::Small,16,INK,line);
+            g.text_at_height(1,33,PocketOSTextSize::Normal,20,INK,line);
+        } else {
+            g.text_at_height(1,1,PocketOSTextSize::Big,40,INK,"0123456789:");
+            g.text_at_height(1,44,PocketOSTextSize::Normal,16,INK,line);
+        }
+        // The longest line ends before the right edge: every glyph is whole.
+        EXPECT_TRUE(g.damage().valid);
+        EXPECT_TRUE(g.damage().x+g.damage().w<W);
+    };
+    // Whatever earlier text left in the cache has been idle for two frames.
+    g.begin_frame();
+    g.begin_frame();
+    for(int picture=0;picture<2;++picture) {
+        expected[picture].resize(W*H);
+        g.attach(expected[picture].data(),expected[picture].size(),W,H);
+        draw(picture);
+    }
+    g.attach(frame.data(),frame.size(),W,H);
+    const int order[]={0,0,1,1,1,0,1,0,0};
+    for(const int picture : order) {
+        draw(picture);
+        EXPECT_TRUE(graphics_test::matches_rgb565(frame.data(),frame.size(),W,H,W,
+                                                  expected[picture].data(),expected[picture].size()));
+    }
+}
+
+TEST(Graphics_NativeHeightGlyphClipsAtEveryEdgeFirstAndRepeated) {
+    using namespace pocketos;
+    // One glyph at the height of its atlas cell, so that the expected pixels
+    // are the packed atlas samples themselves. Each position is drawn twice:
+    // with a glyph cache the second drawing comes from the cache.
+    const auto& font=pocket_os_system_font(PocketOSTextSize::Small);
+    EXPECT_EQ(font.atlas->format==PocketOSSurfaceFormat::Mask2Bpp,true);
+    const int cw=font.cell_width, ch=font.cell_height;
+    const int W=cw+4, H=ch+4;
+    constexpr uint16_t BG=0x1234, INK=0xFFFF, FRONT=0xA55A, BACK=0x5AA5;
+    const int index='W'-font.char_start;
+    const int ax=(index%font.atlas_columns)*cw, ay=(index/font.atlas_columns)*ch;
+    const auto* atlas=static_cast<const uint8_t*>(font.atlas->data);
+    const auto sample=[&](int x,int y) {
+        const size_t p=static_cast<size_t>(ay+y)*font.atlas->width+ax+x;
+        return unsigned((atlas[p/4]>>(6-2*(p%4)))&3u)*85u;
+    };
+    std::vector<uint16_t> memory(static_cast<size_t>(W)*H+2,BG);
+    memory.front()=FRONT;
+    memory.back()=BACK;
+    Graphics g;
+    g.attach(memory.data()+1,memory.size()-2,W,H);
+    const int positions[][2]={
+        {2,2},{-3,2},{W-4,1},{1,-5},{2,H-6},{-2,-3},{W-3,H-4},
+        {-cw,1},{W,1},{1,-ch},{1,H}
+    };
+    for(const auto& position : positions) {
+        const int x=position[0], y=position[1];
+        std::vector<uint16_t> expected(static_cast<size_t>(W)*H,BG);
+        for(int dy=0;dy<ch;++dy) for(int dx=0;dx<cw;++dx) {
+            const int px=x+dx, py=y+dy;
+            if(px<0 || py<0 || px>=W || py>=H)continue;
+            expected[static_cast<size_t>(py)*W+px]=reference_blend_rgb565(BG,INK,sample(dx,dy));
+        }
+        const int left=x<0?0:x, top=y<0?0:y;
+        const int right=x+cw<W?x+cw:W, bottom=y+ch<H?y+ch:H;
+        for(int pass=0;pass<2;++pass) {
+            g.clear(BG);
+            g.begin_frame();
+            g.text_at_height(x,y,PocketOSTextSize::Small,ch,INK,"W");
+            EXPECT_TRUE(graphics_test::matches_rgb565(memory.data()+1,memory.size()-2,W,H,W,
+                                                      expected.data(),expected.size()));
+            EXPECT_EQ(memory.front(),FRONT);
+            EXPECT_EQ(memory.back(),BACK);
+            const auto damage=g.damage();
+            if(right<=left || bottom<=top) {
+                EXPECT_FALSE(damage.valid);
+            } else {
+                EXPECT_TRUE(damage.valid);
+                EXPECT_EQ(damage.x,left);EXPECT_EQ(damage.y,top);
+                EXPECT_EQ(damage.w,right-left);EXPECT_EQ(damage.h,bottom-top);
+            }
+        }
+    }
+}
+
 TEST(Graphics_FadeToBlendsRunsAndSinglePixelsAlike) {
     // Equal neighbours, lone pixels, a run over a row end and a run that
     // ends the frame: every pixel receives the blend of its own value.
