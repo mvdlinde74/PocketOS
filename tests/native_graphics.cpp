@@ -3,7 +3,9 @@
 #include "graphics/kehmra/include/kehmra.h"
 #include "apps/fenix/scene.h"
 #include "graphics_fixture.h"
+#include <algorithm>
 #include <assert.h>
+#include <math.h>
 #include <stdio.h>
 #include <vector>
 #include <chrono>
@@ -146,6 +148,189 @@ static void fenix_near_clip_fixture(){
     for(int y=0;y<4;++y)assert(storage[5+y*5]==Guard);
     assert(storage[0]==Guard&&storage[21]==Guard);
 }
+// Two faces that fill the whole 4x4 view: (-1,1)..(1,-1) at focal scale 2.
+static const fenix::triangle_face_t square[]={
+    {{{-1,1,0},{0,0}},{{1,1,0},{0,0}},{{-1,-1,0},{0,0}},{0,0,-1}},
+    {{{1,1,0},{0,0}},{{1,-1,0},{0,0}},{{-1,-1,0},{0,0}},{0,0,-1}}};
+static void fenix_camera_fixture(){
+    uint16_t pixels[16]={};
+    const fenix::surface_t s{pixels,16,4,4,4};
+    const fenix::texture_t white{&W,1,1,1};
+    fenix::config_t cfg{};cfg.flat_shading=false;
+    // Screen corner (0,0), legs 4.2 pixels: no pixel centre lies on an edge.
+    fenix::triangle_face_t face{{{-1,1,0},{0,0}},{{1.1f,1,0},{0,0}},{{-1,-1.1f,0},{0,0}},{0,0,1}};
+    // Half a turn around Y, from the far side: left and right swap.
+    fenix::camera_t cam{{0,0,1},2,2,.05f,{0,3.14159265f,0}};
+    assert(fenix::fenix3d_render_model(cfg,s,{1,&face,{}},&white,cam));
+    const uint16_t mirrored[]={W,W,W,W,B,W,W,W,B,B,W,W,B,B,B,W};
+    assert(graphics_test::matches_rgb565(pixels,16,4,4,4,mirrored));
+    // World and camera turned together about all three axes: nothing moves.
+    for(auto& p:pixels)p=B;
+    face.v0.pos.z=face.v1.pos.z=face.v2.pos.z=1;face.normal={0,0,-1};
+    fenix::model_t model{1,&face,{}};
+    model.trans.rotate={.7f,-1.1f,2.3f};
+    cam={{0,0,0},2,2,.05f,{.7f,-1.1f,2.3f}};
+    assert(fenix::fenix3d_render_model(cfg,s,model,&white,cam));
+    const uint16_t upright[]={W,W,W,W,W,W,W,B,W,W,B,B,W,B,B,B};
+    assert(graphics_test::matches_rgb565(pixels,16,4,4,4,upright));
+}
+static void fenix_light_fixture(){
+    uint16_t pixels[16];
+    const fenix::surface_t s{pixels,16,4,4,4};
+    const fenix::texture_t white{&W,1,1,1};
+    const fenix::camera_t cam{{0,0,-1},2,2,.05f};
+    const auto check=[&](fenix::vertex_3d_t light,float ambient,uint16_t color){
+        for(auto& p:pixels)p=B;
+        fenix::config_t cfg{};cfg.light=light;cfg.ambient=ambient;
+        assert(fenix::fenix3d_render_model(cfg,s,{2,square,{}},&white,cam));
+        uint16_t expected[16];for(auto& p:expected)p=color;
+        assert(graphics_test::matches_rgb565(pixels,16,4,4,4,expected));
+    };
+    check({0,0,0},0,W);           // original headlight, face-on
+    check({0,0,-2},0,W);          // length of the direction is irrelevant
+    check({0,0,1},0,B);           // lit from behind
+    check({0,0,1},.5f,0x7bef);    // half of 31/63/31 is 15/31/15
+    check({-3,0,-4},0,0xc658);    // cosine .8: 24/50/24
+    check({0,0,-1e20f},0,W);      // squares would overflow
+    check({0,0,1e-23f},0,B);      // squares would vanish
+    // Headlight on a normal at cosine .8 to the view.
+    auto slanted=std::vector<fenix::triangle_face_t>(square,square+2);
+    for(auto& face:slanted)face.normal={.6f,0,-.8f};
+    assert(fenix::fenix3d_render_model({},s,{2,slanted.data(),{}},&white,cam));
+    for(const auto p:pixels)assert(p==0xc658);
+    // The headlight turns with the camera: a wall seen straight on is bright.
+    const fenix::triangle_face_t wall[]={
+        {{{1,2,-2},{0,0}},{{1,2,2},{0,0}},{{1,-2,-2},{0,0}},{-1,0,0}},
+        {{{1,2,2},{0,0}},{{1,-2,2},{0,0}},{{1,-2,-2},{0,0}},{-1,0,0}}};
+    assert(fenix::fenix3d_render_model({},s,{2,wall,{}},&white,{{0,0,0},2,2,.05f,{0,1.57079633f,0}}));
+    for(const auto p:pixels)assert(p==W);
+}
+static void fenix_shared_depth_fixture(int step){
+    uint16_t pixels[16]={};float depth[16];
+    const fenix::surface_t s{pixels,16,4,4,4};
+    const fenix::texture_t red{&R,1,1,1},white{&W,1,1,1};
+    const fenix::camera_t cam{{0,0,-1},2,2,.05f};
+    fenix::config_t cfg{};cfg.flat_shading=false;cfg.perspective_step=step;
+    const fenix::model_t near{1,square,{}};
+    fenix::model_t far{2,square,{}};far.trans.translate.z=1;far.trans.scale={2,2,1};
+    assert(fenix::fenix3d_render_model(cfg,s,near,&red,cam,depth,16));
+    cfg.clear_depth=false;
+    assert(fenix::fenix3d_render_model(cfg,s,far,&white,cam,depth,16));
+    const uint16_t shared[]={R,R,R,R,R,R,R,W,R,R,W,W,R,W,W,W};
+    assert(graphics_test::matches_rgb565(pixels,16,4,4,4,shared));
+    cfg.clear_depth=true;
+    assert(fenix::fenix3d_render_model(cfg,s,far,&white,cam,depth,16));
+    for(const auto p:pixels)assert(p==W);
+}
+static void fenix_last_pixel_fixture(){
+    // Faces that begin inside the last column or row, before its centre.
+    uint16_t pixels[16]={};
+    const fenix::surface_t s{pixels,16,4,4,4};
+    const fenix::texture_t red{&R,1,1,1};
+    fenix::config_t cfg{};cfg.flat_shading=false;
+    const fenix::camera_t cam{{0,0,-1},2,2,.05f};
+    // Both start at 3.2 on screen; their other corners are off screen.
+    const fenix::triangle_face_t column{{{.6f,2,0},{0,0}},{{4,2,0},{0,0}},{{.6f,-4,0},{0,0}},{0,0,-1}};
+    const fenix::triangle_face_t line{{{-2,-.6f,0},{0,0}},{{4,-.6f,0},{0,0}},{{-2,-4,0},{0,0}},{0,0,-1}};
+    assert(fenix::fenix3d_render_model(cfg,s,{1,&column,{}},&red,cam));
+    const uint16_t last_column[]={B,B,B,R,B,B,B,R,B,B,B,R,B,B,B,R};
+    assert(graphics_test::matches_rgb565(pixels,16,4,4,4,last_column));
+    for(auto& p:pixels)p=B;
+    assert(fenix::fenix3d_render_model(cfg,s,{1,&line,{}},&red,cam));
+    const uint16_t last_row[]={B,B,B,B,B,B,B,B,B,B,B,B,R,R,R,R};
+    assert(graphics_test::matches_rgb565(pixels,16,4,4,4,last_row));
+}
+static void fenix_band_fixture(){
+    // The lower-right 2x2 tile of the diagonal triangle, in a guarded buffer.
+    uint16_t tile[]={Guard,B,B,Guard,B,B,Guard};
+    const fenix::texture_t white{&W,1,1,1};
+    fenix::config_t cfg{};cfg.flat_shading=false;
+    const fenix::camera_t cam{{0,0,-1},2,2,.05f};
+    fenix::surface_t s{tile+1,6,2,2,3,4,4,1,1};
+    assert(fenix::fenix3d_render_model(cfg,s,{1,square,{}},&white,cam));
+    const uint16_t expected[]={W,W,W,B};
+    assert(graphics_test::matches_rgb565(tile+1,6,2,2,3,expected));
+    assert(tile[0]==Guard&&tile[3]==Guard&&tile[6]==Guard);
+    s.origin_x=(1<<25)-3;s.view_width=1<<26;
+    assert(!fenix::fenix3d_render_model(cfg,s,{1,square,{}},&white,cam));
+    s.origin_x=1;s.view_width=4;
+    s.origin_y=-1;assert(!fenix::fenix3d_render_model(cfg,s,{1,square,{}},&white,cam));
+
+    // Property: bands with one small depth buffer reproduce the full frame.
+    constexpr int w=96,h=64,band=16;
+    fenix::model_t cube{12,fenix::crown_cube_faces,{}};cube.trans.rotate={.9f,.8f,.3f};
+    cfg=fenix::config_t{};cfg.backface_culling=false;
+    for(const int step:{1,8}){
+        cfg.perspective_step=step;
+        std::vector<uint16_t> full(w*h),parts(w*h);
+        std::vector<float> depth(w*h),strip(w*band);
+        assert(fenix::fenix3d_render_model(cfg,{full.data(),full.size(),w,h,w},cube,&fenix::crown_texture,{},depth.data(),depth.size()));
+        for(int y=0;y<h;y+=band)
+            assert(fenix::fenix3d_render_model(cfg,{parts.data()+y*w,size_t(w*band),w,band,w,w,h,0,y},
+                                               cube,&fenix::crown_texture,{},strip.data(),strip.size()));
+        assert(full==parts);
+    }
+}
+static void fenix_perspective_step_fixture(){
+    // Same slanted face as the near-clip fixture. Depth is constant along each
+    // row, so linear steps must give the hand-computed exact image.
+    uint16_t pixels[16]={};float depth[16];
+    const fenix::triangle_face_t face{{{-2,2,2},{0,0}},{{2,2,2},{1,0}},{{0,-2,0},{.5f,1}},{0,0,-1}};
+    fenix::config_t cfg{};cfg.flat_shading=false;cfg.backface_culling=false;cfg.perspective_step=3;
+    const uint16_t texels[]={R,G,W,B,W};
+    const fenix::texture_t tex{texels,5,1,5};
+    assert(fenix::fenix3d_render_model(cfg,{pixels,16,4,4,4},{1,&face,{}},&tex,{{0,0,0},2,2,1},depth,16));
+    const uint16_t expected[]={R,R,R,R,G,G,G,G,B,B,B,B,B,B,B,B};
+    assert(graphics_test::matches_rgb565(pixels,16,4,4,4,expected));
+
+    // Texels between two divides. U runs from 0 to 1 across four pixels at one
+    // depth, so the centres select texel .375, 1.125, 1.875 and 2.625.
+    fenix::triangle_face_t strip[]={square[0],square[1]};
+    strip[0].v1.tc.u=strip[1].v0.tc.u=strip[1].v1.tc.u=1;
+    const uint16_t ramp[]={R,G,W,B};
+    const fenix::texture_t row{ramp,4,4,1};
+    assert(fenix::fenix3d_render_model(cfg,{pixels,16,4,4,4},{2,strip,{}},&row,{{0,0,-1},2,2,.05f}));
+    const uint16_t columns[]={R,G,G,W,R,G,G,W,R,G,G,W,R,G,G,W};
+    assert(graphics_test::matches_rgb565(pixels,16,4,4,4,columns));
+
+    // Depth between two divides. The green wall recedes from Z 1 to Z 3; its
+    // pixel centres lie at 1.09, 1.33, 1.71 and 2.4. The red one stays at 1.6.
+    const fenix::triangle_face_t receding[]={
+        {{{-1,1,1},{0,0}},{{3,3,3},{0,0}},{{-1,-1,1},{0,0}},{0,0,-1}},
+        {{{3,3,3},{0,0}},{{3,-3,3},{0,0}},{{-1,-1,1},{0,0}},{0,0,-1}}};
+    fenix::model_t flat{2,square,{}};flat.trans.translate.z=1.6f;flat.trans.scale={2,2,1};
+    const fenix::texture_t green{&G,1,1,1},red{&R,1,1,1};
+    const fenix::camera_t origin{{0,0,0},2,2,.05f};
+    assert(fenix::fenix3d_render_model(cfg,{pixels,16,4,4,4},{2,receding,{}},&green,origin,depth,16));
+    cfg.clear_depth=false;
+    assert(fenix::fenix3d_render_model(cfg,{pixels,16,4,4,4},flat,&red,origin,depth,16));
+    const uint16_t crossing[]={G,G,R,R,G,G,R,R,G,G,R,R,G,G,R,R};
+    assert(graphics_test::matches_rgb565(pixels,16,4,4,4,crossing));
+}
+static void fenix_seam_property(){
+    // A bumpy sheet larger than the view. The sheet has no openings, so any
+    // background pixel is a crack between two faces that share an edge.
+    constexpr int w=400,h=240,cells=16;
+    std::vector<fenix::triangle_point_t> grid;
+    for(int j=0;j<=cells;++j)for(int i=0;i<=cells;++i)
+        grid.push_back({{-16+32.f*i/cells,-16+32.f*j/cells,.35f*sinf(i*1.7f+j)},{0,0}});
+    std::vector<fenix::triangle_face_t> faces;
+    for(int j=0;j<cells;++j)for(int i=0;i<cells;++i){
+        const auto* p=&grid[size_t(j*(cells+1)+i)];
+        faces.push_back({p[0],p[1],p[cells+1],{0,0,-1}});
+        faces.push_back({p[1],p[cells+2],p[cells+1],{0,0,-1}});
+    }
+    fenix::config_t cfg{};cfg.backface_culling=false;cfg.flat_shading=false;cfg.show_textures=false;
+    fenix::camera_t cam{};cam.focal_length=60;
+    std::vector<uint16_t> pixels(size_t(w)*h);
+    for(int k=0;k<110;++k){
+        std::fill(pixels.begin(),pixels.end(),B);
+        fenix::model_t m{uint32_t(faces.size()),faces.data(),{}};
+        m.trans.rotate={.0013f*k,.0021f*k,.031f*k};
+        assert(fenix::fenix3d_render_model(cfg,{pixels.data(),pixels.size(),w,h,w},m,nullptr,cam));
+        for(const auto p:pixels)assert(p!=B);
+    }
+}
 static void crown_scene(int w,int h,const char* image){
     const size_t n=size_t(w)*h;
     std::vector<uint16_t> pixels(n+2,Guard);
@@ -177,6 +362,8 @@ static void crown_scene(int w,int h,const char* image){
 }
 int main(int argc,char** argv){
     raster_fixture();raster_coverage_fixture();vector_fixture();fenix_fixture();fenix_near_clip_fixture();
+    fenix_camera_fixture();fenix_light_fixture();fenix_shared_depth_fixture(1);fenix_shared_depth_fixture(3);
+    fenix_last_pixel_fixture();fenix_band_fixture();fenix_perspective_step_fixture();fenix_seam_property();
     crown_scene(800,480,argc>1?argv[1]:nullptr);
     crown_scene(480,800,nullptr);crown_scene(1600,960,nullptr);crown_scene(240,135,nullptr);crown_scene(368,448,nullptr);
     puts("Native graphics: exact RGB565 fixtures, depth, clipping, guards and animation PASS");

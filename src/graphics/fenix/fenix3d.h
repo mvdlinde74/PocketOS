@@ -12,13 +12,34 @@ struct transformation_t {
     vertex_3d_t translate{0,0,0},rotate{0,0,0},scale{1,1,1};
 };
 struct model_t {uint32_t nof_triangles;const triangle_face_t* triangles;transformation_t trans;};
-struct surface_t {uint16_t* data;size_t capacity;int width,height,stride;};
+struct surface_t {
+    uint16_t* data;size_t capacity;int width,height,stride;
+    // Optional tile of a larger view: the camera projects to view_width x
+    // view_height and this surface receives the part starting at origin_x/y.
+    // Zero means the surface is the whole view. A small depth buffer can then
+    // serve a large frame, one horizontal band at a time. Tiles that also split
+    // the width match exactly only with perspective_step 1.
+    // Views, surfaces and origins are limited to 2^20 pixels per axis.
+    int view_width=0,view_height=0,origin_x=0,origin_y=0;
+};
 struct texture_t {const uint16_t* data;size_t capacity;int width,height;};
-struct camera_t {vertex_3d_t pos{0,0,-5};float focal_length=50,sensor_height=36,near_plane=.05f;};
-struct config_t {bool show_textures=true,backface_culling=true,flat_shading=true;float intensity=1.f;};
+struct camera_t {
+    vertex_3d_t pos{0,0,-5};float focal_length=50,sensor_height=36,near_plane=.05f;
+    vertex_3d_t rotate{0,0,0}; // camera orientation, same X/Y/Z order as models
+};
+struct config_t {
+    bool show_textures=true,backface_culling=true,flat_shading=true;float intensity=1.f;
+    // World-space direction towards the light, of any length. Zero keeps the
+    // original headlight, which follows the camera. Ambient is the share of light in full shadow.
+    vertex_3d_t light{0,0,0};float ambient=0.f;
+    // False keeps earlier depth values, so several models share one scene.
+    bool clear_depth=true;
+    // Pixels between exact perspective divides; linear in between. 1 is exact.
+    int perspective_step=1;
+};
 struct render_stats_t {uint32_t triangles_rendered=0,triangles_skipped=0;};
 // The depth buffer is optional. If supplied, capacity must be width*height
-// floats; it is cleared each call. Without depth, caller supplies convex
+// floats; it is cleared each call unless clear_depth is false. Without depth, caller supplies convex
 // culled or correctly preordered geometry. The caller clears the surface.
 // Near-plane clipping is performed before projection; render stats count
 // original input faces, even when a clipped face becomes two triangles.

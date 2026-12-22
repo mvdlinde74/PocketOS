@@ -31,7 +31,10 @@ platform calls, no heap or global depth state. An optional caller-owned depth
 buffer supports overlapping triangles; depth-free mode is for culled convex
 meshes or preordered geometry. Camera looks along +Z; faces crossing the
 near plane are clipped in camera space with interpolated UVs and a fixed
-four-vertex scratch polygon. Wholly hidden faces are rejected. The demo uses the
+four-vertex scratch polygon. Wholly hidden faces are rejected. Coverage is
+resolved per row, so only covered pixels are visited. See
+[FENIX scenes](../../doc/NATIVE_GRAPHICS.md#fenix-scenes) for camera, light,
+shared depth and band rendering. The demo uses the
 original model and texture and the original scene's Z-coordinate flip.
 
 PROVENANCE: KEHMRA 6f5e5818b7938e3def1efd8a61552b5520e2b441
