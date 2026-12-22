@@ -46,8 +46,14 @@ bool write_alarm(const hw::DailyAlarm& alarm){
     if(i2c_master_transmit(b.rtc,bytes,sizeof(bytes),30)!=ESP_OK||!clear_alarm())return false;
     return !alarm.enabled||write_reg(b.rtc,0x1e,uint8_t(ctrl|AlarmEnable));
 }
-int8_t exp_read(esp_io_expander_handle_t handle,unsigned pin){
-    uint32_t mask=0;return handle&&esp_io_expander_get_level(handle,1u<<pin,&mask)==ESP_OK?int8_t((mask>>pin)&1):-1;
+struct ExpanderLevels {
+    uint32_t bits=0;bool valid=false;
+    int8_t pin(unsigned n)const{return valid?int8_t((bits>>n)&1u):-1;}
+};
+ExpanderLevels exp_read(esp_io_expander_handle_t handle,uint32_t pins){
+    ExpanderLevels levels{};
+    levels.valid=handle&&esp_io_expander_get_level(handle,pins,&levels.bits)==ESP_OK;
+    return levels;
 }
 bool exp_write(esp_io_expander_handle_t handle,unsigned pin,bool value){
     if(!handle)return false;
@@ -340,8 +346,11 @@ void extended_init(){
 void extended_update(PocketOSPlatformState* s){
     static uint32_t last=0;
     if(ms(nullptr)-last>=250){
-        last=ms(nullptr);b.headphones=exp_read(b.exp1,7);b.charge_pin=exp_read(b.exp2,6);
-        b.charge_enabled=exp_read(b.exp2,7);b.expansion_enabled=exp_read(b.exp1,2);b.antenna_external=exp_read(b.exp1,0);
+        last=ms(nullptr);
+        const auto first=exp_read(b.exp1,(1u<<7)|(1u<<2)|1u);
+        const auto second=exp_read(b.exp2,(1u<<6)|(1u<<7));
+        b.headphones=first.pin(7);b.expansion_enabled=first.pin(2);b.antenna_external=first.pin(0);
+        b.charge_pin=second.pin(6);b.charge_enabled=second.pin(7);
     }
     s->storage_ready=b.ready.sd;s->storage_mb=b.sd_mib;
     if(b.mouse_active){
