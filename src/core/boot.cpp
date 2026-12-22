@@ -524,7 +524,7 @@ void update_boot(PocketOS& os) {
     auto* state = S(&os);
     if (!state->boot_active) return;
     const uint32_t elapsed = os.clock_millis() - state->boot_started_ms;
-    if (!state->boot_sound_played && elapsed >= Timeline::PORTAL_START_MS) {
+    if (!state->boot_sound_played && (elapsed >= Timeline::PORTAL_START_MS || !os.animations_enabled())) {
         state->boot_sound_played = true;
         if (!state->audio_muted && os.platform_.audio_play_pcm_s16) {
             const PocketOSAudioClip& sound = pocket_os_boot_sound();
@@ -532,6 +532,13 @@ void update_boot(PocketOS& os) {
                 os.platform_.user, sound.samples, sound.frame_count,
                 sound.sample_rate, sound.channels);
         }
+    }
+    if (!os.animations_enabled()) {
+        animate(os,&state->boot_fade,1.0f,0);
+        state->boot_active=false;
+        state->silk.begin_transition(os);
+        os.invalidate();
+        return;
     }
     if (elapsed < BOOT_ANIMATION_MS) {
         os.invalidate();

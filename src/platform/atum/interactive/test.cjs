@@ -44,7 +44,15 @@ function launch(id){assert.ok(app.command('app launch '+id));tick(24);assert.equ
 cold();
 tap(2,90);assert.equal(app.active(),'LAUNCHER','Blank margin must not launch an app');
 tap(76,92);assert.equal(app.active(),'TODO','Pinned first launcher tile did not dispatch tap');
-launch('LAUNCHER');tap(184,92);assert.equal(app.active(),'GROVEGUARD','Second launcher tile did not dispatch tap');
+// HOME changes identity immediately but still protects the moving launcher.
+assert.ok(app.command('app launch LAUNCHER'));
+assert.equal(app.active(),'LAUNCHER');assert.ok(app.transitionActive(),'HOME must report its actual reveal');
+app.touch(true,184,92);tick(2);app.touch(false,184,92);tick(2);
+assert.equal(app.active(),'LAUNCHER','A tap during HOME must not launch a hidden tile');
+assert.ok(app.transitionActive(),'Early tap must not settle HOME');
+for(let i=0;i<60&&app.transitionActive();++i)tick();
+assert.equal(app.transitionActive(),false,'HOME must settle with real guest frames');
+tap(184,92);assert.equal(app.active(),'GROVEGUARD','Second launcher tile did not dispatch tap after HOME settled');
 launch('LAUNCHER');tap(292,92);assert.equal(app.active(),'SYSTEM','Third launcher tile must open System');
 tap(400,448);assert.equal(app.active(),'CORE','System Details must open the original Core diagnostics');
 launch('HELLO');tap(400,270);assert.ok(app.alert(),'Original HELLO did not receive tap');

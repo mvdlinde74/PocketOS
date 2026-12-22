@@ -603,6 +603,7 @@ static void gg_draw_path(PocketOSAppContext& c) {
 }
 
 static void gg_draw_sanctuary(PocketOSAppContext& c, uint32_t now) {
+    if(!c.animations_enabled())now=0;
     float x, y;
     gg_path_point(c, 0.91f, x, y);
     const float breath = 1.0f + sinf(now * 0.0045f) * 0.045f;
@@ -637,16 +638,17 @@ static void gg_draw_tower(PocketOSAppContext& c, const GGTower& tower,
     }
     static constexpr int WIDTHS[3] = {46, 45, 53};
     static constexpr int HEIGHTS[3] = {46, 45, 46};
-    const float pop = 0.58f + 0.42f * tower.appear;
+    const bool animate=c.animations_enabled();
+    const float pop = animate?0.58f+0.42f*tower.appear:1.0f;
     const float level_scale = 1.0f + (tower.level - 1) * 0.055f;
-    const float bob = sinf(now * 0.0052f + index * 1.7f) * 1.5f;
-    const float kick = tower.recoil > 0.0f ? tower.recoil * 25.0f : 0.0f;
+    const float bob = animate?sinf(now * 0.0052f + index * 1.7f) * 1.5f:0.0f;
+    const float kick = animate&&tower.recoil > 0.0f ? tower.recoil * 25.0f : 0.0f;
     const int width = static_cast<int>(WIDTHS[tower.type] * pop * level_scale);
     const int height = static_cast<int>(HEIGHTS[tower.type] * pop * level_scale);
     c.fill_rect(x - width / 3, y + 10, width * 2 / 3, 8, 4,
                 c.rgb565(18, 54, 35));
     const int rotation = static_cast<int>(
-        sinf(now * 0.0037f + index) * 2.0f - kick * 0.18f);
+        animate?sinf(now * 0.0037f + index) * 2.0f - kick * 0.18f:0.0f);
     c.draw_sprite(gg_tower_image(tower.type),
                   x - width / 2 - static_cast<int>(kick),
                   y - height / 2 + static_cast<int>(bob),
@@ -662,8 +664,9 @@ static void gg_draw_enemy(PocketOSAppContext& c, const GGEnemy& enemy,
     float fx, fy;
     gg_path_point(c, enemy.progress, fx, fy);
     const int x = static_cast<int>(fx);
-    const int y = static_cast<int>(fy + sinf(now * 0.009f + enemy.serial) * 2.0f);
-    const float pop = 0.45f + 0.55f * enemy.appear;
+    const bool animate=c.animations_enabled();
+    const int y = static_cast<int>(fy + (animate?sinf(now * 0.009f + enemy.serial) * 2.0f:0.0f));
+    const float pop = animate?0.45f+0.55f*enemy.appear:1.0f;
     const int width = static_cast<int>((enemy.kind == 2 ? 72
         : (enemy.kind == 1 ? 50 : 39)) * pop);
     const int height = static_cast<int>((enemy.kind == 2 ? 56
@@ -671,14 +674,14 @@ static void gg_draw_enemy(PocketOSAppContext& c, const GGEnemy& enemy,
     c.fill_rect(x - width / 3, y + height / 4, width * 2 / 3,
                 enemy.kind == 2 ? 10 : 7, 5, c.rgb565(45, 44, 28));
     const int rotation = static_cast<int>(
-        sinf(now * 0.012f + enemy.serial * 0.8f) *
-        (enemy.kind == 2 ? 2.0f : 5.0f));
+        animate?sinf(now * 0.012f + enemy.serial * 0.8f) *
+        (enemy.kind == 2 ? 2.0f : 5.0f):0.0f);
     c.draw_sprite(enemy.kind == 2 ? GG_STAG_IMAGE : GG_BEETLE_IMAGE,
                   x - width / 2, y - height / 2, width, height,
                   groveguard_visuals::ALPHA_KEY, false, false, rotation);
     if (enemy.slow_time > 0.0f) {
         for (int mote = 0; mote < 3; ++mote) {
-            const float angle = now * 0.006f + mote * 2.094f + enemy.serial;
+            const float angle = (animate?now:0) * 0.006f + mote * 2.094f + enemy.serial;
             c.fill_circle(x + static_cast<int>(cosf(angle) * width * 0.42f),
                           y + static_cast<int>(sinf(angle) * height * 0.42f),
                           2, c.rgb565(102, 248, 230));
@@ -766,7 +769,7 @@ static void gg_draw_dock(PocketOSAppContext& c, uint32_t now) {
                PocketOSTextSize::Small, color, label);
     }
     const int call_x = card_width * 3 + 4;
-    const int pulse = !GG_WAVE_ACTIVE
+    const int pulse = c.animations_enabled()&&!GG_WAVE_ACTIVE
         ? static_cast<int>((sinf(now * 0.007f) + 1.0f) * 8.0f) : 0;
     c.fill_rect(call_x + 2, top + 7, card_width - 8, dock - 10, 11,
                 c.rgb565(3, 20, 17));
@@ -796,7 +799,7 @@ static void gg_draw_game(PocketOSAppContext& c, uint32_t now) {
     const int field_bottom = c.height() - gg_dock_height(c);
     const int field_width = c.width() > 48 ? c.width() - 48 : 1;
     for (int mote = 0; mote < 9; ++mote) {
-        const float phase = now * (0.0007f + mote * 0.00003f) + mote * 2.31f;
+        const float phase = (c.animations_enabled()?now:0) * (0.0007f + mote * 0.00003f) + mote * 2.31f;
         const int x = 24 + (mote * 83 % field_width) +
             static_cast<int>(sinf(phase) * 10.0f);
         const int y = field_top + 14 +
@@ -858,6 +861,7 @@ static void gg_draw_game(PocketOSAppContext& c, uint32_t now) {
 }
 
 static void gg_draw_title(PocketOSAppContext& c, uint32_t now) {
+    if(!c.animations_enabled())now=0;
     c.draw_image_scaled(GG_KEY_ART, 0, 0, c.width(), c.height());
     const int button_width = gg_min(250.0f, c.width() - 40.0f);
     const int button_x = (c.width() - button_width) / 2;

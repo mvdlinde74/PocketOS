@@ -81,7 +81,7 @@ void gui_page(PocketOS& os, const char* title, const char* subtitle) {
     target.clear(color(os, ThemeBackgroundLow));
     gui_page_header(os,title,subtitle);
 }
-void gui_page_header(PocketOS& os,const char* title,const char* subtitle) {
+void gui_page_header(PocketOS& os,const char* title,const char* subtitle,int y_offset,int x_offset) {
     Graphics& target=graphics(os);
     int title_max_width = target.width() - PAGE_MARGIN * 2;
     if (subtitle && subtitle[0]) {
@@ -91,16 +91,16 @@ void gui_page_header(PocketOS& os,const char* title,const char* subtitle) {
         const int subtitle_width = target.text_width(fitted_subtitle,
                                                      TEXT_SMALL);
         const int subtitle_x = target.width() - PAGE_MARGIN - subtitle_width;
-        const int subtitle_y = PAGE_HEADER_Y +
+        const int subtitle_y = y_offset + PAGE_HEADER_Y +
             (target.text_height(TEXT_NORMAL) - target.text_height(TEXT_SMALL)) / 2;
-        target.text(subtitle_x, subtitle_y, TEXT_SMALL,
+        target.text(subtitle_x+x_offset, subtitle_y, TEXT_SMALL,
                     color(os, ThemeStandardLow), fitted_subtitle);
         title_max_width = subtitle_x - PAGE_MARGIN - 10;
     }
-    draw_fitted(target, PAGE_MARGIN, PAGE_HEADER_Y, title_max_width,
+    draw_fitted(target, PAGE_MARGIN+x_offset, y_offset + PAGE_HEADER_Y, title_max_width,
                 color(os, ThemeStandardHigh), title);
 
-    target.fill_rect(PAGE_MARGIN, PAGE_SEPARATOR_Y,
+    target.fill_rect(PAGE_MARGIN+x_offset, y_offset + PAGE_SEPARATOR_Y,
                      target.width() - PAGE_MARGIN * 2, 1,
                      color(os, ThemeStandardLow));
 }
@@ -358,6 +358,8 @@ PocketOSListViewLayout gui_list_begin(PocketOS& os,
     const int viewport = layout.bottom - layout.top;
     const int selected_top = state.selected * layout.row_height;
     const int selected_bottom = selected_top + layout.row_height;
+    const bool animated=os.animations_enabled();
+    if(!animated)state.velocity=0.0f;
     float target_scroll = state.target_scroll;
     if (!state.dragging && fabsf(state.velocity) < 0.15f) {
         if (selected_top < target_scroll) {
@@ -375,7 +377,7 @@ PocketOSListViewLayout gui_list_begin(PocketOS& os,
         os.invalidate();
     }
 #if POCKETOS_SILK_RUBBER_BAND
-    if (state.dragging) {
+    if (animated && state.dragging) {
         target_scroll = clamp_float(target_scroll, -viewport * 0.12f,
                                     max_scroll + viewport * 0.12f);
     } else
@@ -386,7 +388,7 @@ PocketOSListViewLayout gui_list_begin(PocketOS& os,
     }
     state.target_scroll = target_scroll;
     const float delta = state.target_scroll - state.scroll;
-    if (fabsf(delta) > 0.35f) {
+    if (animated && fabsf(delta) > 0.35f) {
         state.scroll += delta * 0.34f;
         os.invalidate();
     } else {
@@ -525,13 +527,15 @@ bool gui_list_event(PocketOS& os, PocketOSListViewState& state,
         const int delta = event.y - state.last_drag_y;
         state.last_drag_y = event.y;
         state.target_scroll -= delta;
-        state.velocity = -delta * 1.35f;
+        state.velocity = os.animations_enabled()?-delta*1.35f:0.0f;
         os.invalidate();
         return true;
     }
     if (event.type == PocketOSEventType::DragEnd && state.dragging) {
         state.dragging = false;
-        state.velocity = -event.dy * 0.12f;
+        state.velocity = os.animations_enabled()?-event.dy*0.12f:0.0f;
+        if(!os.animations_enabled()&&state.row_height>0)
+            state.selected=clamp_int(int(state.target_scroll/state.row_height+0.5f),0,count-1);
         os.invalidate();
         return true;
     }
@@ -543,10 +547,10 @@ bool gui_list_event(PocketOS& os, PocketOSListViewState& state,
             os.invalidate();
             return true;
         }
-        const float travel = event.dy < -1 ? -event.dy * 1.8f
+        const float travel = event.dy < -1 ? -event.dy * (os.animations_enabled()?1.8f:1.0f)
                                            : state.row_height * 1.5f;
         state.target_scroll += travel;
-        state.velocity = travel * 0.22f;
+        state.velocity = os.animations_enabled()?travel*0.22f:0.0f;
         state.selected = clamp_int(static_cast<int>(
             (state.target_scroll + state.row_height * 0.5f) /
             state.row_height), 0, count - 1);
@@ -561,10 +565,10 @@ bool gui_list_event(PocketOS& os, PocketOSListViewState& state,
             os.invalidate();
             return true;
         }
-        const float travel = event.dy > 1 ? event.dy * 1.8f
+        const float travel = event.dy > 1 ? event.dy * (os.animations_enabled()?1.8f:1.0f)
                                           : state.row_height * 1.5f;
         state.target_scroll -= travel;
-        state.velocity = -travel * 0.22f;
+        state.velocity = os.animations_enabled()?-travel*0.22f:0.0f;
         state.selected = clamp_int(static_cast<int>(
             (state.target_scroll + state.row_height * 0.5f) /
             state.row_height), 0, count - 1);

@@ -76,13 +76,15 @@ public:
     void configure(PocketGUIRect bounds, PocketOS& os,
                    const ShellQuickAction& entry,
                    int screen_width, int screen_height, float* feedback,
-                   int* feedback_x, int* feedback_y) {
+                   int* feedback_x, int* feedback_y, int y_offset=0,int x_offset=0) {
         set_bounds(bounds);
         os_ = &os;
         action_ = entry.action;
         owner_id_ = entry.owner_id;
         screen_width_ = screen_width;
         screen_height_ = screen_height;
+        y_offset_ = y_offset;
+        x_offset_ = x_offset;
         feedback_ = feedback;
         feedback_x_ = feedback_x;
         feedback_y_ = feedback_y;
@@ -91,11 +93,32 @@ public:
     void render(PocketOSAppContext& context) override {
         if (!visible_ || !action_) return;
         const float value = action_value(context);
+        if(compact()){
+            const auto r=PocketGUIRect{bounds_.x+x_offset_,bounds_.y+y_offset_,bounds_.w,bounds_.h};
+            const bool active=action_->kind==PocketOSQuickActionKind::Toggle&&value>=0.5f;
+            const auto base=context.theme_color(active?PocketOSThemeColor::Accent:PocketOSThemeColor::Surface);
+            const auto fg=active?context.rgb565(255,255,255):context.theme_color(PocketOSThemeColor::Text);
+            context.fill_rect(r.x,r.y,r.w,r.h,3,base);
+            auto& g=S(os_)->graphics;
+            const int font=clamp_int(r.h/2,1,16);
+            char label[32];
+            if(action_->kind==PocketOSQuickActionKind::Slider){
+                snprintf(label,sizeof(label),"%s %.0f",action_->id,value);
+                const float range=action_->maximum-action_->minimum;
+                const int fill=range>0?clamp_int(int((r.w-4)*(value-action_->minimum)/range),0,r.w-4):0;
+                context.fill_rect(r.x+2,r.y+r.h-3,fill,2,0,context.theme_color(PocketOSThemeColor::AccentBright));
+            }else snprintf(label,sizeof(label),"%s",action_->id);
+            char fitted[32];
+            fit_shell_text(g,label,r.w-4,fitted,sizeof fitted,SHELL_TEXT,font);
+            g.text_at_height(r.x+(r.w-g.text_width_at_height(fitted,SHELL_TEXT,font))/2,
+                             r.y+(r.h-font)/2,SHELL_TEXT,font,fg,fitted);
+            return;
+        }
         const bool active = action_->kind == PocketOSQuickActionKind::Toggle &&
                             value >= 0.5f;
         game::Transform polish;
-        polish.x = static_cast<float>(bounds_.x + bounds_.w / 2);
-        polish.y = static_cast<float>(bounds_.y + 36);
+        polish.x = static_cast<float>(bounds_.x + bounds_.w / 2+x_offset_);
+        polish.y = static_cast<float>(bounds_.y + 36 + y_offset_);
         if (feedback_ && feedback_x_ && feedback_y_ &&
             bounds_.contains(*feedback_x_,*feedback_y_) && *feedback_ < 1.0f) {
             const float pressed=POCKETOS_SILK_PRESS_SCALE_PERCENT/100.0f;
@@ -140,9 +163,11 @@ public:
 
         char label[16];
         snprintf(label, sizeof(label), "%s", action_->id);
-        context.text(center_x - context.text_width(label, SHELL_TEXT) / 2,
-                     bounds_.y + 76, SHELL_TEXT,
-                     context.theme_color(PocketOSThemeColor::Text), label);
+        char fitted[16];
+        fit_shell_text(S(os_)->graphics,label,bounds_.w,fitted,sizeof fitted);
+        context.text(center_x - context.text_width(fitted, SHELL_TEXT) / 2,
+                     bounds_.y + 76 + y_offset_, SHELL_TEXT,
+                     context.theme_color(PocketOSThemeColor::Text), fitted);
 
         if (action_->kind == PocketOSQuickActionKind::Slider) {
             PocketGUISlider slider(slider_bounds(), value,
@@ -156,6 +181,19 @@ public:
                const PocketOSEvent& event) override {
         if (!visible_ || !action_) return false;
         if (action_->kind == PocketOSQuickActionKind::Slider) {
+            if(compact()){
+                if(!bounds_.contains(event.x,event.y)||
+                   (event.type!=PocketOSEventType::Tap&&event.type!=PocketOSEventType::DragStart&&event.type!=PocketOSEventType::Drag))
+                    return false;
+                const float ratio=float(event.x-bounds_.x)/float(bounds_.w>1?bounds_.w-1:1);
+                float value=action_->minimum+ratio*(action_->maximum-action_->minimum);
+                if(action_->step>0)value=action_->minimum+
+                    int((value-action_->minimum)/action_->step+0.5f)*action_->step;
+                if(value>action_->maximum)value=action_->maximum;
+                set_action_value(context,value);
+                context.invalidate();
+                return true;
+            }
             PocketGUISlider slider(slider_bounds(),
                                    action_value(context),
                                    action_->minimum, action_->maximum,
@@ -183,6 +221,7 @@ public:
     }
 
 private:
+    bool compact()const{return screen_width_<200||screen_height_<320;}
     static void set_value(PocketOSAppContext& context, float value, void* user) {
         auto* icon = static_cast<QuickActionIcon*>(user);
         if (icon) icon->set_action_value(context, value);
@@ -223,7 +262,7 @@ private:
         int y = bounds_.y + bounds_.h + 16;
         if (y + height > screen_height_ - 10) y = screen_height_ - height - 10;
         if (y < 0) y = 0;
-        return {18, y, screen_width_ - 36, height};
+        return {18+x_offset_, y + y_offset_, screen_width_ - 36, height};
     }
 
     void start_feedback(PocketOSAppContext& context, int x, int y) {
@@ -239,6 +278,8 @@ private:
     const char* owner_id_ = nullptr;
     int screen_width_ = 0;
     int screen_height_ = 0;
+    int y_offset_ = 0;
+    int x_offset_ = 0;
     float* feedback_ = nullptr;
     int* feedback_x_ = nullptr;
     int* feedback_y_ = nullptr;
@@ -338,28 +379,57 @@ void build_quick_action_view(PocketOSAppContext& context,
                              PocketOS& os, ShellQuickAction* actions, int count,
                              PocketGUIContainer& root,
                              QuickActionIcon* icons,
-                             SilkState& silk) {
-    const int cell_width = (context.width() - 52) / QUICK_COLUMNS;
+                             SilkState& silk, int y_offset=0,int x_offset=0) {
+    const bool compact=context.width()<200||context.height()<320;
+    const int margin=compact?4:18;
+    const int gap=compact?4:16;
+    const int top=compact?(context.height()<200?20:70):72;
+    const int row_height=compact?(context.height()-top-gap*2)/2:108;
+    const int cell_width = (context.width() - 2*margin-gap) / QUICK_COLUMNS;
     for (int i = 0; i < count; ++i) {
         const int column = i % QUICK_COLUMNS;
         const int row = i / QUICK_COLUMNS;
-        const int x = 18 + column * (cell_width + 16);
-        const int y = 72 + row * 122;
-        icons[i].configure({0, 0, cell_width, 108}, os,
+        const int x = margin + column * (cell_width + gap);
+        const int y = top + row * (compact?row_height+gap:122);
+        icons[i].configure({0, 0, cell_width, row_height}, os,
                            actions[i], context.width(), context.height(),
                            &silk.control_feedback,
-                           &silk.feedback_x, &silk.feedback_y);
+                           &silk.feedback_x, &silk.feedback_y, y_offset,x_offset);
         root.add_child(icons[i], x, y, PocketGUIAlign::NorthWest);
     }
 }
 
-void set_quick_actions_open(PocketOS& os, SilkState& silk, bool open) {
-    if (silk.quick_actions_open == open) return;
-    if (open) {
-        silk.quick_actions_page = 0;
+void sample_shell_motion(PocketOS& os,SilkState& silk) {
+    const auto previous=silk.pulse_slide.position();
+    const auto position=silk.pulse_slide.sample(os.clock_millis(),os.animations_enabled());
+    silk.quick_actions_progress=float(position)/motion_one;
+    if(position!=previous)os.invalidate();
+    if(silk.home_reveal && (!os.animations_enabled() ||
+                            os.clock_millis()-silk.home_started_ms>=home_reveal_ms)){
+        silk.home_reveal=false;
+        animate(os,&silk.app_transition,1.0f,0);
     }
+    if(silk.app_reveal&&(!os.animations_enabled()||os.clock_millis()-silk.app_started_ms>=app_reveal_ms)){
+        silk.app_reveal=false;
+        animate(os,&silk.app_transition,1.0f,0);
+    }
+    if(silk.theme_reveal&&(!os.animations_enabled()||os.clock_millis()-silk.theme_started_ms>=theme_reveal_ms))
+        silk.theme_reveal=false;
+}
+PocketOSPageSlide sample_pulse_pages(PocketOS& os,SilkState& silk){
+    if(!silk.pulse_pages.moving())return {};
+    auto& g=S(&os)->graphics;
+    return silk.pulse_pages.sample(os.clock_millis(),os.animations_enabled(),
+                                    g.width(),g.height(),quick_action_page_count(os),silk.quick_actions_page);
+}
+void set_quick_actions_open(PocketOS& os, SilkState& silk, bool open) {
+    sample_shell_motion(os,silk);
+    if (silk.quick_actions_open == open) return;
+    if (open && silk.pulse_slide.position()==0) {silk.quick_actions_page = 0;silk.pulse_pages.cancel();}
     silk.quick_actions_open = open;
-    animate(os, &silk.quick_actions_progress, open ? 1.0f : 0.0f, 190);
+    silk.pulse_slide.set(os.clock_millis(),os.animations_enabled(),open);
+    silk.quick_actions_progress=float(silk.pulse_slide.position())/motion_one;
+    animate(os,&silk.control_feedback,1.0f,0);
     os.invalidate();
     os.app_beep(open ? 900 : 680, 18);
 }
@@ -369,7 +439,11 @@ void move_quick_action_page(PocketOS& os, SilkState& silk, int delta) {
     const int next = clamp_int(silk.quick_actions_page + delta,
                                0, last_page);
     if (next == silk.quick_actions_page) return;
+    auto& g=S(&os)->graphics;
+    silk.pulse_pages.start(os.clock_millis(),os.animations_enabled(),g.width(),g.height(),last_page+1,
+                           silk.quick_actions_page,next,-1,delta);
     silk.quick_actions_page = next;
+    animate(os,&silk.control_feedback,1.0f,0);
     os.invalidate();
     os.app_beep(delta > 0 ? 820 : 720, 14);
 }
@@ -391,18 +465,26 @@ void switch_app(PocketOS& os, SilkState& silk, int next) {
     os.app_service_set("INPUT", "text_focus", PocketOSValue::boolean(false));
     silk.quick_actions_open = false;
     silk.quick_actions_progress = 0.0f;
+    silk.pulse_slide.reset();
+    silk.pulse_pages.cancel();
+    animate(os,&silk.control_feedback,1.0f,0);
     state->current_app = next;
     PocketOSAppContext new_context(&os, state->apps[next].id);
     if (state->apps[next].init) state->apps[next].init(new_context);
+    const bool home=str_eq(state->apps[next].id,"LAUNCHER");
+    silk.home_reveal = home && os.animations_enabled();
+    silk.app_reveal = !home && os.animations_enabled();
+    silk.home_started_ms=silk.app_started_ms=os.clock_millis();
+    silk.theme_reveal=false;
     silk.app_transition = 0.0f;
-    animate(os, &silk.app_transition, 1.0f, 220);
+    animate(os, &silk.app_transition, 1.0f, home?home_reveal_ms:app_reveal_ms);
     os.invalidate();
     os.app_beep(820, 16);
 }
 
 void shell_button(PocketOS& os, Silk& owner, SilkState& silk, bool right) {
     auto* state = S(&os);
-    if (silk.quick_actions_open) {
+    if (silk.quick_actions_open || silk.pulse_slide.moving()) {
         set_quick_actions_open(os, silk, false);
         return;
     }
@@ -420,30 +502,41 @@ void shell_button(PocketOS& os, Silk& owner, SilkState& silk, bool right) {
 
 // PULSE system dashboard: shared theme, original icons, proportional layout.
 struct PulseLayout {
-    int w,h,m,top,row,gap,cell,slider_h;
-    explicit PulseLayout(PocketOSAppContext& c):w(c.width()),h(c.height()) {
+    int w,h,m,top,row,gap,cell,slider_h,left;
+    explicit PulseLayout(PocketOSAppContext& c,int y_offset=0,int x_offset=0):w(c.width()),h(c.height()),left(x_offset) {
         m=w<320?6:18; gap=w<320?4:12; top=h<200?20:70;
         row=(h-top-3*gap)/4; cell=(w-2*m-2*gap)/3;
-        slider_h=row;
+        slider_h=row;top+=y_offset;
     }
-    PocketGUIRect slider(int i) const {return {m,top+i*(row+gap),w-2*m,row};}
-    PocketGUIRect tile(int i) const {return {m+(i%3)*(cell+gap),top+(2+i/3)*(row+gap),cell,row};}
+    PocketGUIRect slider(int i) const {return {left+m,top+i*(row+gap),w-2*m,row};}
+    PocketGUIRect tile(int i) const {return {left+m+(i%3)*(cell+gap),top+(2+i/3)*(row+gap),cell,row};}
 };
 void pulse_label(PocketOSAppContext& c,const PocketGUIRect& r,const char* label,uint16_t color) {
-    c.text(r.x+(r.w-c.text_width(label,SHELL_TEXT))/2,
-           r.y+(r.h-c.text_height(SHELL_TEXT))/2,SHELL_TEXT,color,label);
+    if(r.h<=0||r.w<=0)return;
+    const int natural=c.text_height(SHELL_TEXT);
+    if(natural<=r.h && c.text_width(label,SHELL_TEXT)<=r.w){
+        c.text(r.x+(r.w-c.text_width(label,SHELL_TEXT))/2,
+               r.y+(r.h-natural)/2,SHELL_TEXT,color,label);
+        return;
+    }
+    // Compact displays must not draw text beyond the translated panel edge.
+    int font=natural<r.h?natural:r.h;
+    while(font>1&&c.text_width_at_height(label,SHELL_TEXT,font)>r.w)--font;
+    if(c.text_width_at_height(label,SHELL_TEXT,font)<=r.w)
+        c.text_at_height(r.x+(r.w-c.text_width_at_height(label,SHELL_TEXT,font))/2,
+                         r.y+(r.h-font)/2,SHELL_TEXT,font,color,label);
 }
-void render_pulse_system(PocketOS& os,PocketOSAppContext& c) {
-    auto* s=S(&os); PulseLayout l(c);
+void render_pulse_system(PocketOS& os,PocketOSAppContext& c,int y_offset,int x_offset) {
+    auto* s=S(&os); PulseLayout l(c,y_offset,x_offset);
     const auto bg=c.theme_color(PocketOSThemeColor::Background);
     const auto fg=c.theme_color(PocketOSThemeColor::Text);
     const auto surface=c.theme_color(PocketOSThemeColor::Surface);
     const auto accent=c.theme_color(PocketOSThemeColor::Accent);
-    c.clear(bg);
+    s->graphics.fill_rect(x_offset,y_offset,l.w,l.h,l.h>=200?os.theme_color(ThemeBackgroundLow):bg);
     char status[40];
     snprintf(status,sizeof(status),"%s  |  1/%d",s->service_registry.get_string("/DATETIME/hhmm","--:--"),quick_action_page_count(os));
-    if(l.h>=200) c.gui_page("PULSE",status);
-    else {c.text(l.m,2,SHELL_TEXT,fg,"PULSE");}
+    if(l.h>=200) gui_page_header(os,"PULSE",status,y_offset,x_offset);
+    else {c.text(l.m+x_offset,2+y_offset,SHELL_TEXT,fg,"PULSE");}
     for(int i=0;i<2;++i) {
         const auto r=l.slider(i);
         const int value=i==0?s->service_registry.get_int("/AUDIO/volume",70):s->service_registry.get_int("/VIDEO/brightness",80);
@@ -495,25 +588,26 @@ bool event_pulse_system(PocketOS& os,SilkState& silk,PocketOSAppContext& c,const
     return false;
 }
 
-void render_quick_actions(PocketOS& os, SilkState& silk) {
+void render_quick_actions(PocketOS& os, SilkState& silk,int page,int y_offset,int x_offset=0) {
     auto* state = S(&os);
     PocketOSApp& app = state->apps[state->current_app];
     PocketOSAppContext context(&os, app.id);
     const int pages = quick_action_page_count(os);
-    silk.quick_actions_page = clamp_int(silk.quick_actions_page, 0,
-                                          pages - 1);
-    if (silk.quick_actions_page == 0) { render_pulse_system(os, context); return; }
+    page=clamp_int(page,0,pages-1);
+    if (page == 0) { render_pulse_system(os, context,y_offset,x_offset); return; }
     ShellQuickAction actions[MAX_VISIBLE_QUICK_ACTIONS] = {};
     const char* page_title = "SYSTEM";
     const int count = build_quick_action_page(
-        os, silk.quick_actions_page, actions, page_title);
+        os, page, actions, page_title);
     char subtitle[32];
     snprintf(subtitle, sizeof(subtitle), "%s %d/%d", page_title,
-             silk.quick_actions_page + 1, pages);
-    context.gui_page("PULSE", subtitle);
+             page + 1, pages);
+    state->graphics.fill_rect(x_offset,y_offset,context.width(),context.height(),os.theme_color(ThemeBackgroundLow));
+    if(context.height()>=200)gui_page_header(os,"PULSE",subtitle,y_offset,x_offset);
+    else context.text(4+x_offset,y_offset+2,SHELL_TEXT,context.theme_color(PocketOSThemeColor::Text),"PULSE");
     PocketGUIContainer root({0, 0, context.width(), context.height()});
     QuickActionIcon icons[MAX_VISIBLE_QUICK_ACTIONS];
-    build_quick_action_view(context, os, actions, count, root, icons, silk);
+    build_quick_action_view(context, os, actions, count, root, icons, silk,y_offset,x_offset);
     root.render(context);
 }
 
@@ -572,6 +666,77 @@ bool title_crown(Graphics& g,int x,int y,int size,uint16_t gold) {
     return false;
 #endif
 }
+// A branded shutter recedes upwards to reveal the live launcher. Keep the
+// title crown cache at one size while the shutter covers the title bar.
+void render_home_reveal(PocketOS& os,int visible) {
+    auto& g=S(&os)->graphics;
+    if(visible<=0)return;
+    const int w=g.width(),h=g.height(),y=visible-h;
+    const uint16_t bg=os.theme_color(ThemeBackgroundHigh);
+    const uint16_t fg=os.theme_color(ThemeStandardHigh);
+    const uint16_t accent=os.theme_color(ThemeAccentHigh);
+    g.fill_rect(0,0,w,visible,bg);
+    const int edge=clamp_int(h/160,1,4);
+    g.fill_rect(0,visible-edge,w,edge,accent);
+    const int side=w<h?w:h;
+    const int crown=clamp_int(side/4,1,96);
+    const int font=clamp_int(side/14,1,40);
+    const char* name="PocketOS";
+    const auto style=PocketOSTextSize::Normal;
+    const int name_w=g.text_width_at_height(name,style,font);
+    const bool wordmark=name_w<=w-4 && crown+font+4<=h;
+    const int gap=wordmark?clamp_int(side/40,2,14):0;
+    const int logo_y=y+(h-crown-(wordmark?font+gap:0))/2;
+    if(logo_y+crown>0){
+        const int x=(w-crown)/2;
+        if(!title_crown(g,x,logo_y,crown,rgb565(242,192,52)))
+            g.image_colorkey(pocket_os_crown_image(),x,logo_y,crown,crown,0xffff);
+    }
+    if(wordmark && logo_y+crown+gap+font>0)
+        g.text_at_height((w-name_w)/2,logo_y+crown+gap,style,font,fg,name);
+}
+
+// Opening a regular app: its icon and name ride a short downward reveal,
+// contrasting with HOME's upward crown reveal. Application input can settle
+// the effect immediately rather than making a user wait for decoration.
+void render_app_reveal(PocketOS& os,int visible) {
+    auto* s=S(&os);auto& g=s->graphics;
+    if(visible<=0||!s->app_count)return;
+    const auto& app=s->apps[s->current_app];
+    const int w=g.width(),h=g.height(),y=h-visible;
+    const int side=w<h?w:h;
+    const uint16_t bg=os.theme_color(ThemeBackgroundHigh);
+    const uint16_t fg=os.theme_color(ThemeStandardHigh);
+    const uint16_t accent=app.accent?app.accent:os.theme_color(ThemeAccentHigh);
+    g.fill_rect(0,y,w,visible,bg);
+    const int edge=clamp_int(h/160,1,4);
+    g.fill_rect(0,y,w,edge,accent);
+    const int icon=clamp_int(side/5,1,64);
+    const int font=clamp_int(side/15,1,34);
+    const auto style=PocketOSTextSize::Normal;
+    char name[64];
+    fit_shell_text(g,app.manifest.display_name?app.manifest.display_name:app.id,w-4,name,sizeof name,style,font);
+    const bool label=name[0]&&icon+font+4<=h;
+    const int gap=label?clamp_int(side/40,2,12):0;
+    const int iy=y+(h-icon-(label?font+gap:0))/2;
+    if(iy<h){
+        g.image_scaled(app.icon,(w-icon)/2,iy,icon,icon,accent);
+    }
+    if(label&&iy+icon+gap<h)g.text_at_height((w-g.text_width_at_height(name,style,font))/2,
+                                           iy+icon+gap,style,font,fg,name);
+}
+
+void render_theme_reveal(PocketOS& os,const SilkState& silk) {
+    auto& g=S(&os)->graphics;
+    const int w=g.width(),h=g.height();
+    const int remaining=w-motion_pixels(w,smoothstep_q10(os.clock_millis()-silk.theme_started_ms,theme_reveal_ms));
+    if(remaining<=0)return;
+    const int x=silk.theme_to_dark?w-remaining:0;
+    g.fill_rect(x,0,remaining,h,silk.theme_previous_bg);
+    const int edge=clamp_int(w/240,1,remaining<4?remaining:4);
+    g.fill_rect(silk.theme_to_dark?x:x+remaining-edge,0,edge,h,os.theme_color(ThemeAccentHigh));
+}
+
 void render_title_bar(PocketOS& os, const SilkState& silk) {
     auto* state = S(&os);
     if (!state->service_registry.get_bool("/SILK/titlebar",
@@ -725,6 +890,23 @@ SilkDispatchResult Silk::dispatch(PocketOS& os, const PocketOSEvent& event,
         return notification ? enqueue_notification(os, *notification) : Result::Ignored;
     if (event.type > PocketOSEventType::TextCancel) return Result::Ignored;
     using Type=PocketOSEventType;
+    sample_shell_motion(os,silk);
+    const bool pulse_moving=silk.pulse_slide.moving();
+    const bool page_moving=sample_pulse_pages(os,silk).active();
+    const bool moving=pulse_moving||page_moving||silk.home_reveal;
+    if(event.type==Type::DragStart||event.type==Type::Tap||
+       (event.type>=Type::KeyLeft&&event.type<=Type::KeyEscape)){
+        if(silk.app_reveal){silk.app_reveal=false;animate(os,&silk.app_transition,1.0f,0);}
+        if(silk.theme_reveal){silk.theme_reveal=false;os.invalidate();}
+    }
+    if(event.type==Type::DragStart)transition_touch_=moving;
+    else if(event.type==Type::Drag && moving)transition_touch_=true;
+    if(event.type==Type::DragEnd && transition_touch_){
+        transition_touch_=false;return Result::Handled;
+    }
+    if((moving||transition_touch_) &&
+       (event.type==Type::Tap||event.type==Type::DragStart||event.type==Type::Drag||event.type==Type::KeyActivate))
+        return Result::Handled;
     if(text_editing()&&event.type==Type::KeyEscape)return dispatch(os,{Type::TextCancel});
     if(event.type>=Type::TextInsert){
         if(!text_editing()||state->boot_active||silk.quick_actions_open||!state->app_count)return Result::Ignored;
@@ -769,7 +951,7 @@ SilkDispatchResult Silk::dispatch(PocketOS& os, const PocketOSEvent& event,
     if (event.type == PocketOSEventType::KeyEscape) {
         if (!state->app_count || state->boot_active) return Result::ExitHost;
         if (str_eq(state->apps[state->current_app].id, "LAUNCHER")) {
-            if (silk.quick_actions_open) {
+            if (silk.quick_actions_open || pulse_moving) {
                 set_quick_actions_open(os, silk, false);
                 return Result::Handled;
             }
@@ -779,22 +961,26 @@ SilkDispatchResult Silk::dispatch(PocketOS& os, const PocketOSEvent& event,
         return launch(os, "LAUNCHER") ? Result::Handled : Result::Ignored;
     }
     if (!state->app_count || state->boot_active) return Result::Ignored;
+    if (!silk.quick_actions_open && pulse_moving) {
+        if(event.type==Type::SwipeDown)set_quick_actions_open(os,silk,true);
+        return Result::Handled;
+    }
     if (silk.quick_actions_open) {
         if (event.type == PocketOSEventType::SwipeUp) {
             set_quick_actions_open(os, silk, false);
-        } else if (event.type == PocketOSEventType::SwipeLeft ||
-                   event.type == PocketOSEventType::SwipeRight) {
-            if (silk.quick_actions_page == 0) {
+        } else if (!pulse_moving && (event.type == PocketOSEventType::SwipeLeft ||
+                   event.type == PocketOSEventType::SwipeRight)) {
+            if (!page_moving && silk.quick_actions_page == 0) {
                 PocketOSAppContext c(&os,state->apps[state->current_app].id);
                 PulseLayout l(c);
                 if (l.slider(0).contains(event.x-event.dx,event.y-event.dy) ||
                     l.slider(1).contains(event.x-event.dx,event.y-event.dy)) return Result::Handled;
             }
-            if (!dispatch_quick_action_event(os, silk, event)) {
+            if (page_moving || !dispatch_quick_action_event(os, silk, event)) {
                 move_quick_action_page(
                     os, silk, event.type == PocketOSEventType::SwipeLeft ? 1 : -1);
             }
-        } else {
+        } else if(!pulse_moving&&!page_moving) {
             dispatch_quick_action_event(os, silk, event);
         }
         return Result::Handled;
@@ -832,6 +1018,7 @@ SilkDispatchResult Silk::dispatch(PocketOS& os, const PocketOSEvent& event,
 
 void Silk::update(PocketOS& os) {
     auto* state = S(&os);
+    sample_shell_motion(os,state_);
     if(previous_hardware_keyboard_!=state->hw.hardware_keyboard){
         previous_hardware_keyboard_=state->hw.hardware_keyboard;keyboard_.reset(!text_field_.value()[0]);os.invalidate();
     }
@@ -882,23 +1069,34 @@ void Silk::update(PocketOS& os) {
 void Silk::render(PocketOS& os) {
     auto& silk = state_;
     auto* state = S(&os);
-    render_title_bar(os, silk);
+    sample_shell_motion(os,silk);
+    const int h=state->graphics.height();
+    const int home_visible=silk.home_reveal?home_panel_height(h,os.clock_millis()-silk.home_started_ms):0;
+    const int pulse_visible=motion_pixels(h,silk.pulse_slide.position());
+    const bool controls_visible=silk.quick_actions_open||pulse_visible>0;
+    const int w=state->graphics.width();
+    const bool launcher=state->app_count && str_eq(state->apps[state->current_app].id,"LAUNCHER");
+    const int bar_height=(launcher?launcher_display_tokens(w,h):display_tokens(w,h)).titlebar;
+    // Do not rasterize title icons that the opaque slide will cover.
+    if(home_visible<bar_height && pulse_visible<bar_height)render_title_bar(os,silk);
     render_console_overlay(os);
-    const bool controls_visible = silk.quick_actions_open ||
-                                  silk.quick_actions_progress > 0.01f;
-    if (silk.app_transition < 0.999f && !controls_visible) {
+    if(home_visible>0)render_home_reveal(os,home_visible);
+    else if(silk.app_reveal){
+        const int remaining=h-motion_pixels(h,smoothstep_q10(os.clock_millis()-silk.app_started_ms,app_reveal_ms));
+        render_app_reveal(os,remaining);
+    }
+    else if (silk.app_transition < 0.999f && !controls_visible) {
         state->graphics.fade_to(os.theme_color(ThemeBackgroundLow),
             static_cast<uint8_t>((1.0f - silk.app_transition) * 255.0f));
     }
-    if (controls_visible) {
-        render_quick_actions(os, silk);
-        if (silk.quick_actions_progress < 0.999f) {
-            state->graphics.fade_to(os.theme_color(ThemeBackgroundLow),
-                static_cast<uint8_t>((1.0f - silk.quick_actions_progress) *
-                                     255.0f));
-        }
+    const auto pages=sample_pulse_pages(os,silk);
+    if(pulse_visible>0){
+        if(pages.active()){
+            render_quick_actions(os,silk,pages.source,pulse_visible-h,pages.source_x);
+            render_quick_actions(os,silk,silk.quick_actions_page,pulse_visible-h,pages.target_x);
+        }else render_quick_actions(os,silk,silk.quick_actions_page,pulse_visible-h);
     }
-    if (silk.control_feedback < 0.999f) {
+    if (silk.control_feedback < 0.999f && silk.quick_actions_open && !silk.pulse_slide.moving() && !pages.active()) {
         const int radius = 10 + static_cast<int>(silk.control_feedback * 28.0f);
         const uint16_t feedback = mix565(
             os.theme_color(ThemeAccentHigh),
@@ -912,6 +1110,7 @@ void Silk::render(PocketOS& os) {
         if(onscreen_keyboard(os))keyboard_.render(keyboard_context,keyboard_bounds(os),text_field_);
         else text_field_.render(keyboard_context);
     }
+    if(silk.theme_reveal)render_theme_reveal(os,silk);
     advance_notification(os);
     if (silk.alert_active) {
         PocketOSAppContext context(&os, "SILK");
@@ -953,8 +1152,30 @@ PocketOSPageSlide Silk::page_slide(PocketOS& os,int destination,int total) {
 }
 
 void Silk::begin_transition(PocketOS& os) {
+    state_.home_reveal=false;
+    state_.app_reveal=false;
     state_.app_transition = 0.0f;
     animate(os, &state_.app_transition, 1.0f, 220);
+}
+
+void Silk::begin_theme_transition(PocketOS& os,uint16_t old_background,bool to_dark) {
+    state_.theme_reveal=os.animations_enabled()&&!S(&os)->boot_active;
+    state_.theme_previous_bg=old_background;
+    state_.theme_to_dark=to_dark;
+    state_.theme_started_ms=os.clock_millis();
+    animate(os,&state_.control_feedback,1.0f,0);
+    os.invalidate();
+}
+
+void Silk::finish_motion(PocketOS& os) {
+    // All Silk-owned effects stop synchronously, including reversible pages.
+    page_slide_.cancel();
+    state_.pulse_pages.cancel();
+    state_.pulse_slide.sample(os.clock_millis(),false);
+    state_.quick_actions_progress=float(state_.pulse_slide.position())/motion_one;
+    state_.home_reveal=state_.app_reveal=state_.theme_reveal=false;
+    animate(os,&state_.app_transition,1.0f,0);
+    animate(os,&state_.control_feedback,1.0f,0);
 }
 
 void Silk::start_notification(PocketOS& os, const QueuedNotification& item) {

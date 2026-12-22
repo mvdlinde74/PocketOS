@@ -1,6 +1,7 @@
 #pragma once
 #include <stdint.h>
 #include "pocketos/app.h"
+#include "silk/motion.h"
 
 namespace pocketos {
 
@@ -10,6 +11,7 @@ class PageSlide {
 public:
     static constexpr uint32_t duration_ms=240;
     void cancel(){direction_=0;}
+    bool moving()const{return direction_!=0;}
     void start(uint32_t now,bool enabled,int width,int height,int total,
                int from,int to,int source_focus,int direction){
         cancel();
@@ -28,9 +30,7 @@ public:
         }
         // Q10 smoothstep: monotonic ease in/out, no floats, allocation,
         // new framebuffer or animation scheduler slot.
-        const uint32_t t=elapsed*1024u/duration_ms;
-        const uint32_t eased=(t*t*(3072u-2u*t)+524288u)/1048576u;
-        const int distance=int((uint32_t(width)*eased+512u)/1024u);
+        const int distance=motion_pixels(width,smoothstep_q10(elapsed,duration_ms));
         return {from_,source_focus_,-direction_*distance,direction_*(width-distance)};
     }
 private:

@@ -24,6 +24,14 @@ struct SilkNotification {
 struct SilkState {
     float app_transition = 1.0f;
     float quick_actions_progress = 0.0f;
+    OverlaySlide pulse_slide{};
+    PageSlide pulse_pages{};
+    bool app_reveal=false,theme_reveal=false;
+    uint32_t app_started_ms=0,theme_started_ms=0;
+    uint16_t theme_previous_bg=0;
+    bool theme_to_dark=false;
+    bool home_reveal = false;
+    uint32_t home_started_ms = 0;
     float control_feedback = 1.0f;
     int feedback_x = 0, feedback_y = 0;
     bool quick_actions_open = false;
@@ -63,9 +71,18 @@ public:
     void home(PocketOS& os);
     void toggle_pulse(PocketOS& os);
     void begin_transition(PocketOS& os);
+    void begin_theme_transition(PocketOS& os,uint16_t old_background,bool to_dark);
+    void finish_motion(PocketOS& os);
     void begin_page_slide(PocketOS& os,int from,int to,int source_focus,int direction,int total);
     PocketOSPageSlide page_slide(PocketOS& os,int destination,int total);
     void cancel_page_slide(){page_slide_.cancel();}
+    // Read-only observation of structural shell transitions after a guest frame.
+    // Continuous app motion, control feedback and notifications are not a gate.
+    bool transition_active() const {
+        return state_.home_reveal || state_.app_reveal || state_.theme_reveal ||
+               state_.app_transition < 0.999f || state_.pulse_slide.moving() ||
+               state_.pulse_pages.moving() || page_slide_.moving();
+    }
     const SilkState& view() const { return state_; }
     bool begin_text_edit(PocketOS& os,PocketGUIRect bounds,const char* initial,const char* placeholder,size_t capacity);
     void forget_text_edit(PocketOS& os);
@@ -93,6 +110,7 @@ private:
     PocketGUITextField text_field_{};
     PocketGUIOnScreenKeyboard keyboard_{};
     bool previous_hardware_keyboard_=false;
+    bool transition_touch_=false;
     uint32_t old_left_count_ = 0, old_right_count_ = 0;
 };
 
