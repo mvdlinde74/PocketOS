@@ -1146,8 +1146,14 @@ void Graphics::image_colorkey(const PocketOSImage& img, int x, int y,
 void Graphics::fade_to(uint16_t color, uint8_t amount) {
     if (!ready() || amount == 0) return;
     uint16_t* dst = pixels_;
-    const size_t total = static_cast<size_t>(width_) * height_;
-    for (size_t i = 0; i < total; ++i) dst[i] = mix565(dst[i], color, amount);
+    const uint16_t* const end = dst + static_cast<size_t>(width_) * height_;
+    // Interface frames are mostly flat. The blend depends on the pixel alone,
+    // so one result serves for as long as the pixel repeats.
+    while (dst < end) {
+        const uint16_t pixel = *dst;
+        const uint16_t mixed = mix565(pixel, color, amount);
+        do *dst++ = mixed; while (dst < end && *dst == pixel);
+    }
     damage(0, 0, width_, height_);
 }
 

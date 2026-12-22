@@ -3916,6 +3916,68 @@ TEST(Graphics_FilteredGlyphCacheEvictionPreservesCompleteFrame) {
     EXPECT_TRUE(graphics_test::matches_rgb565(again,W*H,W,H,W,first));
 }
 
+TEST(Graphics_FadeToBlendsRunsAndSinglePixelsAlike) {
+    // Equal neighbours, lone pixels, a run over a row end and a run that
+    // ends the frame: every pixel receives the blend of its own value.
+    PrimitiveFrame<4,3> f;
+    auto& g=f.graphics;
+    // 1/3 and 2/3 white, as in the font cases above. Literal on purpose.
+    constexpr uint16_t THIRD=0x52AA, TWO_THIRDS=0xA554;
+    const uint16_t before[]={
+        WHITE, WHITE, BLACK, WHITE,
+        WHITE, BLACK, BLACK, BLACK,
+        BLACK, WHITE, WHITE, WHITE
+    };
+    const auto load=[&] {
+        for(int i=0;i<4*3;++i)f.storage[1+i]=before[i];
+        g.begin_frame();
+    };
+    load();
+    const uint16_t darker[]={
+        TWO_THIRDS, TWO_THIRDS, BLACK, TWO_THIRDS,
+        TWO_THIRDS, BLACK,      BLACK, BLACK,
+        BLACK,      TWO_THIRDS, TWO_THIRDS, TWO_THIRDS
+    };
+    g.fade_to(BLACK,85);
+    f.expect(darker);
+    EXPECT_TRUE(g.damage().valid);
+    EXPECT_EQ(g.damage().x,0);EXPECT_EQ(g.damage().y,0);
+    EXPECT_EQ(g.damage().w,4);EXPECT_EQ(g.damage().h,3);
+    load();
+    const uint16_t lighter[]={
+        WHITE, WHITE, THIRD, WHITE,
+        WHITE, THIRD, THIRD, THIRD,
+        THIRD, WHITE, WHITE, WHITE
+    };
+    g.fade_to(WHITE,85);
+    f.expect(lighter);
+    load();
+    const uint16_t all_red[]={
+        RED, RED, RED, RED,
+        RED, RED, RED, RED,
+        RED, RED, RED, RED
+    };
+    g.fade_to(RED,255);
+    f.expect(all_red);
+    load();
+    g.fade_to(RED,0);
+    f.expect(before);
+    EXPECT_FALSE(g.damage().valid);
+    // Colours with every channel in play, against the scalar reference. The
+    // second pixel already holds what the first becomes, and is blended too.
+    const uint16_t mixed[]={
+        RED,   reference_blend_rgb565(RED,0x39E7,96), GREEN, 0x1234,
+        BLUE,  BLUE,  BLUE,  0x1234,
+        GREEN, 0xFFE0, 0xFFE0, RED
+    };
+    for(int i=0;i<4*3;++i)f.storage[1+i]=mixed[i];
+    uint16_t expected[4*3];
+    for(int i=0;i<4*3;++i)expected[i]=reference_blend_rgb565(mixed[i],0x39E7,96);
+    g.begin_frame();
+    g.fade_to(0x39E7,96);
+    f.expect(expected);
+}
+
 TEST(Graphics_FullFrameImageCopiesFromOverlappingPixels) {
     using namespace pocketos;
     // A full-frame RGB565 image may lie over the frame it is drawn into. The
