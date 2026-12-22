@@ -120,3 +120,160 @@ TEST(Graphics_KehmraIconMaskCacheAndEdges) {
     for(size_t i=0;i<sizeof expected;++i)EXPECT_EQ(mask.pixels[i],expected[i]);
     EXPECT_FALSE(mask.render("TIME",pocketos_launcher_icons::max_size+1));
 }
+
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+TEST(Graphics_RetainedOpaqueRegionAlternatesPagesAndRejectsDamage) {
+    using namespace pocketos;
+    constexpr int W=5,H=4,N=W*H;
+    uint16_t a[N+2]{},b[N+2]{};
+    a[0]=b[0]=0xA55A;a[N+1]=b[N+1]=0x5AA5;
+    const uint16_t key[]={17,42},changed[]={17,43};
+    const uint16_t expected[]={
+        BLACK,BLACK,BLACK,BLACK,BLACK,
+        BLACK,RED,GREEN,BLUE,BLACK,
+        BLACK,WHITE,0x1234,RED,BLACK,
+        BLACK,BLACK,BLACK,BLACK,BLACK
+    };
+    Graphics g;g.attach(a+1,N,W,H);
+    auto draw=[&]{
+        g.clear(BLACK);
+        g.pixel(1,1,RED);g.pixel(2,1,GREEN);g.pixel(3,1,BLUE);
+        g.pixel(1,2,WHITE);g.pixel(2,2,0x1234);g.pixel(3,2,RED);
+        g.remember_region(1,1,3,2,key,sizeof(key));
+        g.pixel(0,0,GREEN); // overlays outside the opaque region are fine
+        EXPECT_TRUE(g.present_pixels()!=nullptr); // presentation does not mutate it
+    };
+    draw();g.attach_next(b+1,N);
+    EXPECT_FALSE(g.clear_retaining(1,1,3,2,BLACK,key,sizeof(key)));
+    draw();g.attach_next(a+1,N);
+    EXPECT_FALSE(g.clear_retaining(1,1,3,2,BLACK,changed,sizeof(changed)));
+    EXPECT_TRUE(g.clear_retaining(1,1,3,2,BLACK,key,sizeof(key)));
+    EXPECT_TRUE(graphics_test::matches_rgb565(a+1,N,W,H,W,expected));
+    EXPECT_EQ(b[1],GREEN); // active front unchanged
+    EXPECT_EQ(g.damage().w,W);EXPECT_EQ(g.damage().h,H);
+    g.pixel(2,2,BLUE); // overlay intersects the region
+    g.attach_next(b+1,N);
+    EXPECT_TRUE(g.clear_retaining(1,1,3,2,BLACK,key,sizeof(key)));
+    EXPECT_TRUE(graphics_test::matches_rgb565(b+1,N,W,H,W,expected));
+    g.attach_next(a+1,N);
+    EXPECT_FALSE(g.clear_retaining(1,1,3,2,BLACK,key,sizeof(key)));
+    draw();g.pixels()[0]=WHITE; // mutable access cannot promise retention
+    EXPECT_FALSE(g.clear_retaining(1,1,3,2,BLACK,key,sizeof(key)));
+    draw();g.attach(a+1,N,W,H); // explicit attach/orientation invalidates
+    EXPECT_FALSE(g.clear_retaining(1,1,3,2,BLACK,key,sizeof(key)));
+    EXPECT_EQ(a[0],0xA55A);EXPECT_EQ(b[0],0xA55A);
+    EXPECT_EQ(a[N+1],0x5AA5);EXPECT_EQ(b[N+1],0x5AA5);
+}
+
+TEST(GUI_FlatGraphRunsMatchSegmentedRaster) {
+    using namespace pocketos;
+    TestPlatformState st;auto os=make_os(st);
+    constexpr int W=90,H=72,N=W*H;
+    uint16_t actual[N]{},reference[N]{};
+    auto& g=os->state_->graphics;
+    const float values[]={0.0f,1.0f,1.0f,1.0f,0.5f,0.5f,0.0f,0.0f};
+    constexpr int count=sizeof(values)/sizeof(values[0]),x=3,y=4,w=84,h=62;
+    g.attach(actual,N,W,H);g.clear(BLACK);
+    gui_line_graph(*os,x,y,w,h,values,count,GREEN);
+    g.attach(reference,N,W,H);g.clear(BLACK);
+    gui_panel(*os,x,y,w,h,18,false);
+    uint16_t palette[71];for(int i=0;i<71;++i)
+        palette[i]=mix565(os->theme_color(ThemeBackgroundHigh),GREEN,uint8_t(i));
+    // Independent segmentation intentionally does not merge equal runs.
+    for(int i=1;i<count;++i){
+        const int x0=x+10+(i-1)*(w-20)/(count-1),x1=x+10+i*(w-20)/(count-1);
+        const int y0=y+h-10-int(values[i-1]*(h-20)),y1=y+h-10-int(values[i]*(h-20));
+        g.graph_gradient(x0,y0,x1,y1,y+h-9,palette);
+        g.line(x0,y0,x1,y1,GREEN);
+    }
+    EXPECT_TRUE(graphics_test::matches_rgb565(actual,N,W,H,W,reference));
+}
+#endif
+
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+TEST(Graphics_GraphDeltaSharedEndpointExactPixels) {
+    using namespace pocketos;
+    PrimitiveFrame<5,6> f;auto& g=f.graphics;
+    // The second segment's gradient overwrites the first segment's line at
+    // (2,3), while the second line covers (3,3). Clear only the vanished crest.
+    const uint16_t old_frame[]={
+        BLACK,BLACK,BLACK,BLACK,BLACK,
+        BLACK,BLUE,BLUE,BLUE,BLACK,
+        BLACK,BLUE,BLUE,BLUE,BLACK,
+        BLACK,BLUE,BLUE,BLUE,BLACK,
+        BLACK,GREEN,GREEN,GREEN,BLACK,
+        BLACK,BLACK,BLACK,BLACK,BLACK
+    };
+    const uint16_t next_frame[]={
+        BLACK,BLACK,BLACK,BLACK,BLACK,
+        BLACK,BLUE,BLUE,BLUE,BLACK,
+        BLACK,BLUE,GREEN,BLUE,BLACK,
+        BLACK,BLUE,RED,GREEN,BLACK,
+        BLACK,GREEN,BLUE,GREEN,BLACK,
+        BLACK,BLACK,BLACK,BLACK,BLACK
+    };
+    memcpy(g.pixels(),old_frame,sizeof(old_frame));g.begin_frame();
+    const uint16_t a[]={0,0,0},b[]={0,2,0};
+    uint16_t palette[71]{};palette[35]=RED;
+    g.update_graph_delta(1,3,4,a,b,3,BLUE,GREEN,palette);
+    f.expect(next_frame);
+    EXPECT_EQ(g.graph_delta_updates(),1u);EXPECT_EQ(g.graph_delta_pixels(),4u);
+    EXPECT_EQ(g.damage().x,2);EXPECT_EQ(g.damage().y,2);
+    EXPECT_EQ(g.damage().w,2);EXPECT_EQ(g.damage().h,3);
+    g.begin_frame();g.update_graph_delta(1,3,4,b,b,3,BLUE,GREEN,palette);
+    EXPECT_FALSE(g.damage().valid);EXPECT_EQ(g.graph_delta_updates(),1u);
+    g.update_graph_delta(1,3,4,b,a,3,BLUE,GREEN,palette);
+    f.expect(old_frame);EXPECT_EQ(g.graph_delta_pixels(),8u);
+}
+
+TEST(GUI_GraphDeltaNativePagesMatchCompleteRaster) {
+    using namespace pocketos;
+    TestPlatformState sa,sb;auto os=make_os(sa),ref=make_os(sb);
+    constexpr int W=720,H=1280,x=18,y=194,w=W-36,h=H-214,count=48;
+    const size_t n=size_t(W)*H;
+    std::vector<uint16_t> a(n+2),b(n+2),full(n);
+    a.front()=b.front()=0xA55A;a.back()=b.back()=0x5AA5;
+    auto& g=os->state_->graphics;auto& rg=ref->state_->graphics;
+    float values[count];
+    for(int i=0;i<count;++i)values[i]=i%5==0?.15f:i%3==0?.81f:1.f;
+    auto complete=[&](PocketOS& target){
+        gui_page(target,"VIDEO","DRIVER");
+        gui_line_graph(target,x,y,w,h,values,count,GREEN);
+    };
+    g.attach(a.data()+1,n,W,H);
+    complete(*os);gui_remember_line_graph(*os,x,y,w,h,values,count,GREEN);
+    g.attach_next(b.data()+1,n);
+    EXPECT_FALSE(gui_retain_line_graph(*os,x,y,w,h,values,count,GREEN));
+    complete(*os);gui_remember_line_graph(*os,x,y,w,h,values,count,GREEN);
+    const auto old_b=b;
+    // Only one sample changes: far fewer pixels than a complete graph.
+    values[22]=.91f;
+    g.attach_next(a.data()+1,n);
+    EXPECT_TRUE(gui_retain_line_graph(*os,x,y,w,h,values,count,GREEN));
+    gui_page_header(*os,"VIDEO","DRIVER");
+    rg.attach(full.data(),n,W,H);complete(*ref);
+    EXPECT_TRUE(graphics_test::matches_rgb565(a.data()+1,n,W,H,W,full.data(),n));
+    EXPECT_TRUE(b==old_b);EXPECT_EQ(g.graph_delta_updates(),1u);
+    EXPECT_TRUE(g.graph_delta_pixels()>0u);EXPECT_TRUE(g.graph_delta_pixels()<n/10);
+    // Rotate a rolling history by one position, mix steep/flat segments.
+    for(int pass=0;pass<5;++pass){
+        for(int i=0;i<count-1;++i)values[i]=values[i+1];
+        values[count-1]=pass%2==0?0.f:.97f;
+        auto& next=pass%2==0?b:a;
+        auto& front=pass%2==0?a:b;
+        const auto immutable=front;
+        g.attach_next(next.data()+1,n);
+        EXPECT_TRUE(gui_retain_line_graph(*os,x,y,w,h,values,count,GREEN));
+        gui_page_header(*os,"VIDEO","DRIVER");
+        rg.attach(full.data(),n,W,H);complete(*ref);
+        EXPECT_TRUE(graphics_test::matches_rgb565(next.data()+1,n,W,H,W,full.data(),n));
+        EXPECT_TRUE(front==immutable);
+    }
+    EXPECT_EQ(g.graph_delta_updates(),6u);
+    // Anything over the graph (including a modal/toast) forces full redraw.
+    g.fill_rect(x+30,y+30,10,10,RED);
+    EXPECT_FALSE(gui_retain_line_graph(*os,x,y,w,h,values,count,GREEN));
+    EXPECT_EQ(a.front(),0xA55A);EXPECT_EQ(b.front(),0xA55A);
+    EXPECT_EQ(a.back(),0x5AA5);EXPECT_EQ(b.back(),0x5AA5);
+}
+#endif
