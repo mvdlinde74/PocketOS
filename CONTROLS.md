@@ -304,6 +304,12 @@ register global bindings or change SILK defaults. The application owns focus,
 routes keyboard events to one focused widget, and cancels held input before
 exit, focus loss or opening overlays.
 
+- **Knob:** tap advances (wrap at maximum) and horizontal drag adjusts.
+  Configured step sizes are in domain units; continuous controls use 10%
+  normalized travel per tap. With explicitly assigned widget focus,
+  Left/Down decreases, Right/Up increases, Activate resets the default
+  and Escape clears focus. Arrows clamp; disabled controls ignore input.
+  No new RIDDIM or global keyboard binding is installed.
 - **WaveformView:** tap or drag the nearest trim marker horizontally, exact
   source-frame changes with start < end. With focus, KeyActivate selects
   the other marker, KeyLeft/Right moves it one source frame, KeyEscape
@@ -434,6 +440,8 @@ bounded clip loop. A physical listening/latency test is required per target.
   to the original eight internal patches. Audition and Select use the
   same synth runtime as the tracker. GM-like labels are not a claim of
   authentic acoustic instruments or General MIDI hardware compatibility.
+  Unavailable external banks disable Audition/Select until the user switches
+  to a supported local bank.
 - Sampler **Record** explicitly requests microphone capture. Android may
   require permission: grant it, then tap Record again. Stop Record commits
   captured mono PCM and displays the actual waveform for trim/pitch/gain/

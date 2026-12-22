@@ -439,6 +439,17 @@ static void test_graphical_fixtures(PocketOSAppContext& c){
         U,U,U,U,U,
     };
     assert(graphics_test::matches_rgb565(pixels.data(),pixels.size(),sw,sh,sw,expected_knob));
+    knob.set_focused(true);knob.render(c);
+    const uint16_t expected_focused_knob[]={
+        U,U,U,U,U,
+        U,A,A,A,U,
+        U,A,S,A,U,
+        U,A,A,A,U,
+        U,U,U,U,U,
+    };
+    assert(graphics_test::matches_rgb565(pixels.data(),pixels.size(),sw,sh,sw,expected_focused_knob));
+    knob.set_enabled(false);knob.render(c);
+    assert(graphics_test::matches_rgb565(pixels.data(),pixels.size(),sw,sh,sw,expected_knob));
 }
 static void test_existing_knob(PocketOSAppContext& c){
     screen(240,135);PocketGUIKnob k({0,0,100,100});k.set_label("GAIN","50%");k.set_value(0.5f);k.render(c);
@@ -451,6 +462,56 @@ static void test_existing_knob(PocketOSAppContext& c){
     assert(k.event(c,input(PocketOSEventType::Tap,30,20)));
     assert(!k.event(c,input(PocketOSEventType::DragEnd,30,20)));
     assert(k.value()>0.69f&&k.value()<0.71f);
+}
+struct KnobLog { unsigned changes=0;float value=0; };
+static void knob_change(PocketOSAppContext&,float value,void* user){
+    auto& log=*static_cast<KnobLog*>(user);++log.changes;log.value=value;
+}
+static void test_configured_knob(PocketOSAppContext& c){
+    screen(240,135);
+    PocketGUIKnob k({10,10,100,100});KnobLog log{};
+    k.set_callback(knob_change,&log);
+    assert(k.configure(-10,10,3,-4));
+    assert(k.domain_value()==-4&&log.changes==0);
+    assert(!k.configure(10,0,1,1)&&k.domain_value()==-4);
+    assert(!k.configure(0,10,-1,1)&&!k.configure(0,1,1e-12f,0));
+    assert(!k.configure(0,10,0,5,KnobMapping::Logarithmic));
+    assert(!k.event(c,input(PocketOSEventType::KeyRight)));
+    k.set_focused(true);k.render(c);
+    assert(k.event(c,input(PocketOSEventType::KeyRight))&&log.changes==1&&log.value==-1);
+    assert(k.event(c,input(PocketOSEventType::KeyActivate))&&log.changes==2&&log.value==-4);
+    k.set_domain_value(10);assert(k.value()==1&&log.changes==2);
+    assert(k.event(c,input(PocketOSEventType::KeyRight))&&log.changes==2);
+    assert(k.event(c,input(PocketOSEventType::KeyLeft))&&log.value==8);
+    assert(k.event(c,input(PocketOSEventType::KeyRight))&&log.value==10);
+    assert(k.event(c,input(PocketOSEventType::Tap,20,20))&&log.value==-10);
+    assert(k.event(c,input(PocketOSEventType::DragStart,20,20))&&k.dragging());
+    k.set_enabled(false);assert(!k.dragging());
+    assert(!k.event(c,input(PocketOSEventType::Drag,110,20)));
+    assert(!k.event(c,input(PocketOSEventType::KeyRight)));k.render(c);
+    k.set_enabled(true);
+    assert(k.event(c,input(PocketOSEventType::KeyEscape)));
+    assert(!k.event(c,input(PocketOSEventType::KeyRight)));
+    assert(k.event(c,input(PocketOSEventType::DragStart,20,20)));
+    k.set_visible(false);assert(!k.dragging()&&!k.event(c,input(PocketOSEventType::Tap,20,20)));
+    k.set_visible(true);
+    const auto changes=log.changes;
+    assert(k.configure(10,1000,0,100,KnobMapping::Logarithmic));
+    assert(k.value()>0.499f&&k.value()<0.501f&&k.domain_value()==100);
+    k.set_value(0.5f);assert(k.domain_value()>99.99f&&k.domain_value()<100.01f);
+    k.set_value(0);assert(k.domain_value()==10);
+    k.set_value(1);assert(k.domain_value()==1000);
+    k.reset();assert(k.domain_value()==100&&log.changes==changes);
+    // Dense normalized drag on a stepped control must not emit a callback
+    // until the quantized value changes; stationary Tap + DragEnd is one action.
+    assert(k.configure(0,100,25,0));
+    assert(k.event(c,input(PocketOSEventType::DragStart,20,20)));
+    assert(k.event(c,input(PocketOSEventType::Drag,21,20))&&log.changes==changes);
+    assert(k.event(c,input(PocketOSEventType::Drag,40,20))&&log.value==25);
+    assert(k.event(c,input(PocketOSEventType::DragEnd,40,20))&&log.changes==changes+1);
+    assert(k.event(c,input(PocketOSEventType::DragStart,20,20)));
+    assert(k.event(c,input(PocketOSEventType::Tap,20,20))&&log.value==50);
+    assert(!k.event(c,input(PocketOSEventType::DragEnd,20,20))&&log.changes==changes+2);
 }
 static void toggle_contract(PocketOSAppContext& c) {
     for(int w : {17,35,94,180}) for(int h : {11,36,108,172}) {
@@ -472,8 +533,8 @@ static void toggle_contract(PocketOSAppContext& c) {
 int main(){
     PocketOSAppContext c(nullptr,"TEST");
     test_graphical_fixtures(c);
-    test_existing_knob(c);test_waveform(c);test_piano(c);test_meters(c);test_grid(c);test_text_model();test_text_view(c);
+    test_existing_knob(c);test_configured_knob(c);test_waveform(c);test_piano(c);test_meters(c);test_grid(c);test_text_model();test_text_view(c);
     assert(invalidations>0);
     toggle_contract(c);
-    std::puts("POCKETGUI Toggle, WaveformView, PianoKeyboard, LevelMeter, DataGrid, TextView and RGB565 recorder fixtures PASS");
+    std::puts("POCKETGUI Toggle, Knob, WaveformView, PianoKeyboard, LevelMeter, DataGrid, TextView and RGB565 recorder fixtures PASS");
 }

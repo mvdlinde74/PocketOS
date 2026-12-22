@@ -194,14 +194,25 @@ private:
     void* user_ = nullptr;
 };
 
-// Reusable rotary component. The caller owns its domain/formatting and
-// keeps the instance alive across drag events. Horizontal drag avoids SILK's
-// vertical system gestures. Tap advances in 10% increments.
+// Reusable rotary component. The original normalized interface remains
+// compatible; callers can opt into a numeric domain and user-change callback.
+// The controller owns display strings, focus and widget lifetime.
 class PocketGUIKnob final : public PocketGUIObject {
 public:
     explicit PocketGUIKnob(PocketGUIRect bounds = {}): PocketGUIObject(bounds) {}
     void set_value(float value) { if(!model_.dragging())model_.set(value); }
     float value() const { return model_.value(); }
+    bool configure(float minimum,float maximum,float step,float initial,
+                   KnobMapping mapping=KnobMapping::Linear) {
+        return model_.configure(minimum,maximum,step,initial,mapping);
+    }
+    float domain_value() const { return model_.domain_value(); }
+    void set_domain_value(float value) { if(!model_.dragging())model_.set_domain(value); }
+    void reset() { model_.reset(); }
+    void set_callback(PocketGUIValueFn changed,void* user){changed_=changed;user_=user;}
+    void set_enabled(bool enabled){enabled_=enabled;if(!enabled)cancel();}
+    void set_focused(bool focused){focused_=focused;if(!focused)cancel();}
+    void set_visible(bool visible){if(!visible)cancel();PocketGUIObject::set_visible(visible);}
     void set_label(const char* label, const char* display) {
         label_=label; display_=display;
     }
@@ -213,6 +224,9 @@ private:
     PocketGUIKnobModel model_{};
     const char* label_=nullptr;
     const char* display_=nullptr;
+    PocketGUIValueFn changed_=nullptr;
+    void* user_=nullptr;
+    bool enabled_=true,focused_=false;
 };
 
 // Read-only multiline document view. The controller retains the text storage

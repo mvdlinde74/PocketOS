@@ -625,11 +625,11 @@ bool PocketGUISlider::event(PocketOSAppContext& context,
 
 void PocketGUIKnob::render(PocketOSAppContext& c) {
     if(!visible_ || bounds_.w<=0 || bounds_.h<=0)return;
-    const auto text=c.theme_color(PocketOSThemeColor::Text);
+    const auto text=c.theme_color(enabled_?PocketOSThemeColor::Text:PocketOSThemeColor::TextMuted);
     const auto muted=c.theme_color(PocketOSThemeColor::TextMuted);
     const auto surface=c.theme_color(PocketOSThemeColor::Surface);
     const auto background=c.theme_color(PocketOSThemeColor::Background);
-    const auto accent=c.theme_color(PocketOSThemeColor::AccentBright);
+    const auto accent=c.theme_color(enabled_?PocketOSThemeColor::AccentBright:PocketOSThemeColor::TextMuted);
     const int th=c.text_height(PocketOSTextSize::Small);
     // Scale geometry from the shared size token while preserving 800x480
     // and compact-target dimensions. The cap bounds raster work on large screens.
@@ -652,6 +652,7 @@ void PocketGUIKnob::render(PocketOSAppContext& c) {
     }else{
         c.fill_rect(bounds_.x,bounds_.y,bounds_.w,bounds_.h,5,surface);
     }
+    if(focused_&&enabled_)c.rect(bounds_.x,bounds_.y,bounds_.w,bounds_.h,accent);
     const int y=r>=8*unit?cy+r+2*unit:bounds_.y;
     if(y+th<=bounds_.y+bounds_.h){
         PocketGUILabel name({bounds_.x,y,bounds_.w,th},label_,PocketOSTextSize::Small,text,PocketGUITextAlign::Center);
@@ -663,7 +664,8 @@ void PocketGUIKnob::render(PocketOSAppContext& c) {
     }
 }
 bool PocketGUIKnob::event(PocketOSAppContext& c,const PocketOSEvent& e){
-    if(!visible_)return false;
+    if(!visible_||!enabled_)return false;
+    const float before=model_.domain_value();
     switch(e.type){
     case PocketOSEventType::DragStart:
         if(!bounds_.contains(e.x,e.y))return false;
@@ -677,8 +679,21 @@ bool PocketGUIKnob::event(PocketOSAppContext& c,const PocketOSEvent& e){
     case PocketOSEventType::Tap:
         if(!bounds_.contains(e.x,e.y))return false;
         model_.tap_at(e.x);break;
+    case PocketOSEventType::KeyLeft:case PocketOSEventType::KeyDown:
+        if(!focused_)return false;
+        model_.adjust(-1);break;
+    case PocketOSEventType::KeyRight:case PocketOSEventType::KeyUp:
+        if(!focused_)return false;
+        model_.adjust(1);break;
+    case PocketOSEventType::KeyActivate:
+        if(!focused_)return false;
+        model_.reset();break;
+    case PocketOSEventType::KeyEscape:
+        if(!focused_)return false;
+        set_focused(false);break;
     default:return false;
     }
+    if(model_.domain_value()!=before&&changed_)changed_(c,model_.domain_value(),user_);
     c.invalidate();return true;
 }
 

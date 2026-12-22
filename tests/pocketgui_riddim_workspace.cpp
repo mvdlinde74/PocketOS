@@ -177,6 +177,17 @@ int main(){
     for(int i=0;i<15;++i){tap(c,752,70);}
     tap(c,590,345);assert(w.draft.bank.program==127);
     tap(c,120,70);assert(bankCount(w.draft.bank)==8);tap(c,120,70);assert(bankCount(w.draft.bank)==128);
+    // A project may name a valid but unsupported external bank. Do not
+    // advertise audition/select, mutate the track, or silently substitute.
+    w.draft.bank.bank.assign("EXTERNAL");w.render(c);
+    assert(bankCount(w.draft.bank)==0);
+    for(unsigned i=0;i<w.button_count;++i)
+        assert(w.buttons[i].action!=Audition&&w.buttons[i].action!=Apply);
+    w.action(c,Apply);assert(w.screen==BankScreen&&w.song.channelCount()==4);
+    tap(c,120,70);assert(bankCount(w.draft.bank)==128&&w.draft.bank.program==0);
+    tap(c,720,26);assert(w.playing&&borrowed&&borrowed_frames==w.audition_frames);
+    assert(std::any_of(borrowed,borrowed+2*borrowed_frames,[](int16_t v){return v!=0;}));
+    tap(c,720,26);assert(!w.playing&&!borrowed);
     tap(c,400,423);assert(w.song.channelCount()==5);
     tap(c,530,83);assert(w.screen==SampleScreen&&w.waveform.model().available());
     // Actual plot width is 784 pixels at M, 1254 at L, 1568 at 2x M.
