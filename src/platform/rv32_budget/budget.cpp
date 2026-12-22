@@ -451,7 +451,12 @@ int main() {
         }
         { Measure run(id); run.run(steady); }
         if (pocketos::str_eq(id, "FENIX")) {
-            // The first tap shows the RASTA and KEHMRA verification scene.
+#if POCKET_OS_FENIX_ISLAND
+            // FENIX opens on the island. A tap brings the crown cube.
+            { Measure change("FENIX to cube"); tap(change, W / 2, H / 2); }
+            { Measure cube("FENIX cube"); cube.run(steady); }
+#endif
+            // The next tap shows the RASTA and KEHMRA verification scene.
             { Measure change("FENIX tap"); tap(change, W / 2, H / 2); }
             { Measure paths("FENIX 2D"); paths.run(steady); }
         }
