@@ -148,6 +148,10 @@ void PocketOS::loop(){
 #if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
         pocketos::core_log(*this,pocketos::LogLevel::Debug,"PERF","retained_hits %lu",
             (unsigned long)state_->graphics.retained_hits());
+        pocketos::core_log(*this,pocketos::LogLevel::Debug,"PERF","graph_deltas %lu",
+            (unsigned long)state_->graphics.graph_delta_updates());
+        pocketos::core_log(*this,pocketos::LogLevel::Debug,"PERF","graph_pixels %lu",
+            (unsigned long)state_->graphics.graph_delta_pixels());
 #endif
     }
 #endif

@@ -21,6 +21,22 @@ inline Point physical(int r,Point p){switch(r){case 90:return {PW-1-p.y,p.x};cas
 inline Point logical(int r,Point p){switch(r){case 90:return {p.y,PW-1-p.x};case 180:return {PW-1-p.x,PH-1-p.y};case 270:return {PH-1-p.y,p.x};default:return p;}}
 inline bool logical_valid(int r,Rect a){return rotation_ok(r)&&a.x>=0&&a.y>=0&&a.w>0&&a.h>0&&a.x<width(r)&&a.y<height(r)&&a.w<=width(r)-a.x&&a.h<=height(r)-a.y;}
 inline bool touch(int r,Point raw,Point& result){if(!rotation_ok(r)||raw.x<0||raw.y<0||raw.x>=PW||raw.y>=PH)return false;result=logical(r,raw);return true;}
+// Preserve the original per-loop poll until a real IRQ has arrived.
+// Active touches/releases and failed reads always get the original cadence;
+// the bounded heartbeat recovers even if an interrupt is missed.
+struct TouchPollPolicy {
+    static constexpr uint32_t IdleHeartbeatMs=40;
+    uint32_t last_ms=0;
+    bool irq_verified=false,healthy=false,pressed=false;
+    bool due(uint32_t now,bool irq,bool line_active){
+        irq_verified=irq_verified||irq;
+        return !irq_verified||irq||line_active||pressed||!healthy||
+               uint32_t(now-last_ms)>=IdleHeartbeatMs;
+    }
+    void sampled(uint32_t now,bool ok,bool touching){
+        last_ms=now;healthy=ok;pressed=ok&&touching;
+    }
+};
 inline Rect physical_rect(int r,Rect a){switch(r){case 90:return {PW-a.y-a.h,a.x,a.h,a.w};case 180:return {PW-a.x-a.w,PH-a.y-a.h,a.w,a.h};case 270:return {a.y,PH-a.x-a.w,a.h,a.w};default:return a;}}
 // dst is the complete portrait staging frame, src points at the logical damage origin.
 // A false return never changes the destination. Strides and lengths are pixels.

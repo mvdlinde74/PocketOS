@@ -83,10 +83,19 @@ constexpr char SDROOT[]=BSP_SD_MOUNT_POINT "/pocketos";
 using namespace tab5;
 namespace hw=pocketos_peripheral;
 struct AudioCommand { int hz,ms; };
+// One-second aggregate instead of logging on each poll.
+struct PollProfile {
+    uint32_t since=0,loops=0,reads=0,irqs=0,touch_max=0;
+    uint64_t touch_us=0,sensor_us=0,radio_serial_us=0,extended_us=0;
+};
 struct Board {
     Readiness ready;
     bsp_lcd_handles_t lcd{};
     esp_lcd_touch_handle_t touchscreen=nullptr;
+    TouchPollPolicy touch_poll{};
+    std::atomic<uint32_t> touch_irq_pending{0};
+    bool touch_irq_registered=false;
+    PollProfile poll_profile{};
     bmi270_handle_t* imu=nullptr;
     i2c_master_dev_handle_t rtc=nullptr, ina=nullptr;
     esp_codec_dev_handle_t speaker=nullptr, mic=nullptr;
@@ -314,6 +323,19 @@ void init_scanout() {
     // IDF initializes both pages to zero; only the inactive page is writable.
     ESP_LOGI(TAG,"SCANOUT two panel-owned RGB565 pages; DMA refresh fenced");
 }
+// The GPIO ISR only latches a notification. All touch I2C reads and
+// gesture processing are still in app_main on CPU0.
+void touch_irq(esp_lcd_touch_handle_t){
+    b.touch_irq_pending.fetch_add(1,std::memory_order_relaxed);
+}
+void init_touch_irq(){
+    if(!b.ready.touch||!b.touchscreen)return;
+    const auto pin=b.touchscreen->config.int_gpio_num;
+    if(pin!=GPIO_NUM_NC&&GPIO_IS_VALID_GPIO(pin))
+        b.touch_irq_registered=esp_lcd_touch_register_interrupt_callback(b.touchscreen,touch_irq)==ESP_OK;
+    ESP_LOGI(TAG,"TOUCH IRQ %s; legacy polling until verified, idle heartbeat=%lu ms",
+        b.touch_irq_registered?"registered":"unavailable",(unsigned long)TouchPollPolicy::IdleHeartbeatMs);
+}
 void update(void*,PocketOSPlatformState* s);
 bool init(void*,PocketOSPlatformState* s){
     b.frame=static_cast<uint16_t*>(heap_caps_aligned_alloc(128,Pixels*2,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
@@ -359,6 +381,7 @@ bool init(void*,PocketOSPlatformState* s){
     if(i2c){
         bsp_touch_config_t cfg{};
         b.ready.touch=bsp_touch_new(&cfg,&b.touchscreen)==ESP_OK;
+        init_touch_irq();
         bmi270_driver_config_t bc{};bc.addr=0x68;bc.interface=BMI270_USE_I2C;bc.i2c_bus=bsp_i2c_get_handle();
         if(bmi270_create(&bc,&b.imu)==ESP_OK&&b.imu){
             bmi270_config_t ic{};ic.acce_odr=BMI270_ACC_ODR_100_HZ;ic.acce_range=BMI270_ACC_RANGE_4_G;ic.gyro_odr=BMI270_GYR_ODR_100_HZ;ic.gyro_range=BMI270_GYR_RANGE_1000_DPS;
@@ -409,16 +432,30 @@ bool init(void*,PocketOSPlatformState* s){
     return true;
 }
 void update(void*,PocketOSPlatformState* s){
-    const uint32_t now=ms(nullptr);
+    const uint32_t start=us(nullptr),now=ms(nullptr);
+    auto& profile=b.poll_profile;
+    if(!profile.loops)profile.since=now;
+    ++profile.loops;
     s->video_ready=b.ready.video&&!b.video_fault;
     s->touching=false;
     if(b.ready.touch){
-        uint16_t x=0,y=0,strength=0;uint8_t count=0;Point point{};
-        const bool ok=esp_lcd_touch_read_data(b.touchscreen)==ESP_OK;
-        s->touch_ready=ok;
-        s->touching=ok&&esp_lcd_touch_get_coordinates(b.touchscreen,&x,&y,&strength,&count,1)&&count&&touch(b.rotation,{x,y},point);
-        if(s->touching){s->touch_x=uint16_t(point.x);s->touch_y=uint16_t(point.y);}
+        const uint32_t irq=b.touch_irq_registered?b.touch_irq_pending.exchange(0,std::memory_order_relaxed):0;
+        profile.irqs+=irq;
+        const bool line_active=b.touch_irq_registered&&
+            gpio_get_level(b.touchscreen->config.int_gpio_num)==int(b.touchscreen->config.levels.interrupt);
+        if(b.touch_poll.due(now,irq!=0,line_active)){
+            ++profile.reads;
+            uint16_t x=0,y=0,strength=0;uint8_t count=0;Point point{};
+            const bool ok=esp_lcd_touch_read_data(b.touchscreen)==ESP_OK;
+            s->touching=ok&&esp_lcd_touch_get_coordinates(b.touchscreen,&x,&y,&strength,&count,1)&&count&&touch(b.rotation,{x,y},point);
+            b.touch_poll.sampled(now,ok,s->touching);
+            if(s->touching){s->touch_x=uint16_t(point.x);s->touch_y=uint16_t(point.y);}
+        }
+        s->touch_ready=b.touch_poll.healthy;
     }
+    const uint32_t after_touch=us(nullptr);
+    profile.touch_us+=after_touch-start;
+    if(after_touch-start>profile.touch_max)profile.touch_max=after_touch-start;
     if(now-b.last_sensor>=50||b.last_sensor==0){
         b.last_sensor=now;
         if(b.ready.imu){
@@ -440,6 +477,8 @@ void update(void*,PocketOSPlatformState* s){
         // inferred reliably from rail voltage alone. Report the raw sample.
         if(s->power_ready)ESP_LOGD(TAG,"INA226 bus %d mV, shunt %d uV",mv,uv);
     }
+    const uint32_t after_sensors=us(nullptr);
+    profile.sensor_us+=after_sensors-after_touch;
     s->audio_ready=b.speaker_healthy.load();
     s->microphone_level=b.mic_healthy.load()?float(b.mic_level.load())/32768.f:0;
     s->network_ready=radio_ready();
@@ -467,14 +506,28 @@ void update(void*,PocketOSPlatformState* s){
     s->wifi_scanning=b.scan_running.load();
     if(radio_ready()&&b.wifi_joining&&now-b.wifi_join_started>20000){esp_wifi_disconnect();b.wifi_joining=false;}
     if(b.serial){
-        uint8_t ch;
-        for(int i=0;i<32&&usb_serial_jtag_read_bytes(&ch,1,0)==1;++i){
+        uint8_t chunk[32];
+        const int n=usb_serial_jtag_read_bytes(chunk,sizeof(chunk),0);
+        for(int i=0;i<n;++i){
+            const uint8_t ch=chunk[i];
             if(ch==13||ch==10){if(ch==13||!s->console_submit_count)++s->console_submit_count;}
             else if(ch==8||ch==127)++s->console_backspace_count;
             else if(ch>=32&&s->console_text_length<sizeof(s->console_text)-1){s->console_text[s->console_text_length++]=char(ch);s->console_text[s->console_text_length]=0;}
         }
     }
+    const uint32_t after_io=us(nullptr);
+    profile.radio_serial_us+=after_io-after_sensors;
     extended_update(s);
+    profile.extended_us+=us(nullptr)-after_io;
+    if(now-profile.since>=1000u){
+        const uint32_t n=profile.loops;
+        ESP_LOGI(TAG,"POLL loops=%lu touch_reads=%lu irq_events=%lu irq_verified=%d touch_avg_us=%llu touch_max_us=%lu sensor_avg_us=%llu radio_serial_avg_us=%llu extended_avg_us=%llu",
+            (unsigned long)n,(unsigned long)profile.reads,(unsigned long)profile.irqs,int(b.touch_poll.irq_verified),
+            (unsigned long long)(profile.touch_us/n),(unsigned long)profile.touch_max,
+            (unsigned long long)(profile.sensor_us/n),(unsigned long long)(profile.radio_serial_us/n),
+            (unsigned long long)(profile.extended_us/n));
+        profile={};
+    }
 }
 uint16_t* fb(void*,size_t* n){if(n)*n=b.frame?Pixels:0;return b.frame;}
 void blit(void*,int x,int y,int w,int h,const uint16_t* p,int stride){

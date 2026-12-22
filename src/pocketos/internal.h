@@ -167,6 +167,10 @@ public:
     // over a known background and use a key covering all visual inputs.
     // On a miss nothing is modified. On a hit all pixels outside it are cleared.
     bool clear_retaining(int x,int y,int w,int h,uint16_t bg,const void* key,size_t bytes);
+    // Reuse a region with identical geometry and immutable key prefix.
+    // Copies the previous full key out for a caller that can patch the region.
+    bool clear_retaining_prefix(int x,int y,int w,int h,uint16_t bg,const void* key,
+                                size_t bytes,size_t prefix,void* previous_key);
     void remember_region(int x,int y,int w,int h,const void* key,size_t bytes);
     uint32_t retained_hits()const{
 #if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
@@ -178,6 +182,25 @@ public:
     void pixel(int x,int y,uint16_t c);
     void line(int x0,int y0,int x1,int y1,uint16_t c);
     void graph_gradient(int x0,int y0,int x1,int y1,int floor,const uint16_t (&palette)[71]);
+    // Replace only pixels whose exact column raster differs. Preconditions:
+    // a retained graph over an opaque panel, unique x positions, fully in bounds.
+    void update_graph_delta(int left,int right,int bottom,const uint16_t* old_heights,
+                            const uint16_t* new_heights,int count,uint16_t panel,
+                            uint16_t accent,const uint16_t (&palette)[71]);
+    uint32_t graph_delta_updates()const{
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+        return graph_delta_updates_;
+#else
+        return 0;
+#endif
+    }
+    uint32_t graph_delta_pixels()const{
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+        return graph_delta_pixels_;
+#else
+        return 0;
+#endif
+    }
     void rect(int x,int y,int w,int h,uint16_t c);
     void fill_rect(int x,int y,int w,int h,uint16_t c);
     void round_rect(int x,int y,int w,int h,int r,uint16_t c,bool fill);
@@ -221,7 +244,7 @@ private:
     };
     RetainedRegion retained_[2]{};
     unsigned next_retained_=0;
-    uint32_t retained_hits_=0;
+    uint32_t retained_hits_=0,graph_delta_updates_=0,graph_delta_pixels_=0;
     RetainedRegion* retained_page();
 #endif
     void damage(int x,int y,int w,int h);
@@ -367,6 +390,8 @@ void gui_list_row(PocketOS&os,int x,int y,int w,const char*left,const char*right
 void gui_status_chip(PocketOS&os,int x,int y,const char*text,bool good);
 void gui_sparkline(PocketOS&os,int x,int y,int w,int h,const float*values,int count,uint16_t accent);
 void gui_line_graph(PocketOS&os,int x,int y,int w,int h,const float*values,int count,uint16_t accent);
+bool gui_retain_line_graph(PocketOS&os,int x,int y,int w,int h,const float*values,int count,uint16_t accent);
+void gui_remember_line_graph(PocketOS&os,int x,int y,int w,int h,const float*values,int count,uint16_t accent);
 void gui_gauge(PocketOS&os,int cx,int cy,int radius,float value,uint16_t accent);
 PocketOSListViewLayout gui_list_begin(PocketOS&os,PocketOSListViewState&state,const char*title,const char*subtitle,int count,int row_height);
 void gui_list_item(PocketOS&os,const PocketOSListViewLayout&layout,int index,const char*primary,const char*secondary,const char*badge,bool warning,const PocketOSListViewState*state=nullptr);

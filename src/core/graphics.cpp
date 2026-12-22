@@ -4,6 +4,7 @@
 #endif
 #include "pocketos/display_profile.h"
 #include "pocketos/render_quality.h"
+#include "core/graph_delta.h"
 
 namespace {
 
@@ -382,12 +383,18 @@ void Graphics::invalidate_retained() {
 }
 
 bool Graphics::clear_retaining(int x,int y,int w,int h,uint16_t bg,const void* key,size_t bytes) {
+    return clear_retaining_prefix(x,y,w,h,bg,key,bytes,bytes,nullptr);
+}
+bool Graphics::clear_retaining_prefix(int x,int y,int w,int h,uint16_t bg,const void* key,
+                                     size_t bytes,size_t prefix,void* previous_key) {
 #if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
-    if(!ready()||!key||!bytes||bytes>RetainedKeyBytes)return false;
+    if(!ready()||!key||!prefix||prefix>bytes||bytes>RetainedKeyBytes||
+       (prefix<bytes&&!previous_key))return false;
     auto* cached=retained_page();
     if(!cached||!cached->rect.valid||cached->bytes!=bytes)return false;
     const auto& r=cached->rect;
-    if(r.x!=x||r.y!=y||r.w!=w||r.h!=h||memcmp(cached->key,key,bytes)!=0)return false;
+    if(r.x!=x||r.y!=y||r.w!=w||r.h!=h||memcmp(cached->key,key,prefix)!=0)return false;
+    if(previous_key)memcpy(previous_key,cached->key,bytes);
     // The full frame is now defined by the old back-page region plus
     // the surrounding background. No read or copy from the active page.
     previous_=nullptr;
@@ -409,7 +416,7 @@ bool Graphics::clear_retaining(int x,int y,int w,int h,uint16_t bg,const void* k
 #endif
     return true;
 #else
-    (void)x;(void)y;(void)w;(void)h;(void)bg;(void)key;(void)bytes;
+    (void)x;(void)y;(void)w;(void)h;(void)bg;(void)key;(void)bytes;(void)prefix;(void)previous_key;
     return false;
 #endif
 }
@@ -542,9 +549,11 @@ void Graphics::graph_gradient(int x0,int y0,int x1,int y1,int floor,
     for(int start=left;start<=right;start+=Tile) {
         const int count=right-start+1<Tile?right-start+1:Tile;
         int curve[Tile],low=bottom,max_y=-1,min_x=right+1,max_x=-1;
+        graph_delta::GradientIndex grad[Tile];
         for(int i=0;i<count;++i) {
             const float t=x1==x0?0.f:(start+i-x0)/float(x1-x0);
             curve[i]=static_cast<int>(y0+(y1-y0)*t);
+            grad[i]=graph_delta::GradientIndex(floor-curve[i]+1);
             int first=curve[i]<0?0:curve[i]+1;
             if((first-curve[i])%2==0)++first;
             if(first<bottom){
@@ -561,11 +570,70 @@ void Graphics::graph_gradient(int x0,int y0,int x1,int y1,int floor,
             const int numerator=70*(floor-y);
             for(int i=0;i<count;++i) {
                 if(y>curve[i]&&((y-curve[i])&1))
-                    row[i]=palette[numerator/(floor-curve[i]+1)];
+                    row[i]=palette[grad[i].at(numerator)];
             }
         }
         damage(min_x,low,max_x-min_x+1,max_y-low+1);
     }
+}
+
+void Graphics::update_graph_delta(int left,int right,int bottom,const uint16_t* old_heights,
+                                  const uint16_t* new_heights,int count,uint16_t panel,
+                                  uint16_t accent,const uint16_t (&palette)[71]){
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+    using namespace graph_delta;
+    if(!ready()||previous_||!old_heights||!new_heights||count<2||
+       left<0||right>=width_||right-left<count-1||bottom<0||bottom>=height_)return;
+    if(memcmp(old_heights,new_heights,size_t(count)*sizeof(uint16_t))==0)return;
+    for(int i=0;i<count;++i)if(old_heights[i]>bottom||new_heights[i]>bottom)return;
+    constexpr int Tile=32;
+    uint32_t changed_pixels=0;
+    int xlo=width_,xhi=-1,ylo=height_,yhi=-1;
+    const int floor=bottom+1;
+    for(int first=left;first<=right;first+=Tile){
+        const int length=right-first+1<Tile?right-first+1:Tile;
+        if(!tile_changes(first,first+length-1,left,right,old_heights,new_heights,count))continue;
+        Column old[Tile],next[Tile];
+        build_columns(old,first,length,left,right,bottom,old_heights,count);
+        build_columns(next,first,length,left,right,bottom,new_heights,count);
+        // Compact only differing column descriptors. Each column's exact
+        // colors are generated in ascending row order, without reading PSRAM.
+        struct RowPatch{int until=-1;uint16_t color=0;bool write=false;};
+        struct Patch{int x,lo,hi;RowPatch parity[2];};
+        Patch patches[Tile];int n=0,top=height_,end=-1;
+        for(int i=0;i<length;++i){
+            if(old[i].equals(next[i]))continue;
+            const int lo=min_y(old[i],next[i]),hi=max_y(old[i],next[i],bottom);
+            patches[n++]={i,lo,hi,{}};
+            if(lo<top)top=lo;
+            if(hi>end)end=hi;
+        }
+        for(int y=top;y<=end;++y){
+            auto* dst=pixels_+size_t(y)*width_+first;
+            for(int i=0;i<n;++i){
+                auto& p=patches[i];
+                if(y<p.lo||y>p.hi)continue;
+                auto& row=p.parity[y&1];
+                if(y>=row.until){
+                    const auto a=color_run(old[p.x],y,floor,panel,accent,palette);
+                    const auto b=color_run(next[p.x],y,floor,panel,accent,palette);
+                    row={a.until<b.until?a.until:b.until,b.color,a.color!=b.color};
+                }
+                if(!row.write)continue;
+                dst[p.x]=row.color;++changed_pixels;
+                if(first+p.x<xlo)xlo=first+p.x;
+                if(first+p.x>xhi)xhi=first+p.x;
+                if(y<ylo)ylo=y;
+                if(y>yhi)yhi=y;
+            }
+        }
+    }
+    if(changed_pixels)damage(xlo,ylo,xhi-xlo+1,yhi-ylo+1);
+    ++graph_delta_updates_;graph_delta_pixels_+=changed_pixels;
+#else
+    (void)left;(void)right;(void)bottom;(void)old_heights;(void)new_heights;
+    (void)count;(void)panel;(void)accent;(void)palette;
+#endif
 }
 
 void Graphics::rect(int x, int y, int w, int h, uint16_t c) {

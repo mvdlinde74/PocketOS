@@ -99,14 +99,31 @@ uses the generation of its exact scene. After a match the surrounding
 background is cleared, without touching or copying the retained region.
 Overlapping writes (including SILK overlays), explicit framebuffer
 attachment and raw mutable access invalidate the affected cached region.
-A miss uses the original complete raster path. Rotated frames still need
+When the graph style, geometry and point count still match but its heights
+change, the inactive page is patched in 32-column tiles. Compare the old
+and new RGB565 color intervals; only differing pixels are written, without
+reading the framebuffer or allocating a second image. A miss in the style
+or validity of the retained page uses the complete raster path. Rotated frames still need
 their verified physical transform. The extra unconditional RTOS delay
 after a successful fenced flip is skipped (periodic yielding remains);
 the normal SleepyCore budget is unchanged. Expander input reads use one
 masked I2C transaction per chip.
 
 `PERF retained_hits` is a cumulative count of real region reuse, not a
-frame-rate claim. Compare `app_us`, `draw_us`, `platform_us` and
+frame-rate claim. `graph_deltas` counts changed histories patched in place;
+`graph_pixels` counts their actual changed RGB565 pixels.
+
+Touch is polled on every loop until the BSP interrupt has actually fired.
+After that, an idle touch controller is read on a pending IRQ, asserted
+interrupt line or at least every 40 ms. Active touches, release detection
+and recovery from failed reads retain the original per-loop cadence. The
+ISR only signals CPU0; it does not read I2C or render. The one-second
+`POLL` record reports `touch_reads`, `irq_events`, `irq_verified`,
+`touch_avg_us`, `touch_max_us`, `sensor_avg_us`, `radio_serial_avg_us` and
+`extended_avg_us`; averages include loops where no read was needed. Test
+taps, swipes, holds and releases with normal and rotated displays.
+
+Compare `app_us`, `draw_us`, `platform_us` and
 `avg_fence_us` during steady VIDEO and launcher operation. Open and close
 quick settings and toast overlays, swipe launcher pages and test themes
 and rotation; check for stale pixels. Native hardware acceptance is separate

@@ -234,7 +234,24 @@ static void test(){
     video.update(video_context);
     core->graphics.attach(f.fb.data(),f.fb.size(),720,1280);
     video.update(video_context);CHECK(alternate==f.fb);
-    puts("PocketOS VIDEO: retained page parity, overlay and telemetry changes PASS");
+    // Change the quantized graph on the alternate page, not just its labels.
+    core->graphics.attach_next(alternate.data(),alternate.size());
+    video.update(video_context);
+    core->graphics.attach_next(f.fb.data(),f.fb.size());
+    {
+        pocketos_app::ScopedAppState<pocketos_app::VideoHistory> h(video_context);
+        h.value.samples[15]=34.6f;
+        h.value.samples[16]=17.3f;
+    }
+    const auto graph_deltas=core->graphics.graph_delta_updates();
+    const auto graph_pixels=core->graphics.graph_delta_pixels();
+    video.update(video_context);
+    CHECK(core->graphics.graph_delta_updates()==graph_deltas+1);
+    CHECK(core->graphics.graph_delta_pixels()>graph_pixels);
+    const auto patched=f.fb;
+    core->graphics.attach(f.fb.data(),f.fb.size(),720,1280);
+    video.update(video_context);CHECK(f.fb==patched);
+    puts("PocketOS VIDEO: retained page parity, delta, overlay and telemetry changes PASS");
     CHECK(app&&app->event&&app->update&&app->init&&app->exit);
     CHECK(denied.launch_app("HARDWARE"));
     PocketOSAppContext c(&os,"HARDWARE");CHECK(c.peripheral(hw::read(Op::Snapshot,s)).status==Status::Ok);
