@@ -69,9 +69,62 @@ are cached in external RAM. The exact scene key includes orientation,
 page, catalogue labels and accents, theme, touch press and keyboard focus.
 SILK is rendered separately each frame; applications are still updated normally.
 
-Portrait presents read the complete damaged row band directly from the
-logical framebuffer, avoiding a staging copy. Rotated frames retain verified
-PPA rotation and the CPU fallback. On-device `VIDEO` logs provide
-`draw_us` and `blit_us`; `PRESENT` adds direct submissions and mean
-preparation and panel submission times. These are measurements, not a
-guaranteed frame rate.
+Portrait renders directly into one of two panel-owned RGB565 pages. ESP-IDF
+5.5.2 submits that address with cache writeback, without copying to another
+framebuffer. A whole-frame DMA refresh fence protects the scanout page
+before reuse. Partial drawing lazily restores the previous frame only when
+needed; complete overwrites skip that copy. Rotation still requires one
+PPA or CPU transform, directly to the inactive panel page. If the driver
+cannot expose both pages or a refresh callback, the existing copy path is
+retained. A runtime fence failure quarantines the pages until restart.
+The PlatformIO wrapper migrates an existing single-page generated config.
+
+On-device `VIDEO` logs separately report `draw_us` and `blit_us`; `PRESENT`
+reports mean preparation, panel submission and fence wait (`avg_fence_us`),
+plus the number of page flips. Verify stable VIDEO history over several
+minutes, all four orientations, absence of display artefacts, and a steady
+frame rate on the actual device. The host pixel and page-ownership tests
+are not hardware acceptance or a guaranteed frame rate.
+
+
+### Single-core retained rendering
+
+PocketOS continues to run the application, SILK, platform polling and
+presentation in the CPU0 app_main task. No additional rendering task is
+used. The existing ESP-IDF and peripheral worker tasks are unchanged.
+
+The two writable pages each retain metadata for one opaque region. VIDEO
+uses the exact quantized graph heights and colors as its key; the launcher
+uses the generation of its exact scene. After a match the surrounding
+background is cleared, without touching or copying the retained region.
+Overlapping writes (including SILK overlays), explicit framebuffer
+attachment and raw mutable access invalidate the affected cached region.
+When the graph style, geometry and point count still match but its heights
+change, the inactive page is patched in 32-column tiles. Compare the old
+and new RGB565 color intervals; only differing pixels are written, without
+reading the framebuffer or allocating a second image. A miss in the style
+or validity of the retained page uses the complete raster path. Rotated frames still need
+their verified physical transform. The extra unconditional RTOS delay
+after a successful fenced flip is skipped (periodic yielding remains);
+the normal SleepyCore budget is unchanged. Expander input reads use one
+masked I2C transaction per chip.
+
+`PERF retained_hits` is a cumulative count of real region reuse, not a
+frame-rate claim. `graph_deltas` counts changed histories patched in place;
+`graph_pixels` counts their actual changed RGB565 pixels.
+
+Touch is polled on every loop until the BSP interrupt has actually fired.
+After that, an idle touch controller is read on a pending IRQ, asserted
+interrupt line or at least every 40 ms. Active touches, release detection
+and recovery from failed reads retain the original per-loop cadence. The
+ISR only signals CPU0; it does not read I2C or render. The one-second
+`POLL` record reports `touch_reads`, `irq_events`, `irq_verified`,
+`touch_avg_us`, `touch_max_us`, `sensor_avg_us`, `radio_serial_avg_us` and
+`extended_avg_us`; averages include loops where no read was needed. Test
+taps, swipes, holds and releases with normal and rotated displays.
+
+Compare `app_us`, `draw_us`, `platform_us` and
+`avg_fence_us` during steady VIDEO and launcher operation. Open and close
+quick settings and toast overlays, swipe launcher pages and test themes
+and rotation; check for stale pixels. Native hardware acceptance is separate
+from host parity tests.

@@ -45,6 +45,19 @@ uint16_t PocketOSAppContext::height()const{auto a=abi_for(os_,app_id_);return a.
 int PocketOSAppContext::text_width(const char*v,PocketOSTextSize s)const{return os_->state_->graphics.text_width(v,s);}
 int PocketOSAppContext::text_height(PocketOSTextSize s)const{return os_->state_->graphics.text_height(s);}
 
+bool PocketOSAppContext::gui_retain_line_graph(int x,int y,int w,int h,const float* v,int n,uint16_t a){
+    return pocketos::gui_retain_line_graph(*os_,x,y,w,h,v,n,a);
+}
+void PocketOSAppContext::gui_remember_line_graph(int x,int y,int w,int h,const float* v,int n,uint16_t a){
+    pocketos::gui_remember_line_graph(*os_,x,y,w,h,v,n,a);
+}
+void PocketOSAppContext::gui_page_header(const char* a,const char* b){pocketos::gui_page_header(*os_,a,b);}
+bool PocketOSAppContext::reuse_opaque_region(int x,int y,int w,int h,uint16_t bg,const void* key,size_t bytes){
+    return os_->state_->graphics.clear_retaining(x,y,w,h,bg,key,bytes);
+}
+void PocketOSAppContext::remember_opaque_region(int x,int y,int w,int h,const void* key,size_t bytes){
+    os_->state_->graphics.remember_region(x,y,w,h,key,bytes);
+}
 void PocketOSAppContext::gui_page(const char*a,const char*b){pocketos::gui_page(*os_,a,b);}void PocketOSAppContext::gui_panel(int x,int y,int w,int h,int r,bool e){pocketos::gui_panel(*os_,x,y,w,h,r,e);}void PocketOSAppContext::gui_button(int x,int y,int w,int h,const char*l,bool p,bool s){pocketos::gui_button(*os_,x,y,w,h,l,p,s);}void PocketOSAppContext::gui_toggle(int x,int y,int w,bool on){pocketos::gui_toggle(*os_,x,y,w,on);}void PocketOSAppContext::gui_progress(int x,int y,int w,float v,uint16_t a,bool k){pocketos::gui_progress(*os_,x,y,w,v,a,k);}void PocketOSAppContext::gui_metric(int x,int y,int w,int h,const char*l,const char*v,int s){pocketos::gui_metric(*os_,x,y,w,h,l,v,s);}void PocketOSAppContext::gui_list_row(int x,int y,int w,const char*l,const char*r,bool s){pocketos::gui_list_row(*os_,x,y,w,l,r,s);}void PocketOSAppContext::gui_status_chip(int x,int y,const char*t,bool g){pocketos::gui_status_chip(*os_,x,y,t,g);}void PocketOSAppContext::gui_sparkline(int x,int y,int w,int h,const float*v,int c,uint16_t a){pocketos::gui_sparkline(*os_,x,y,w,h,v,c,a);}void PocketOSAppContext::gui_line_graph(int x,int y,int w,int h,const float*v,int c,uint16_t a){pocketos::gui_line_graph(*os_,x,y,w,h,v,c,a);}void PocketOSAppContext::gui_gauge(int x,int y,int r,float v,uint16_t a){pocketos::gui_gauge(*os_,x,y,r,v,a);}
 PocketOSListViewLayout PocketOSAppContext::gui_list_begin(PocketOSListViewState&s,const char*t,const char*st,int n,int rh){return pocketos::gui_list_begin(*os_,s,t,st,n,rh);}void PocketOSAppContext::gui_list_item(const PocketOSListViewLayout&l,int i,const char*p,const char*s,const char*b,bool w){pocketos::gui_list_item(*os_,l,i,p,s,b,w,nullptr);}void PocketOSAppContext::gui_list_end(const PocketOSListViewLayout&l,const PocketOSListViewState&s){pocketos::gui_list_end(*os_,l,s);}bool PocketOSAppContext::gui_list_event(PocketOSListViewState&s,const PocketOSEvent&e,int n){return pocketos::gui_list_event(*os_,s,e,n);}
 
@@ -105,7 +118,7 @@ bool PocketOSAppContext::draw_rgb565_frame(uint16_t w,uint16_t h,
     // Record raw writes in damage AND preserved-clear history (including
     // failed callbacks). The next same-color clear must restore this region.
     g.mark_damage(0,0,w,h);
-    if (!render(user,g.pixels())) { g.clear(0); return false; }
+    if (!render(user,writes_all_pixels?g.overwrite_pixels():g.pixels())) { g.clear(0); return false; }
     return true;
 }
 
