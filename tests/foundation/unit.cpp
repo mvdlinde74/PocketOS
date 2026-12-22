@@ -707,6 +707,135 @@ TEST(Resources_CrownKeepsNestedRGB565SurfaceAndRenders) {
     EXPECT_TRUE(has_artwork);
 }
 
+#include "resources/images/crown_vector.h"
+#include <cmath>
+// sample() is the drawing of the crown: outside, gold, or one of three
+// jewels. A Row keeps the work of one height and must answer as sample()
+// does, also exactly on the outline and one float to either side of it.
+TEST(Resources_CrownRowAnswersAsThePointSampler) {
+    using namespace pocketos_crown;
+    constexpr int points = sizeof(outline) / sizeof(outline[0]);
+    // Known places: outside, in the gold, and the heart of each jewel.
+    EXPECT_EQ(Row(1.f).sample(1.f), 0);
+    EXPECT_EQ(Row(40.f).sample(32.f), 1);
+    EXPECT_EQ(Row(40.f).sample(8.f), 0);
+    for (int i = 0; i < 3; ++i) EXPECT_EQ(Row(jewels[i].y).sample(jewels[i].x), i + 2);
+    // The rim of a jewel is jewel. This place lies on the rim of the first
+    // to the last bit; the next height down is gold.
+    const float rim = jewels[0].y + jewels[0].r;
+    EXPECT_TRUE(rim - jewels[0].y == jewels[0].r);
+    EXPECT_EQ(Row(rim).sample(jewels[0].x), 2);
+    EXPECT_EQ(Row(std::nextafter(rim, 64.f)).sample(jewels[0].x), 1);
+
+    unsigned compared = 0, differ = 0, unfit = 0, seen[5] = {};
+    const auto same = [&](const Row& row, float x, float y) {
+        const int expected = sample(x, y);
+        ++compared;
+        ++seen[expected];
+        if (row.sample(x) != expected) ++differ;
+    };
+    const auto row = [&](float y) {
+        const Row row(y);
+        if (!row.fits()) ++unfit;
+        for (int quarter = 4 * 8; quarter <= 4 * 56; ++quarter) same(row, quarter / 4.f, y);
+        // At the height of a corner the outline is crossed at that corner.
+        for (const Point& corner : outline) {
+            if (corner.y != y) continue;
+            same(row, corner.x, y);
+            same(row, std::nextafter(corner.x, 0.f), y);
+            same(row, std::nextafter(corner.x, 64.f), y);
+        }
+    };
+    for (const Point& corner : outline) {
+        row(corner.y);
+        row(std::nextafter(corner.y, 0.f));
+        row(std::nextafter(corner.y, 64.f));
+    }
+    for (int eighth = 0; eighth <= 8 * 64; ++eighth) row(eighth / 8.f);
+    // The samples the App Store takes: two each way in each of 64 by 64 cells.
+    for (int y = 0; y < 128; ++y) {
+        const float height = y / 2 + (y % 2 + .5f) / 2;
+        const Row row(height);
+        if (!row.fits()) ++unfit;
+        for (int x = 0; x < 128; ++x) same(row, x / 2 + (x % 2 + .5f) / 2, height);
+    }
+    EXPECT_EQ(differ, 0u);
+    EXPECT_EQ(unfit, 0u);
+    EXPECT_TRUE(compared > 240000u);
+    for (unsigned count : seen) EXPECT_TRUE(count > 1000u);
+
+    // A row without the room for its crossings says so and still answers.
+    // Height 20 crosses the outline four times; height 2 lies above the crown.
+    unsigned crossings = 0;
+    for (int i = 0, j = points - 1; i < points; j = i++)
+        if ((outline[i].y > 20.f) != (outline[j].y > 20.f)) ++crossings;
+    EXPECT_EQ(crossings, 4u);
+    const RowOf<3> narrow(20.f);
+    const RowOf<4> exact(20.f);
+    const RowOf<1> above(2.f);
+    EXPECT_TRUE(!narrow.fits());
+    EXPECT_TRUE(exact.fits());
+    EXPECT_TRUE(above.fits());
+    unsigned gold = 0, jewel = 0;
+    for (int quarter = 0; quarter <= 4 * 64; ++quarter) {
+        const float x = quarter / 4.f;
+        const int expected = sample(x, 20.f);
+        EXPECT_EQ(narrow.sample(x), expected);
+        EXPECT_EQ(exact.sample(x), expected);
+        EXPECT_EQ(above.sample(x), 0);
+        if (expected == 1) ++gold;
+        if (expected == 3) ++jewel;
+    }
+    EXPECT_TRUE(gold > 20u);
+    EXPECT_TRUE(jewel > 20u);
+}
+
+// The masks of the title crown: sixteen samples a pixel. The first mask is
+// how much of the pixel the crown covers, the other three how much of that
+// each jewel takes. The masks are stated here from sample(), the drawing.
+TEST(Resources_CrownCacheMasksFollowThePointSampler) {
+    using namespace pocketos_crown;
+    constexpr uint8_t untouched = 0xa5;
+    auto cache = std::make_unique<Cache>();
+    auto expected = std::make_unique<Cache>();
+    const auto fresh = [&] {
+        memset(cache->masks, untouched, sizeof cache->masks);
+        memset(expected->masks, untouched, sizeof expected->masks);
+    };
+    fresh();
+    EXPECT_TRUE(!cache->render(0));
+    EXPECT_TRUE(!cache->render(Cache::limit + 1));
+    EXPECT_EQ(cache->size, 0);
+    EXPECT_EQ(memcmp(cache->masks, expected->masks, sizeof cache->masks), 0);
+
+    unsigned covered = 0, jewelled = 0;
+    for (int n : {1, 2, 3, 5, 12, 28, 43, 64, Cache::limit}) {
+        fresh();
+        for (int y = 0; y < n; ++y) for (int x = 0; x < n; ++x) {
+            unsigned counts[5] = {};
+            for (int sy = 0; sy < 4; ++sy) for (int sx = 0; sx < 4; ++sx)
+                ++counts[sample((x + (sx + 0.5f) / 4) * 64 / n, (y + (sy + 0.5f) / 4) * 64 / n)];
+            const unsigned inside = 16 - counts[0];
+            expected->masks[0][y * n + x] = static_cast<uint8_t>(inside * 255 / 16);
+            for (int jewel = 1; jewel < 4; ++jewel)
+                expected->masks[jewel][y * n + x] =
+                    static_cast<uint8_t>(inside ? counts[jewel + 1] * 255 / inside : 0);
+            if (inside) ++covered;
+            if (counts[2] || counts[3] || counts[4]) ++jewelled;
+        }
+        EXPECT_TRUE(cache->render(n));
+        EXPECT_EQ(cache->size, n);
+        // Every byte: the masks, and all that lies past them in the cache.
+        EXPECT_EQ(memcmp(cache->masks, expected->masks, sizeof cache->masks), 0);
+        // The same size again is kept, not drawn again.
+        cache->masks[0][0] = untouched;
+        EXPECT_TRUE(cache->render(n));
+        EXPECT_EQ(cache->masks[0][0], untouched);
+    }
+    EXPECT_TRUE(covered > 3000u);
+    EXPECT_TRUE(jewelled > 300u);
+}
+
 
  // Batch 3: recovered from RC1 tests/pocket_os_vm.cpp.
 namespace { int vm_clears=0,vm_texts=0;
