@@ -837,7 +837,8 @@ void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c
                   "bounded filtered glyph cache");
 #endif
     // The keys are small and are searched, so they stay out of external RAM.
-    // used is the count of drawn glyphs at the last use: the oldest is replaced.
+    // used is the count of drawn glyphs at the last use. The glyph with the
+    // greatest distance to the count is replaced; the count may wrap around.
     struct FilteredGlyph {
         const PocketOSFont* font=nullptr;
         int height=0;
@@ -869,17 +870,14 @@ void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c
                 hit=holds(*cached);
                 if(!hit){
                     // Another glyph has the usual slot. Search the rest before
-                    // filtering again, and replace the one unused for longest,
-                    // so that two glyphs of one screen never evict each other.
-                    FilteredGlyph* oldest=cached;
-                    for(auto& other:glyph_cache){
-                        if(holds(other)){cached=&other;hit=true;break;}
-                        if(other.used<oldest->used)oldest=&other;
-                    }
-                    if(!hit){
-                        cached=oldest;
-                        cached->font=&f;cached->height=h;cached->character=ch;
-                    }
+                    // filtering again.
+                    for(auto& other:glyph_cache) if(holds(other)){cached=&other;hit=true;break;}
+                }
+                if(!hit){
+                    // Replace the glyph that has gone unused for longest, so
+                    // that two glyphs of one screen never evict each other.
+                    for(auto& other:glyph_cache) if(glyph_uses-other.used>glyph_uses-cached->used)cached=&other;
+                    cached->font=&f;cached->height=h;cached->character=ch;
                 }
                 cached->used=++glyph_uses;
                 coverage=glyph_alpha[cached-glyph_cache];
@@ -930,9 +928,11 @@ void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c
             }
 #if defined(POCKETOS_RAITH_LINUX) || (defined(POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS) && POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS > 0)
             if(coverage){
-                // The glyph box is clipped once, not per pixel.
-                const int left=x<0?-x:0, right=x+w>width_?width_-x:w;
-                const int top=y<0?-y:0, bottom=y+h>height_?height_-y:h;
+                // The glyph box is clipped once, not per pixel. No sum of a
+                // position and a size is formed, so a position far outside
+                // the frame cannot overflow.
+                const int left=x<0?(x>-w?-x:w):0, right=x>width_-w?(x<width_?width_-x:0):w;
+                const int top=y<0?(y>-h?-y:h):0, bottom=y>height_-h?(y<height_?height_-y:0):h;
                 for(int dy=top;dy<bottom;++dy){
                     const uint8_t* line=coverage+dy*w;
                     uint16_t* row=pixels_+static_cast<size_t>(y+dy)*width_;
