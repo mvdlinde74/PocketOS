@@ -19,6 +19,9 @@
 #include "apps/todo/model.h"
 #include "pocketos/calendar.h"
 #include "apps/launcher/catalogue.h"
+#include "apps/launcher/layout.h"
+#include "silk/page_slide.h"
+#include <algorithm>
 #include "apps/system/layout.h"
 #include "apps/video/history.h"
 #include "platform/tab5_native/tab5_logic.h"
@@ -2461,6 +2464,96 @@ TEST(Silk_ConfigurableSwipeActionsAndPulse) {
     pocketos::dispatch_shell_event(*os,e);
     EXPECT_TRUE(state->silk.view().quick_actions_open);
     EXPECT_EQ(state->silk.view().quick_actions_page,0);
+}
+
+TEST(Silk_PageSlideUsesFixedDurationAndExactClippedPixels) {
+    pocketos::PageSlide slide,other;
+    slide.start(100,true,4,2,8,0,1,-1,1);
+    auto a=slide.sample(100,true,4,2,8,1);
+    EXPECT_TRUE(a.active());EXPECT_EQ(a.source_x,0);EXPECT_EQ(a.target_x,4);
+    EXPECT_FALSE(other.sample(100,true,4,2,8,1).active());
+    int previous=0;
+    for(uint32_t t=100;t<340;++t){
+        a=slide.sample(t,true,4,2,8,1);
+        EXPECT_TRUE(a.active());EXPECT_TRUE(a.source_x<=previous);
+        EXPECT_EQ(a.target_x-a.source_x,4);previous=a.source_x;
+    }
+    a=slide.sample(220,true,4,2,8,1);
+    EXPECT_EQ(a.source_x,-2);EXPECT_EQ(a.target_x,2);
+    PrimitiveFrame<4,2> f;
+    const uint16_t lhs[]={RED,GREEN,BLUE,WHITE,WHITE,BLUE,GREEN,RED};
+    const uint16_t rhs[]={0xffe0,0x07ff,0xf81f,BLACK,BLACK,0xf81f,0x07ff,0xffe0};
+    for(int y=0;y<2;++y)for(int x=0;x<4;++x){
+        f.graphics.pixel(x+a.source_x,y,lhs[y*4+x]);
+        f.graphics.pixel(x+a.target_x,y,rhs[y*4+x]);
+    }
+    const uint16_t expected[]={BLUE,WHITE,0xffe0,0x07ff,GREEN,RED,BLACK,0xf81f};
+    f.expect(expected);
+    EXPECT_FALSE(slide.sample(340,true,4,2,8,1).active());
+    slide.start(UINT32_MAX-59,true,4,2,8,0,2,3,-1);
+    a=slide.sample(60,true,4,2,8,2);
+    EXPECT_EQ(a.source,0);EXPECT_EQ(a.source_focus,3);
+    EXPECT_EQ(a.source_x,2);EXPECT_EQ(a.target_x,-2);
+    EXPECT_FALSE(slide.sample(61,false,4,2,8,2).active());
+    slide.start(0,true,4,2,8,0,1,-1,1);
+    EXPECT_FALSE(slide.sample(1,true,5,2,8,1).active());
+    slide.start(0,true,4,2,8,0,1,-1,1);
+    EXPECT_FALSE(slide.sample(1,true,4,2,9,1).active());
+    slide.start(0,false,4,2,8,0,1,-1,1);
+    EXPECT_FALSE(slide.sample(1,true,4,2,8,1).active());
+}
+
+TEST(Launcher_PageSlideRendersBothDirectionsAndProtectsHitTests) {
+    TestPlatformState platform;
+    auto os=make_os(platform);
+    auto* s=os->state_;
+    PocketOSAppContext c(os.get(),"LAUNCHER");
+    const auto& launcher=s->apps[0];
+    const pocketos_launcher::VisibleCatalogue catalogue(int(s->app_count),[&](int i){return s->apps[i].id;});
+    const int w=c.width(),h=c.height();
+    const pocketos_launcher::Layout l(w,h,catalogue.count);
+    EXPECT_TRUE(l.page_count>1);
+    auto paint=[&]{
+        s->graphics.begin_frame();launcher.update(c);
+        const auto* pixels=static_cast<const pocketos::Graphics&>(s->graphics).pixels();
+        return std::vector<uint16_t>(pixels,pixels+w*h);
+    };
+    using E=PocketOSEventType;
+    os->set_animations_enabled(false);launcher.init(c);const auto first=paint();
+    EXPECT_TRUE(launcher.event(c,{E::SwipeLeft}));const auto second=paint();
+    EXPECT_TRUE(first!=second);
+    launcher.init(c);os->set_animations_enabled(true);
+    EXPECT_TRUE(launcher.event(c,{E::SwipeLeft}));
+    EXPECT_TRUE(paint()==first);
+    platform.ms+=120;
+    const auto middle=paint();
+    for(int y=0;y<h;++y){
+        const int row=y*w;
+        EXPECT_TRUE(std::equal(first.begin()+row+w/2,first.begin()+row+w,middle.begin()+row));
+        EXPECT_TRUE(std::equal(second.begin()+row,second.begin()+row+w/2,middle.begin()+row+w/2));
+    }
+    PocketOSEvent tap{E::Tap};tap.x=l.x(0)+l.tile_width/2;tap.y=l.y(0)+l.tile_height/2;
+    EXPECT_TRUE(launcher.event(c,tap));EXPECT_TRUE(launcher.event(c,{E::KeyActivate}));
+    EXPECT_STREQ(s->apps[s->current_app].id,"LAUNCHER");
+    auto drag=tap;drag.type=E::DragStart;EXPECT_TRUE(launcher.event(c,drag));
+    platform.ms+=120;EXPECT_TRUE(paint()==second);
+    EXPECT_TRUE(launcher.event(c,tap));EXPECT_STREQ(s->apps[s->current_app].id,"LAUNCHER");
+    drag.type=E::DragEnd;launcher.event(c,drag);
+    EXPECT_TRUE(launcher.event(c,{E::SwipeRight}));EXPECT_TRUE(paint()==second);
+    platform.ms+=120;EXPECT_TRUE(paint()==middle);
+    platform.ms+=120;EXPECT_TRUE(paint()==first);
+    EXPECT_TRUE(launcher.event(c,{E::SwipeRight}));
+    auto wrap=c.page_slide(l.page_count-1,catalogue.count);
+    EXPECT_EQ(wrap.source_x,0);EXPECT_EQ(wrap.target_x,-w);
+    EXPECT_TRUE(launcher.event(c,{E::SwipeLeft}));
+    wrap=c.page_slide(0,catalogue.count);
+    EXPECT_EQ(wrap.source,l.page_count-1);EXPECT_EQ(wrap.target_x,w);
+    platform.ms+=240;EXPECT_TRUE(paint()==first);
+    EXPECT_TRUE(launcher.event(c,{E::SwipeLeft}));
+    os->set_animations_enabled(false);EXPECT_TRUE(paint()==second);
+    EXPECT_TRUE(launcher.event(c,tap));
+    EXPECT_STREQ(s->apps[s->current_app].id,s->apps[catalogue.at(1+l.page_size)].id);
+    EXPECT_TRUE(os->app_launch("LAUNCHER"));EXPECT_TRUE(paint()==first);
 }
 
 TEST(Launcher_UsesProfileSquareTilesAndLaunchesSelectedApplication) {

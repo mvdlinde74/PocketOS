@@ -161,13 +161,17 @@ bool launcher_probe(Harness& a,PocketOS& os,const std::string& directory){
     s->current_app=0;
     app.init(c);
     bool ok=true;
-    auto render=[&](){
+    auto render_frame=[&](){
         s->graphics.begin_frame();
         app.update(c);
         // Include the real title bar and normal shell chrome in the artifact.
         pocketos::render_shell_overlay(os);
         return pocketos::driver_video_present(os);
     };
+    // Stable-page assertions deliberately sample after the real transition
+    // deadline. The production easing/offset/activation guard is exercised
+    // separately below and in the full-frame Foundation pixel tests.
+    auto render=[&](){a.ms+=240;return render_frame();};
     s->theme_dark=false;
     ok&=check(render(),"light launcher present");
     const auto first=a.fb;
@@ -239,6 +243,14 @@ bool launcher_probe(Harness& a,PocketOS& os,const std::string& directory){
         event.y=static_cast<int16_t>(bottom);
         event.x=static_cast<int16_t>(right-1);
         pocketos::dispatch_shell_event(os,event);
+        ok&=check(render_frame()&&first==a.fb,"page transition starts at exact source");
+        a.ms+=120;
+        ok&=check(render_frame()&&first!=a.fb,"moving page reaches non-source midpoint");
+        PocketOSEvent early{};early.type=PocketOSEventType::Tap;
+        early.x=static_cast<int16_t>(grid_left+t.tile/2);
+        early.y=static_cast<int16_t>(top+t.tile/2);
+        pocketos::dispatch_shell_event(os,early);
+        ok&=check(s->current_app==0,"moving page rejects tile activation");
         ok&=check(s->current_app==0&&render()&&first!=a.fb,"rightmost footer pixel selects final page");
         event.x=static_cast<int16_t>(left);
         pocketos::dispatch_shell_event(os,event);

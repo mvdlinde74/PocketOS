@@ -13,6 +13,12 @@
 class PocketOS;
 struct Resource;
 
+// Native page compositor offsets from SILK. A negative source means settled.
+struct PocketOSPageSlide {
+    int source=-1,source_focus=-1,source_x=0,target_x=0;
+    bool active()const{return source>=0;}
+};
+
 constexpr size_t POCKETOS_POS_MAX_BYTES = 768;
 constexpr size_t POCKETOS_MAX_APPS = POCKET_OS_APP_SYSTEM ? 40 : 32;
 constexpr size_t POCKETOS_PRIVATE_MEMORY_BYTES = 256;
@@ -313,6 +319,10 @@ public:
     bool stream_pcm(void (*render)(void*,int16_t*,size_t),void* render_user);
     void alert(const char* title,const char* message,uint32_t duration_ms=3000,uint16_t accent=0);
     void animate(float& property,float target,uint32_t duration_ms,uint32_t delay_ms=0);
+    // Native launcher transition; SILK owns clock/easing, caller owns page content.
+    void begin_page_slide(int from,int to,int source_focus,int direction,int total);
+    PocketOSPageSlide page_slide(int destination,int total);
+    void cancel_page_slide();
     bool launch_app(const char* app_id);
     void restart();
     int target_fps() const;
