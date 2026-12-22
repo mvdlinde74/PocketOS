@@ -4249,6 +4249,74 @@ TEST(Graphics_GlyphThatTakesOverACacheSlotIsDrawnWhole) {
     }
 }
 
+TEST(Graphics_PartlyCoveredTextPixelBlendsWithTheColourUnderIt) {
+    using namespace pocketos;
+    // A partly covered pixel of a glyph is the blend of the ink with the
+    // colour that lies under that pixel, whatever was drawn before. A
+    // renderer may keep blends for an ink on a background, so this test
+    // makes it hard to keep them well. The frame has two colours, left and
+    // right of a line through the middle of the glyphs. The steps change the
+    // ink and swap the two colours, come back to a pair that was drawn
+    // before, and use more pairs than a renderer is likely to keep.
+    // Two 'W's under each other in one call, at twice the cell height of the
+    // small font: there the coverage can be worked out by hand, as above,
+    // and with a glyph cache the glyph is drawn from it.
+    const auto& font=pocket_os_system_font(PocketOSTextSize::Small);
+    EXPECT_EQ(font.atlas->format==PocketOSSurfaceFormat::Mask2Bpp,true);
+    const int cw=font.cell_width, ch=font.cell_height, w=2*cw, h=2*ch;
+    constexpr int X=3, Y=1;
+    const int W=w+7, H=2*h+3, SPLIT=X+w/2;
+    const int index='W'-font.char_start;
+    const int ax=(index%font.atlas_columns)*cw, ay=(index/font.atlas_columns)*ch;
+    const auto* atlas=static_cast<const uint8_t*>(font.atlas->data);
+    const auto cell=[&](int x,int y) {
+        if(x>=cw)x=cw-1;
+        if(y>=ch)y=ch-1;
+        const size_t p=static_cast<size_t>(ay+y)*font.atlas->width+ax+x;
+        return unsigned((atlas[p/4]>>(6-2*(p%4)))&3u)*85u;
+    };
+    const auto alpha=[&](int dx,int dy) {
+        const int x=dx/2, y=dy/2;
+        if(dx%2==0 && dy%2==0)return cell(x,y);
+        if(dy%2==0)return (cell(x,y)+cell(x+1,y)+1)/2;
+        if(dx%2==0)return (cell(x,y)+cell(x,y+1)+1)/2;
+        return (cell(x,y)+cell(x+1,y)+cell(x,y+1)+cell(x+1,y+1)+2)/4;
+    };
+    constexpr uint16_t inks[]={0xFFFF,0x0000,0xF800,0x07E0,0x001F,0x8410};
+    constexpr uint16_t grounds[][2]={{0x1234,0xCDEF},{0xCDEF,0x1234},{0x0000,0x1234}};
+    // Each step: the ink, and the colours left and right of the line.
+    constexpr int steps[][2]={
+        {0,0},{0,0},              // a pair, and the same pair again
+        {1,0},                    // another ink on the same colours
+        {0,1},                    // the first ink with the colours swapped
+        {0,0},                    // the first pair once more
+        {2,0},{3,0},{4,0},{5,0},  // more pairs than the first ones
+        {0,0},{1,0},{0,1},{5,1},  // and earlier pairs after those
+        {0,2},{1,2},{1,2}         // black under the ink, and black on black
+    };
+    GuardedFrame frame(W,H,1);
+    auto& g=frame.graphics;
+    uint16_t* pixels=frame.memory.data()+frame.guard;
+    for(const auto& step : steps) {
+        const uint16_t ink=inks[step[0]];
+        std::vector<uint16_t> expected(static_cast<size_t>(W)*H);
+        for(int py=0;py<H;++py) for(int px=0;px<W;++px) {
+            const uint16_t under=grounds[step[1]][px<SPLIT?0:1];
+            pixels[static_cast<size_t>(py)*W+px]=under;
+            const int dx=px-X, dy=(py-Y)%h;
+            const bool glyph=dx>=0 && dx<w && py>=Y && py<Y+2*h;
+            expected[static_cast<size_t>(py)*W+px]=glyph?reference_blend_rgb565(under,ink,alpha(dx,dy)):under;
+        }
+        g.begin_frame();
+        g.text_at_height(X,Y,PocketOSTextSize::Small,h,ink,"W\nW");
+        EXPECT_TRUE(frame.shows(expected));
+        const auto damage=g.damage();
+        EXPECT_TRUE(damage.valid);
+        EXPECT_EQ(damage.x,X);EXPECT_EQ(damage.y,Y);
+        EXPECT_EQ(damage.w,w);EXPECT_EQ(damage.h,2*h);
+    }
+}
+
 TEST(Graphics_FadeToBlendsRunsAndSinglePixelsAlike) {
     // Equal neighbours, lone pixels, a run over a row end and a run that
     // ends the frame: every pixel receives the blend of its own value.

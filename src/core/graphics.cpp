@@ -930,6 +930,23 @@ void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c
     };
     static FilteredGlyph glyph_cache[cache_slots];
     static POCKETOS_LARGE_BSS uint8_t glyph_alpha[cache_slots][cache_edge*cache_edge];
+    // Text mostly lies on a single background colour. For an ink on a
+    // background, the blend for a coverage value is kept once it has been
+    // worked out, so that a partly covered pixel on that background costs a
+    // lookup. An entry is the blend with bit 16 set, or 0 while it is not
+    // known. Four pairs of ink and background are kept, about what a screen
+    // of text has; a fifth takes the place of the one that came first.
+    struct KeptBlends {
+        uint32_t blend[256];
+        uint16_t ink, background;
+    };
+    static KeptBlends kept_blends[4];
+    static unsigned blends_begun=0;
+    // The first partly covered pixel of this call names its background;
+    // until then there is none. A pixel on another colour is blended as it
+    // comes.
+    KeptBlends* blends=nullptr;
+    int background=-1;
 #endif
     const int bpp = static_cast<int>(f.atlas->format);
     const auto* data = static_cast<const uint8_t*>(f.atlas->data);
@@ -1066,10 +1083,31 @@ void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c
                     uint16_t* row=pixels_+static_cast<size_t>(y+dy)*width_;
                     for(int dx=ink_left;dx<ink_right;++dx){
                         const uint8_t alpha=line[dx];
-                        if(alpha) {
-                            auto& dst=row[x+dx];
-                            dst=alpha==255 ? c : pocketos::mix565(dst,c,alpha);
+                        if(!alpha)continue;
+                        auto& dst=row[x+dx];
+                        if(alpha==255){dst=c;continue;}
+                        // On the background of the call a blend is worked
+                        // out once and kept.
+                        if(dst==background && blends->blend[alpha]){
+                            dst=static_cast<uint16_t>(blends->blend[alpha]);
+                            continue;
                         }
+                        if(background<0){
+                            // The first partly covered pixel of the call
+                            // names its background. The blends kept for
+                            // this ink on that colour serve again.
+                            background=dst;
+                            for(auto& kept:kept_blends) if(kept.ink==c && kept.background==dst)blends=&kept;
+                            if(!blends){
+                                blends=&kept_blends[blends_begun++%4];
+                                memset(blends->blend,0,sizeof blends->blend);
+                                blends->ink=c;
+                                blends->background=dst;
+                            }
+                        }
+                        const uint16_t blend=pocketos::mix565(dst,c,alpha);
+                        if(dst==background)blends->blend[alpha]=0x10000u|blend;
+                        dst=blend;
                     }
                 }
             }
