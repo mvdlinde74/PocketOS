@@ -526,6 +526,30 @@ static void island_scene(int w,int h){
     assert(!scene.render(bands.data()+1,w,h,size_t(w)-1));
     assert(bands.front()==Guard&&bands.back()==Guard);
 }
+static void island_sky_property(){
+    // The sky is an ordered dither of two by two. Along a row two colours
+    // take turns, and the pixel with the lower threshold (1/8 before 5/8 in
+    // even rows, 3/8 after 7/8 in odd rows) is never the brighter one.
+    // Every width from 1 to 20; the first eight rows of 40 hold only sky.
+    static pocketos_fenix::Island scene;
+    scene.restart();scene.yaw=.6f;
+    int turns=0;
+    for(int w=1;w<=20;++w){
+        constexpr int h=40;
+        std::vector<uint16_t> pixels(size_t(w)*h+2,Guard);
+        assert(scene.render(pixels.data()+1,w,h));
+        assert(pixels.front()==Guard&&pixels.back()==Guard);
+        for(int y=0;y<8;++y){
+            const uint16_t* const row=pixels.data()+1+y*w;
+            for(int x=0;x<w;++x)assert(row[x]!=Guard&&(x<2||row[x]==row[x-2]));
+            if(w<2)continue;
+            const uint16_t low=row[y&1],high=row[1-(y&1)];
+            assert((low>>11)<=(high>>11)&&((low>>5)&63)<=((high>>5)&63)&&(low&31)<=(high&31));
+            turns+=low!=high;
+        }
+    }
+    assert(turns>0);
+}
 int main(int argc,char** argv){
     raster_fixture();raster_coverage_fixture();vector_fixture();fenix_fixture();fenix_near_clip_fixture();
     fenix_camera_fixture();fenix_light_fixture();fenix_shared_depth_fixture(1);fenix_shared_depth_fixture(3);
@@ -536,6 +560,7 @@ int main(int argc,char** argv){
     // Small enough for one band, where nothing is remembered: the reference
     // for the same frame in thirteen bands that pass faces by.
     island_scene(240,135);
+    island_sky_property();
     fenix_face_rows_fixture();fenix_depth_clear_fixture();
     puts("Native graphics: exact RGB565 fixtures, depth, clipping, guards and animation PASS");
 }

@@ -268,8 +268,15 @@ private:
         static constexpr float pattern[2][2]={{.125f,.625f},{.875f,.375f}};
         for(int y=0;y<h;++y){
             const Rgb row=blend(top,low,float(y)/h);
-            const uint16_t color[2]={pack(row,pattern[y&1][0]),pack(row,pattern[y&1][1])};
-            for(int x=0;x<w;++x)pixels[size_t(y)*w+x]=color[x&1];
+            const uint16_t even=pack(row,pattern[y&1][0]),odd=pack(row,pattern[y&1][1]);
+            // The sky is the whole frame: eight pixels are stored in one step.
+            uint16_t* out=pixels+size_t(y)*w;
+            int left=w;
+            for(;left>=8;left-=8,out+=8){
+                out[0]=even;out[1]=odd;out[2]=even;out[3]=odd;
+                out[4]=even;out[5]=odd;out[6]=even;out[7]=odd;
+            }
+            for(int x=0;x<left;++x)out[x]=x&1?odd:even;
         }
         const float dark=1-day-dusk*.5f;
         if(dark<=.05f)return;
