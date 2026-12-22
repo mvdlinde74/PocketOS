@@ -45,6 +45,12 @@ uint16_t PocketOSAppContext::height()const{auto a=abi_for(os_,app_id_);return a.
 int PocketOSAppContext::text_width(const char*v,PocketOSTextSize s)const{return os_->state_->graphics.text_width(v,s);}
 int PocketOSAppContext::text_height(PocketOSTextSize s)const{return os_->state_->graphics.text_height(s);}
 
+bool PocketOSAppContext::gui_retain_line_graph(int x,int y,int w,int h,const float* v,int n,uint16_t a){
+    return pocketos::gui_retain_line_graph(*os_,x,y,w,h,v,n,a);
+}
+void PocketOSAppContext::gui_remember_line_graph(int x,int y,int w,int h,const float* v,int n,uint16_t a){
+    pocketos::gui_remember_line_graph(*os_,x,y,w,h,v,n,a);
+}
 void PocketOSAppContext::gui_page_header(const char* a,const char* b){pocketos::gui_page_header(*os_,a,b);}
 bool PocketOSAppContext::reuse_opaque_region(int x,int y,int w,int h,uint16_t bg,const void* key,size_t bytes){
     return os_->state_->graphics.clear_retaining(x,y,w,h,bg,key,bytes);

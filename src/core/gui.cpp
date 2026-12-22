@@ -260,6 +260,56 @@ void gui_line_graph(PocketOS& os, int x, int y, int w, int h,
     }
 }
 
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+namespace {
+// Exact immutable style prefix followed by integer graph heights. The
+// geometry is independently checked by Graphics' per-page retained region.
+constexpr int GraphPrefix=4,GraphMaxPoints=60;
+bool graph_key(PocketOS& os,int x,int y,int w,int h,const float* values,int count,
+               uint16_t& accent,uint16_t (&key)[GraphPrefix+GraphMaxPoints]){
+    auto& g=graphics(os);
+    if(!values||count<2||count>GraphMaxPoints||w<36||h<36||h>32767||
+       w-20<count-1||x<0||y<0||w>g.width()||h>g.height()||
+       x>g.width()-w||y>g.height()-h)return false;
+    if(!accent)accent=color(os,ThemeAccentHigh);
+    key[0]=0x5647;key[1]=color(os,ThemeBackgroundLow);
+    key[2]=color(os,ThemeBackgroundHigh);key[3]=accent;
+    for(int i=0;i<count;++i)
+        key[GraphPrefix+i]=uint16_t(clamp_float(values[i],0.f,1.f)*(h-20));
+    return true;
+}
+}
+#endif
+
+bool gui_retain_line_graph(PocketOS& os,int x,int y,int w,int h,const float* values,int count,uint16_t accent){
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+    uint16_t key[GraphPrefix+GraphMaxPoints],old[GraphPrefix+GraphMaxPoints];
+    if(!graph_key(os,x,y,w,h,values,count,accent,key))return false;
+    auto& g=graphics(os);const size_t bytes=size_t(GraphPrefix+count)*sizeof(uint16_t);
+    if(!g.clear_retaining_prefix(x,y,w,h,key[1],key,bytes,GraphPrefix*sizeof(uint16_t),old))return false;
+    if(memcmp(old,key,bytes)!=0){
+        uint16_t palette[71];for(int i=0;i<71;++i)palette[i]=mix565(key[2],accent,uint8_t(i));
+        // The ten-pixel inset is fully inside the rounded opaque panel;
+        // corners, panel background and unchanged stripes remain untouched.
+        const uint16_t panel=mix565(key[1],key[2],200);
+        g.update_graph_delta(x+10,x+w-10,y+h-10,old+GraphPrefix,key+GraphPrefix,count,panel,accent,palette);
+        g.remember_region(x,y,w,h,key,bytes);
+    }
+    return true;
+#else
+    (void)os;(void)x;(void)y;(void)w;(void)h;(void)values;(void)count;(void)accent;return false;
+#endif
+}
+void gui_remember_line_graph(PocketOS& os,int x,int y,int w,int h,const float* values,int count,uint16_t accent){
+#if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
+    uint16_t key[GraphPrefix+GraphMaxPoints];
+    if(graph_key(os,x,y,w,h,values,count,accent,key))
+        graphics(os).remember_region(x,y,w,h,key,size_t(GraphPrefix+count)*sizeof(uint16_t));
+#else
+    (void)os;(void)x;(void)y;(void)w;(void)h;(void)values;(void)count;(void)accent;
+#endif
+}
+
 void gui_gauge(PocketOS& os, int cx, int cy, int radius, float value,
                uint16_t accent) {
     Graphics& target = graphics(os);

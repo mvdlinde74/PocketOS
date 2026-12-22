@@ -73,17 +73,12 @@ static void video_update(PocketOSAppContext& c) {
     }
 
     const int graph_x=18,graph_y=194,graph_w=c.width()-36,graph_h=c.height()-214;
-    // The graph is opaque over BG0 and all other widgets are above it.
-    // Key by actual pixel heights, not raw FPS floats: values >=40 ms
-    // are intentionally clipped to the same visible line.
-    const bool retainable=graph_w>=20&&graph_h>=20&&graph_h<=32767&&
-        c.text_height(PocketOSTextSize::Small)<=30&&
+    // All dynamic labels are above the opaque graph; other layouts use
+    // the original full-render ordering. PocketGUI owns the delta logic.
+    const bool retainable=c.text_height(PocketOSTextSize::Small)<=30&&
         c.text_height(PocketOSTextSize::Big)<=graph_y-66;
-    uint16_t key[4+VideoHistory::size]={0x5647,c.theme_color(BG0),c.theme_color(BG1),VIDEO_ACCENT};
-    for(int i=0;i<VideoHistory::size&&retainable;++i)
-        key[4+i]=uint16_t(graph[i]*(graph_h-20));
-    const bool retained=retainable&&c.reuse_opaque_region(graph_x,graph_y,graph_w,graph_h,
-        key[1],key,sizeof(key));
+    const bool retained=retainable&&c.gui_retain_line_graph(graph_x,graph_y,graph_w,graph_h,
+        graph,VideoHistory::size,VIDEO_ACCENT);
     if(retained)c.gui_page_header("VIDEO","DRIVER");
     else c.gui_page("VIDEO","DRIVER");
 
@@ -116,7 +111,7 @@ static void video_update(PocketOSAppContext& c) {
     captions.render(c);
     if(!retained){
         c.gui_line_graph(graph_x,graph_y,graph_w,graph_h,graph,VideoHistory::size,VIDEO_ACCENT);
-        if(retainable)c.remember_opaque_region(graph_x,graph_y,graph_w,graph_h,key,sizeof(key));
+        if(retainable)c.gui_remember_line_graph(graph_x,graph_y,graph_w,graph_h,graph,VideoHistory::size,VIDEO_ACCENT);
     }
 }
 
