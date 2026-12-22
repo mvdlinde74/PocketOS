@@ -126,11 +126,14 @@ int main(){
     e.type=PocketOSEventType::Tap;
     e.x=layout.x(0)+layout.tile_width/2;e.y=layout.y(0)+layout.tile_height/2;
     pocketos::dispatch_shell_event(os,e);tick(os,a,1);
+    if(s->current_app!=0)return 20; // Moving tiles cannot launch an app.
+    tick(os,a,15);
+    pocketos::dispatch_shell_event(os,e);tick(os,a,1);
     if(std::strcmp(s->apps[s->current_app].id,"HELLO"))return 18;
     if(!pocketos::shell_launch_app(os,"LAUNCHER"))return 5;
     tick(os,a,15);
     e.type=PocketOSEventType::SwipeRight;pocketos::dispatch_shell_event(os,e);tick(os,a,2);
-    e.type=PocketOSEventType::SwipeLeft;pocketos::dispatch_shell_event(os,e);tick(os,a,2);
+    e.type=PocketOSEventType::SwipeLeft;pocketos::dispatch_shell_event(os,e);tick(os,a,15);
     e.type=PocketOSEventType::Tap;
     pocketos::dispatch_shell_event(os,e);tick(os,a,1);
     if(std::strcmp(s->apps[s->current_app].id,"SPECTACLE"))return 8;

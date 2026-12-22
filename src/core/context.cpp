@@ -98,6 +98,24 @@ bool PocketOSAppContext::publish(const char*target,const char*topic,const char*p
 pocketos_peripheral::Result PocketOSAppContext::peripheral(const pocketos_peripheral::Request& r){return os_->app_peripheral(app_id_,r);}
 void*PocketOSAppContext::private_memory(size_t requested){return os_->app_private_memory(app_id_,requested);}
 
+void PocketOSAppContext::begin_page_slide(int from,int to,int source_focus,int direction,int total) {
+    auto* s=os_->state_;
+    if(s&&s->app_count&&pocketos::str_eq(app_id_,"LAUNCHER")&&
+       pocketos::str_eq(app_id_,s->apps[s->current_app].id))
+        s->silk.begin_page_slide(*os_,from,to,source_focus,direction,total);
+}
+PocketOSPageSlide PocketOSAppContext::page_slide(int destination,int total) {
+    auto* s=os_->state_;
+    if(s&&s->app_count&&pocketos::str_eq(app_id_,"LAUNCHER")&&
+       pocketos::str_eq(app_id_,s->apps[s->current_app].id))
+        return s->silk.page_slide(*os_,destination,total);
+    return {};
+}
+void PocketOSAppContext::cancel_page_slide(){
+    auto* s=os_->state_;
+    if(s&&pocketos::str_eq(app_id_,"LAUNCHER"))s->silk.cancel_page_slide();
+}
+
 bool PocketOSAppContext::copy_rgb565_frame(uint16_t w,uint16_t h,uint16_t* out,size_t pixels) const {
     const auto& g=os_->state_->graphics;
     if(!out||!g.ready()||g.width()!=w||g.height()!=h||pixels<size_t(w)*h)return false;

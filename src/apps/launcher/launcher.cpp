@@ -16,16 +16,18 @@ constexpr uint16_t LAUNCHER_ACCENT = 0x259F;
 // Only byte-aligned state is stored in this app's private memory. A launcher
 // visit resets focus and page, while different PocketOS instances never share it.
 static_assert(POCKETOS_MAX_APPS <= 255, "launcher state uses byte indices");
-enum StateByte { Page, Focus, Keyboard, StateBytes };
+enum StateByte { Page, Focus, Keyboard, IgnoreTap, StateBytes };
 static uint8_t* launcher_state(PocketOSAppContext& c) {
     return static_cast<uint8_t*>(c.private_memory(StateBytes));
 }
 
 static void launcher_init(PocketOSAppContext& c) {
+    c.cancel_page_slide();
     if (auto* state=launcher_state(c)) {
         state[Page]=0;
         state[Focus]=0;
         state[Keyboard]=0;
+        state[IgnoreTap]=0;
     }
 }
 
@@ -133,6 +135,91 @@ static void remember_launcher_body(PocketOSAppContext& c,int top){
 }
 #endif
 
+static void draw_page(PocketOSAppContext& c,const LauncherLayout& layout,
+                      const pocketos_launcher::VisibleCatalogue& catalogue,
+                      int page,int focus,int pressed_slot,int offset) {
+    if(offset<=-layout.width||offset>=layout.width)return;
+    const int page_count=layout.page_count;
+    for (int slot = 0; slot < layout.page_size; ++slot) {
+        const int column=slot%layout.columns,row=slot/layout.columns;
+        const int tile_x=layout.x(column)+offset,tile_y=layout.y(row);
+        const int tile_width=layout.tile_width,tile_height=layout.tile_height;
+        if(tile_x>=layout.width||tile_x+tile_width<=0)continue;
+        const int item = catalogue.at(1 + page * layout.page_size + slot);
+        if (item < 0) break;
+        char key[24];
+        snprintf(key, sizeof(key), "item%d_id", item);
+        const char* id = c.service_string("APPMGR", key, "?");
+        snprintf(key, sizeof(key), "item%d_name", item);
+        const char* display_name = c.service_string("APPMGR", key, id);
+        const int center_x = tile_x + tile_width / 2;
+        const auto size = PocketOSTextSize::Normal;
+        char fitted[40];
+        launcher_fit_label(c, launcher_label(display_name), size, layout.label_height, tile_width, fitted);
+        const bool show_label = fitted[0] != 0;
+        const int gap = layout.label_gap;
+        const int radius = layout.radius;
+        snprintf(key,sizeof(key),"item%d_accent",item);
+        const uint16_t base=static_cast<uint16_t>(c.service_int("APPMGR",key,c.theme_color(ACC1)));
+        const uint16_t accent=base?base:c.theme_color(ACC1);
+        const uint16_t tile_color=slot==pressed_slot?
+            static_cast<uint16_t>(((accent&0xF7DEu)>>1)+((accent&0xE79Cu)>>2)):accent;
+        c.ui_round_rect(tile_x, tile_y, tile_width, tile_height, radius, tile_color);
+        if (slot == focus)
+            c.rect(tile_x, tile_y, tile_width, tile_height, c.theme_color(STD1));
+        // Rasterize paths at the final physical size; no bitmap enlargement.
+        // Small icons and unknown application IDs keep the original mask fallback.
+        const int vector_size = layout.icon;
+        // Desktop targets retain one mask per visible slot. Embedded targets
+        // default to a single scratch mask, keeping their existing RAM budget.
+        auto& icon_raster = launcher_icon_masks()[slot % POCKETOS_LAUNCHER_ICON_CACHE_SLOTS];
+        const bool vector = icon_raster.render(id, vector_size);
+        const int fallback_size = layout.icon;
+        const int icon_size = vector ? vector_size : (fallback_size > 0 ? fallback_size : 1);
+        const int icon_x = tile_x + (tile_width - icon_size) / 2;
+        const int icon_y = tile_y + (tile_height - icon_size) / 2;
+        const uint16_t ink = strcmp(id, "TODO") == 0 ? 0xFFFF : launcher_icon_color(tile_color);
+        if (vector) {
+            const PocketOSSurface surface{PocketOSSurfaceFormat::Mask4Bpp,
+                static_cast<uint16_t>(icon_size), static_cast<uint16_t>(icon_size),
+                static_cast<size_t>((icon_size * icon_size + 1) / 2), icon_raster.pixels};
+            const PocketOSImage image{PocketOSImageType::Mask, &surface};
+            c.draw_image(image, icon_x, icon_y, 1, ink);
+        } else {
+            c.draw_image_scaled(pocket_os_app_icon(id), icon_x, icon_y,
+                                icon_size, icon_size, ink);
+        }
+        if (show_label)
+            c.text_at_height(center_x - c.text_width_at_height(fitted, size, layout.label_height) / 2,
+                   tile_y + tile_height + gap, size, layout.label_height, c.theme_color(STD1), fitted);
+    }
+    if (layout.dots > 0) {
+        if (layout.direct_pages()) {
+            for (int i = 0; i < layout.dot_count(); ++i) {
+                c.fill_circle(layout.dot_x(i)+offset,
+                              layout.bottom + layout.dots/2, i == page ? 5 : 3,
+                              i == page ? c.theme_color(ACC1)
+                                                  : c.theme_color(STD0));
+            }
+        } else if (layout.dot_pitch() >= 12) {
+            const int y = layout.bottom+(layout.dots-c.text_height(PocketOSTextSize::Small))/2;
+            const uint16_t ink=c.theme_color(STD1);
+            c.text(layout.dot_x(0)+offset-c.text_width("<",PocketOSTextSize::Small)/2,
+                   y,PocketOSTextSize::Small,ink,"<");
+            c.text(layout.dot_x(2)+offset-c.text_width(">",PocketOSTextSize::Small)/2,
+                   y,PocketOSTextSize::Small,ink,">");
+            char counter[16];
+            snprintf(counter,sizeof(counter),"%d/%d",page+1,page_count);
+            const int counter_width=c.text_width(counter,PocketOSTextSize::Small);
+            if (counter_width<=layout.dot_pitch())
+                c.text(layout.dot_x(1)+offset-counter_width/2,y,
+                       PocketOSTextSize::Small,ink,counter);
+            else
+                c.fill_circle(layout.dot_x(1)+offset,layout.bottom + layout.dots/2,3,c.theme_color(ACC1));
+        }
+    }
+}
+
 static void launcher_update(PocketOSAppContext& c) {
     auto* state=launcher_state(c);
     if (!state) return;
@@ -172,8 +259,16 @@ static void launcher_update(PocketOSAppContext& c) {
     const LauncherLayout layout(c.width(), c.height(), total);
     const int page_count = layout.page_count;
     if (state[Page] >= page_count) state[Page] = page_count - 1;
-    if (!layout.valid()) { c.clear(c.theme_color(BG0)); return; }
-    const bool touching = c.service_bool("INPUT", "touching");
+    if (!layout.valid()) { c.cancel_page_slide();c.clear(c.theme_color(BG0)); return; }
+    const auto slide=c.page_slide(state[Page],total);
+    if(slide.active()){
+        c.clear(c.theme_color(BG0));
+        draw_page(c,layout,catalogue,slide.source,slide.source_focus,-1,slide.source_x);
+        draw_page(c,layout,catalogue,state[Page],state[Keyboard]?state[Focus]:-1,-1,slide.target_x);
+        // No cache capture during motion; the settled-path cache remains unchanged.
+        return;
+    }
+    const bool touching = !state[IgnoreTap]&&c.service_bool("INPUT", "touching");
     const int pressed_slot = touching ? layout.slot_at(
         c.service_int("INPUT", "x", -1), c.service_int("INPUT", "y", -1)) : -1;
 #if defined(POCKETOS_LAUNCHER_LAYER_CACHE_PIXELS) && POCKETOS_LAUNCHER_LAYER_CACHE_PIXELS > 0
@@ -212,84 +307,7 @@ static void launcher_update(PocketOSAppContext& c) {
     }
 #endif
     c.clear(c.theme_color(BG0));
-    for (int slot = 0; slot < layout.page_size; ++slot) {
-        const int item = catalogue.at(1 + state[Page] * layout.page_size + slot);
-        if (item < 0) break;
-        char key[24];
-        snprintf(key, sizeof(key), "item%d_id", item);
-        const char* id = c.service_string("APPMGR", key, "?");
-        snprintf(key, sizeof(key), "item%d_name", item);
-        const char* display_name = c.service_string("APPMGR", key, id);
-        const int column = slot % layout.columns;
-        const int row = slot / layout.columns;
-        const int tile_x = layout.x(column), tile_y = layout.y(row);
-        const int tile_width = layout.tile_width, tile_height = layout.tile_height;
-        const int center_x = tile_x + tile_width / 2;
-        const auto size = PocketOSTextSize::Normal;
-        char fitted[40];
-        launcher_fit_label(c, launcher_label(display_name), size, layout.label_height, tile_width, fitted);
-        const bool show_label = fitted[0] != 0;
-        const int gap = layout.label_gap;
-        const int radius = layout.radius;
-        snprintf(key,sizeof(key),"item%d_accent",item);
-        const uint16_t base=static_cast<uint16_t>(c.service_int("APPMGR",key,c.theme_color(ACC1)));
-        const uint16_t accent=base?base:c.theme_color(ACC1);
-        const uint16_t tile_color=slot==pressed_slot?
-            static_cast<uint16_t>(((accent&0xF7DEu)>>1)+((accent&0xE79Cu)>>2)):accent;
-        c.ui_round_rect(tile_x, tile_y, tile_width, tile_height, radius, tile_color);
-        if (state[Keyboard] && slot == state[Focus])
-            c.rect(tile_x, tile_y, tile_width, tile_height, c.theme_color(STD1));
-        // Rasterize paths at the final physical size; no bitmap enlargement.
-        // Small icons and unknown application IDs keep the original mask fallback.
-        const int vector_size = layout.icon;
-        // Desktop targets retain one mask per visible slot. Embedded targets
-        // default to a single scratch mask, keeping their existing RAM budget.
-        auto& icon_raster = launcher_icon_masks()[slot % POCKETOS_LAUNCHER_ICON_CACHE_SLOTS];
-        const bool vector = icon_raster.render(id, vector_size);
-        const int fallback_size = layout.icon;
-        const int icon_size = vector ? vector_size : (fallback_size > 0 ? fallback_size : 1);
-        const int icon_x = tile_x + (tile_width - icon_size) / 2;
-        const int icon_y = tile_y + (tile_height - icon_size) / 2;
-        const uint16_t ink = strcmp(id, "TODO") == 0 ? 0xFFFF : launcher_icon_color(tile_color);
-        if (vector) {
-            const PocketOSSurface surface{PocketOSSurfaceFormat::Mask4Bpp,
-                static_cast<uint16_t>(icon_size), static_cast<uint16_t>(icon_size),
-                static_cast<size_t>((icon_size * icon_size + 1) / 2), icon_raster.pixels};
-            const PocketOSImage image{PocketOSImageType::Mask, &surface};
-            c.draw_image(image, icon_x, icon_y, 1, ink);
-        } else {
-            c.draw_image_scaled(pocket_os_app_icon(id), icon_x, icon_y,
-                                icon_size, icon_size, ink);
-        }
-        if (show_label)
-            c.text_at_height(center_x - c.text_width_at_height(fitted, size, layout.label_height) / 2,
-                   tile_y + tile_height + gap, size, layout.label_height, c.theme_color(STD1), fitted);
-    }
-    if (layout.dots > 0) {
-        if (layout.direct_pages()) {
-            for (int i = 0; i < layout.dot_count(); ++i) {
-                c.fill_circle(layout.dot_x(i),
-                              layout.bottom + layout.dots/2, i == state[Page] ? 5 : 3,
-                              i == state[Page] ? c.theme_color(ACC1)
-                                                  : c.theme_color(STD0));
-            }
-        } else if (layout.dot_pitch() >= 12) {
-            const int y = layout.bottom+(layout.dots-c.text_height(PocketOSTextSize::Small))/2;
-            const uint16_t ink=c.theme_color(STD1);
-            c.text(layout.dot_x(0)-c.text_width("<",PocketOSTextSize::Small)/2,
-                   y,PocketOSTextSize::Small,ink,"<");
-            c.text(layout.dot_x(2)-c.text_width(">",PocketOSTextSize::Small)/2,
-                   y,PocketOSTextSize::Small,ink,">");
-            char counter[16];
-            snprintf(counter,sizeof(counter),"%d/%d",state[Page]+1,page_count);
-            const int counter_width=c.text_width(counter,PocketOSTextSize::Small);
-            if (counter_width<=layout.dot_pitch())
-                c.text(layout.dot_x(1)-counter_width/2,y,
-                       PocketOSTextSize::Small,ink,counter);
-            else
-                c.fill_circle(layout.dot_x(1),layout.bottom + layout.dots/2,3,c.theme_color(ACC1));
-        }
-    }
+    draw_page(c,layout,catalogue,state[Page],state[Keyboard]?state[Focus]:-1,pressed_slot,0);
 #if defined(POCKETOS_LAUNCHER_LAYER_CACHE_PIXELS) && POCKETOS_LAUNCHER_LAYER_CACHE_PIXELS > 0
     if(cacheable){
         layer_valid=c.copy_rgb565_frame(static_cast<uint16_t>(scene.w),
@@ -321,6 +339,21 @@ static bool launcher_event(PocketOSAppContext& c,
     const int page_count = layout.page_count;
     if (state[Page] >= page_count) state[Page] = page_count - 1;
     const int count = total > 1 ? total-1 : 0;
+    const auto slide=c.page_slide(state[Page],total);
+    if(event.type==PocketOSEventType::DragStart){
+        state[IgnoreTap]=slide.active();return slide.active();
+    }
+    if(event.type==PocketOSEventType::DragEnd){
+        state[IgnoreTap]=false;return false;
+    }
+    if((event.type==PocketOSEventType::Tap&&(slide.active()||state[IgnoreTap]))||
+       (event.type==PocketOSEventType::KeyActivate&&slide.active()))return true;
+    const int previous=state[Page];
+    const int previous_focus=state[Keyboard]?state[Focus]:-1;
+    auto change_page=[&](int page,int direction){
+        if(page!=previous)c.begin_page_slide(previous,page,previous_focus,direction,total);
+        state[Page]=page;
+    };
     if (event.type >= PocketOSEventType::KeyLeft &&
         event.type <= PocketOSEventType::KeyPreviousPage) {
         if (!count) return false;
@@ -344,27 +377,31 @@ static bool launcher_event(PocketOSAppContext& c,
             default: break;
         }
         index=(index%count+count)%count;
-        state[Page]=index/layout.page_size;
+        const bool backwards=event.type==PocketOSEventType::KeyLeft||
+            event.type==PocketOSEventType::KeyUp||event.type==PocketOSEventType::KeyPreviousPage;
+        change_page(index/layout.page_size,backwards?-1:1);
         state[Focus]=index%layout.page_size;
         return true;
     }
     if ((event.type == PocketOSEventType::SwipeUp ||
          event.type == PocketOSEventType::SwipeLeft) && page_count > 1) {
         state[Keyboard] = false; state[Focus] = 0;
-        state[Page] = (state[Page] + 1) % page_count;
+        change_page((previous+1)%page_count,1);
         return true;
     }
     if ((event.type == PocketOSEventType::SwipeDown ||
          event.type == PocketOSEventType::SwipeRight) && page_count > 1) {
         state[Keyboard] = false; state[Focus] = 0;
-        state[Page] = (state[Page] + page_count - 1) % page_count;
+        change_page((previous+page_count-1)%page_count,-1);
         return true;
     }
     if (event.type != PocketOSEventType::Tap) return false;
     const int page = layout.footer_page(event.x, event.y, state[Page]);
     if (page >= 0) {
         state[Keyboard] = false; state[Focus] = 0;
-        state[Page] = page;
+        const int direction=layout.direct_pages()?(page>previous?1:-1):
+            (event.x<layout.dot_x(1)?-1:1);
+        change_page(page,direction);
         return true;
     }
     const int slot = layout.slot_at(event.x, event.y);

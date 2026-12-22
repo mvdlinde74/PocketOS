@@ -381,6 +381,7 @@ void switch_app(PocketOS& os, SilkState& silk, int next) {
     if (next >= static_cast<int>(state->app_count)) next = 0;
     if (next == state->current_app) return;
     state->silk.forget_text_edit(os);
+    state->silk.cancel_page_slide();
     PocketOSAppContext old_context(&os, state->apps[state->current_app].id);
     if (state->apps[state->current_app].exit) {
         state->apps[state->current_app].exit(old_context);
@@ -937,6 +938,18 @@ void Silk::render(PocketOS& os) {
         g.text(10,60+h,size,0xffff,line);
     }
 #endif
+}
+
+void Silk::begin_page_slide(PocketOS& os,int from,int to,int source_focus,int direction,int total) {
+    auto& graphics=S(&os)->graphics;
+    page_slide_.start(os.clock_millis(),os.animations_enabled(),graphics.width(),graphics.height(),
+                      total,from,to,source_focus,direction);
+    os.invalidate();
+}
+PocketOSPageSlide Silk::page_slide(PocketOS& os,int destination,int total) {
+    auto& graphics=S(&os)->graphics;
+    return page_slide_.sample(os.clock_millis(),os.animations_enabled(),graphics.width(),
+                              graphics.height(),total,destination);
 }
 
 void Silk::begin_transition(PocketOS& os) {
