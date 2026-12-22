@@ -2766,6 +2766,54 @@ TEST(AppContext_ServiceTypesBoundsAndInstanceStrings) {
     EXPECT_STREQ(ca.service_string("TEST","str"),"123456789012345678901234567890123456789");
 }
 
+TEST(GUI_ListItemLiesOnItsShadowThatShowsBelowAndToTheRight) {
+    // A list item is a rounded box with a bar at its left end. Its shadow is
+    // the same box three pixels to the right and down, behind it. Every pixel
+    // of the frame is held to that: for an item with room for the rim of its
+    // shadow, one that just has that room, one too low for it, a tall one
+    // and one in a narrow frame. A pixel lies in a rounded box when it lies
+    // in the box and, in a corner, in the circle of that corner.
+    TestPlatformState platform;auto os=make_os(platform);
+    auto& g=os->state_->graphics;
+    const auto in_box=[](int px,int py,int x,int y,int w,int h){
+        constexpr int r=16;
+        if(px<x||py<y||px>=x+w||py>=y+h)return false;
+        const int cx=px<x+r?x+r:px>x+w-r-1?x+w-r-1:px;
+        const int cy=py<y+r?y+r:py>y+h-r-1?y+h-r-1:py;
+        return (px-cx)*(px-cx)+(py-cy)*(py-cy)<=r*r;
+    };
+    constexpr uint16_t FRAME=0x2945;
+    const uint16_t item=os->theme_color(pocketos::ThemeBackgroundHigh);
+    const uint16_t shadow=pocketos::mix565(os->theme_color(pocketos::ThemeBackgroundLow),
+                                           os->theme_color(pocketos::ThemeStandardLow),18);
+    const uint16_t bar=pocketos::rgb565(220,75,65);
+    EXPECT_TRUE(item!=FRAME&&shadow!=FRAME&&shadow!=item&&bar!=item);
+    const int cases[][3]={{368,448,74},{368,448,43},{368,448,40},{368,448,120},{68,200,74}};
+    for(const auto& one:cases){
+        const int W=one[0],H=one[1],row_height=one[2],width=W-34;
+        std::vector<uint16_t> frame(size_t(W)*H);
+        g.attach(frame.data(),frame.size(),W,H);
+        PocketOSListViewLayout layout;
+        layout.first=0;layout.last=1;layout.top=40;layout.bottom=H;layout.row_height=row_height;layout.item_count=2;
+        g.clear(FRAME);g.begin_frame();
+        pocketos::gui_list_item(*os,layout,1,"",nullptr,nullptr,true);
+        const int y=layout.top+row_height,height=row_height-8;
+        std::vector<uint16_t> expected(frame.size(),FRAME);
+        for(int py=0;py<H;++py)for(int px=0;px<W;++px){
+            uint16_t& pixel=expected[size_t(py)*W+px];
+            if(in_box(px,py,15,y+3,width,height))pixel=shadow;
+            if(in_box(px,py,12,y,width,height))pixel=item;
+            if(px>=12&&px<16&&py>=y&&py<y+height)pixel=bar;
+        }
+        EXPECT_TRUE(graphics_test::matches_rgb565(frame.data(),frame.size(),W,H,W,expected.data(),expected.size()));
+        // The damage is the item and its shadow together.
+        const auto damage=g.damage();
+        EXPECT_TRUE(damage.valid);
+        EXPECT_EQ(damage.x,12);EXPECT_EQ(damage.y,y);EXPECT_EQ(damage.w,width+3);EXPECT_EQ(damage.h,height+3);
+    }
+    g.attach(platform.fb.data(),platform.fb.size(),368,448);
+}
+
 TEST(AppContext_ListCallsAndEmptySelectionAreBounded) {
     TestPlatformState platform;auto os=make_os(platform);
     PocketOSAppContext c(os.get(),"APPMGR");

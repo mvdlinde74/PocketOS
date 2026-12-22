@@ -419,10 +419,23 @@ void gui_list_item(PocketOS& os, const PocketOSListViewLayout& layout,
     const uint16_t dim = color(os, ThemeStandardLow);
     const uint16_t accent = warning ? rgb565(220, 75, 65)
                                     : color(os, ThemeAccentHigh);
-    target.round_rect(15, y + 3, target.width() - 34, height, 16,
-                      mix565(color(os, ThemeBackgroundLow), dim, 18), true);
-    target.round_rect(12, y, target.width() - 34, height, 16, background,
-                      true);
+    // The item lies three pixels up and to the left of its shadow and hides
+    // all of it but a rim below and to the right. Where there is room, only
+    // the lowest rows and the right columns of the shadow are drawn: each a
+    // rounded box of its own that lies within the shadow and has the two
+    // corners of it that show.
+    constexpr int radius = 16, rim = 2 * radius + 3;
+    const int width = target.width() - 34;
+    const uint16_t shadow = mix565(color(os, ThemeBackgroundLow), dim, 18);
+    if (width >= rim && height >= rim) {
+        target.round_rect(15, y + 3 + height - rim, width, rim, radius,
+                          shadow, true);
+        target.round_rect(15 + width - rim, y + 3, rim, height, radius,
+                          shadow, true);
+    } else {
+        target.round_rect(15, y + 3, width, height, radius, shadow, true);
+    }
+    target.round_rect(12, y, width, height, radius, background, true);
     target.fill_rect(12, y, 4, height, accent);
 
     int badge_width = 0;
