@@ -80,6 +80,17 @@ static void packed_rgb565_pattern_fixture(){
     assert(graphics_test::matches_rgb565(data,10,10,1,10,expected));
     pocketos_graphics::fill_rgb565_pattern(data+8,0,B,W);
     assert(graphics_test::matches_rgb565(data,10,10,1,10,expected));
+    // Every count up to 40 from an even and from an odd base: the first
+    // colour at the base, then the two in turn, and nothing outside.
+    for(int base=2;base<=3;++base)for(int count=0;count<=40;++count){
+        alignas(4) uint16_t row[46];
+        for(auto& p:row)p=Guard;
+        pocketos_graphics::fill_rgb565_pattern(row+base,size_t(count),R,G);
+        for(int i=0;i<46;++i){
+            const int at=i-base;
+            assert(row[i]==(at<0||at>=count?Guard:at&1?G:R));
+        }
+    }
 }
 static void fenix_fixture(){
     uint16_t storage[22];for(auto& x:storage)x=Guard;
