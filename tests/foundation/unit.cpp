@@ -4018,6 +4018,33 @@ TEST(Graphics_NativeHeightGlyphClipsAtEveryEdgeFirstAndRepeated) {
     }
 }
 
+namespace {
+// A frame with guard rows before and after it, for drawings that are
+// clipped: a row that is drawn above or below the frame lands in a guard row.
+struct GuardedFrame {
+    static constexpr uint16_t GUARD=0xA55A;
+    const int width, height;
+    const size_t guard, pixels;
+    std::vector<uint16_t> memory;
+    pocketos::Graphics graphics;
+    GuardedFrame(int w,int h,int guard_rows)
+        : width(w), height(h), guard(static_cast<size_t>(w)*guard_rows),
+          pixels(static_cast<size_t>(w)*h), memory(guard+pixels+guard,GUARD) {
+        graphics.attach(memory.data()+guard,pixels,w,h);
+    }
+    // The frame is the expected image and every guard word is as it was.
+    bool shows(const std::vector<uint16_t>& expected) const {
+        for(size_t i=0;i<guard;++i) {
+            if(memory[i]==GUARD && memory[guard+pixels+i]==GUARD)continue;
+            std::fprintf(stderr,"A guard row around the frame has changed\n");
+            return false;
+        }
+        return graphics_test::matches_rgb565(memory.data()+guard,pixels,width,height,width,
+                                             expected.data(),expected.size());
+    }
+};
+}
+
 TEST(Graphics_GlyphAtTwiceItsCellHeightIsTheCellWithTheMeansBetween) {
     using namespace pocketos;
     // A glyph at twice the height of its atlas cell can be worked out by
@@ -4029,11 +4056,12 @@ TEST(Graphics_GlyphAtTwiceItsCellHeightIsTheCellWithTheMeansBetween) {
     // Each position is drawn twice: the second drawing of a cached glyph
     // comes from the cache. The first position leaves half of the glyph
     // outside the frame, so that a cache entry is first filled for a glyph
-    // that is only partly visible.
+    // that is only partly visible. The guard rows are as many as the glyph
+    // is high, so every row of it that is drawn outside the frame shows.
     struct Glyph { PocketOSTextSize size; char character; };
     const Glyph glyphs[]={{PocketOSTextSize::Small,'W'},{PocketOSTextSize::Big,'8'},
                           {PocketOSTextSize::Big,':'}};
-    constexpr uint16_t BG=0x1234, INK=0xFFFF, FRONT=0xA55A, BACK=0x5AA5;
+    constexpr uint16_t BG=0x1234, INK=0xFFFF;
     for(const auto& glyph : glyphs) {
         const auto& font=pocket_os_system_font(glyph.size);
         EXPECT_EQ(font.atlas->format==PocketOSSurfaceFormat::Mask2Bpp,true);
@@ -4056,11 +4084,8 @@ TEST(Graphics_GlyphAtTwiceItsCellHeightIsTheCellWithTheMeansBetween) {
             if(dx%2==0)return (cell(x,y)+cell(x,y+1)+1)/2;
             return (cell(x,y)+cell(x+1,y)+cell(x,y+1)+cell(x+1,y+1)+2)/4;
         };
-        std::vector<uint16_t> memory(static_cast<size_t>(W)*H+2,BG);
-        memory.front()=FRONT;
-        memory.back()=BACK;
-        Graphics g;
-        g.attach(memory.data()+1,memory.size()-2,W,H);
+        GuardedFrame frame(W,H,h);
+        auto& g=frame.graphics;
         const char text[]={glyph.character,0};
         const int positions[][2]={
             {-w/2,-h/2},{2,1},{-3,2},{W-4,1},{1,-5},{2,H-6},{-2,-3},{W-3,H-4},
@@ -4080,10 +4105,7 @@ TEST(Graphics_GlyphAtTwiceItsCellHeightIsTheCellWithTheMeansBetween) {
                 g.clear(BG);
                 g.begin_frame();
                 g.text_at_height(x,y,glyph.size,h,INK,text);
-                EXPECT_TRUE(graphics_test::matches_rgb565(memory.data()+1,memory.size()-2,W,H,W,
-                                                          expected.data(),expected.size()));
-                EXPECT_EQ(memory.front(),FRONT);
-                EXPECT_EQ(memory.back(),BACK);
+                EXPECT_TRUE(frame.shows(expected));
                 const auto damage=g.damage();
                 if(right<=left || bottom<=top) {
                     EXPECT_FALSE(damage.valid);
@@ -4106,7 +4128,8 @@ TEST(Graphics_EnlargedGlyphIsTheBilinearBlendOfItsCell) {
     // nearest alpha with halves up. The reference works that out per pixel
     // in floating point, which is exact here: the weights are multiples of
     // 1/256. It never divides its work over rows, steps or an ink box. The
-    // first position leaves part of the glyph outside the frame, as above.
+    // first position leaves part of the glyph outside the frame, and the
+    // frame has guard rows, as above.
     struct Case { PocketOSTextSize size; int height; char character; };
     const Case cases[]={
         {PocketOSTextSize::Small,18,'W'},  // one more than the cell height
@@ -4119,7 +4142,7 @@ TEST(Graphics_EnlargedGlyphIsTheBilinearBlendOfItsCell) {
         {PocketOSTextSize::Big,116,'-'},
         {PocketOSTextSize::Big,116,' '},   // no ink at all
     };
-    constexpr uint16_t BG=0x1234, INK=0xFFFF, FRONT=0xA55A, BACK=0x5AA5;
+    constexpr uint16_t BG=0x1234, INK=0xFFFF;
     for(const auto& item : cases) {
         const auto& font=pocket_os_system_font(item.size);
         EXPECT_EQ(font.atlas->format==PocketOSSurfaceFormat::Mask2Bpp,true);
@@ -4143,11 +4166,8 @@ TEST(Graphics_EnlargedGlyphIsTheBilinearBlendOfItsCell) {
             const double lower=cell(x0,y1)*(1.0-tx)+cell(x1,y1)*tx;
             return static_cast<unsigned>(upper*(1.0-ty)+lower*ty+0.5);
         };
-        std::vector<uint16_t> memory(static_cast<size_t>(W)*H+2,BG);
-        memory.front()=FRONT;
-        memory.back()=BACK;
-        Graphics g;
-        g.attach(memory.data()+1,memory.size()-2,W,H);
+        GuardedFrame frame(W,H,h);
+        auto& g=frame.graphics;
         const char text[]={item.character,0};
         const int positions[][2]={{-w/2,-h/3},{3,2},{W-w/3,H-h/2},{-w+1,H-1},{W-1,-h+1}};
         bool ink=false;
@@ -4165,10 +4185,7 @@ TEST(Graphics_EnlargedGlyphIsTheBilinearBlendOfItsCell) {
                 g.clear(BG);
                 g.begin_frame();
                 g.text_at_height(x,y,item.size,h,INK,text);
-                EXPECT_TRUE(graphics_test::matches_rgb565(memory.data()+1,memory.size()-2,W,H,W,
-                                                          expected.data(),expected.size()));
-                EXPECT_EQ(memory.front(),FRONT);
-                EXPECT_EQ(memory.back(),BACK);
+                EXPECT_TRUE(frame.shows(expected));
             }
         }
         EXPECT_EQ(ink,item.character!=' ');
