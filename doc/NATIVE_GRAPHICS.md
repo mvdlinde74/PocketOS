@@ -42,10 +42,15 @@ sh build.sh
 ./build/PocketOS
 ```
 
-Open **FENIX** on the launcher (or console `app launch FENIX`). The original
-crown cube rotates; tap or use Activate to switch to the native RASTA and
-KEHMRA verification scene. Tap again to restore the cube. Home/Back keep
-their existing meanings.
+Open **FENIX** on the launcher (or console `app launch FENIX`). Team Dushi's rotating island is the opening scene on desktop, interactive
+WASM, Android and native Tab5. Tap or use Activate to advance to the original
+crown cube, then the RASTA/KEHMRA scene, then back to the island. Drag
+horizontally to turn the island. Home/Back keep their existing meanings.
+The original island is from [Michel's FENIX island commit](https://github.com/mvdlinde74/PocketOS/commit/984c531de1370d36863ffd1ae93c7ee392683310).
+Its 48,000-pixel reusable depth band and mesh use roughly 310 KB of static
+storage, placed in external RAM on native Tab5 via POCKETOS_LARGE_BSS.
+Compact Cardputer ADV and Waveshare AMOLED profiles keep the cube/2D cycle;
+the island remains disabled to protect their memory budgets.
 
 For native desktop RAITH use `sh build.sh raith-linux build`; for Tab5 use
 `pio run -e tab5`; compact targets use `pio run -e cardputer_adv` or
