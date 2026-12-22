@@ -32,7 +32,11 @@ function exact(){
     }
 }
 function tap(x,y){app.touch(true,x,y);tick(2);app.touch(false,x,y);tick(3);}
-function launch(id){assert.ok(app.command('app launch '+id));tick(7,50);assert.equal(app.active(),id);exact();}
+function settleTransition(){
+    for(let i=0;i<30&&app.transitionActive();i+=2)tick(2,34);
+    assert.equal(app.transitionActive(),false,'HiDPI guest transition did not settle');
+}
+function launch(id){assert.ok(app.command('app launch '+id));tick(7,50);settleTransition();assert.equal(app.active(),id);exact();}
 tick(60,100);assert.equal(app.active(),'LAUNCHER');assert.equal(app.count(),34);exact();
 // XL profile first tile: side 144, gap 20, centered 9-column grid.
 tap(144,140);assert.equal(app.active(),'TODO');
@@ -47,6 +51,6 @@ launch('RIDDIM');
 const pad=()=>app.nativePixels()[320*W+380];
 assert.equal(pad(),0xe75d);tap(380,340);exact();assert.equal(pad(),0x047f);
 tap(380,340);exact();assert.equal(pad(),0xe75d);
-tap(96,50);tick(10);assert.equal(app.active(),'LAUNCHER');exact();
+tap(96,50);tick(10);settleTransition();assert.equal(app.active(),'LAUNCHER');exact();
 const sorted=timings.sort((a,b)=>a-b);
 console.log('Native 1600x960 HiDPI PASS | exact full RGB565 guest→RAITH | launcher→TODO touch/text | TIME | RIDDIM | median frame '+sorted[Math.floor(sorted.length/2)].toFixed(2)+' ms (host, not physical iPad)');

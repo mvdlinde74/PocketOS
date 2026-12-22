@@ -163,6 +163,8 @@ public:
     // Native RGB565 compositors writing through pixels() must report their clipped bounds.
     void mark_damage(int x,int y,int w,int h){damage(x,y,w,h);}
     void clear(uint16_t c);
+    // Move the existing RGB565 frame upward; exposed pixels become background.
+    void slide_up(int rows,uint16_t background);
     // Exact, page-local opaque region reuse. The caller must draw that region
     // over a known background and use a key covering all visual inputs.
     // On a miss nothing is modified. On a hit all pixels outside it are cleared.

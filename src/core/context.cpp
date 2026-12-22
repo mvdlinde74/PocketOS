@@ -116,6 +116,14 @@ void PocketOSAppContext::cancel_page_slide(){
     if(s&&pocketos::str_eq(app_id_,"LAUNCHER"))s->silk.cancel_page_slide();
 }
 
+uint32_t PocketOSAppContext::home_icon_progress() const {
+    auto* s=os_->state_;
+    if(s&&s->app_count&&pocketos::str_eq(app_id_,"LAUNCHER")&&
+       pocketos::str_eq(app_id_,s->apps[s->current_app].id))
+        return s->silk.home_icon_progress(*os_);
+    return pocketos::motion_one;
+}
+
 bool PocketOSAppContext::copy_rgb565_frame(uint16_t w,uint16_t h,uint16_t* out,size_t pixels) const {
     const auto& g=os_->state_->graphics;
     if(!out||!g.ready()||g.width()!=w||g.height()!=h||pixels<size_t(w)*h)return false;

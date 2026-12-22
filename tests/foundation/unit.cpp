@@ -100,6 +100,35 @@ TEST(Graphics_ScanoutPagesDeferPreservationAndProtectFront) {
     EXPECT_EQ(b[0],0xA55A);EXPECT_EQ(b[7],0x5AA5);
 }
 
+TEST(Graphics_HomeSlidePreservesRGB565InPlaceAndOnUnpreservedPages) {
+    using namespace pocketos;
+    constexpr uint16_t BG=0x9ca6;
+    uint16_t a[]={0xA55A,RED,GREEN,BLUE,WHITE,0x1234,BLACK,0xffe0,0x07ff,0xf81f,0x2345,0x4567,0x89ab,0x5AA5};
+    uint16_t b[]={0xA55A,0,0,0,0,0,0,0,0,0,0,0,0,0x5AA5};
+    const uint16_t original[]={RED,GREEN,BLUE,WHITE,0x1234,BLACK,0xffe0,0x07ff,0xf81f,0x2345,0x4567,0x89ab};
+    const uint16_t one[]={WHITE,0x1234,BLACK,0xffe0,0x07ff,0xf81f,0x2345,0x4567,0x89ab,BG,BG,BG};
+    const uint16_t two[]={0xffe0,0x07ff,0xf81f,0x2345,0x4567,0x89ab,BG,BG,BG,BG,BG,BG};
+    const uint16_t three[]={0x2345,0x4567,0x89ab,BG,BG,BG,BG,BG,BG,BG,BG,BG};
+    const uint16_t blank[]={BG,BG,BG,BG,BG,BG,BG,BG,BG,BG,BG,BG};
+    Graphics g;g.attach(a+1,12,3,4);
+    g.attach_next(b+1,12);g.begin_frame();g.slide_up(0,BG);
+    EXPECT_FALSE(g.damage().valid);
+    EXPECT_TRUE(graphics_test::matches_rgb565(static_cast<const Graphics&>(g).pixels(),12,3,4,3,original));
+    g.slide_up(1,BG);
+    EXPECT_TRUE(graphics_test::matches_rgb565(a+1,12,3,4,3,original)); // front not touched
+    EXPECT_TRUE(graphics_test::matches_rgb565(b+1,12,3,4,3,one));
+    EXPECT_EQ(g.damage().x,0);EXPECT_EQ(g.damage().y,0);EXPECT_EQ(g.damage().w,3);EXPECT_EQ(g.damage().h,4);
+    g.attach_next(a+1,12);g.begin_frame();g.slide_up(1,BG);
+    EXPECT_TRUE(graphics_test::matches_rgb565(b+1,12,3,4,3,one)); // new front fenced too
+    EXPECT_TRUE(graphics_test::matches_rgb565(a+1,12,3,4,3,two));
+    g.begin_frame();g.slide_up(1,BG); // same writable page; overlapping row copy
+    EXPECT_TRUE(graphics_test::matches_rgb565(a+1,12,3,4,3,three));
+    g.slide_up(99,BG);
+    EXPECT_TRUE(graphics_test::matches_rgb565(a+1,12,3,4,3,blank));
+    EXPECT_EQ(a[0],0xA55A);EXPECT_EQ(a[13],0x5AA5);
+    EXPECT_EQ(b[0],0xA55A);EXPECT_EQ(b[13],0x5AA5);
+}
+
 TEST(Graphics_StripedGraphExactGradientAndDamage) {
     PrimitiveFrame<4,6> f;
     auto& g=f.graphics;
@@ -1066,6 +1095,10 @@ struct TestPlatformState {
     const uint16_t* last_pixels=nullptr;
     int console_blits=0,console_w=0,console_h=0,console_writes=0;
     int tones=0,last_hz=0,last_ms=0;
+    int pcm_oneshots=0,pcm_channels=0;
+    size_t pcm_frames=0;
+    uint32_t pcm_rate=0;
+    bool pcm_non_silent=false,pcm_silent_edges=false,accept_pcm=true;
     int volume=-1,brightness=-1,orientation=-1,scans=0,serial=0,restarts=0;
     std::vector<uint16_t> fb=std::vector<uint16_t>(368u*448u);
     std::vector<uint16_t> console_fb=std::vector<uint16_t>(720u*560u);
@@ -2733,10 +2766,22 @@ TEST(Silk_OverlaySlideReversesAndClipsExactPixels) {
     EXPECT_EQ(slide.sample(61,false),0u);EXPECT_FALSE(slide.moving());
     slide.set(1000,false,true);EXPECT_EQ(slide.position(),1024u);
     slide.reset();EXPECT_EQ(slide.position(),0u);
-    EXPECT_EQ(pocketos::home_panel_height(4,0),4);
-    EXPECT_EQ(pocketos::home_panel_height(4,60),4);
-    EXPECT_EQ(pocketos::home_panel_height(4,190),2);
-    EXPECT_EQ(pocketos::home_panel_height(4,320),0);
+    using namespace pocketos;
+    EXPECT_EQ(home_slide_offset(4,0),0);
+    EXPECT_EQ(home_slide_offset(4,home_slide_ms/2),2);
+    EXPECT_EQ(home_slide_offset(4,home_slide_ms),4);
+    EXPECT_EQ(home_slide_offset(4,home_reveal_ms),4);
+    EXPECT_EQ(home_icon_progress(0),0u);
+    EXPECT_EQ(home_icon_progress(home_slide_ms),0u);
+    EXPECT_EQ(home_icon_progress(home_slide_ms+home_empty_ms),0u);
+    EXPECT_EQ(home_icon_progress(home_slide_ms+home_empty_ms+home_flight_ms/2),512u);
+    EXPECT_EQ(home_icon_progress(home_reveal_ms),motion_one);
+    uint32_t previous=0;
+    for(uint32_t t=0;t<=home_reveal_ms;++t){
+        const auto next=home_icon_progress(t);
+        EXPECT_TRUE(previous<=next&&next<=motion_one);
+        previous=next;
+    }
 }
 
 TEST(Silk_PulseSlidesBothWaysAndProtectsMovingControls) {
@@ -2926,37 +2971,148 @@ TEST(Silk_CompactPulsePagesNeverDrawBelowTheMovingPanel) {
     }
 }
 
-TEST(Silk_HomeCrownRevealsLiveLauncherInBothThemes) {
-    TestPlatformState platform;auto os=make_os(platform);
-    auto* s=os->state_;auto& silk=s->silk;
+TEST(Silk_HomeSlidesTheLiveAppAndFliesIntoExactLauncherPixels) {
+    using namespace pocketos;
     using E=PocketOSEventType;
-    const int w=s->graphics.width(),h=s->graphics.height();
-    auto paint=[&]{
-        s->graphics.begin_frame();PocketOSAppContext c(os.get(),"LAUNCHER");
-        s->apps[0].update(c);pocketos::update_animations(*os);silk.render(*os);
-        const auto* pixels=static_cast<const pocketos::Graphics&>(s->graphics).pixels();
-        return std::vector<uint16_t>(pixels,pixels+w*h);
-    };
-    for(bool dark:{false,true}){
-        s->theme_dark=dark;os->set_animations_enabled(false);
-        EXPECT_TRUE(silk.launch(*os,"HELLO"));silk.home(*os);const auto stable=paint();
-        EXPECT_TRUE(silk.launch(*os,"HELLO"));os->set_animations_enabled(true);
-        silk.dispatch(*os,{E::KeyEscape});EXPECT_TRUE(silk.view().home_reveal);
-        EXPECT_TRUE(silk.transition_active());
-        const auto brand=paint();EXPECT_TRUE(brand!=stable);
-        const auto bg=os->theme_color(pocketos::ThemeBackgroundHigh);
-        EXPECT_EQ(brand[0],bg);
-        EXPECT_TRUE(std::any_of(brand.begin()+w*(h/4),brand.begin()+w*(h*3/4),[&](uint16_t p){return p!=bg;}));
-        silk.dispatch(*os,{E::KeyActivate});EXPECT_STREQ(s->apps[s->current_app].id,"LAUNCHER");
-        platform.ms+=190;const auto middle=paint();EXPECT_TRUE(silk.transition_active());
-        EXPECT_TRUE(std::equal(stable.begin()+w*h/2,stable.end(),middle.begin()+w*h/2));
-        EXPECT_TRUE(middle!=stable);
-        platform.ms+=130;EXPECT_TRUE(paint()==stable);EXPECT_FALSE(silk.view().home_reveal);
-        EXPECT_FALSE(silk.transition_active());
-        EXPECT_TRUE(silk.launch(*os,"HELLO"));silk.home(*os);
-        os->set_animations_enabled(false);EXPECT_TRUE(paint()==stable);
-        EXPECT_FALSE(silk.view().home_reveal);EXPECT_FALSE(silk.transition_active());
+    for(const auto& dims:{std::pair<int,int>{368,448},{240,160}}){
+        TestPlatformState platform;
+        auto native=make_platform(platform);
+        native.video_width=dims.first;native.video_height=dims.second;
+        auto os=std::make_unique<PocketOS>(native);EXPECT_TRUE(os->init());
+        finish_boot(platform,*os);
+        auto* s=os->state_;auto& silk=s->silk;
+        const int w=s->graphics.width(),h=s->graphics.height();
+        const int bar=launcher_display_tokens(w,h).titlebar;
+        PocketOSAppContext launcher(os.get(),"LAUNCHER");
+        auto pixels=[&]{
+            const auto* px=static_cast<const Graphics&>(s->graphics).pixels();
+            return std::vector<uint16_t>(px,px+w*h);
+        };
+        auto paint=[&](uint32_t dt=0u){
+            platform.ms+=dt;platform.us=platform.ms*1000u;
+            os->invalidate();os->loop();
+            return pixels();
+        };
+        for(bool dark:{false,true}){
+            s->theme_dark=dark;os->set_animations_enabled(false);
+            EXPECT_TRUE(silk.launch(*os,"HELLO"));silk.home(*os);
+            const auto stable=paint();
+            EXPECT_TRUE(silk.launch(*os,"HELLO"));
+            const auto live=paint();EXPECT_TRUE(live!=stable);
+            const auto bg=os->theme_color(ThemeBackgroundLow);
+            os->set_animations_enabled(true);
+            silk.dispatch(*os,{E::KeyEscape});
+            EXPECT_TRUE(silk.view().home_reveal);EXPECT_TRUE(silk.transition_active());
+            EXPECT_EQ(launcher.home_icon_progress(),0u);
+            EXPECT_TRUE(paint()==live); // complete last-presented frame, not a reconstruction
+            EXPECT_EQ(silk.dispatch(*os,{E::KeyActivate}),SilkDispatchResult::Handled);
+            EXPECT_EQ(silk.dispatch(*os,{E::SwipeLeft}),SilkDispatchResult::Handled);
+            EXPECT_EQ(silk.dispatch(*os,{E::KeyNextPage}),SilkDispatchResult::Handled);
+            EXPECT_STREQ(s->apps[s->current_app].id,"LAUNCHER");
+            uint32_t at=0;
+            for(const auto target:{home_slide_ms/4,home_slide_ms/2,home_slide_ms-16u}){
+                const auto moving=paint(target-at);at=target;
+                EXPECT_TRUE(silk.transition_active());
+                const int rows=home_slide_offset(h,target);
+                std::vector<uint16_t> expected(w*h,bg);
+                std::copy(live.begin()+w*rows,live.end(),expected.begin());
+                EXPECT_TRUE(moving==expected); // all RGB565 pixels, title bar included
+            }
+            const auto empty=paint(home_slide_ms-at);
+            EXPECT_TRUE(silk.transition_active());
+            EXPECT_TRUE(std::equal(stable.begin(),stable.begin()+w*bar,empty.begin()));
+            EXPECT_TRUE(std::all_of(empty.begin()+w*bar,empty.end(),[&](uint16_t p){return p==bg;}));
+            EXPECT_TRUE(paint(home_empty_ms/2)==empty);
+            EXPECT_EQ(launcher.home_icon_progress(),0u);
+            const auto flying=paint(home_empty_ms-home_empty_ms/2+home_flight_ms/2);
+            EXPECT_EQ(launcher.home_icon_progress(),motion_one/2);
+            EXPECT_TRUE(flying!=stable);EXPECT_TRUE(flying!=empty);
+            // Independently obtain the unfaded launcher layer at the same
+            // progress; each body pixel must have exactly the shell's opacity.
+            s->graphics.begin_frame();s->apps[0].update(launcher);
+            const auto opaque=pixels();
+            const uint8_t alpha=uint8_t(((motion_one-motion_one/2)*255u+motion_one/2)/motion_one);
+            bool alpha_exact=true;
+            for(int i=w*bar;i<w*h;++i)
+                if(flying[i]!=mix565(opaque[i],bg,alpha)){alpha_exact=false;break;}
+            EXPECT_TRUE(alpha_exact);
+            if(w==368){
+                // Independent geometry check on the middle tile: 150%
+                // physical width/height and displacement relative to the
+                // grid's centre at the halfway point of the flight.
+                const pocketos_launcher::VisibleCatalogue catalogue(int(s->app_count),
+                    [&](int i){return s->apps[i].id;});
+                const pocketos_launcher::Layout l(w,h,catalogue.count);
+                const int col=l.columns/2,row=l.rows/2;
+                const int cx=l.x(col)+l.tile_width/2,cy=l.y(row)+l.tile_height/2;
+                const int ox=w/2,oy=(l.top+l.bottom)/2;
+                const auto enlarge=[](int n){return (3*n+(n>=0?1:-1))/2;};
+                const int fx=ox+enlarge(cx-ox),fy=oy+enlarge(cy-oy);
+                const int half=enlarge(l.tile_width)/2;
+                const auto tile_color=stable[cy*w+l.x(col)+2];
+                EXPECT_TRUE(tile_color!=bg);
+                EXPECT_EQ(opaque[fy*w+fx-half+1],tile_color);
+                EXPECT_EQ(opaque[fy*w+fx+half-2],tile_color);
+                EXPECT_EQ(opaque[fy*w+fx-half-2],bg);
+                EXPECT_EQ(opaque[fy*w+fx+half+1],bg);
+                EXPECT_EQ(opaque[(fy-half+1)*w+fx],tile_color);
+                EXPECT_EQ(opaque[(fy+half-2)*w+fx],tile_color);
+                EXPECT_EQ(opaque[(fy-half-2)*w+fx],bg);
+            }
+            EXPECT_TRUE(paint(home_flight_ms-home_flight_ms/2)==stable);
+            EXPECT_EQ(launcher.home_icon_progress(),motion_one);
+            EXPECT_FALSE(silk.view().home_reveal);EXPECT_FALSE(silk.transition_active());
+            // Reduced motion interrupts both the outgoing and arriving phases.
+            for(const auto delay:{home_slide_ms/2,home_slide_ms+home_empty_ms+home_flight_ms/2}){
+                os->set_animations_enabled(false);
+                EXPECT_TRUE(silk.launch(*os,"HELLO"));paint();
+                os->set_animations_enabled(true);silk.home(*os);paint(delay);
+                os->set_animations_enabled(false);
+                EXPECT_TRUE(paint()==stable);
+                EXPECT_FALSE(silk.view().home_reveal);EXPECT_FALSE(silk.transition_active());
+            }
+            EXPECT_TRUE(silk.launch(*os,"HELLO"));paint();silk.home(*os);
+            EXPECT_TRUE(paint()==stable);EXPECT_FALSE(silk.transition_active());
+        }
     }
+}
+
+TEST(Silk_HomeChimeIsSingleMutedAndHasToneFallback) {
+    using namespace pocketos;
+    TestPlatformState platform;
+    auto native=make_platform(platform);
+    native.audio_play_pcm_s16=[](void* u,const int16_t* samples,size_t frames,uint32_t rate,uint8_t channels){
+        auto& p=fixture(u);++p.pcm_oneshots;p.pcm_frames=frames;p.pcm_rate=rate;p.pcm_channels=channels;
+        p.pcm_non_silent=std::any_of(samples,samples+frames*channels,[](int16_t v){return v!=0;});
+        p.pcm_silent_edges=samples[0]==0&&samples[frames*channels-1]==0;
+        return p.accept_pcm;
+    };
+    auto os=std::make_unique<PocketOS>(native);EXPECT_TRUE(os->init());
+    finish_boot(platform,*os);
+    auto& silk=os->state_->silk;
+    ServiceContext audio(os.get(),"AUDIO");
+    EXPECT_TRUE(silk.launch(*os,"HELLO"));service_audio_update(audio);
+    const int before=platform.pcm_oneshots;
+    silk.home(*os);
+    EXPECT_EQ(platform.pcm_oneshots,before+1);
+    EXPECT_EQ(platform.pcm_channels,1);EXPECT_EQ(platform.pcm_rate,16000u);
+    EXPECT_TRUE(platform.pcm_frames>=1600&&platform.pcm_frames<=4000);
+    EXPECT_TRUE(platform.pcm_non_silent);EXPECT_TRUE(platform.pcm_silent_edges);
+    platform.ms+=home_reveal_ms;platform.us=platform.ms*1000u;os->loop();
+    silk.home(*os); // already HOME; never restart the sound
+    EXPECT_EQ(platform.pcm_oneshots,before+1);
+    EXPECT_TRUE(silk.launch(*os,"HELLO"));service_audio_update(audio);
+    const int tones=platform.tones;
+    os->app_service_set("AUDIO","muted",PocketOSValue::boolean(true));service_audio_update(audio);
+    silk.home(*os);service_audio_update(audio);
+    EXPECT_EQ(platform.pcm_oneshots,before+1);EXPECT_EQ(platform.tones,tones);
+    os->app_service_set("AUDIO","muted",PocketOSValue::boolean(false));service_audio_update(audio);
+    EXPECT_TRUE(silk.launch(*os,"HELLO"));service_audio_update(audio);
+    platform.accept_pcm=false;const int tones_before_fallback=platform.tones;
+    silk.home(*os);service_audio_update(audio);
+    EXPECT_EQ(platform.pcm_oneshots,before+2);
+    EXPECT_EQ(platform.tones,tones_before_fallback+1);
+    EXPECT_TRUE(platform.last_hz>0&&platform.last_ms>0);
 }
 
 TEST(Launcher_PageSlideRendersBothDirectionsAndProtectsHitTests) {

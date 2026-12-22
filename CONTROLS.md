@@ -47,9 +47,11 @@ stale pages.
 PULSE slides down over the live app and retracts up (240 ms eased motion).
 A reversal resumes from the visible position, without queuing a transition.
 PULSE's horizontal pages now use the same 240 ms slide as HOME pages.
-An unobstructed return from an app to HOME reveals the live launcher beneath
-a themed PocketOS crown and wordmark (320 ms, including a short recognition
-hold). Other apps open with an icon-and-name panel that recedes downward
+Returning from an app to HOME slides the actual last presented RGB565 frame
+upward (240 ms), holds an empty launcher for 40 ms, then flies the launcher
+icons into their final positions (280 ms), from double size and fully
+transparent to normal size and fully opaque. The title bar returns when
+the launcher appears; a short HOME sound accompanies the exit. Other apps open with an icon-and-name panel that recedes downward
 (240 ms). F4 or a theme-mode control reveals the new theme with a 220 ms
 horizontal wipe. A new pointer press or navigation key settles the app/theme
 reveal immediately so it cannot make the app feel unresponsive. Toasts enter
