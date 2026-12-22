@@ -61,7 +61,9 @@ This is not a full peripheral acceptance record.
 ## Native rendering performance
 
 The Tab5 graphics, launcher and SILK sources are compiled with `-O3` (without
-fast-math); all other sources retain their normal IDF optimization. Twelve
+fast-math). The other shared PocketOS sources are compiled with `-O2` and
+`-ffp-contract=off`, which keeps every frame identical to a `-Og` build;
+`platform.cpp` retains the normal IDF optimization (`-Og`). Twelve
 launcher icon masks, filtered glyphs and one complete RGB565 launcher layer
 are cached in external RAM. The exact scene key includes orientation,
 page, catalogue labels and accents, theme, touch press and keyboard focus.
