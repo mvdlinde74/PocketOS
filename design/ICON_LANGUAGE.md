@@ -4,8 +4,12 @@ Eline / Lotti design contract: rounded blue tile, centered monochrome vector,
 name on the theme background. One 24-unit grid, 1.7-unit round stroke, consistent
 optical margins. Keep the existing theme colors and app order.
 
-`src/apps/launcher/vector_icons.h` is the canonical vector path catalogue
-(33 symbols including home). Paths use absolute SVG M/L/Q/C/Z commands.
+`PocketOS_Icons.svg` is the editable master for all 36 current vector
+symbols, including home. The checked-in generated catalogue
+(`src/apps/launcher/vector_icon_paths.inc`) is included by
+`src/apps/launcher/vector_icons.h`. Paths use absolute SVG M/L/Q/C/Z
+commands. No SVG/XML parser, Python dependency or extra buffers enter the
+runtime.
 Groveguard uses a seedling; RIDDIM a step sequencer; the other apps have distinct
 symbols. The common launcher rasterizes at the final output size using a
 4bpp mask and 2x2 coverage sampling. The scratch buffer is bounded to 7200 bytes
@@ -20,6 +24,58 @@ by KEHMRA. It is not a KEHMRA runtime integration.
 Display acceptance checks catalogue coverage, distinct masks, partial alpha,
 transparent borders and bounds at three output sizes. Visual and performance
 acceptance on hardware remain separate.
+
+## PocketOS Resource Master — editing in Amadine
+
+The existing `design/PocketOS_Icons.svg` is now the entire visual system
+resource sheet. Black symbols are loose paths on one white artboard, without
+per-icon tiles. Sections contain:
+
+- The 36 editable launcher paths (24-unit grid, 1.7 stroke).
+- All 19 native 1bpp 32×32 semantic masks, represented by exact filled vectors.
+- The six actual light and six actual dark RGB565 defaults. Labels show
+  expanded device hex and the packed RGB565 value.
+- Both FreeSans 2bpp atlases: 96 characters each, including space/DEL and
+  original advances. Big uses the Normal 32px atlas at 2×.
+- The 12 native clock outlines (Roboto; existing 1/256-unit geometry).
+- The canonical and native crowns, RGB565 crown texture, and both full and
+  compact boot wordmarks.
+
+The bitmap fonts and raster-only images use exact editable vector pixel runs;
+they are not invented smooth FreeSans/Bézier re-tracings. Only the original
+clock/crown sources and launcher symbols contain native vector outlines.
+This is the built-in visual system catalogue, not audio, dynamic textures,
+external resources, or app-owned game art.
+
+The launcher remains SVG-authored. Keep named groups (`RIDDIM`, `TIME`, etc.),
+local integer geometry, black/unfilled 1.7-unit round strokes and original
+24-unit grid. Export SVG without flattening the group transforms or outlining
+strokes. Regenerate the C++ table:
+
+```sh
+python3 tools/extract_launcher_icons.py
+sh build.sh fast
+```
+
+All other sections currently mirror the native resource tables. Their shapes
+can be edited in Amadine as proposals, but arbitrary edits are not yet
+automatically imported into the runtime tables. The strict conversion helpers
+prove the bitmap masks/glyphs can reproduce the exact packed data and swatches
+reproduce RGB565; the inverse of an arbitrary editor export is not yet a
+general asset compiler. FAST refuses stale native reference geometry rather
+than silently discarding edits. To refresh after an intentional native asset
+change, explicitly run:
+
+```sh
+python3 tools/generate_resource_design.py --refresh
+sh build.sh fast
+```
+
+Refresh rebuilds the reference sections from native sources, keeping the
+launcher paths. It overwrites reference-only edits; preserve any design draft
+separately before refreshing. Physical Amadine round-trip remains to be tested.
+There is no new runtime XML parser, memory requirement or cross-build Python
+dependency; the native resource headers and 1bpp fallbacks remain unchanged.
 
 ## Mask reuse
 

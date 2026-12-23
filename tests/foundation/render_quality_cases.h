@@ -121,6 +121,34 @@ TEST(Graphics_KehmraIconMaskCacheAndEdges) {
     EXPECT_FALSE(mask.render("TIME",pocketos_launcher_icons::max_size+1));
 }
 
+// Integration properties of the generated catalogue; raster rules themselves
+// are verified by the independent exact fixtures above.
+TEST(Graphics_ExtractedLauncherCatalogueRendersEverySymbol) {
+    using namespace pocketos_launcher_icons;
+    Raster raster;
+    constexpr size_t count=sizeof(paths)/sizeof(paths[0]);
+    EXPECT_EQ(count,36u);
+    for (const int size:{24,31,40}) {
+        uint32_t signatures[count]{};
+        size_t ordinal=0;
+        for (const auto& entry:paths) {
+            EXPECT_TRUE(raster.render(entry.id,size));
+            bool solid=false, partial=false, border_clear=true;
+            uint32_t signature=2166136261u;
+            for (int y=0;y<size;++y) for (int x=0;x<size;++x) {
+                const int i=y*size+x;
+                const unsigned alpha=(raster.pixels[i/2]>>((i&1)?0:4))&15u;
+                solid|=alpha==15; partial|=alpha>0&&alpha<15;
+                if ((x==0||x==size-1||y==0||y==size-1)&&alpha) border_clear=false;
+                signature=(signature^alpha)*16777619u;
+            }
+            EXPECT_TRUE(solid&&partial&&border_clear);
+            for(size_t i=0;i<ordinal;++i) EXPECT_TRUE(signatures[i]!=signature);
+            signatures[ordinal++]=signature;
+        }
+    }
+}
+
 #if defined(POCKETOS_GRAPHICS_RETAINED_REGIONS) && POCKETOS_GRAPHICS_RETAINED_REGIONS
 TEST(Graphics_RetainedOpaqueRegionAlternatesPagesAndRejectsDamage) {
     using namespace pocketos;
