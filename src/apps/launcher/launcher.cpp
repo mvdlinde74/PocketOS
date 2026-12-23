@@ -26,7 +26,12 @@ static void launcher_init(PocketOSAppContext& c) {
     if (auto* state=launcher_state(c)) {
         state[Page]=0;
         state[Focus]=0;
+        // Keyboard-only devices always have an obvious first selection.
+#if defined(SPECTACLE_CARDPUTER)
+        state[Keyboard]=1;
+#else
         state[Keyboard]=0;
+#endif
         state[IgnoreTap]=0;
     }
 }
@@ -112,11 +117,11 @@ static pocketos_launcher::VisibleCatalogue launcher_catalogue(PocketOSAppContext
 // compared exactly; no hash collisions, registry pointers or app state persist.
 struct LauncherScene {
     int w=0,h=0,total=0,page=0,pressed=-1,focus=-1,count=0;
-    uint16_t bg=0,accent=0,std0=0,std1=0;
+    uint16_t bg=0,surface=0,accent=0,std0=0,std1=0;
     struct Tile { char id[40]={},label[40]={}; uint16_t accent=0; } tiles[12];
     bool equals(const LauncherScene& b) const {
         if(w!=b.w||h!=b.h||total!=b.total||page!=b.page||pressed!=b.pressed||
-           focus!=b.focus||count!=b.count||bg!=b.bg||accent!=b.accent||
+           focus!=b.focus||count!=b.count||bg!=b.bg||surface!=b.surface||accent!=b.accent||
            std0!=b.std0||std1!=b.std1)return false;
         for(int i=0;i<count;++i)
             if(strcmp(tiles[i].id,b.tiles[i].id)||strcmp(tiles[i].label,b.tiles[i].label)||
@@ -192,7 +197,7 @@ static void draw_page(PocketOSAppContext& c,const LauncherLayout& layout,
         char fitted[40];
         // Fit using settled dimensions; keep exactly the same label as the
         // tile shrinks (no text popping in or out due to integer rounding).
-        launcher_fit_label(c, launcher_label(display_name), size, layout.label_height, layout.tile_width, fitted);
+        launcher_fit_label(c, launcher_label(display_name), size, layout.label_height, layout.label_width(), fitted);
         const bool show_label = fitted[0] != 0;
         const int gap = flight.scaled(layout.label_gap);
         const int radius = flight.scaled(layout.radius);
@@ -202,9 +207,25 @@ static void draw_page(PocketOSAppContext& c,const LauncherLayout& layout,
         const uint16_t accent=base?base:c.theme_color(ACC1);
         const uint16_t tile_color=slot==pressed_slot?
             static_cast<uint16_t>(((accent&0xF7DEu)>>1)+((accent&0xE79Cu)>>2)):accent;
-        c.ui_round_rect(tile_x, tile_y, tile_width, tile_height, radius, tile_color);
-        if (slot == focus)
-            c.rect(tile_x, tile_y, tile_width, tile_height, c.theme_color(STD1));
+        const bool selected=slot==focus;
+        // Focus is a filled card, never a one-pixel outline. Keep the app's
+        // original icon accent while giving its label a contrasting ink.
+        const uint16_t focus_bg=c.theme_color(ACC1);
+        const uint16_t label_ink=selected?launcher_icon_color(focus_bg):c.theme_color(STD1);
+        const int pad=flight.scaled(layout.gap);
+        if(layout.compact_cards) {
+            c.ui_round_rect(tile_x,tile_y,tile_width,tile_height,radius,
+                selected?focus_bg:c.theme_color(BG1));
+            const int badge=flight.scaled(layout.icon+2);
+            c.ui_round_rect(tile_x+pad-1,center_y-badge/2,badge,badge,radius,tile_color);
+        } else {
+            if(selected) {
+                const int inset=pad/3;
+                c.ui_round_rect(tile_x-inset,tile_y-inset,tile_width+2*inset,
+                    tile_height+gap+label_height+2*inset,radius,focus_bg);
+            }
+            c.ui_round_rect(tile_x, tile_y, tile_width, tile_height, radius, tile_color);
+        }
         // Settled paths rasterize at their final physical size. Flight uses a
         // fixed master mask; small icons and unknown IDs keep the fallback.
         const int vector_size = flight.raster_size(layout.icon);
@@ -214,7 +235,7 @@ static void draw_page(PocketOSAppContext& c,const LauncherLayout& layout,
         const bool vector = icon_raster.render(id, vector_size);
         const int desired_size = flight.scaled(layout.icon);
         const int icon_size = desired_size > 0 ? desired_size : 1;
-        const int icon_x = tile_x + (tile_width - icon_size) / 2;
+        const int icon_x = layout.compact_cards ? tile_x+pad : tile_x + (tile_width - icon_size) / 2;
         const int icon_y = tile_y + (tile_height - icon_size) / 2;
         const uint16_t ink = strcmp(id, "TODO") == 0 ? 0xFFFF : launcher_icon_color(tile_color);
         if (vector) {
@@ -228,9 +249,13 @@ static void draw_page(PocketOSAppContext& c,const LauncherLayout& layout,
             c.draw_image_scaled(pocket_os_app_icon(id), icon_x, icon_y,
                                 icon_size, icon_size, ink);
         }
-        if (show_label)
-            c.text_at_height(center_x - c.text_width_at_height(fitted, size, label_height) / 2,
-                   tile_y + tile_height + gap, size, label_height, c.theme_color(STD1), fitted);
+        if (show_label) {
+            const int text_x=layout.compact_cards ? icon_x+icon_size+pad :
+                center_x-c.text_width_at_height(fitted,size,label_height)/2;
+            const int text_y=layout.compact_cards ? center_y-label_height/2 :
+                tile_y+tile_height+gap;
+            c.text_at_height(text_x,text_y,size,label_height,label_ink,fitted);
+        }
     }
     if (layout.dots > 0) {
         if (layout.direct_pages()) {
@@ -342,7 +367,7 @@ static void launcher_update(PocketOSAppContext& c) {
     if(cacheable){
         scene.w=c.width();scene.h=c.height();scene.total=total;scene.page=state[Page];
         scene.pressed=pressed_slot;scene.focus=state[Keyboard]?state[Focus]:-1;
-        scene.bg=c.theme_color(BG0);scene.accent=c.theme_color(ACC1);
+        scene.bg=c.theme_color(BG0);scene.surface=c.theme_color(BG1);scene.accent=c.theme_color(ACC1);
         scene.std0=c.theme_color(STD0);scene.std1=c.theme_color(STD1);
         for(int slot=0;slot<layout.page_size;++slot){
             const int item=catalogue.at(1+state[Page]*layout.page_size+slot);

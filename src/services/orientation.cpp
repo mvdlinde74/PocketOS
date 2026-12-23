@@ -79,10 +79,8 @@ bool service_orientation_init(ServiceContext& c) {
 }
 
 void service_orientation_update(ServiceContext& c) {
-#if POCKET_OS_WEB_IMU
     c.push("ready",PocketOSValue::boolean(c.hw().imu_ready));
     if(!c.hw().imu_ready)return;
-#endif
     const float raw_ax = c.driver_float("SENSORS", "ax");
     const float raw_ay = c.driver_float("SENSORS", "ay");
     const float az = c.driver_float("SENSORS", "az", 1.0f);

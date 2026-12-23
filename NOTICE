@@ -4,6 +4,8 @@ Contact: vincentteuben@gmail.com
 
 PocketOS project software is distributed under the MIT License (see LICENSE).
 Existing third-party components remain subject to their own licenses and notices.
+Cardputer ADV: see src/platform/cardputer_adv/THIRD_PARTY.md for the Bosch
+BMI270 configuration and M5Unified ES8311 setup notices.
 
 Optional creator request: if you use PocketOS in your product, please consider
 displaying the original crown and crediting Vincent Teuben. This is not a

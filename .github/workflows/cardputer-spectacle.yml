@@ -29,6 +29,7 @@ jobs:
             .pio/build/cardputer_adv/bootloader.bin
             .pio/build/cardputer_adv/partitions.bin
             .pio/build/cardputer_adv/raith.img
+            src/platform/cardputer_adv/THIRD_PARTY.md
           if-no-files-found: error
   cardputer-windows:
     runs-on: windows-latest

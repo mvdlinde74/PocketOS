@@ -20,6 +20,8 @@
 #include "pocketos/calendar.h"
 #include "apps/launcher/catalogue.h"
 #include "apps/launcher/layout.h"
+#include "platform/cardputer_adv/media.h"
+#include "resources/images/crown_vector.h"
 #include "silk/page_slide.h"
 #include <algorithm>
 #include "apps/system/layout.h"
@@ -3220,6 +3222,51 @@ TEST(Silk_LaunchAndHomeChimesAreDistinctSingleMutedAndHaveToneFallback) {
     EXPECT_FALSE(silk.transition_active());
 }
 
+TEST(Launcher_CompactFourCardsAndSolidKeyboardFocus) {
+    using E=PocketOSEventType;
+    for(const bool portrait:{false,true}) {
+        const int w=portrait?135:240,h=portrait?240:135;
+        TestPlatformState platform;
+        auto native=make_platform(platform);native.video_width=w;native.video_height=h;
+        auto os=std::make_unique<PocketOS>(native);EXPECT_TRUE(os->init());
+        finish_boot(platform,*os);os->set_animations_enabled(false);
+        auto* s=os->state_;
+        PocketOSAppContext c(os.get(),"LAUNCHER");
+        const auto& app=s->apps[0];
+        const pocketos_launcher::VisibleCatalogue cat(int(s->app_count),[&](int i){return s->apps[i].id;});
+        const pocketos_launcher::Layout l(w,h,cat.count);
+        EXPECT_TRUE(l.compact_cards);EXPECT_TRUE(l.valid());EXPECT_EQ(l.page_size,4);
+        EXPECT_EQ(l.columns,portrait?1:2);EXPECT_EQ(l.rows,portrait?4:2);
+        EXPECT_TRUE(l.icon>=32);EXPECT_TRUE(l.label_height>=12);
+        EXPECT_TRUE(c.text_width_at_height("Spectacle",PocketOSTextSize::Normal,l.label_height)<=l.label_width());
+        for(int i=0;i<4;++i){
+            const int x=l.x(i%l.columns),y=l.y(i/l.columns);
+            EXPECT_EQ(l.slot_at(x+l.tile_width-3,y+l.tile_height/2),i);
+            EXPECT_EQ(l.slot_at(x+l.tile_width,y+l.tile_height/2),-1);
+        }
+        for(const bool dark:{false,true}) {
+            s->theme_dark=dark;
+            app.init(c);EXPECT_TRUE(app.event(c,{E::KeyRight}));
+            s->graphics.begin_frame();app.update(c);
+            const auto* pixels=static_cast<const pocketos::Graphics&>(s->graphics).pixels();
+            // The full label area above the text has the selected card
+            // fill, not a 1px ring. Check unselected peer and intercard gap.
+            for(int i=0;i<4;++i){
+                const int x=l.x(i%l.columns),y=l.y(i/l.columns);
+                const uint16_t expected=i==1?c.theme_color(PocketOSThemeColor::AccentBright):c.theme_color(PocketOSThemeColor::Surface);
+                for(int px=x+l.icon+2*l.gap;px<x+l.tile_width-7;++px)
+                    EXPECT_EQ(pixels[(y+5)*w+px],expected);
+                EXPECT_EQ(pixels[(y+l.tile_height/2)*w+x+l.tile_width],c.theme_color(PocketOSThemeColor::Background));
+            }
+            EXPECT_TRUE(app.event(c,{E::KeyNextPage}));
+            s->graphics.begin_frame();app.update(c);
+            EXPECT_TRUE(app.event(c,{E::KeyActivate}));
+            EXPECT_STREQ(s->apps[s->current_app].id,s->apps[cat.at(5)].id);
+            EXPECT_TRUE(os->app_launch("LAUNCHER"));
+        }
+    }
+}
+
 TEST(Launcher_PageSlideRendersBothDirectionsAndProtectsHitTests) {
     TestPlatformState platform;
     auto os=make_os(platform);
@@ -3894,6 +3941,54 @@ TEST(Orientation_ExposesRawMotionAndLocksClassifiedMode) {
     EXPECT_STREQ(state->service_registry.get_string("/ORIENT/detail"), "PORTRAIT UP");
     EXPECT_EQ(state->service_registry.get_int("/ORIENT/rotation"), 0);
     EXPECT_EQ(state->service_registry.get_int("/VIDEO/orientation"), 0);
+}
+
+TEST(Cardputer_CompactCrownCachePreservesAllMasks) {
+    pocketos_crown::Cache full;
+    pocketos_crown::CacheOf<12> small;
+    EXPECT_TRUE(sizeof(small)<sizeof(full)/50);
+    for(int n:{7,10,12}){
+        EXPECT_TRUE(full.render(n));EXPECT_TRUE(small.render(n));
+        for(int mask=0;mask<4;++mask)
+            EXPECT_TRUE(std::equal(full.masks[mask],full.masks[mask]+n*n,small.masks[mask]));
+    }
+    EXPECT_FALSE(small.render(13));
+}
+
+TEST(Cardputer_MediaGeometryAndSamples) {
+    using namespace cardputer_adv;
+    EXPECT_EQ(lcd_rotation(0),2);EXPECT_EQ(lcd_rotation(90),3);
+    EXPECT_EQ(lcd_rotation(180),0);EXPECT_EQ(lcd_rotation(270),1);
+    for(int r:{0,90,180,270}) {
+        EXPECT_EQ(width(r)*height(r),240*135);
+        EXPECT_EQ(width(r),r==90||r==270?240:135);
+    }
+    const uint8_t plus[]={0x00,0x40},minus[]={0x00,0xc0};
+    EXPECT_EQ(acceleration(plus),1.0f);EXPECT_EQ(acceleration(minus),-1.0f);
+    EXPECT_EQ(angular_velocity(plus),250.0f);EXPECT_EQ(angular_velocity(minus),-250.0f);
+    const int16_t pcm[]={1000,-1000,32767,32767,-32768,-32768};
+    EXPECT_EQ(mono(pcm,0,2),0);EXPECT_EQ(mono(pcm,1,2),32767);
+    EXPECT_EQ(mono(pcm,2,2),-32768);EXPECT_EQ(mono(pcm,1,1),-1000);
+    EXPECT_EQ(gain(-1000,70),-700);EXPECT_EQ(gain(32767,0),0);
+    EXPECT_EQ(gain(-32768,100),-32768);
+}
+
+TEST(Orientation_RejectsUnavailableIMU) {
+    TestPlatformState platform;auto os=make_os(platform);auto* state=os->state_;
+    state->hw.imu_ready=false;
+    state->hw.accel_x=1.0f;
+    pocketos::DriverContext driver(os.get(),"SENSORS");
+    pocketos::driver_sensors_update(driver);
+    EXPECT_FALSE(state->driver_registry.get_bool("/SENSORS/imu_ready"));
+    pocketos::ServiceContext orientation(os.get(),"ORIENT");
+    const auto before=state->service_registry.get_int("/VIDEO/orientation");
+    pocketos::service_orientation_update(orientation);
+    EXPECT_FALSE(state->service_registry.get_bool("/ORIENT/ready"));
+    EXPECT_EQ(state->service_registry.get_int("/VIDEO/orientation"),before);
+    state->hw.imu_ready=true;pocketos::driver_sensors_update(driver);
+    pocketos::service_orientation_update(orientation);
+    EXPECT_TRUE(state->service_registry.get_bool("/ORIENT/ready"));
+    EXPECT_EQ(state->service_registry.get_int("/VIDEO/orientation"),90);
 }
 
 TEST(Orientation_ClassifiesUpsideDownAndLeftLandscape) {

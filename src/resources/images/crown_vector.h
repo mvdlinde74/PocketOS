@@ -276,8 +276,8 @@ private:
     int count_=0;
 };
 using Row=RowOf<8>;
-struct Cache{
-    static constexpr int limit=96;
+template<int Limit> struct CacheOf{
+    static constexpr int limit=Limit;
     uint8_t masks[4][limit*limit]={};
     int size=0;
     bool render(int n){
@@ -303,4 +303,5 @@ struct Cache{
         size=n;return true;
     }
 };
+using Cache=CacheOf<96>;
 }

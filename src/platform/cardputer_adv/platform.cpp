@@ -10,6 +10,8 @@
 #include "target/esp32s3/bootloader.h"
 #include "raith_kernel.h"
 #include "cardputer_raith_image.h"
+#include "media.h"
+#include "peripherals.h"
 
 namespace {
 constexpr unsigned W=240,H=135,COUNT=W*H,BYTES=COUNT*2,SLOT=2048,SLOT_SIZE=1024;
@@ -18,6 +20,7 @@ alignas(4) uint16_t fb[COUNT]{};
 Adafruit_ST7789 lcd(&SPI,37,34,33);
 bool frame_pending=false, display_ready=false, keyboard_ready=false, initialized=false;
 bool scanout_error=false;
+int rotation=90;
 
 // ADV keyboard: TCA8418, 7 electrical rows x 8 columns, GPIO8/9.
 // Last physical column: raw 65=Backspace, 67=Enter, 68=Space.
@@ -32,8 +35,6 @@ int key_read(uint8_t reg) {
     return Wire.read();
 }
 bool keyboard_init() {
-    if(!Wire.begin(8,9,400000)) return false;
-    Wire.setTimeOut(10);
     if(!key_write(0x1D,0x7f)||!key_write(0x1E,0xff)||!key_write(0x1F,0)) return false;
     for(unsigned i=0;i<10;++i) {
         const int n=key_read(0x03); if(n<0) return false;
@@ -77,7 +78,10 @@ void poll_keyboard(PocketOSPlatformState& s) {
 }
 void update(void*,PocketOSPlatformState* s) {
     s->video_ready=display_ready; s->buttons_ready=keyboard_ready;
-    s->serial_ready=true; s->touch_ready=false; s->audio_ready=false;
+    s->serial_ready=true; s->touch_ready=false;
+    s->audio_ready=cardputer_adv::audio_available();
+    cardputer_adv::poll_imu(*s);
+    cardputer_adv::pump_audio();
     poll_keyboard(*s);
     while(Serial.available() && s->console_text_length<sizeof(s->console_text)-1) {
         const int c=Serial.read();
@@ -89,7 +93,12 @@ void update(void*,PocketOSPlatformState* s) {
     s->console_text[s->console_text_length]=0;
 }
 bool init(void* p,PocketOSPlatformState* s) {
-    keyboard_ready=keyboard_init();
+    const bool bus_ready=Wire.begin(8,9,400000);
+    Wire.setTimeOut(10);
+    keyboard_ready=bus_ready&&keyboard_init();
+    const bool imu=bus_ready&&cardputer_adv::init_imu();
+    const bool audio=bus_ready&&cardputer_adv::init_audio();
+    Serial.printf("CARDPUTER | BMI270 %s | ES8311 %s\n",imu?"ready":"unavailable",audio?"ready":"unavailable");
     Serial.printf("CARDPUTER | keyboard %s | heap %u | largest %u\n",
         keyboard_ready?"ready":"unavailable; use USB CONSOLE",
         unsigned(ESP.getFreeHeap()),unsigned(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT)));
@@ -101,10 +110,14 @@ uint32_t us(void*) { return ::micros(); }
 void sleep_ms(void*,uint32_t n) { delay(n); }
 uint16_t* framebuffer(void*,size_t* n) { if(n) *n=COUNT; return fb; }
 void blit(void*,int x,int y,int w,int h,const uint16_t* src,int stride) {
-    if(x<0||y<0||w<=0||h<=0||x+w>int(W)||y+h>int(H)||stride!=int(W)||src!=fb+y*W+x) {
+    if(x<0||y<0||w<=0||h<=0||x+w>lcd.width()||y+h>lcd.height()||stride!=lcd.width()||src!=fb+y*stride+x) {
         scanout_error=true; return;
     }
     frame_pending=true;
+}
+void orient(void*,int degrees) {
+    if(degrees!=0&&degrees!=90&&degrees!=180&&degrees!=270)return;
+    if(rotation!=degrees) { rotation=degrees; lcd.setRotation(cardputer_adv::lcd_rotation(degrees)); }
 }
 void print(void*,const char* text) { if(text) Serial.println(text); }
 void restart(void*) { ESP.restart(); }
@@ -112,7 +125,9 @@ PocketOSPlatform make_platform() {
     PocketOSPlatform p{};
     p.video_width=W;p.video_height=H;p.button_count=2;
     p.init=init;p.update=update;p.millis=ms;p.micros=us;p.delay_ms=sleep_ms;
-    p.video_framebuffer=framebuffer;p.video_blit_rgb565=blit;
+    p.video_framebuffer=framebuffer;p.video_blit_rgb565=blit;p.video_orientation=orient;
+    p.audio_play_pcm_s16=cardputer_adv::play_pcm;p.audio_tone=cardputer_adv::tone;
+    p.audio_volume=cardputer_adv::volume;
     p.console_write=print;p.serial_write=print;p.restart=restart;
     return p;
 }
@@ -138,7 +153,9 @@ int32_t present(void*,const uint8_t* src,uint32_t w,uint32_t h) {
         const uint16_t word=uint16_t(src[2*i])<<8 | src[2*i+1];
         fb[i]=word;
     }
-    lcd.drawRGBBitmap(0,0,fb,W,H);
+    // RAITH's W*H transport is a linear stream with a constant pixel count.
+    // Core's logical stride and panel scan-out follow orientation.
+    lcd.drawRGBBitmap(0,0,fb,cardputer_adv::width(rotation),cardputer_adv::height(rotation));
     static bool first=true;
     if(first) { Serial.println("PocketOS | first RAITH RGB565 frame PASS"); first=false; }
     delay(1);

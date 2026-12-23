@@ -1,6 +1,8 @@
 // Host integration: real PocketOS lifecycle, same target settings and Show.
 #include "pocketos/internal.h"
 #include "raith_pixels.h"
+#include "platform/cardputer_adv/media.h"
+#include "apps/launcher/layout.h"
 #include <array>
 #include <cstdio>
 #include <cstring>
@@ -9,14 +11,15 @@
 namespace {
 constexpr unsigned W=240,H=135,N=W*H;
 std::array<uint16_t,N> fb{};
-uint32_t now=0,left=0,right=0,presents=0;
-bool init(void*,PocketOSPlatformState* s){s->video_ready=s->buttons_ready=s->serial_ready=true;return true;}
-void update(void*,PocketOSPlatformState* s){init(nullptr,s);s->button_left_count=left;s->button_right_count=right;}
+uint32_t now=0,left=0,right=0,presents=0,clips=0;
+int rotation=90;float ax=0,ay=0;
+bool init(void*,PocketOSPlatformState* s){s->video_ready=s->buttons_ready=s->serial_ready=s->audio_ready=s->imu_ready=true;return true;}
+void update(void*,PocketOSPlatformState* s){init(nullptr,s);s->button_left_count=left;s->button_right_count=right;s->accel_x=ax;s->accel_y=ay;}
 uint32_t ms(void*){return now;}
 uint32_t us(void*){return now*1000;}
 uint16_t* pixels(void*,size_t* n){*n=N;return fb.data();}
 void blit(void*,int x,int y,int w,int h,const uint16_t* p,int stride){
-    assert(x>=0&&y>=0&&x+w<=int(W)&&y+h<=int(H)&&stride==W&&p==fb.data()+y*W+x);++presents;
+    assert(x>=0&&y>=0&&x+w<=cardputer_adv::width(rotation)&&y+h<=cardputer_adv::height(rotation)&&stride==cardputer_adv::width(rotation)&&p==fb.data()+y*stride+x);++presents;
 }
 bool active(PocketOS& os,const char* id){auto* s=pocketos::S(&os);return !s->boot_active&&!std::strcmp(s->apps[s->current_app].id,id);}
 void step(PocketOS& os,unsigned n){while(n--){now+=100;os.loop();}}
@@ -42,8 +45,12 @@ int main(){
     assert(alias==words);
     PocketOSPlatform p{};p.video_width=W;p.video_height=H;p.init=init;p.update=update;
     p.millis=ms;p.micros=us;p.video_framebuffer=pixels;p.video_blit_rgb565=blit;
+    p.video_orientation=[](void*,int degrees){rotation=degrees;};
+    p.audio_play_pcm_s16=[](void*,const int16_t* samples,size_t count,uint32_t rate,uint8_t channels){
+        assert(samples&&count&&rate==16000&&channels==1);++clips;return true;
+    };
     PocketOS os(p);assert(os.init());
-    step(os,90);assert(active(os,"LAUNCHER"));
+    step(os,90);assert(active(os,"LAUNCHER"));assert(clips==1);
     const char* expected[]={"LAUNCHER","SPECTACLE","CORE","VIDEO","INPUT",
         "FOUNTAIN","HELLO","RAM","FULLSCREEN","FENIX"};
     auto* state=pocketos::S(&os);
@@ -58,8 +65,19 @@ int main(){
         assert(asset->data==&pocket_os_icon(static_cast<PocketOSIcon>(i)));
         assert(resource_context.retrieve_resource(id)==asset);
     }
+    // Rotate while maintaining the same four slots and the selected app.
+    assert(pocketos_launcher::Layout(W,H,int(state->app_count)).page_size==4);
+    ay=1;step(os,4);assert(rotation==0);
+    assert(state->graphics.width()==H&&state->graphics.height()==W);
+    assert(pocketos_launcher::Layout(H,W,int(state->app_count)).page_size==4);
     PocketOSEvent activate{};activate.type=PocketOSEventType::KeyActivate;
     pocketos::dispatch_shell_event(os,activate);settle(os);assert(active(os,"SPECTACLE"));
+    assert(clips>=2);
+    step(os,1);
+    // Portrait Spectacle is letterboxed in the same framebuffer.
+    for(unsigned i=0;i<20*H;i++)assert(fb[i]==0);
+    ax=1;ay=0;step(os,4);assert(rotation==90);
+    assert(state->graphics.width()==W&&state->graphics.height()==H);
     std::set<uint64_t> hashes;
     for(unsigned chapter=0;chapter<10;++chapter){
         if(chapter)now+=12000;
@@ -84,5 +102,5 @@ int main(){
     assert(red&&green&&gold);const auto paths=hash();step(os,2);assert(hash()==paths);
     pocketos::dispatch_shell_event(os,activate);step(os,2);assert(hash()!=paths);
     pocketos::dispatch_shell_event(os,home);settle(os);assert(active(os,"LAUNCHER"));
-    std::printf("PASS | ten apps | FENIX cube and 2D modes | ten distinct chapters | return/relaunch | FOUNTAIN resources | RAITH alias | %u presents\n",presents);
+    std::printf("PASS | ten apps | four-card launcher | portrait/landscape | boot/launch PCM | FENIX cube and 2D modes | ten distinct chapters | return/relaunch | FOUNTAIN resources | RAITH alias | %u presents\n",presents);
 }

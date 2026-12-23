@@ -29,9 +29,16 @@ with newline (115200). Keyboard controller register interface is ADV-specific;
 hardware input is unqualified. The show loops every 120 seconds (10 x 12 s).
 The current compact catalogue also includes FENIX (original rotating crown
 cube and native 2D engine demo); see [CONTROLS.md](../../../CONTROLS.md)
-for its controls. No sound, network, storage apps or claims of full PocketOS
-parity. The 240x135 launcher
-uses a compact tile without changing the existing desktop layout.
+for its controls. The launcher uses four full-card slots in either orientation.
+The ES8311 playback port accepts the existing 16kHz mono/stereo PCM sounds
+and tones through Core's AUDIO contract with nonblocking I2S DMA. BMI270
+raw acceleration and gyroscope feed ORIENT/VIDEO, including orientation lock;
+the panel and Core logical stride rotate without reallocating the framebuffer.
+SPECTACLE letterboxes in portrait in place. Compact title bars avoid four
+unused large icon caches and retain a right-sized, pixel-identical crown cache. Microphone, network, storage apps
+and full PocketOS parity are not claimed. Neither codec output nor IMU axis
+direction is physically qualified yet. The initial serial readiness line
+identifies each peripheral independently; failure leaves the launcher usable.
 
 ## Evidence and open gates
 
@@ -60,11 +67,15 @@ References: [Demo](https://github.com/vincentteuben/Demo/tree/459c9fabc9bf0221f3
 
 1. Confirm the device is the ADV variant before uploading; preserve any existing firmware/data needed.
 2. Cold boot: verify Silk animation and launcher, with serial log at 115200 baud.
+   Verify BMI270/ES8311 ready, boot chime, four full cards, light/dark focus,
+   horizontal and vertical movement, page wrap and launch/home chimes.
+   Rotate through all four orientations, verify the focus stays on the same
+   app, and verify orientation lock. Check the portrait SPECTACLE letterbox.
 3. Enter/Space: launch SPECTACLE; verify all ten chapters and wrap at 120 seconds.
 4. Backspace: return; relaunch twice and check for reset, corruption or allocation failure.
 5. Record first-frame result, visible artifacts, FPS if measured, and actual heap/stack headroom. Do not equate static linker RAM with runtime free memory. For low-power work, record supply voltage/current and test conditions only when physically measured.
 
-Audio, power consumption, full application catalogue and physical hardware qualification remain open. No automatic remote flash.
+Audio and orientation physical qualification, power consumption and full application catalogue remain open. No automatic remote flash.
 
 ## RAITH-Ports dependency migration
 
