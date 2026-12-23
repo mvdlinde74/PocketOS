@@ -5,127 +5,127 @@
 <g id="identity">
 <rect x="32" y="26" width="78" height="78" rx="16" fill="#2995EE"/>
 <g transform="translate(47 41) scale(2.00000)"><path d="M4 4 L9 4 L9 9 L4 9 Z M15 4 L20 4 L20 9 L15 9 Z M9 16 L15 16 L15 21 L9 21 Z M6 9 L6 12 L18 12 L18 9 M12 12 L12 16" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
-<text x="131" y="61" text-anchor="start" font-family="sans-serif" font-size="33" fill="#17334B" font-weight="700">PocketOS / Registry</text>
-<text x="132" y="86" text-anchor="start" font-family="sans-serif" font-size="15" fill="#48647A" font-weight="400">SYSTEM  ·  EDITABLE DESIGN SHEET  ·  src/apps/registry/design.svg</text>
-<text x="32" y="127" text-anchor="start" font-family="sans-serif" font-size="15" fill="#48647A" font-weight="400">Reference wireframes — illustration values, actual target support depends on configured capabilities. No pixel-accuracy claim.</text>
+<text x="131" y="61" text-anchor="start" font-family="PocketOS SemiBold" font-size="33" fill="#17334B" font-weight="600">PocketOS / Registry</text>
+<text x="132" y="86" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#48647A" font-weight="600">SYSTEM  ·  EDITABLE DESIGN SHEET  ·  src/apps/registry/design.svg</text>
+<text x="32" y="127" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#48647A" font-weight="600">Reference wireframes — illustration values, actual target support depends on configured capabilities. No pixel-accuracy claim.</text>
 </g>
 <g id="controls">
 <rect x="32" y="149" width="750" height="194" rx="12" fill="#FFFFFF" stroke="#D6E0E8" stroke-width="1"/>
-<text x="50" y="177" text-anchor="start" font-family="sans-serif" font-size="17" fill="#17334B" font-weight="700">Controls &amp; navigation</text>
-<text x="50" y="204" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">Browse registry using list navigation. Shared: Home / Back and PULSE as defined in CONTROLS.md;</text>
-<text x="50" y="224" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">physical key mappings are target-specific.</text>
+<text x="50" y="177" text-anchor="start" font-family="PocketOS SemiBold" font-size="17" fill="#17334B" font-weight="600">Controls &amp; navigation</text>
+<text x="50" y="204" text-anchor="start" font-family="PocketOS SemiBold" font-size="13" fill="#48647A" font-weight="600">Browse registry using list navigation. Shared: Home / Back and PULSE as defined in CONTROLS.md;</text>
+<text x="50" y="224" text-anchor="start" font-family="PocketOS SemiBold" font-size="13" fill="#48647A" font-weight="600">physical key mappings are target-specific.</text>
 </g>
 <g id="capabilities">
 <rect x="800" y="149" width="346" height="194" rx="12" fill="#FFFFFF" stroke="#D6E0E8" stroke-width="1"/>
-<text x="818" y="177" text-anchor="start" font-family="sans-serif" font-size="17" fill="#17334B" font-weight="700">Capabilities</text>
-<text x="818" y="204" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">SYSREG service.</text>
+<text x="818" y="177" text-anchor="start" font-family="PocketOS SemiBold" font-size="17" fill="#17334B" font-weight="600">Capabilities</text>
+<text x="818" y="204" text-anchor="start" font-family="PocketOS SemiBold" font-size="13" fill="#48647A" font-weight="600">SYSREG service.</text>
 </g>
 <g id="states">
 <rect x="1164" y="149" width="364" height="194" rx="12" fill="#FFFFFF" stroke="#D6E0E8" stroke-width="1"/>
-<text x="1182" y="177" text-anchor="start" font-family="sans-serif" font-size="17" fill="#17334B" font-weight="700">States</text>
-<text x="1182" y="204" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">Registry paths and values / empty.</text>
+<text x="1182" y="177" text-anchor="start" font-family="PocketOS SemiBold" font-size="17" fill="#17334B" font-weight="600">States</text>
+<text x="1182" y="204" text-anchor="start" font-family="PocketOS SemiBold" font-size="13" fill="#48647A" font-weight="600">Registry paths and values / empty.</text>
 </g>
-<text x="32" y="354" text-anchor="start" font-family="sans-serif" font-size="15" fill="#17334B" font-weight="700">01 / Keys — LIGHT</text>
-<text x="412" y="354" text-anchor="start" font-family="sans-serif" font-size="15" fill="#48647A" font-weight="700">DARK</text>
+<text x="32" y="354" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#17334B" font-weight="600">01 / Keys — LIGHT</text>
+<text x="412" y="354" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#48647A" font-weight="600">DARK</text>
 <g id="screen-keys-light" data-screen="keys" data-profile="reference" data-theme="light" data-screen-box="32 363 360 250" data-background="#FFFFFF"><title>Registry · Keys · light · reference</title><rect x="32" y="363" width="360" height="250" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(32.000 363.000) scale(1.000000)">
 <rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
-<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#080808" font-weight="700">Registry</text>
-<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">12:34</text>
-<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">KEYS</text>
+<text x="18" y="27" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#080808" font-weight="600">Registry</text>
+<text x="342" y="27" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">KEYS</text>
 <rect x="18" y="56" width="324" height="29" rx="5" fill="#E6E2E6"/>
-<text x="28" y="73" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">/SYSINFO/app_count</text>
-<text x="331" y="73" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">36</text>
+<text x="28" y="73" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#080808" font-weight="600">/SYSINFO/app_count</text>
+<text x="331" y="73" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">36</text>
 <rect x="18" y="90" width="324" height="29" rx="5" fill="#E6E2E6"/>
-<text x="28" y="107" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">/VIDEO/fps</text>
-<text x="331" y="107" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">29.4</text>
+<text x="28" y="107" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#080808" font-weight="600">/VIDEO/fps</text>
+<text x="331" y="107" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">29.4</text>
 <rect x="18" y="124" width="324" height="29" rx="5" fill="#E6E2E6"/>
-<text x="28" y="141" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">/POWER/ready</text>
-<text x="331" y="141" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">true</text>
+<text x="28" y="141" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#080808" font-weight="600">/POWER/ready</text>
+<text x="331" y="141" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">true</text>
 <rect x="18" y="158" width="324" height="29" rx="5" fill="#E6E2E6"/>
-<text x="28" y="175" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">/THEME/dark</text>
-<text x="331" y="175" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">false</text>
+<text x="28" y="175" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#080808" font-weight="600">/THEME/dark</text>
+<text x="331" y="175" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">false</text>
 </g></g>
 <g id="screen-keys-dark" data-screen="keys" data-profile="reference" data-theme="dark" data-screen-box="412 363 360 250" data-background="#001429"><title>Registry · Keys · dark · reference</title><rect x="412" y="363" width="360" height="250" rx="0" fill="#001429" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(412.000 363.000) scale(1.000000)">
 <rect x="10" y="9" width="340" height="26" rx="5" fill="#202020"/>
-<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#F6F6F6" font-weight="700">Registry</text>
-<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">12:34</text>
-<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#737573" font-weight="700">KEYS</text>
+<text x="18" y="27" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#F6F6F6" font-weight="600">Registry</text>
+<text x="342" y="27" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">KEYS</text>
 <rect x="18" y="56" width="324" height="29" rx="5" fill="#202020"/>
-<text x="28" y="73" text-anchor="start" font-family="sans-serif" font-size="12" fill="#F6F6F6" font-weight="700">/SYSINFO/app_count</text>
-<text x="331" y="73" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">36</text>
+<text x="28" y="73" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#F6F6F6" font-weight="600">/SYSINFO/app_count</text>
+<text x="331" y="73" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">36</text>
 <rect x="18" y="90" width="324" height="29" rx="5" fill="#202020"/>
-<text x="28" y="107" text-anchor="start" font-family="sans-serif" font-size="12" fill="#F6F6F6" font-weight="700">/VIDEO/fps</text>
-<text x="331" y="107" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">29.4</text>
+<text x="28" y="107" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#F6F6F6" font-weight="600">/VIDEO/fps</text>
+<text x="331" y="107" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">29.4</text>
 <rect x="18" y="124" width="324" height="29" rx="5" fill="#202020"/>
-<text x="28" y="141" text-anchor="start" font-family="sans-serif" font-size="12" fill="#F6F6F6" font-weight="700">/POWER/ready</text>
-<text x="331" y="141" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">true</text>
+<text x="28" y="141" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#F6F6F6" font-weight="600">/POWER/ready</text>
+<text x="331" y="141" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">true</text>
 <rect x="18" y="158" width="324" height="29" rx="5" fill="#202020"/>
-<text x="28" y="175" text-anchor="start" font-family="sans-serif" font-size="12" fill="#F6F6F6" font-weight="700">/THEME/dark</text>
-<text x="331" y="175" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">false</text>
+<text x="28" y="175" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#F6F6F6" font-weight="600">/THEME/dark</text>
+<text x="331" y="175" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">false</text>
 </g></g>
 <g id="responsive">
-<text x="32" y="664" text-anchor="start" font-family="sans-serif" font-size="17" fill="#17334B" font-weight="700">Responsive framing studies — preserve intent, actual native layout and availability follow the configured target</text>
-<text x="32" y="1022" text-anchor="start" font-family="sans-serif" font-size="14" fill="#48647A" font-weight="400">Portrait  ·  landscape  ·  extra small. The wireframes are editable layout references; profile sketches are not framebuffer captures.</text>
-<text x="32" y="1045" text-anchor="start" font-family="sans-serif" font-size="14" fill="#48647A" font-weight="400">Shared palette and icon master: design/PocketOS_Icons.svg · Shared controls: CONTROLS.md · Raster verification: NULL / FAST</text>
+<text x="32" y="664" text-anchor="start" font-family="PocketOS SemiBold" font-size="17" fill="#17334B" font-weight="600">Responsive framing studies — preserve intent, actual native layout and availability follow the configured target</text>
+<text x="32" y="1022" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#48647A" font-weight="600">Portrait  ·  landscape  ·  extra small. The wireframes are editable layout references; profile sketches are not framebuffer captures.</text>
+<text x="32" y="1045" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#48647A" font-weight="600">Shared palette and icon master: design/PocketOS_Icons.svg · Shared controls: CONTROLS.md · Raster verification: NULL / FAST</text>
 </g>
 <g id="screen-keys-portrait" data-screen="keys" data-profile="portrait" data-theme="light" data-screen-box="32 686 210 280" data-background="#FFFFFF"><title>Registry · Keys · light · portrait</title><rect x="32" y="686" width="210" height="280" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(32.000 753.083) scale(0.583333)">
 <rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
-<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#080808" font-weight="700">Registry</text>
-<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">12:34</text>
-<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">KEYS</text>
+<text x="18" y="27" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#080808" font-weight="600">Registry</text>
+<text x="342" y="27" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">KEYS</text>
 <rect x="18" y="56" width="324" height="29" rx="5" fill="#E6E2E6"/>
-<text x="28" y="73" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">/SYSINFO/app_count</text>
-<text x="331" y="73" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">36</text>
+<text x="28" y="73" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#080808" font-weight="600">/SYSINFO/app_count</text>
+<text x="331" y="73" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">36</text>
 <rect x="18" y="90" width="324" height="29" rx="5" fill="#E6E2E6"/>
-<text x="28" y="107" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">/VIDEO/fps</text>
-<text x="331" y="107" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">29.4</text>
+<text x="28" y="107" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#080808" font-weight="600">/VIDEO/fps</text>
+<text x="331" y="107" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">29.4</text>
 <rect x="18" y="124" width="324" height="29" rx="5" fill="#E6E2E6"/>
-<text x="28" y="141" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">/POWER/ready</text>
-<text x="331" y="141" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">true</text>
+<text x="28" y="141" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#080808" font-weight="600">/POWER/ready</text>
+<text x="331" y="141" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">true</text>
 <rect x="18" y="158" width="324" height="29" rx="5" fill="#E6E2E6"/>
-<text x="28" y="175" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">/THEME/dark</text>
-<text x="331" y="175" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">false</text>
+<text x="28" y="175" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#080808" font-weight="600">/THEME/dark</text>
+<text x="331" y="175" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">false</text>
 </g></g>
-<text x="137.0" y="982" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#48647A" font-weight="400">PORTRAIT  210×280 (study)</text>
+<text x="137.0" y="982" text-anchor="middle" font-family="PocketOS SemiBold" font-size="11" fill="#48647A" font-weight="600">PORTRAIT  210×280 (study)</text>
 <g id="screen-keys-landscape" data-screen="keys" data-profile="landscape" data-theme="light" data-screen-box="276 686 460 259" data-background="#FFFFFF"><title>Registry · Keys · light · landscape</title><rect x="276" y="686" width="460" height="259" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(319.520 686.000) scale(1.036000)">
 <rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
-<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#080808" font-weight="700">Registry</text>
-<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">12:34</text>
-<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">KEYS</text>
+<text x="18" y="27" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#080808" font-weight="600">Registry</text>
+<text x="342" y="27" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">KEYS</text>
 <rect x="18" y="56" width="324" height="29" rx="5" fill="#E6E2E6"/>
-<text x="28" y="73" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">/SYSINFO/app_count</text>
-<text x="331" y="73" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">36</text>
+<text x="28" y="73" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#080808" font-weight="600">/SYSINFO/app_count</text>
+<text x="331" y="73" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">36</text>
 <rect x="18" y="90" width="324" height="29" rx="5" fill="#E6E2E6"/>
-<text x="28" y="107" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">/VIDEO/fps</text>
-<text x="331" y="107" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">29.4</text>
+<text x="28" y="107" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#080808" font-weight="600">/VIDEO/fps</text>
+<text x="331" y="107" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">29.4</text>
 <rect x="18" y="124" width="324" height="29" rx="5" fill="#E6E2E6"/>
-<text x="28" y="141" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">/POWER/ready</text>
-<text x="331" y="141" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">true</text>
+<text x="28" y="141" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#080808" font-weight="600">/POWER/ready</text>
+<text x="331" y="141" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">true</text>
 <rect x="18" y="158" width="324" height="29" rx="5" fill="#E6E2E6"/>
-<text x="28" y="175" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">/THEME/dark</text>
-<text x="331" y="175" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">false</text>
+<text x="28" y="175" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#080808" font-weight="600">/THEME/dark</text>
+<text x="331" y="175" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">false</text>
 </g></g>
-<text x="506.0" y="961" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#48647A" font-weight="400">LANDSCAPE  460×259 (study)</text>
+<text x="506.0" y="961" text-anchor="middle" font-family="PocketOS SemiBold" font-size="11" fill="#48647A" font-weight="600">LANDSCAPE  460×259 (study)</text>
 <g id="screen-keys-xs" data-screen="keys" data-profile="xs" data-theme="light" data-screen-box="773 686 240 135" data-background="#FFFFFF"><title>Registry · Keys · light · xs</title><rect x="773" y="686" width="240" height="135" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(795.800 686.000) scale(0.540000)">
 <rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
-<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#080808" font-weight="700">Registry</text>
-<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">12:34</text>
-<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">KEYS</text>
+<text x="18" y="27" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#080808" font-weight="600">Registry</text>
+<text x="342" y="27" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">KEYS</text>
 <rect x="18" y="56" width="324" height="29" rx="5" fill="#E6E2E6"/>
-<text x="28" y="73" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">/SYSINFO/app_count</text>
-<text x="331" y="73" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">36</text>
+<text x="28" y="73" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#080808" font-weight="600">/SYSINFO/app_count</text>
+<text x="331" y="73" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">36</text>
 <rect x="18" y="90" width="324" height="29" rx="5" fill="#E6E2E6"/>
-<text x="28" y="107" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">/VIDEO/fps</text>
-<text x="331" y="107" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">29.4</text>
+<text x="28" y="107" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#080808" font-weight="600">/VIDEO/fps</text>
+<text x="331" y="107" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">29.4</text>
 <rect x="18" y="124" width="324" height="29" rx="5" fill="#E6E2E6"/>
-<text x="28" y="141" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">/POWER/ready</text>
-<text x="331" y="141" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">true</text>
+<text x="28" y="141" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#080808" font-weight="600">/POWER/ready</text>
+<text x="331" y="141" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">true</text>
 <rect x="18" y="158" width="324" height="29" rx="5" fill="#E6E2E6"/>
-<text x="28" y="175" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">/THEME/dark</text>
-<text x="331" y="175" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">false</text>
+<text x="28" y="175" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#080808" font-weight="600">/THEME/dark</text>
+<text x="331" y="175" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">false</text>
 </g></g>
-<text x="893.0" y="837" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#48647A" font-weight="400">XS  240×135 (study)</text>
-<text x="1050" y="711" text-anchor="start" font-family="sans-serif" font-size="15" fill="#17334B" font-weight="700">Profile intent</text>
-<text x="1050" y="735" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">Preserve hierarchy, labels and hit areas; page or clip</text>
-<text x="1050" y="755" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">content on smaller screens. Target support is not implied.</text>
+<text x="893.0" y="837" text-anchor="middle" font-family="PocketOS SemiBold" font-size="11" fill="#48647A" font-weight="600">XS  240×135 (study)</text>
+<text x="1050" y="711" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#17334B" font-weight="600">Profile intent</text>
+<text x="1050" y="735" text-anchor="start" font-family="PocketOS SemiBold" font-size="13" fill="#48647A" font-weight="600">Preserve hierarchy, labels and hit areas; page or clip</text>
+<text x="1050" y="755" text-anchor="start" font-family="PocketOS SemiBold" font-size="13" fill="#48647A" font-weight="600">content on smaller screens. Target support is not implied.</text>
 </svg>

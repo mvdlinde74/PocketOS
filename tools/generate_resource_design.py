@@ -24,8 +24,8 @@ REFERENCE_ID = "resource-reference"
 
 
 def svg_text(x, y, value, size=14, color=LABEL, anchor="start", bold=False):
-    weight = ' font-weight="bold"' if bold else ""
-    return (f'<text x="{x}" y="{y}" text-anchor="{anchor}" font-family="sans-serif" '
+    weight = ' font-weight="600"'
+    return (f'<text x="{x}" y="{y}" text-anchor="{anchor}" font-family="PocketOS SemiBold" '
             f'font-size="{size}" fill="{color}"{weight}>{escape(value)}</text>')
 
 
@@ -113,7 +113,7 @@ def render(root, launcher):
     for title, entries in sections[2:]:
         if title.startswith("Native 1bpp"):
             cols, row_height, size = 9, 128, 80
-        elif title.startswith("FreeSans"):
+        elif title.startswith("PocketOS SemiBold"):
             cols, row_height, size = 16, 95, 48
         elif title.startswith("Clock"):
             cols, row_height, size = 12, 118, 74

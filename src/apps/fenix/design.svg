@@ -5,135 +5,135 @@
 <g id="identity">
 <rect x="32" y="26" width="78" height="78" rx="16" fill="#2995EE"/>
 <g transform="translate(47 41) scale(2.00000)"><path d="M4 8 L14 3 L21 10 L19 18 L9 21 L3 15 Z M4 8 L12 12 L21 10 M12 12 L9 21 M5 10 L7 14 L9 12 L10 16" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
-<text x="131" y="61" text-anchor="start" font-family="sans-serif" font-size="33" fill="#17334B" font-weight="700">PocketOS / Fenix</text>
-<text x="132" y="86" text-anchor="start" font-family="sans-serif" font-size="15" fill="#48647A" font-weight="400">DEMO  ·  EDITABLE DESIGN SHEET  ·  src/apps/fenix/design.svg</text>
-<text x="32" y="127" text-anchor="start" font-family="sans-serif" font-size="15" fill="#48647A" font-weight="400">Reference wireframes — illustration values, actual target support depends on configured capabilities. No pixel-accuracy claim.</text>
+<text x="131" y="61" text-anchor="start" font-family="PocketOS SemiBold" font-size="33" fill="#17334B" font-weight="600">PocketOS / Fenix</text>
+<text x="132" y="86" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#48647A" font-weight="600">DEMO  ·  EDITABLE DESIGN SHEET  ·  src/apps/fenix/design.svg</text>
+<text x="32" y="127" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#48647A" font-weight="600">Reference wireframes — illustration values, actual target support depends on configured capabilities. No pixel-accuracy claim.</text>
 </g>
 <g id="controls">
 <rect x="32" y="149" width="750" height="194" rx="12" fill="#FFFFFF" stroke="#D6E0E8" stroke-width="1"/>
-<text x="50" y="177" text-anchor="start" font-family="sans-serif" font-size="17" fill="#17334B" font-weight="700">Controls &amp; navigation</text>
-<text x="50" y="204" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">Drag island horizontally; tap or Activate cycles scenes. Small targets skip island; animations</text>
-<text x="50" y="224" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">off pauses auto-motion. Shared: Home / Back and PULSE as defined in CONTROLS.md; physical key</text>
-<text x="50" y="244" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">mappings are target-specific.</text>
+<text x="50" y="177" text-anchor="start" font-family="PocketOS SemiBold" font-size="17" fill="#17334B" font-weight="600">Controls &amp; navigation</text>
+<text x="50" y="204" text-anchor="start" font-family="PocketOS SemiBold" font-size="13" fill="#48647A" font-weight="600">Drag island horizontally; tap or Activate cycles scenes. Small targets skip island; animations</text>
+<text x="50" y="224" text-anchor="start" font-family="PocketOS SemiBold" font-size="13" fill="#48647A" font-weight="600">off pauses auto-motion. Shared: Home / Back and PULSE as defined in CONTROLS.md; physical key</text>
+<text x="50" y="244" text-anchor="start" font-family="PocketOS SemiBold" font-size="13" fill="#48647A" font-weight="600">mappings are target-specific.</text>
 </g>
 <g id="capabilities">
 <rect x="800" y="149" width="346" height="194" rx="12" fill="#FFFFFF" stroke="#D6E0E8" stroke-width="1"/>
-<text x="818" y="177" text-anchor="start" font-family="sans-serif" font-size="17" fill="#17334B" font-weight="700">Capabilities</text>
-<text x="818" y="204" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">Video; native graphics.</text>
+<text x="818" y="177" text-anchor="start" font-family="PocketOS SemiBold" font-size="17" fill="#17334B" font-weight="600">Capabilities</text>
+<text x="818" y="204" text-anchor="start" font-family="PocketOS SemiBold" font-size="13" fill="#48647A" font-weight="600">Video; native graphics.</text>
 </g>
 <g id="states">
 <rect x="1164" y="149" width="364" height="194" rx="12" fill="#FFFFFF" stroke="#D6E0E8" stroke-width="1"/>
-<text x="1182" y="177" text-anchor="start" font-family="sans-serif" font-size="17" fill="#17334B" font-weight="700">States</text>
-<text x="1182" y="204" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">Island; crown cube; raster/vector</text>
-<text x="1182" y="224" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">comparison.</text>
+<text x="1182" y="177" text-anchor="start" font-family="PocketOS SemiBold" font-size="17" fill="#17334B" font-weight="600">States</text>
+<text x="1182" y="204" text-anchor="start" font-family="PocketOS SemiBold" font-size="13" fill="#48647A" font-weight="600">Island; crown cube; raster/vector</text>
+<text x="1182" y="224" text-anchor="start" font-family="PocketOS SemiBold" font-size="13" fill="#48647A" font-weight="600">comparison.</text>
 </g>
-<text x="32" y="354" text-anchor="start" font-family="sans-serif" font-size="15" fill="#17334B" font-weight="700">01 / Island — LIGHT</text>
-<text x="412" y="354" text-anchor="start" font-family="sans-serif" font-size="15" fill="#48647A" font-weight="700">DARK</text>
+<text x="32" y="354" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#17334B" font-weight="600">01 / Island — LIGHT</text>
+<text x="412" y="354" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#48647A" font-weight="600">DARK</text>
 <g id="screen-island-light" data-screen="island" data-profile="reference" data-theme="light" data-screen-box="32 363 360 250" data-background="#FFFFFF"><title>Fenix · Island · light · reference</title><rect x="32" y="363" width="360" height="250" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(32.000 363.000) scale(1.000000)">
 <rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
-<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#080808" font-weight="700">Fenix</text>
-<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">12:34</text>
-<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">ISLAND</text>
+<text x="18" y="27" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#080808" font-weight="600">Fenix</text>
+<text x="342" y="27" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">ISLAND</text>
 <rect x="10" y="38" width="340" height="166" rx="5" fill="#12324D"/>
 <circle cx="180" cy="67" r="21" fill="#EFE6B1"/>
 <path d="M60 132 L111 104 L153 115 L203 77 L300 138 L214 160 L96 148 Z" fill="#56A777" stroke="#2A6945" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M60 132 L96 148 L214 160 L300 138 L218 187 L125 173 Z" fill="#755C44" stroke="#566A54" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="180" y="224" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#626562" font-weight="400">Drag to rotate</text>
+<text x="180" y="224" text-anchor="middle" font-family="PocketOS SemiBold" font-size="12" fill="#626562" font-weight="600">Drag to rotate</text>
 </g></g>
 <g id="screen-island-dark" data-screen="island" data-profile="reference" data-theme="dark" data-screen-box="412 363 360 250" data-background="#001429"><title>Fenix · Island · dark · reference</title><rect x="412" y="363" width="360" height="250" rx="0" fill="#001429" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(412.000 363.000) scale(1.000000)">
 <rect x="10" y="9" width="340" height="26" rx="5" fill="#202020"/>
-<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#F6F6F6" font-weight="700">Fenix</text>
-<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">12:34</text>
-<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#737573" font-weight="700">ISLAND</text>
+<text x="18" y="27" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#F6F6F6" font-weight="600">Fenix</text>
+<text x="342" y="27" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">ISLAND</text>
 <rect x="10" y="38" width="340" height="166" rx="5" fill="#12324D"/>
 <circle cx="180" cy="67" r="21" fill="#EFE6B1"/>
 <path d="M60 132 L111 104 L153 115 L203 77 L300 138 L214 160 L96 148 Z" fill="#56A777" stroke="#2A6945" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M60 132 L96 148 L214 160 L300 138 L218 187 L125 173 Z" fill="#755C44" stroke="#566A54" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="180" y="224" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#737573" font-weight="400">Drag to rotate</text>
+<text x="180" y="224" text-anchor="middle" font-family="PocketOS SemiBold" font-size="12" fill="#737573" font-weight="600">Drag to rotate</text>
 </g></g>
-<text x="794" y="354" text-anchor="start" font-family="sans-serif" font-size="15" fill="#17334B" font-weight="700">02 / Cube — LIGHT</text>
-<text x="1174" y="354" text-anchor="start" font-family="sans-serif" font-size="15" fill="#48647A" font-weight="700">DARK</text>
+<text x="794" y="354" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#17334B" font-weight="600">02 / Cube — LIGHT</text>
+<text x="1174" y="354" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#48647A" font-weight="600">DARK</text>
 <g id="screen-cube-light" data-screen="cube" data-profile="reference" data-theme="light" data-screen-box="794 363 360 250" data-background="#FFFFFF"><title>Fenix · Cube · light · reference</title><rect x="794" y="363" width="360" height="250" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(794.000 363.000) scale(1.000000)">
 <rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
-<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#080808" font-weight="700">Fenix</text>
-<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">12:34</text>
-<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">CUBE</text>
+<text x="18" y="27" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#080808" font-weight="600">Fenix</text>
+<text x="342" y="27" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">CUBE</text>
 <path d="M180 53 L254 92 L254 156 L180 198 L106 156 L106 92 Z" fill="#2995EE" stroke="#080808" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M106 92 L180 131 L254 92 M180 131 V198" fill="none" stroke="#E6E2E6" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M132 124 V94 L140.5 112 L149.0 89 L157.5 112 L166 94 V124 Z" fill="#2995EE" stroke="#080808" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 </g></g>
 <g id="screen-cube-dark" data-screen="cube" data-profile="reference" data-theme="dark" data-screen-box="1174 363 360 250" data-background="#001429"><title>Fenix · Cube · dark · reference</title><rect x="1174" y="363" width="360" height="250" rx="0" fill="#001429" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(1174.000 363.000) scale(1.000000)">
 <rect x="10" y="9" width="340" height="26" rx="5" fill="#202020"/>
-<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#F6F6F6" font-weight="700">Fenix</text>
-<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">12:34</text>
-<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#737573" font-weight="700">CUBE</text>
+<text x="18" y="27" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#F6F6F6" font-weight="600">Fenix</text>
+<text x="342" y="27" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">CUBE</text>
 <path d="M180 53 L254 92 L254 156 L180 198 L106 156 L106 92 Z" fill="#2995EE" stroke="#F6F6F6" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M106 92 L180 131 L254 92 M180 131 V198" fill="none" stroke="#202020" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M132 124 V94 L140.5 112 L149.0 89 L157.5 112 L166 94 V124 Z" fill="#2995EE" stroke="#F6F6F6" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 </g></g>
-<text x="32" y="652" text-anchor="start" font-family="sans-serif" font-size="15" fill="#17334B" font-weight="700">03 / Paths — LIGHT</text>
-<text x="412" y="652" text-anchor="start" font-family="sans-serif" font-size="15" fill="#48647A" font-weight="700">DARK</text>
+<text x="32" y="652" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#17334B" font-weight="600">03 / Paths — LIGHT</text>
+<text x="412" y="652" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#48647A" font-weight="600">DARK</text>
 <g id="screen-paths-light" data-screen="paths" data-profile="reference" data-theme="light" data-screen-box="32 661 360 250" data-background="#FFFFFF"><title>Fenix · Paths · light · reference</title><rect x="32" y="661" width="360" height="250" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(32.000 661.000) scale(1.000000)">
 <rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
-<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#080808" font-weight="700">Fenix</text>
-<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">12:34</text>
-<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">PATHS</text>
+<text x="18" y="27" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#080808" font-weight="600">Fenix</text>
+<text x="342" y="27" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">PATHS</text>
 <path d="M31 134 Q82 42 150 134 T267 134 T332 80" fill="none" stroke="#2995EE" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="95" cy="154" r="26" fill="#1065AC"/>
 <rect x="185" y="65" width="72" height="72" rx="10" fill="#2995EE"/>
-<text x="180" y="222" text-anchor="middle" font-family="sans-serif" font-size="13" fill="#626562" font-weight="700">RASTA / KEHMRA</text>
+<text x="180" y="222" text-anchor="middle" font-family="PocketOS SemiBold" font-size="13" fill="#626562" font-weight="600">RASTA / KEHMRA</text>
 </g></g>
 <g id="screen-paths-dark" data-screen="paths" data-profile="reference" data-theme="dark" data-screen-box="412 661 360 250" data-background="#001429"><title>Fenix · Paths · dark · reference</title><rect x="412" y="661" width="360" height="250" rx="0" fill="#001429" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(412.000 661.000) scale(1.000000)">
 <rect x="10" y="9" width="340" height="26" rx="5" fill="#202020"/>
-<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#F6F6F6" font-weight="700">Fenix</text>
-<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">12:34</text>
-<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#737573" font-weight="700">PATHS</text>
+<text x="18" y="27" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#F6F6F6" font-weight="600">Fenix</text>
+<text x="342" y="27" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">PATHS</text>
 <path d="M31 134 Q82 42 150 134 T267 134 T332 80" fill="none" stroke="#2995EE" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="95" cy="154" r="26" fill="#1065AC"/>
 <rect x="185" y="65" width="72" height="72" rx="10" fill="#2995EE"/>
-<text x="180" y="222" text-anchor="middle" font-family="sans-serif" font-size="13" fill="#737573" font-weight="700">RASTA / KEHMRA</text>
+<text x="180" y="222" text-anchor="middle" font-family="PocketOS SemiBold" font-size="13" fill="#737573" font-weight="600">RASTA / KEHMRA</text>
 </g></g>
 <g id="responsive">
-<text x="32" y="962" text-anchor="start" font-family="sans-serif" font-size="17" fill="#17334B" font-weight="700">Responsive framing studies — preserve intent, actual native layout and availability follow the configured target</text>
-<text x="32" y="1320" text-anchor="start" font-family="sans-serif" font-size="14" fill="#48647A" font-weight="400">Portrait  ·  landscape  ·  extra small. The wireframes are editable layout references; profile sketches are not framebuffer captures.</text>
-<text x="32" y="1343" text-anchor="start" font-family="sans-serif" font-size="14" fill="#48647A" font-weight="400">Shared palette and icon master: design/PocketOS_Icons.svg · Shared controls: CONTROLS.md · Raster verification: NULL / FAST</text>
+<text x="32" y="962" text-anchor="start" font-family="PocketOS SemiBold" font-size="17" fill="#17334B" font-weight="600">Responsive framing studies — preserve intent, actual native layout and availability follow the configured target</text>
+<text x="32" y="1320" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#48647A" font-weight="600">Portrait  ·  landscape  ·  extra small. The wireframes are editable layout references; profile sketches are not framebuffer captures.</text>
+<text x="32" y="1343" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#48647A" font-weight="600">Shared palette and icon master: design/PocketOS_Icons.svg · Shared controls: CONTROLS.md · Raster verification: NULL / FAST</text>
 </g>
 <g id="screen-island-portrait" data-screen="island" data-profile="portrait" data-theme="light" data-screen-box="32 984 210 280" data-background="#FFFFFF"><title>Fenix · Island · light · portrait</title><rect x="32" y="984" width="210" height="280" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(32.000 1051.083) scale(0.583333)">
 <rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
-<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#080808" font-weight="700">Fenix</text>
-<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">12:34</text>
-<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">ISLAND</text>
+<text x="18" y="27" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#080808" font-weight="600">Fenix</text>
+<text x="342" y="27" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">ISLAND</text>
 <rect x="10" y="38" width="340" height="166" rx="5" fill="#12324D"/>
 <circle cx="180" cy="67" r="21" fill="#EFE6B1"/>
 <path d="M60 132 L111 104 L153 115 L203 77 L300 138 L214 160 L96 148 Z" fill="#56A777" stroke="#2A6945" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M60 132 L96 148 L214 160 L300 138 L218 187 L125 173 Z" fill="#755C44" stroke="#566A54" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="180" y="224" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#626562" font-weight="400">Drag to rotate</text>
+<text x="180" y="224" text-anchor="middle" font-family="PocketOS SemiBold" font-size="12" fill="#626562" font-weight="600">Drag to rotate</text>
 </g></g>
-<text x="137.0" y="1280" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#48647A" font-weight="400">PORTRAIT  210×280 (study)</text>
+<text x="137.0" y="1280" text-anchor="middle" font-family="PocketOS SemiBold" font-size="11" fill="#48647A" font-weight="600">PORTRAIT  210×280 (study)</text>
 <g id="screen-island-landscape" data-screen="island" data-profile="landscape" data-theme="light" data-screen-box="276 984 460 259" data-background="#FFFFFF"><title>Fenix · Island · light · landscape</title><rect x="276" y="984" width="460" height="259" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(319.520 984.000) scale(1.036000)">
 <rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
-<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#080808" font-weight="700">Fenix</text>
-<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">12:34</text>
-<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">ISLAND</text>
+<text x="18" y="27" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#080808" font-weight="600">Fenix</text>
+<text x="342" y="27" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">ISLAND</text>
 <rect x="10" y="38" width="340" height="166" rx="5" fill="#12324D"/>
 <circle cx="180" cy="67" r="21" fill="#EFE6B1"/>
 <path d="M60 132 L111 104 L153 115 L203 77 L300 138 L214 160 L96 148 Z" fill="#56A777" stroke="#2A6945" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M60 132 L96 148 L214 160 L300 138 L218 187 L125 173 Z" fill="#755C44" stroke="#566A54" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="180" y="224" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#626562" font-weight="400">Drag to rotate</text>
+<text x="180" y="224" text-anchor="middle" font-family="PocketOS SemiBold" font-size="12" fill="#626562" font-weight="600">Drag to rotate</text>
 </g></g>
-<text x="506.0" y="1259" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#48647A" font-weight="400">LANDSCAPE  460×259 (study)</text>
+<text x="506.0" y="1259" text-anchor="middle" font-family="PocketOS SemiBold" font-size="11" fill="#48647A" font-weight="600">LANDSCAPE  460×259 (study)</text>
 <g id="screen-island-xs" data-screen="island" data-profile="xs" data-theme="light" data-screen-box="773 984 240 135" data-background="#FFFFFF"><title>Fenix · Island · light · xs</title><rect x="773" y="984" width="240" height="135" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(795.800 984.000) scale(0.540000)">
 <rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
-<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#080808" font-weight="700">Fenix</text>
-<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">12:34</text>
-<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">ISLAND</text>
+<text x="18" y="27" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#080808" font-weight="600">Fenix</text>
+<text x="342" y="27" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">ISLAND</text>
 <rect x="10" y="38" width="340" height="166" rx="5" fill="#12324D"/>
 <circle cx="180" cy="67" r="21" fill="#EFE6B1"/>
 <path d="M60 132 L111 104 L153 115 L203 77 L300 138 L214 160 L96 148 Z" fill="#56A777" stroke="#2A6945" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M60 132 L96 148 L214 160 L300 138 L218 187 L125 173 Z" fill="#755C44" stroke="#566A54" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="180" y="224" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#626562" font-weight="400">Drag to rotate</text>
+<text x="180" y="224" text-anchor="middle" font-family="PocketOS SemiBold" font-size="12" fill="#626562" font-weight="600">Drag to rotate</text>
 </g></g>
-<text x="893.0" y="1135" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#48647A" font-weight="400">XS  240×135 (study)</text>
-<text x="1050" y="1009" text-anchor="start" font-family="sans-serif" font-size="15" fill="#17334B" font-weight="700">Profile intent</text>
-<text x="1050" y="1033" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">Compact target omits island; keep cube/2D aspect.</text>
+<text x="893.0" y="1135" text-anchor="middle" font-family="PocketOS SemiBold" font-size="11" fill="#48647A" font-weight="600">XS  240×135 (study)</text>
+<text x="1050" y="1009" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#17334B" font-weight="600">Profile intent</text>
+<text x="1050" y="1033" text-anchor="start" font-family="PocketOS SemiBold" font-size="13" fill="#48647A" font-weight="600">Compact target omits island; keep cube/2D aspect.</text>
 </svg>

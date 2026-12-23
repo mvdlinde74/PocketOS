@@ -1220,7 +1220,7 @@ void Graphics::text_at_height(int x,int y,PocketOSTextSize size,int h,uint16_t c
     const bool enlarged = h > f.cell_height;
     const int origin = x;
 #if defined(POCKETOS_RAITH_LINUX) || (defined(POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS) && POCKETOS_GRAPHICS_GLYPH_CACHE_SLOTS > 0)
-    // Keep the approved FreeSans metrics, but cache the filtered coverage.
+    // Keep the canonical system font metrics, but cache the filtered coverage.
     // UI text normally uses only a few physical heights; no per-frame resampling.
 #if defined(POCKETOS_RAITH_LINUX)
     static constexpr unsigned cache_slots=128, cache_edge=64;

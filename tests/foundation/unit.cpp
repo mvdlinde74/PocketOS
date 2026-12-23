@@ -815,13 +815,15 @@ TEST(Resources_SystemTypographyUsesOnly16And32Px2BppFaces) {
     uint16_t framebuffer[200 * 40] = {};
     Graphics graphics;
     graphics.attach(framebuffer, 200 * 40, 200, 40);
-    EXPECT_EQ(graphics.text_width(*small.font, "Hello World!", 1),95);
-    EXPECT_EQ(graphics.text_width(*normal.font, "Hello World!", 1),182);
-    EXPECT_EQ(graphics.text_width(*big.font, "Hello World!", 2),364);
+    // SemiBold checked-in advances: 11+9+3+3+9+5+16+9+6+3+9+3 = 86.
+    EXPECT_EQ(graphics.text_width(*small.font, "Hello World!", 1),86);
+    // 32px advances: 21+18+6+6+18+9+32+18+12+6+18+6 = 170.
+    EXPECT_EQ(graphics.text_width(*normal.font, "Hello World!", 1),170);
+    EXPECT_EQ(graphics.text_width(*big.font, "Hello World!", 2),340);
     EXPECT_EQ(graphics.text_height(PocketOSTextSize::Small),6);
     EXPECT_EQ(graphics.text_height(),8);
     EXPECT_EQ(graphics.text_height(PocketOSTextSize::Big),10);
-    EXPECT_EQ(graphics.text_width("Hello World!", PocketOSTextSize::Normal),46);
+    EXPECT_EQ(graphics.text_width("Hello World!", PocketOSTextSize::Normal),38);
     graphics.text(*normal.font, 0, 0, 1, 0xFFFF, "Hello World!");
     uint16_t expected[200*40]={};
     reference_native_font(expected,200,40,*normal.font,"Hello World!");
@@ -4797,7 +4799,7 @@ TEST(DefaultApps_ContainsAndRendersCompleteCatalogue) {
 
     PocketOSAppContext context(os.get(), "HELLO");
     EXPECT_EQ(context.text_width("Hello World!", PocketOSTextSize::Normal),
-              88);
+              84);
     EXPECT_EQ(context.text_height(), 16);
 
     for (size_t i = 0; i < os->state_->driver_count; ++i) {

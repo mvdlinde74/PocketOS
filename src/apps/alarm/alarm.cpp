@@ -106,7 +106,7 @@ static void alarm_format(int minute,char (&text)[8]) {
     if (minute<0 || minute>=1440) {snprintf(text,sizeof text,"--:--");return;}
     snprintf(text,sizeof text,"%02d:%02d",minute/60,minute%60);
 }
-// Use the shared FreeSans atlas at a fitted display height.
+// Use the shared PocketOS SemiBold atlas at a fitted display height.
 static void alarm_large_time(PocketOSAppContext& c,AlarmRect r,const char* text,uint16_t ink) {
     constexpr auto style=PocketOSTextSize::Big;
     int h=r.h*4/5;

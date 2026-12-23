@@ -37,6 +37,12 @@ control map canonical. Design sheets are source artwork/documentation, not
 runtime assets or substitutes for manually specified pixel tests. Review
 NULL-render evidence and verify `fast` before proposing the PR.
 
+Use the canonical [PocketOS SemiBold font](design/PocketOS-SemiBold.ttf)
+for editable UI typography (family PocketOS SemiBold, weight 600). Follow
+[the font guide](design/FONT.md) and regenerate/check the native atlases and
+resource master whenever the TTF changes. Keep the original logo and clock
+artwork separate.
+
 ## Sprint crown ritual (Eline)
 
 Each sprint day with a crown award gets a genuinely new design reflecting

@@ -1,6 +1,6 @@
 """Vector design-sheet entries for PocketOS's actual stored glyph resources.
 
-The bitmap fonts are not reconstructed scalable FreeSans outlines: each
+The bitmap fonts use the canonical PocketOS SemiBold TTF; each
 stored 2-bit sample is represented exactly by a filled, editable vector
 rectangle, merged into compound paths by coverage level. The clock glyphs
 are the original fixed-point contours, not a substitute system font.
@@ -297,7 +297,7 @@ def clock_entries(root):
 def font_sections(root):
     """Return [(section title, [(id, label, width, height, local SVG markup)])]."""
     return [
-        ("FreeSans Small · 16 px · actual 2bpp atlas", bitmap_entries(root, 16, "small")),
-        ("FreeSans Normal / Big · 32 px atlas (Big ×2) · actual 2bpp atlas", bitmap_entries(root, 32, "normal")),
+        ("PocketOS SemiBold Small · 16 px · actual 2bpp atlas", bitmap_entries(root, 16, "small")),
+        ("PocketOS SemiBold Normal / Big · 32 px atlas (Big ×2) · actual 2bpp atlas", bitmap_entries(root, 32, "normal")),
         ("Clock · Roboto Regular · actual fixed-point outlines", clock_entries(root)),
     ]
