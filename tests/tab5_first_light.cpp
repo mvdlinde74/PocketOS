@@ -1,5 +1,6 @@
 #include "pocketos/internal.h"
 #include "apps/launcher/layout.h"
+#include "apps/launcher/catalogue.h"
 #include <cstdio>
 #include <cstring>
 #include <vector>
@@ -85,7 +86,7 @@ int main(){
     PocketOS os(p);if(!os.init())return 1;
     tick(os,a,240);
     auto* s=pocketos::S(&os);
-    if(s->boot_active||s->app_count!=13||std::strcmp(s->apps[s->current_app].id,"LAUNCHER")||!a.valid||!a.frames)return 2;
+    if(s->boot_active||s->app_count!=14||std::strcmp(s->apps[s->current_app].id,"LAUNCHER")||!a.valid||!a.frames)return 2;
     for(size_t i=1;i<s->app_count;++i){
         if(!pocketos::shell_launch_app(os,s->apps[i].id))return 3;
         if(!std::strcmp(s->apps[i].id,"SPECTACLE")){
@@ -116,28 +117,30 @@ int main(){
     }
     if(!pocketos::shell_launch_app(os,"LAUNCHER"))return 5;
     tick(os,a,15);
-    // The touch-only Tab5 deliberately limits the launcher to five columns.
-    // Verify that swiping exposes the second page and its actual first app.
-    const pocketos_launcher::Layout layout(W,H,static_cast<int>(s->app_count));
-    if(layout.columns!=5||layout.rows!=2||layout.page_count!=2)return 6;
+    // The compact filtered catalogue now fits on one page. Legacy diagnostic
+    // IDs remain launchable, while the launcher renders/hit-tests only the
+    // visible entries (and never indexes a nonexistent second page).
+    const pocketos_launcher::VisibleCatalogue catalogue(int(s->app_count),
+        [&](int i){return s->apps[i].id;});
+    for(int i=1;i<catalogue.count;++i)
+        if(pocketos_launcher::in_system(s->apps[catalogue.at(i)].id))return 18;
+    const pocketos_launcher::Layout layout(W,H,catalogue.count);
+    if(layout.columns!=5||layout.rows!=2||layout.page_count!=1)return 6;
     PocketOSEvent e{};e.type=PocketOSEventType::SwipeLeft;
-    pocketos::dispatch_shell_event(os,e);tick(os,a,2);
+    pocketos::dispatch_shell_event(os,e);tick(os,a,15);
     if(s->current_app!=0)return 7;
+    int slot=-1;
+    for(int i=1;i<catalogue.count;++i)
+        if(!std::strcmp(s->apps[catalogue.at(i)].id,"SYSTEM"))slot=i-1;
+    if(slot<0)return 18;
     e.type=PocketOSEventType::Tap;
-    e.x=layout.x(0)+layout.tile_width/2;e.y=layout.y(0)+layout.tile_height/2;
-    pocketos::dispatch_shell_event(os,e);tick(os,a,1);
-    if(s->current_app!=0)return 20; // Moving tiles cannot launch an app.
-    tick(os,a,15);
-    pocketos::dispatch_shell_event(os,e);tick(os,a,1);
-    if(std::strcmp(s->apps[s->current_app].id,"HELLO"))return 18;
-    if(!pocketos::shell_launch_app(os,"LAUNCHER"))return 5;
-    tick(os,a,15);
-    e.type=PocketOSEventType::SwipeRight;pocketos::dispatch_shell_event(os,e);tick(os,a,2);
+    e.x=layout.x(slot%layout.columns)+layout.tile_width/2;
+    e.y=layout.y(slot/layout.columns)+layout.tile_height/2;
+    pocketos::dispatch_shell_event(os,e);tick(os,a,15);
+    if(std::strcmp(s->apps[s->current_app].id,"SYSTEM"))return 8;
     e.type=PocketOSEventType::SwipeLeft;pocketos::dispatch_shell_event(os,e);tick(os,a,15);
-    e.type=PocketOSEventType::Tap;
-    pocketos::dispatch_shell_event(os,e);tick(os,a,1);
-    if(std::strcmp(s->apps[s->current_app].id,"SPECTACLE"))return 8;
+    if(std::strcmp(s->apps[s->current_app].id,"SYSTEM"))return 20;
     e.type=PocketOSEventType::SwipeUp;pocketos::dispatch_shell_event(os,e);tick(os,a,15);
     if(s->current_app!=0||!a.valid)return 9;
-    std::printf("TAB5 | 13 apps | %u frames | lifecycle / touch / RGB565 regions PASS\n",a.frames);
+    std::printf("TAB5 | 14 apps, filtered System launcher | %u frames | lifecycle / touch / RGB565 regions PASS\n",a.frames);
 }

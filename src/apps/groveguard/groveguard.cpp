@@ -266,7 +266,7 @@ static int gg_tower_cost(int type) {
 }
 
 static void gg_message(const char* message, uint32_t now) {
-    snprintf(GG_MESSAGE, sizeof(GG_MESSAGE), "%s", message);
+    snprintf(GG_MESSAGE, sizeof(GG_MESSAGE), "%.*s", int(sizeof(GG_MESSAGE)-1), message);
     GG_MESSAGE_UNTIL = now + 1200;
 }
 

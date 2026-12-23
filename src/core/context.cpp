@@ -100,20 +100,22 @@ void*PocketOSAppContext::private_memory(size_t requested){return os_->app_privat
 
 void PocketOSAppContext::begin_page_slide(int from,int to,int source_focus,int direction,int total) {
     auto* s=os_->state_;
-    if(s&&s->app_count&&pocketos::str_eq(app_id_,"LAUNCHER")&&
+    if(s&&s->app_count&&(pocketos::str_eq(app_id_,"LAUNCHER")||pocketos::str_eq(app_id_,"SYSTEM"))&&
        pocketos::str_eq(app_id_,s->apps[s->current_app].id))
         s->silk.begin_page_slide(*os_,from,to,source_focus,direction,total);
 }
 PocketOSPageSlide PocketOSAppContext::page_slide(int destination,int total) {
     auto* s=os_->state_;
-    if(s&&s->app_count&&pocketos::str_eq(app_id_,"LAUNCHER")&&
+    if(s&&s->app_count&&(pocketos::str_eq(app_id_,"LAUNCHER")||pocketos::str_eq(app_id_,"SYSTEM"))&&
        pocketos::str_eq(app_id_,s->apps[s->current_app].id))
         return s->silk.page_slide(*os_,destination,total);
     return {};
 }
 void PocketOSAppContext::cancel_page_slide(){
     auto* s=os_->state_;
-    if(s&&pocketos::str_eq(app_id_,"LAUNCHER"))s->silk.cancel_page_slide();
+    if(s&&(pocketos::str_eq(app_id_,"LAUNCHER")||
+           (s->app_count&&pocketos::str_eq(app_id_,"SYSTEM")&&
+            pocketos::str_eq(app_id_,s->apps[s->current_app].id))))s->silk.cancel_page_slide();
 }
 
 uint32_t PocketOSAppContext::home_icon_progress() const {

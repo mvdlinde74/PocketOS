@@ -33,11 +33,11 @@
 #include "esp_http_client.h"
 #include "esp_crt_bundle.h"
 #include "freertos/semphr.h"
+#include "esp_vfs_fat.h"
 #if CONFIG_POCKETOS_TAB5_USB_HOST
 #include "usb/hid_host.h"
 #include "usb/msc_host.h"
 #include "usb/msc_host_vfs.h"
-#include "esp_vfs_fat.h"
 #endif
 #if CONFIG_POCKETOS_TAB5_BLE && CONFIG_BT_NIMBLE_ENABLED
 #include "nimble/nimble_port.h"

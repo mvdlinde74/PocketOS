@@ -75,7 +75,11 @@ const server=createServer({html,pkg,onRequest:url=>calls.push(url)});
  await click(76,92);await waitApp('TODO');
  await launch('LAUNCHER');await click(184,92);await waitApp('GROVEGUARD');
  await launch('LAUNCHER');await click(292,92);await waitApp('SYSTEM');
- await click(400,448);await waitApp('CORE');
+ // System page selection remains inside the existing guest app.
+ const coreFrame=await page.evaluate(()=>Array.from(app.nativePixels().filter((_,i)=>i%401===0)));
+ await click(700,452);await waitApp('SYSTEM');
+ await page.waitForFunction(old=>app.nativePixels().filter((_,i)=>i%401===0).some((v,i)=>v!==old[i]),coreFrame);
+ await click(100,452);await waitApp('SYSTEM');
  // Real compiled guest, real Web Audio timeline. No speaker claim.
  await launch('RIDDIM');
  const padPixel=()=>app.nativePixels()[160*800+190];

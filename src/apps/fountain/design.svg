@@ -1,0 +1,161 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1560" height="1086" viewBox="0 0 1560 1086" data-pocketos-app="fountain">
+<title>Fountain — PocketOS app design sheet</title>
+<desc>Editable reference wireframes, all values illustrative. Source: src/apps/fountain/ and CONTROLS.md; not a screenshot or pixel oracle. The profile studies are framing sketches, not new target support claims.</desc>
+<rect x="0" y="0" width="1560" height="1086" rx="0" fill="#EFF3F7"/>
+<g id="identity">
+<rect x="32" y="26" width="78" height="78" rx="16" fill="#2995EE"/>
+<g transform="translate(47 41) scale(2.00000)"><path d="M12 21 L12 13 C12 5 5 4 3 10 M12 13 C12 5 19 4 21 10 M12 9 L12 3 M4 15 L4 16 M20 15 L20 16 M7 21 L17 21" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="131" y="61" text-anchor="start" font-family="sans-serif" font-size="33" fill="#17334B" font-weight="700">PocketOS / Fountain</text>
+<text x="132" y="86" text-anchor="start" font-family="sans-serif" font-size="15" fill="#48647A" font-weight="400">DEMO  ·  EDITABLE DESIGN SHEET  ·  src/apps/fountain/design.svg</text>
+<text x="32" y="127" text-anchor="start" font-family="sans-serif" font-size="15" fill="#48647A" font-weight="400">Reference wireframes — illustration values, actual target support depends on configured capabilities. No pixel-accuracy claim.</text>
+</g>
+<g id="controls">
+<rect x="32" y="149" width="750" height="194" rx="12" fill="#FFFFFF" stroke="#D6E0E8" stroke-width="1"/>
+<text x="50" y="177" text-anchor="start" font-family="sans-serif" font-size="17" fill="#17334B" font-weight="700">Controls &amp; navigation</text>
+<text x="50" y="204" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">Automatic icon fountain; animations off pauses. Shared: Home / Back and PULSE as defined in</text>
+<text x="50" y="224" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">CONTROLS.md; physical key mappings are target-specific.</text>
+</g>
+<g id="capabilities">
+<rect x="800" y="149" width="346" height="194" rx="12" fill="#FFFFFF" stroke="#D6E0E8" stroke-width="1"/>
+<text x="818" y="177" text-anchor="start" font-family="sans-serif" font-size="17" fill="#17334B" font-weight="700">Capabilities</text>
+<text x="818" y="204" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">Video and images.</text>
+</g>
+<g id="states">
+<rect x="1164" y="149" width="364" height="194" rx="12" fill="#FFFFFF" stroke="#D6E0E8" stroke-width="1"/>
+<text x="1182" y="177" text-anchor="start" font-family="sans-serif" font-size="17" fill="#17334B" font-weight="700">States</text>
+<text x="1182" y="204" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">Moving / paused.</text>
+</g>
+<text x="32" y="354" text-anchor="start" font-family="sans-serif" font-size="15" fill="#17334B" font-weight="700">01 / Fountain — LIGHT</text>
+<text x="412" y="354" text-anchor="start" font-family="sans-serif" font-size="15" fill="#48647A" font-weight="700">DARK</text>
+<g id="screen-fountain-light" data-screen="fountain" data-profile="reference" data-theme="light" data-screen-box="32 363 360 250" data-background="#FFFFFF"><title>Fountain · Fountain · light · reference</title><rect x="32" y="363" width="360" height="250" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(32.000 363.000) scale(1.000000)">
+<rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
+<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#080808" font-weight="700">Fountain</text>
+<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">FOUNTAIN</text>
+<rect x="299.0" y="178.0" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(305.0 184.0) scale(0.83333)"><path d="M5 5 L19 5 L19 19 L5 19 Z M9 9 L15 9 L15 15 L9 15 Z M8 2 L8 5 M16 2 L16 5 M8 19 L8 22 M16 19 L16 22 M2 8 L5 8 M2 16 L5 16 M19 8 L22 8 M19 16 L22 16" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="288.7237368890237" y="135.90482243984013" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(294.7237368890237 141.90482243984013) scale(0.83333)"><path d="M3 9 L7 9 L12 5 L12 19 L7 15 L3 15 Z M15 8 Q19 12 15 16 M18 5 Q24 12 18 19" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="259.4594154601839" y="100.21825406947978" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(265.4594154601839 106.21825406947978) scale(0.83333)"><path d="M12 5 C17 5 20 8 20 13 C20 18 17 21 12 21 C7 21 4 18 4 13 C4 8 7 5 12 5 Z M12 8 L12 13 L15 15 M3 6 L7 2 M17 2 L21 6 M6 20 L4 22 M18 20 L20 22" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="215.66226336928713" y="76.37325142375846" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(221.66226336928713 82.37325142375846) scale(0.83333)"><path d="M3 6 C3 1 21 1 21 6 C21 11 3 11 3 6 Z M3 6 L3 18 C3 23 21 23 21 18 L21 6 M3 12 C3 17 21 17 21 12" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="164.0" y="68.0" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(170.0 74.0) scale(0.83333)"><path d="M5 5 L19 5 L19 21 L5 21 Z M9 3 L15 3 L15 7 L9 7 Z M8 11 L10 13 L13 10 M8 17 L10 19 L13 16 M15 12 L17 12 M15 18 L17 18" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="112.3377366307129" y="76.37325142375846" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(118.3377366307129 82.37325142375846) scale(0.83333)"><path d="M4 8 L14 3 L21 10 L19 18 L9 21 L3 15 Z M4 8 L12 12 L21 10 M12 12 L9 21 M5 10 L7 14 L9 12 L10 16" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="68.5405845398161" y="100.21825406947977" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(74.5405845398161 106.21825406947977) scale(0.83333)"><path d="M3 8 Q12 1 21 8 M6 12 Q12 7 18 12 M9 16 Q12 13 15 16 M12 20 L12 20" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="39.27626311097629" y="135.9048224398401" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(45.27626311097629 141.9048224398401) scale(0.83333)"><path d="M3 7 L21 7 L21 17 L3 17 Z M6 10 L10 10 L10 14 L6 14 Z M14 10 L18 10 L18 14 L14 14 Z M6 17 L6 20 M10 17 L10 20 M14 17 L14 20 M18 17 L18 20" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="29.0" y="178.0" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(35.0 184.0) scale(0.83333)"><path d="M12 3 C17 3 21 7 21 12 C21 17 17 21 12 21 C7 21 3 17 3 12 C3 7 7 3 12 3 Z M12 6 L12 12 L16 14" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+</g></g>
+<g id="screen-fountain-dark" data-screen="fountain" data-profile="reference" data-theme="dark" data-screen-box="412 363 360 250" data-background="#001429"><title>Fountain · Fountain · dark · reference</title><rect x="412" y="363" width="360" height="250" rx="0" fill="#001429" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(412.000 363.000) scale(1.000000)">
+<rect x="10" y="9" width="340" height="26" rx="5" fill="#202020"/>
+<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#F6F6F6" font-weight="700">Fountain</text>
+<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#737573" font-weight="700">FOUNTAIN</text>
+<rect x="299.0" y="178.0" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(305.0 184.0) scale(0.83333)"><path d="M5 5 L19 5 L19 19 L5 19 Z M9 9 L15 9 L15 15 L9 15 Z M8 2 L8 5 M16 2 L16 5 M8 19 L8 22 M16 19 L16 22 M2 8 L5 8 M2 16 L5 16 M19 8 L22 8 M19 16 L22 16" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="288.7237368890237" y="135.90482243984013" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(294.7237368890237 141.90482243984013) scale(0.83333)"><path d="M3 9 L7 9 L12 5 L12 19 L7 15 L3 15 Z M15 8 Q19 12 15 16 M18 5 Q24 12 18 19" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="259.4594154601839" y="100.21825406947978" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(265.4594154601839 106.21825406947978) scale(0.83333)"><path d="M12 5 C17 5 20 8 20 13 C20 18 17 21 12 21 C7 21 4 18 4 13 C4 8 7 5 12 5 Z M12 8 L12 13 L15 15 M3 6 L7 2 M17 2 L21 6 M6 20 L4 22 M18 20 L20 22" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="215.66226336928713" y="76.37325142375846" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(221.66226336928713 82.37325142375846) scale(0.83333)"><path d="M3 6 C3 1 21 1 21 6 C21 11 3 11 3 6 Z M3 6 L3 18 C3 23 21 23 21 18 L21 6 M3 12 C3 17 21 17 21 12" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="164.0" y="68.0" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(170.0 74.0) scale(0.83333)"><path d="M5 5 L19 5 L19 21 L5 21 Z M9 3 L15 3 L15 7 L9 7 Z M8 11 L10 13 L13 10 M8 17 L10 19 L13 16 M15 12 L17 12 M15 18 L17 18" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="112.3377366307129" y="76.37325142375846" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(118.3377366307129 82.37325142375846) scale(0.83333)"><path d="M4 8 L14 3 L21 10 L19 18 L9 21 L3 15 Z M4 8 L12 12 L21 10 M12 12 L9 21 M5 10 L7 14 L9 12 L10 16" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="68.5405845398161" y="100.21825406947977" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(74.5405845398161 106.21825406947977) scale(0.83333)"><path d="M3 8 Q12 1 21 8 M6 12 Q12 7 18 12 M9 16 Q12 13 15 16 M12 20 L12 20" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="39.27626311097629" y="135.9048224398401" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(45.27626311097629 141.9048224398401) scale(0.83333)"><path d="M3 7 L21 7 L21 17 L3 17 Z M6 10 L10 10 L10 14 L6 14 Z M14 10 L18 10 L18 14 L14 14 Z M6 17 L6 20 M10 17 L10 20 M14 17 L14 20 M18 17 L18 20" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="29.0" y="178.0" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(35.0 184.0) scale(0.83333)"><path d="M12 3 C17 3 21 7 21 12 C21 17 17 21 12 21 C7 21 3 17 3 12 C3 7 7 3 12 3 Z M12 6 L12 12 L16 14" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+</g></g>
+<g id="responsive">
+<text x="32" y="664" text-anchor="start" font-family="sans-serif" font-size="17" fill="#17334B" font-weight="700">Responsive framing studies — preserve intent, actual native layout and availability follow the configured target</text>
+<text x="32" y="1022" text-anchor="start" font-family="sans-serif" font-size="14" fill="#48647A" font-weight="400">Portrait  ·  landscape  ·  extra small. The wireframes are editable layout references; profile sketches are not framebuffer captures.</text>
+<text x="32" y="1045" text-anchor="start" font-family="sans-serif" font-size="14" fill="#48647A" font-weight="400">Shared palette and icon master: design/PocketOS_Icons.svg · Shared controls: CONTROLS.md · Raster verification: NULL / FAST</text>
+</g>
+<g id="screen-fountain-portrait" data-screen="fountain" data-profile="portrait" data-theme="light" data-screen-box="32 686 210 280" data-background="#FFFFFF"><title>Fountain · Fountain · light · portrait</title><rect x="32" y="686" width="210" height="280" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(32.000 753.083) scale(0.583333)">
+<rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
+<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#080808" font-weight="700">Fountain</text>
+<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">FOUNTAIN</text>
+<rect x="299.0" y="178.0" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(305.0 184.0) scale(0.83333)"><path d="M5 5 L19 5 L19 19 L5 19 Z M9 9 L15 9 L15 15 L9 15 Z M8 2 L8 5 M16 2 L16 5 M8 19 L8 22 M16 19 L16 22 M2 8 L5 8 M2 16 L5 16 M19 8 L22 8 M19 16 L22 16" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="288.7237368890237" y="135.90482243984013" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(294.7237368890237 141.90482243984013) scale(0.83333)"><path d="M3 9 L7 9 L12 5 L12 19 L7 15 L3 15 Z M15 8 Q19 12 15 16 M18 5 Q24 12 18 19" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="259.4594154601839" y="100.21825406947978" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(265.4594154601839 106.21825406947978) scale(0.83333)"><path d="M12 5 C17 5 20 8 20 13 C20 18 17 21 12 21 C7 21 4 18 4 13 C4 8 7 5 12 5 Z M12 8 L12 13 L15 15 M3 6 L7 2 M17 2 L21 6 M6 20 L4 22 M18 20 L20 22" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="215.66226336928713" y="76.37325142375846" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(221.66226336928713 82.37325142375846) scale(0.83333)"><path d="M3 6 C3 1 21 1 21 6 C21 11 3 11 3 6 Z M3 6 L3 18 C3 23 21 23 21 18 L21 6 M3 12 C3 17 21 17 21 12" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="164.0" y="68.0" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(170.0 74.0) scale(0.83333)"><path d="M5 5 L19 5 L19 21 L5 21 Z M9 3 L15 3 L15 7 L9 7 Z M8 11 L10 13 L13 10 M8 17 L10 19 L13 16 M15 12 L17 12 M15 18 L17 18" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="112.3377366307129" y="76.37325142375846" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(118.3377366307129 82.37325142375846) scale(0.83333)"><path d="M4 8 L14 3 L21 10 L19 18 L9 21 L3 15 Z M4 8 L12 12 L21 10 M12 12 L9 21 M5 10 L7 14 L9 12 L10 16" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="68.5405845398161" y="100.21825406947977" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(74.5405845398161 106.21825406947977) scale(0.83333)"><path d="M3 8 Q12 1 21 8 M6 12 Q12 7 18 12 M9 16 Q12 13 15 16 M12 20 L12 20" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="39.27626311097629" y="135.9048224398401" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(45.27626311097629 141.9048224398401) scale(0.83333)"><path d="M3 7 L21 7 L21 17 L3 17 Z M6 10 L10 10 L10 14 L6 14 Z M14 10 L18 10 L18 14 L14 14 Z M6 17 L6 20 M10 17 L10 20 M14 17 L14 20 M18 17 L18 20" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="29.0" y="178.0" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(35.0 184.0) scale(0.83333)"><path d="M12 3 C17 3 21 7 21 12 C21 17 17 21 12 21 C7 21 3 17 3 12 C3 7 7 3 12 3 Z M12 6 L12 12 L16 14" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+</g></g>
+<text x="137.0" y="982" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#48647A" font-weight="400">PORTRAIT  210×280 (study)</text>
+<g id="screen-fountain-landscape" data-screen="fountain" data-profile="landscape" data-theme="light" data-screen-box="276 686 460 259" data-background="#FFFFFF"><title>Fountain · Fountain · light · landscape</title><rect x="276" y="686" width="460" height="259" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(319.520 686.000) scale(1.036000)">
+<rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
+<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#080808" font-weight="700">Fountain</text>
+<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">FOUNTAIN</text>
+<rect x="299.0" y="178.0" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(305.0 184.0) scale(0.83333)"><path d="M5 5 L19 5 L19 19 L5 19 Z M9 9 L15 9 L15 15 L9 15 Z M8 2 L8 5 M16 2 L16 5 M8 19 L8 22 M16 19 L16 22 M2 8 L5 8 M2 16 L5 16 M19 8 L22 8 M19 16 L22 16" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="288.7237368890237" y="135.90482243984013" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(294.7237368890237 141.90482243984013) scale(0.83333)"><path d="M3 9 L7 9 L12 5 L12 19 L7 15 L3 15 Z M15 8 Q19 12 15 16 M18 5 Q24 12 18 19" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="259.4594154601839" y="100.21825406947978" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(265.4594154601839 106.21825406947978) scale(0.83333)"><path d="M12 5 C17 5 20 8 20 13 C20 18 17 21 12 21 C7 21 4 18 4 13 C4 8 7 5 12 5 Z M12 8 L12 13 L15 15 M3 6 L7 2 M17 2 L21 6 M6 20 L4 22 M18 20 L20 22" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="215.66226336928713" y="76.37325142375846" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(221.66226336928713 82.37325142375846) scale(0.83333)"><path d="M3 6 C3 1 21 1 21 6 C21 11 3 11 3 6 Z M3 6 L3 18 C3 23 21 23 21 18 L21 6 M3 12 C3 17 21 17 21 12" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="164.0" y="68.0" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(170.0 74.0) scale(0.83333)"><path d="M5 5 L19 5 L19 21 L5 21 Z M9 3 L15 3 L15 7 L9 7 Z M8 11 L10 13 L13 10 M8 17 L10 19 L13 16 M15 12 L17 12 M15 18 L17 18" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="112.3377366307129" y="76.37325142375846" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(118.3377366307129 82.37325142375846) scale(0.83333)"><path d="M4 8 L14 3 L21 10 L19 18 L9 21 L3 15 Z M4 8 L12 12 L21 10 M12 12 L9 21 M5 10 L7 14 L9 12 L10 16" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="68.5405845398161" y="100.21825406947977" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(74.5405845398161 106.21825406947977) scale(0.83333)"><path d="M3 8 Q12 1 21 8 M6 12 Q12 7 18 12 M9 16 Q12 13 15 16 M12 20 L12 20" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="39.27626311097629" y="135.9048224398401" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(45.27626311097629 141.9048224398401) scale(0.83333)"><path d="M3 7 L21 7 L21 17 L3 17 Z M6 10 L10 10 L10 14 L6 14 Z M14 10 L18 10 L18 14 L14 14 Z M6 17 L6 20 M10 17 L10 20 M14 17 L14 20 M18 17 L18 20" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="29.0" y="178.0" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(35.0 184.0) scale(0.83333)"><path d="M12 3 C17 3 21 7 21 12 C21 17 17 21 12 21 C7 21 3 17 3 12 C3 7 7 3 12 3 Z M12 6 L12 12 L16 14" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+</g></g>
+<text x="506.0" y="961" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#48647A" font-weight="400">LANDSCAPE  460×259 (study)</text>
+<g id="screen-fountain-xs" data-screen="fountain" data-profile="xs" data-theme="light" data-screen-box="773 686 240 135" data-background="#FFFFFF"><title>Fountain · Fountain · light · xs</title><rect x="773" y="686" width="240" height="135" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(795.800 686.000) scale(0.540000)">
+<rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
+<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#080808" font-weight="700">Fountain</text>
+<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">FOUNTAIN</text>
+<rect x="299.0" y="178.0" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(305.0 184.0) scale(0.83333)"><path d="M5 5 L19 5 L19 19 L5 19 Z M9 9 L15 9 L15 15 L9 15 Z M8 2 L8 5 M16 2 L16 5 M8 19 L8 22 M16 19 L16 22 M2 8 L5 8 M2 16 L5 16 M19 8 L22 8 M19 16 L22 16" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="288.7237368890237" y="135.90482243984013" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(294.7237368890237 141.90482243984013) scale(0.83333)"><path d="M3 9 L7 9 L12 5 L12 19 L7 15 L3 15 Z M15 8 Q19 12 15 16 M18 5 Q24 12 18 19" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="259.4594154601839" y="100.21825406947978" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(265.4594154601839 106.21825406947978) scale(0.83333)"><path d="M12 5 C17 5 20 8 20 13 C20 18 17 21 12 21 C7 21 4 18 4 13 C4 8 7 5 12 5 Z M12 8 L12 13 L15 15 M3 6 L7 2 M17 2 L21 6 M6 20 L4 22 M18 20 L20 22" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="215.66226336928713" y="76.37325142375846" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(221.66226336928713 82.37325142375846) scale(0.83333)"><path d="M3 6 C3 1 21 1 21 6 C21 11 3 11 3 6 Z M3 6 L3 18 C3 23 21 23 21 18 L21 6 M3 12 C3 17 21 17 21 12" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="164.0" y="68.0" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(170.0 74.0) scale(0.83333)"><path d="M5 5 L19 5 L19 21 L5 21 Z M9 3 L15 3 L15 7 L9 7 Z M8 11 L10 13 L13 10 M8 17 L10 19 L13 16 M15 12 L17 12 M15 18 L17 18" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="112.3377366307129" y="76.37325142375846" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(118.3377366307129 82.37325142375846) scale(0.83333)"><path d="M4 8 L14 3 L21 10 L19 18 L9 21 L3 15 Z M4 8 L12 12 L21 10 M12 12 L9 21 M5 10 L7 14 L9 12 L10 16" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="68.5405845398161" y="100.21825406947977" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(74.5405845398161 106.21825406947977) scale(0.83333)"><path d="M3 8 Q12 1 21 8 M6 12 Q12 7 18 12 M9 16 Q12 13 15 16 M12 20 L12 20" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="39.27626311097629" y="135.9048224398401" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(45.27626311097629 141.9048224398401) scale(0.83333)"><path d="M3 7 L21 7 L21 17 L3 17 Z M6 10 L10 10 L10 14 L6 14 Z M14 10 L18 10 L18 14 L14 14 Z M6 17 L6 20 M10 17 L10 20 M14 17 L14 20 M18 17 L18 20" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="29.0" y="178.0" width="32" height="32" rx="6" fill="#2995EE"/>
+<g transform="translate(35.0 184.0) scale(0.83333)"><path d="M12 3 C17 3 21 7 21 12 C21 17 17 21 12 21 C7 21 3 17 3 12 C3 7 7 3 12 3 Z M12 6 L12 12 L16 14" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+</g></g>
+<text x="893.0" y="837" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#48647A" font-weight="400">XS  240×135 (study)</text>
+<text x="1050" y="711" text-anchor="start" font-family="sans-serif" font-size="15" fill="#17334B" font-weight="700">Profile intent</text>
+<text x="1050" y="735" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">Preserve hierarchy, labels and hit areas; page or clip</text>
+<text x="1050" y="755" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">content on smaller screens. Target support is not implied.</text>
+</svg>

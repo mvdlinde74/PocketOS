@@ -85,14 +85,23 @@ its legacy and V2 editors), irrespective of the configured SILK action.
 Use **HOME** directly from the sequencer; Escape remains an explicit system exit.
 Other apps, HOME and PULSE keep the normal mappings.
 
-System: horizontal swipes, Left/Right and page keys cycle diagnostic pages
-where SYSTEM is enabled. The footer has previous, details and next buttons;
-Enter opens the page's original diagnostic app when available. SILK's
-configurable horizontal actions still take precedence. CORE, RAM, STORAGE,
-POWER, REGISTRY, LOG and PERF remain individually callable by console, but
-are grouped under System in the launcher (on profiles with System enabled).
-TODO stays the first tile. Compact embedded profiles keep their current
-catalogue until native acceptance.
+System: horizontal swipes, Left/Right and page keys cycle the capability-filtered
+fullscreen diagnostic views. The footer has previous, page-specific action and
+next controls. Enter activates the displayed action (when enabled); a normal
+page change stays inside SYSTEM. The advanced Hardware workstation, benchmark
+and Theme editor retain their respective application routes. SILK's configurable
+horizontal actions still take precedence, as do the common HOME/PULSE gestures.
+Old diagnostic IDs remain individually callable by console, but the launcher
+groups CORE, RAM, STORAGE, POWER, REGISTRY, LOG, PERF, VIDEO, INPUT, AUDIO,
+GYROACCEL, ORIENTATION, AIR, APPMGR, HARDWARE and THEME under System where
+SYSTEM is enabled. TODO stays the first tile. A page absent because its
+capability is not supported has no navigation slot.
+Audio volume can be tapped or dragged, or adjusted in 5% steps with Up/Down;
+the page action plays a test tone.
+Orientation's action toggles lock/auto; Network starts a Wi-Fi scan. Registry,
+Log and Applications use More or Up/Down to scroll their entries. A successful
+page change plays a short direction-specific tone on audio-output targets
+(subject to mute); no telemetry refresh plays a sound.
 
 Default SILK runtime registry values:
 

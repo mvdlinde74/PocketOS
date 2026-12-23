@@ -20,6 +20,7 @@
 - [Build and targets (former technical README, historical)](BUILD_AND_TARGETS.md).
 - [Target matrix](TARGET_MATRIX.md), [controls](../CONTROLS.md), [display](Display.md).
 - [PocketGUI reusable components](PocketGUI.md).
+- [Application design sheets and review workflow](APP_DESIGN.md).
 - [Native Store and Chronicles](STORE_NATIVE.md) — offline snapshot, compatibility and update procedure.
 - [Graphical unit-test standard (Testnators)](GRAPHICS_TESTS.md).
 - [Display and design standard](PocketOS_Dispay_and_Design_Standard.md) (legacy filename retained).

@@ -123,7 +123,7 @@ static void test(){
         hardware|=strcmp(id,"HARDWARE")==0;
         CHECK(!pocketos_launcher::in_system(id));
     }
-    CHECK(system&&hardware);
+    CHECK(system&&!hardware&&app); // Hardware remains an explicit System advanced route.
     // Compare the restored scene pixel-for-pixel after another renderer has
     // overwritten the framebuffer. Then exercise all mutable cache inputs.
     auto& launcher=apps[0];

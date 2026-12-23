@@ -28,6 +28,15 @@ semantic, animated and hardware integration coverage. Never generate the
 unit-test oracle from the renderer under test. Run `sh build.sh fast` before
 proposing changes; target-specific hardware/transport checks remain separate.
 
+## Design-first applications
+
+Keep one editable, self-contained `design.svg` in each built-in app directory.
+Update it with any visual, input, navigation or capability changes. See
+[the app design standard](doc/APP_DESIGN.md). Keep the shared palette and
+control map canonical. Design sheets are source artwork/documentation, not
+runtime assets or substitutes for manually specified pixel tests. Review
+NULL-render evidence and verify `fast` before proposing the PR.
+
 ## Sprint crown ritual (Eline)
 
 Each sprint day with a crown award gets a genuinely new design reflecting

@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1560" height="1086" viewBox="0 0 1560 1086" data-pocketos-app="domotica">
+<title>Domotica — PocketOS app design sheet</title>
+<desc>Editable reference wireframes, all values illustrative. Source: src/apps/domotica/ and CONTROLS.md; not a screenshot or pixel oracle. The profile studies are framing sketches, not new target support claims.</desc>
+<rect x="0" y="0" width="1560" height="1086" rx="0" fill="#EFF3F7"/>
+<g id="identity">
+<rect x="32" y="26" width="78" height="78" rx="16" fill="#2995EE"/>
+<g transform="translate(47 41) scale(2.00000)"><path d="M3 11 L12 3 L21 11 M5 10 L5 21 L19 21 L19 10 M10 21 L10 15 L14 15 L14 21" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="131" y="61" text-anchor="start" font-family="sans-serif" font-size="33" fill="#17334B" font-weight="700">PocketOS / Domotica</text>
+<text x="132" y="86" text-anchor="start" font-family="sans-serif" font-size="15" fill="#48647A" font-weight="400">AUTOMATION  ·  EDITABLE DESIGN SHEET  ·  src/apps/domotica/design.svg</text>
+<text x="32" y="127" text-anchor="start" font-family="sans-serif" font-size="15" fill="#48647A" font-weight="400">Reference wireframes — illustration values, actual target support depends on configured capabilities. No pixel-accuracy claim.</text>
+</g>
+<g id="controls">
+<rect x="32" y="149" width="750" height="194" rx="12" fill="#FFFFFF" stroke="#D6E0E8" stroke-width="1"/>
+<text x="50" y="177" text-anchor="start" font-family="sans-serif" font-size="17" fill="#17334B" font-weight="700">Controls &amp; navigation</text>
+<text x="50" y="204" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">Tap scene control to issue HTTP GET. Shared: Home / Back and PULSE as defined in CONTROLS.md;</text>
+<text x="50" y="224" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">physical key mappings are target-specific.</text>
+</g>
+<g id="capabilities">
+<rect x="800" y="149" width="346" height="194" rx="12" fill="#FFFFFF" stroke="#D6E0E8" stroke-width="1"/>
+<text x="818" y="177" text-anchor="start" font-family="sans-serif" font-size="17" fill="#17334B" font-weight="700">Capabilities</text>
+<text x="818" y="204" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">Network permission and configured backend.</text>
+</g>
+<g id="states">
+<rect x="1164" y="149" width="364" height="194" rx="12" fill="#FFFFFF" stroke="#D6E0E8" stroke-width="1"/>
+<text x="1182" y="177" text-anchor="start" font-family="sans-serif" font-size="17" fill="#17334B" font-weight="700">States</text>
+<text x="1182" y="204" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">Idle; result / error.</text>
+</g>
+<text x="32" y="354" text-anchor="start" font-family="sans-serif" font-size="15" fill="#17334B" font-weight="700">01 / Lights — LIGHT</text>
+<text x="412" y="354" text-anchor="start" font-family="sans-serif" font-size="15" fill="#48647A" font-weight="700">DARK</text>
+<g id="screen-lights-light" data-screen="lights" data-profile="reference" data-theme="light" data-screen-box="32 363 360 250" data-background="#FFFFFF"><title>Domotica · Lights · light · reference</title><rect x="32" y="363" width="360" height="250" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(32.000 363.000) scale(1.000000)">
+<rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
+<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#080808" font-weight="700">Domotica</text>
+<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">LIGHTS</text>
+<g transform="translate(148 59) scale(2.66667)"><path d="M3 11 L12 3 L21 11 M5 10 L5 21 L19 21 L19 10 M10 21 L10 15 L14 15 L14 21" fill="none" stroke="#2995EE" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="18.0" y="133" width="159.0" height="25" rx="5" fill="#2995EE"/>
+<text x="97.5" y="149.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#FFFFFF" font-weight="700">Scene 1</text>
+<rect x="180.0" y="133" width="159.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="259.5" y="149.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Scene 2</text>
+<rect x="18.0" y="167" width="159.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="97.5" y="183.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Scene 3</text>
+<rect x="180.0" y="167" width="159.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="259.5" y="183.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Scene 4</text>
+<text x="180" y="211" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#626562" font-weight="400">HTTP GET  ·  status</text>
+</g></g>
+<g id="screen-lights-dark" data-screen="lights" data-profile="reference" data-theme="dark" data-screen-box="412 363 360 250" data-background="#001429"><title>Domotica · Lights · dark · reference</title><rect x="412" y="363" width="360" height="250" rx="0" fill="#001429" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(412.000 363.000) scale(1.000000)">
+<rect x="10" y="9" width="340" height="26" rx="5" fill="#202020"/>
+<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#F6F6F6" font-weight="700">Domotica</text>
+<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#737573" font-weight="700">LIGHTS</text>
+<g transform="translate(148 59) scale(2.66667)"><path d="M3 11 L12 3 L21 11 M5 10 L5 21 L19 21 L19 10 M10 21 L10 15 L14 15 L14 21" fill="none" stroke="#2995EE" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="18.0" y="133" width="159.0" height="25" rx="5" fill="#2995EE"/>
+<text x="97.5" y="149.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#FFFFFF" font-weight="700">Scene 1</text>
+<rect x="180.0" y="133" width="159.0" height="25" rx="5" fill="#202020"/>
+<text x="259.5" y="149.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="700">Scene 2</text>
+<rect x="18.0" y="167" width="159.0" height="25" rx="5" fill="#202020"/>
+<text x="97.5" y="183.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="700">Scene 3</text>
+<rect x="180.0" y="167" width="159.0" height="25" rx="5" fill="#202020"/>
+<text x="259.5" y="183.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="700">Scene 4</text>
+<text x="180" y="211" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#737573" font-weight="400">HTTP GET  ·  status</text>
+</g></g>
+<g id="responsive">
+<text x="32" y="664" text-anchor="start" font-family="sans-serif" font-size="17" fill="#17334B" font-weight="700">Responsive framing studies — preserve intent, actual native layout and availability follow the configured target</text>
+<text x="32" y="1022" text-anchor="start" font-family="sans-serif" font-size="14" fill="#48647A" font-weight="400">Portrait  ·  landscape  ·  extra small. The wireframes are editable layout references; profile sketches are not framebuffer captures.</text>
+<text x="32" y="1045" text-anchor="start" font-family="sans-serif" font-size="14" fill="#48647A" font-weight="400">Shared palette and icon master: design/PocketOS_Icons.svg · Shared controls: CONTROLS.md · Raster verification: NULL / FAST</text>
+</g>
+<g id="screen-lights-portrait" data-screen="lights" data-profile="portrait" data-theme="light" data-screen-box="32 686 210 280" data-background="#FFFFFF"><title>Domotica · Lights · light · portrait</title><rect x="32" y="686" width="210" height="280" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(32.000 753.083) scale(0.583333)">
+<rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
+<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#080808" font-weight="700">Domotica</text>
+<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">LIGHTS</text>
+<g transform="translate(148 59) scale(2.66667)"><path d="M3 11 L12 3 L21 11 M5 10 L5 21 L19 21 L19 10 M10 21 L10 15 L14 15 L14 21" fill="none" stroke="#2995EE" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="18.0" y="133" width="159.0" height="25" rx="5" fill="#2995EE"/>
+<text x="97.5" y="149.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#FFFFFF" font-weight="700">Scene 1</text>
+<rect x="180.0" y="133" width="159.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="259.5" y="149.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Scene 2</text>
+<rect x="18.0" y="167" width="159.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="97.5" y="183.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Scene 3</text>
+<rect x="180.0" y="167" width="159.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="259.5" y="183.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Scene 4</text>
+<text x="180" y="211" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#626562" font-weight="400">HTTP GET  ·  status</text>
+</g></g>
+<text x="137.0" y="982" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#48647A" font-weight="400">PORTRAIT  210×280 (study)</text>
+<g id="screen-lights-landscape" data-screen="lights" data-profile="landscape" data-theme="light" data-screen-box="276 686 460 259" data-background="#FFFFFF"><title>Domotica · Lights · light · landscape</title><rect x="276" y="686" width="460" height="259" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(319.520 686.000) scale(1.036000)">
+<rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
+<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#080808" font-weight="700">Domotica</text>
+<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">LIGHTS</text>
+<g transform="translate(148 59) scale(2.66667)"><path d="M3 11 L12 3 L21 11 M5 10 L5 21 L19 21 L19 10 M10 21 L10 15 L14 15 L14 21" fill="none" stroke="#2995EE" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="18.0" y="133" width="159.0" height="25" rx="5" fill="#2995EE"/>
+<text x="97.5" y="149.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#FFFFFF" font-weight="700">Scene 1</text>
+<rect x="180.0" y="133" width="159.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="259.5" y="149.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Scene 2</text>
+<rect x="18.0" y="167" width="159.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="97.5" y="183.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Scene 3</text>
+<rect x="180.0" y="167" width="159.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="259.5" y="183.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Scene 4</text>
+<text x="180" y="211" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#626562" font-weight="400">HTTP GET  ·  status</text>
+</g></g>
+<text x="506.0" y="961" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#48647A" font-weight="400">LANDSCAPE  460×259 (study)</text>
+<g id="screen-lights-xs" data-screen="lights" data-profile="xs" data-theme="light" data-screen-box="773 686 240 135" data-background="#FFFFFF"><title>Domotica · Lights · light · xs</title><rect x="773" y="686" width="240" height="135" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(795.800 686.000) scale(0.540000)">
+<rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
+<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#080808" font-weight="700">Domotica</text>
+<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">LIGHTS</text>
+<g transform="translate(148 59) scale(2.66667)"><path d="M3 11 L12 3 L21 11 M5 10 L5 21 L19 21 L19 10 M10 21 L10 15 L14 15 L14 21" fill="none" stroke="#2995EE" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<rect x="18.0" y="133" width="159.0" height="25" rx="5" fill="#2995EE"/>
+<text x="97.5" y="149.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#FFFFFF" font-weight="700">Scene 1</text>
+<rect x="180.0" y="133" width="159.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="259.5" y="149.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Scene 2</text>
+<rect x="18.0" y="167" width="159.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="97.5" y="183.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Scene 3</text>
+<rect x="180.0" y="167" width="159.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="259.5" y="183.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Scene 4</text>
+<text x="180" y="211" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#626562" font-weight="400">HTTP GET  ·  status</text>
+</g></g>
+<text x="893.0" y="837" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#48647A" font-weight="400">XS  240×135 (study)</text>
+<text x="1050" y="711" text-anchor="start" font-family="sans-serif" font-size="15" fill="#17334B" font-weight="700">Profile intent</text>
+<text x="1050" y="735" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">Preserve hierarchy, labels and hit areas; page or clip</text>
+<text x="1050" y="755" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">content on smaller screens. Target support is not implied.</text>
+</svg>

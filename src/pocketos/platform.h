@@ -136,11 +136,22 @@ struct PocketOSPlatformState {
     bool field_text_focus = false;
     uint16_t text_keys[32] = {};
     uint8_t text_key_count = 0;
+    // Append-only storage telemetry. The historical storage_mb field has
+    // target-specific semantics; never use it to infer a fill percentage.
+    // Unknown is -1, even when a storage service or removable slot exists.
+    int32_t storage_total_mb = -1;
+    int32_t storage_free_mb = -1;
+
     bool enqueue_text_key(uint16_t key) {
         if(text_key_count >= sizeof(text_keys)/sizeof(text_keys[0])) return false;
         text_keys[text_key_count++] = key; return true;
     }
 };
+
+// MiB fits the signed registry value without wrapping very large media.
+inline constexpr int32_t pocket_os_storage_mib(uint64_t bytes) {
+    return bytes / 1048576u > 2147483647u ? -1 : int32_t(bytes / 1048576u);
+}
 
 struct PocketOSPlatform {
     void* user = nullptr;
