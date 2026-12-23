@@ -2,13 +2,11 @@
 
 Install [PocketOS-SemiBold.ttf](PocketOS-SemiBold.ttf) on each design workstation
 or iPad (for Amadine: install the TTF through an iPadOS font manager, then
-reopen the document). The face is displayed as **PocketOS / SemiBold**;
-its legacy family/full name is **PocketOS SemiBold**, and its PostScript
-name is **PocketOS-SemiBold**.
+reopen the document). Version 1.001 was accepted on iPad in both Preview and Amadine. The legacy, typographic, full and PostScript names are all **PocketOS-SemiBold**. iFont displays the style as Regular because it is a single-face family; the actual outlines and weight class remain SemiBold (600). Remove the old font profile before installing v1.001.
 
-In editable UI SVGs use explicit `font-family="PocketOS SemiBold"` and
+In editable UI SVGs use explicit `font-family="PocketOS-SemiBold"` and
 `font-weight="600"` (not generic sans-serif or a simulated bold face).
-Keep text editable and preserve hierarchy through size, position, and color.
+Keep text editable and preserve hierarchy through size, position, and color. Use explicit start coordinates rather than relying on SVG middle/end text anchors (Amadine imports those differently). Normalize flat app sheets with `python3 tools/normalize_app_design_typography.py` (Pillow with RAQM, authoring only). The resource caption generator uses nominal TTF advances without requiring extra FAST dependencies.
 The app sheets, design master and resource master use this one static face.
 The original crown/banner/boot wordmarks, archived Amadine documents and
 fixed-point clock numeral artwork are separate assets and remain unchanged.

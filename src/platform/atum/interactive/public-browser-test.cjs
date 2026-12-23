@@ -124,14 +124,20 @@ const server=http.createServer((req,res)=>{
   // Read actual native framebuffer, not DOM labels. No host API permission.
   await storePage.waitForFunction(()=>!app.alert());
   const storeBody=()=>storePage.evaluate(()=>{const d=screen.getContext('2d').getImageData(0,60,800,400).data;let h=2166136261;for(let i=0;i<d.length;i+=4)h=Math.imul(h^((d[i]<<16)|(d[i+1]<<8)|d[i+2]),16777619);return h>>>0;});
-  const storeTap=async(x,y)=>{const canvas=storePage.locator('#screen');await canvas.scrollIntoViewIfNeeded();const b=await canvas.boundingBox();const px=b.x+x*b.width/800,py=b.y+y*b.height/480;if(engine==='webkit')await storePage.touchscreen.tap(px,py);else await storePage.mouse.click(px,py,{delay:100});};
+  const storeTap=async(x,y)=>{
+   const canvas=storePage.locator('#screen');await canvas.scrollIntoViewIfNeeded();
+   const b=await canvas.boundingBox();assert.ok(b,'Public guest canvas is not visible');
+   const position={x:x*b.width/800,y:y*b.height/480};
+   if(engine==='webkit')await canvas.tap({position});else await canvas.click({position,delay:100});
+   await storePage.waitForFunction(()=>queue.length===0&&pointer===null);
+  };
   const storeChange=async(previous,message)=>{await storePage.waitForFunction(previous=>{const d=screen.getContext('2d').getImageData(0,60,800,400).data;let h=2166136261;for(let i=0;i<d.length;i+=4)h=Math.imul(h^((d[i]<<16)|(d[i+1]<<8)|d[i+2]),16777619);return h>>>0!==previous;},previous,{timeout:15000});const actual=await storeBody();assert.notEqual(actual,previous,message);return actual;};
   await storePage.waitForTimeout(350);const storeHome=await storeBody();
   await storeTap(208,343);await storePage.waitForTimeout(350);assert.equal(await storeBody(),storeHome,'Public Create must stay disabled');
   await storeTap(591,343);const chapter=await storeChange(storeHome,'Public Chronicles did not open');
   await storeTap(685,430);const nextChapterPage=await storeChange(chapter,'Public reader next page');
   await storeTap(115,430);assert.equal(await storeChange(nextChapterPage,'Public reader previous page'),chapter);
-  await storeTap(85,67);assert.equal(await storeChange(chapter,'Public reader Back'),storeHome);
+  await storeTap(87,64);assert.equal(await storeChange(chapter,'Public reader Back'),storeHome);
   assert.deepEqual(storeErrors,[]);
   await storePage.goto(url+'?app=CONSOLE');
   await waitGuest(storePage,'LAUNCHER');

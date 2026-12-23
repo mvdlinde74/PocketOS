@@ -14,6 +14,7 @@ from extract_launcher_icons import MASTER, ROOT, SVG, extract, validate_placemen
 from resource_design_icons import icon_sections, palette_sections
 from resource_design_fonts import font_sections
 from resource_design_images import image_sections
+from design_font_metrics import FAMILY, text_advance
 
 WIDTH = 1440
 MARGIN = 40
@@ -25,7 +26,11 @@ REFERENCE_ID = "resource-reference"
 
 def svg_text(x, y, value, size=14, color=LABEL, anchor="start", bold=False):
     weight = ' font-weight="600"'
-    return (f'<text x="{x}" y="{y}" text-anchor="{anchor}" font-family="PocketOS SemiBold" '
+    if anchor not in ("start", "middle", "end"):
+        raise ValueError(f"unsupported text anchor: {anchor}")
+    if anchor != "start":
+        x = fmt(float(x) - text_advance(value, size) / (2 if anchor == "middle" else 1))
+    return (f'<text x="{x}" y="{y}" text-anchor="start" font-family="{FAMILY}" '
             f'font-size="{size}" fill="{color}"{weight}>{escape(value)}</text>')
 
 

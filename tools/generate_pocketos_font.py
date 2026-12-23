@@ -17,8 +17,8 @@ from fontTools.ttLib.tables._g_l_y_f import GlyphCoordinates
 SOURCE_SHA256 = "c80858440d8fb618e0ac5ff6f16251dbfa6b3316f00f3cdd17d477297dd87b04"
 STRENGTH = 38  # 1000 UPM; H stem grows 93 -> 131 (upstream Bold is 150).
 SCALE = 64
-FAMILY = "PocketOS"
-FULL_NAME = "PocketOS SemiBold"
+FAMILY = "PocketOS-SemiBold"
+VERSION = "1.001"
 
 class Vector(C.Structure):
     _fields_ = [("x", C.c_long), ("y", C.c_long)]
@@ -86,10 +86,11 @@ def generate(source, output):
     os2.usWeightClass = 600
     os2.fsSelection &= ~((1 << 5) | (1 << 6))  # neither Bold nor Regular
     font["head"].macStyle &= ~3
-    # Separate legacy family name for importers that ignore typographic names.
-    names = {1: FULL_NAME, 2: "Regular", 3: "PocketOS-SemiBold-1.000",
-             4: FULL_NAME, 5: "Version 1.000", 6: "PocketOS-SemiBold",
-             16: FAMILY, 17: "SemiBold", 18: FULL_NAME}
+    # One static family: CoreText preview and Amadine resolve the same name.
+    # Regular is the style within this single-face family, not the outline weight.
+    names = {1: FAMILY, 2: "Regular", 3: FAMILY + "-" + VERSION,
+             4: FAMILY, 5: "Version " + VERSION, 6: FAMILY,
+             16: FAMILY, 17: "Regular", 18: FAMILY}
     table = font["name"]
     table.names = [n for n in table.names if n.nameID not in (*names, 20, 21, 22, 25)]
     for nid, value in names.items():
@@ -99,7 +100,7 @@ def generate(source, output):
     table.setName(copyright + " Modified 2026 by PocketOS contributors.", 0, 3, 1, 0x409)
     table.setName("PocketOS contributors; derived from GNU FreeFont", 8, 3, 1, 0x409)
     table.setName("Intermediate weight generated from FreeSans outlines; GPL-3.0-or-later with font embedding exception.", 10, 3, 1, 0x409)
-    font["head"].fontRevision = 1.0
+    font["head"].fontRevision = float(VERSION)
     font.save(output)
 
 

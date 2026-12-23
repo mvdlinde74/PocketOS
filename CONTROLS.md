@@ -262,7 +262,9 @@ enabled and not typing in a host input field:
 | 1–6 | Select slot 0–5 |
 | Guest console form + EXECUTE / Enter | Submit command |
 
-Focus loss/pause clears held keys. Desktop F1–F10 and Escape host exit
+Focus loss/pause clears held keys and pending touch input. A browser pointer
+cancellation only clears the active pointer; a late capture-loss or cancel
+notification must not erase the release already queued for the guest. Desktop F1–F10 and Escape host exit
 are not implemented as equivalent browser actions. Browser iPad uses this
 profile where supported; physical iPad touch, sound and keyboard acceptance
 are separate from emulated WebKit. Native in-chat LLM execution is

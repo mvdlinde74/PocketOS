@@ -5,41 +5,41 @@
 <g id="identity">
 <rect x="32" y="26" width="78" height="78" rx="16" fill="#2995EE"/>
 <g transform="translate(47 41) scale(2.00000)"><path d="M3 4 L21 4 L21 20 L3 20 Z M9 4 L9 20 M15 4 L15 20 M3 9 L21 9 M3 15 L21 15 M5 6 L7 6 M11 12 L13 12 M17 17 L19 17" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
-<text x="131" y="61" text-anchor="start" font-family="PocketOS SemiBold" font-size="33" fill="#17334B" font-weight="600">PocketOS / Riddim</text>
-<text x="132" y="86" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#48647A" font-weight="600">AUDIO  ·  EDITABLE DESIGN SHEET  ·  src/apps/riddim/design.svg</text>
-<text x="32" y="127" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#48647A" font-weight="600">Reference wireframes — illustration values, actual target support depends on configured capabilities. No pixel-accuracy claim.</text>
+<text x="131" y="61" text-anchor="start" font-family="PocketOS-SemiBold" font-size="33" fill="#17334B" font-weight="600">PocketOS / Riddim</text>
+<text x="132" y="86" text-anchor="start" font-family="PocketOS-SemiBold" font-size="15" fill="#48647A" font-weight="600">AUDIO  ·  EDITABLE DESIGN SHEET  ·  src/apps/riddim/design.svg</text>
+<text x="32" y="127" text-anchor="start" font-family="PocketOS-SemiBold" font-size="15" fill="#48647A" font-weight="600">Reference wireframes — illustration values, actual target support depends on configured capabilities. No pixel-accuracy claim.</text>
 </g>
 <g id="controls">
 <rect x="32" y="149" width="750" height="194" rx="12" fill="#FFFFFF" stroke="#D6E0E8" stroke-width="1"/>
-<text x="50" y="177" text-anchor="start" font-family="PocketOS SemiBold" font-size="17" fill="#17334B" font-weight="600">Controls &amp; navigation</text>
-<text x="50" y="204" text-anchor="start" font-family="PocketOS SemiBold" font-size="13" fill="#48647A" font-weight="600">V2: tap pads and select channels; Play/Stop; REC for notes; edit synth/bank/sample then</text>
-<text x="50" y="224" text-anchor="start" font-family="PocketOS SemiBold" font-size="13" fill="#48647A" font-weight="600">Apply/Select. Keyboard entry, mixer, song arrangement; local project Save/Open. Sampler Record</text>
-<text x="50" y="244" text-anchor="start" font-family="PocketOS SemiBold" font-size="13" fill="#48647A" font-weight="600">requests microphone; stop before source changes. Shared: Home / Back and PULSE as defined in</text>
-<text x="50" y="264" text-anchor="start" font-family="PocketOS SemiBold" font-size="13" fill="#48647A" font-weight="600">CONTROLS.md; physical key mappings are target-specific.</text>
+<text x="50" y="177" text-anchor="start" font-family="PocketOS-SemiBold" font-size="17" fill="#17334B" font-weight="600">Controls &amp; navigation</text>
+<text x="50" y="204" text-anchor="start" font-family="PocketOS-SemiBold" font-size="13" fill="#48647A" font-weight="600">V2: tap pads and select channels; Play/Stop; REC for notes; edit synth/bank/sample then</text>
+<text x="50" y="224" text-anchor="start" font-family="PocketOS-SemiBold" font-size="13" fill="#48647A" font-weight="600">Apply/Select. Keyboard entry, mixer, song arrangement; local project Save/Open. Sampler Record</text>
+<text x="50" y="244" text-anchor="start" font-family="PocketOS-SemiBold" font-size="13" fill="#48647A" font-weight="600">requests microphone; stop before source changes. Shared: Home / Back and PULSE as defined in</text>
+<text x="50" y="264" text-anchor="start" font-family="PocketOS-SemiBold" font-size="13" fill="#48647A" font-weight="600">CONTROLS.md; physical key mappings are target-specific.</text>
 </g>
 <g id="capabilities">
 <rect x="800" y="149" width="346" height="194" rx="12" fill="#FFFFFF" stroke="#D6E0E8" stroke-width="1"/>
-<text x="818" y="177" text-anchor="start" font-family="PocketOS SemiBold" font-size="17" fill="#17334B" font-weight="600">Capabilities</text>
-<text x="818" y="204" text-anchor="start" font-family="PocketOS SemiBold" font-size="13" fill="#48647A" font-weight="600">Audio output + STORAGE; optional PCM</text>
-<text x="818" y="224" text-anchor="start" font-family="PocketOS SemiBold" font-size="13" fill="#48647A" font-weight="600">stream/input.</text>
+<text x="818" y="177" text-anchor="start" font-family="PocketOS-SemiBold" font-size="17" fill="#17334B" font-weight="600">Capabilities</text>
+<text x="818" y="204" text-anchor="start" font-family="PocketOS-SemiBold" font-size="13" fill="#48647A" font-weight="600">Audio output + STORAGE; optional PCM</text>
+<text x="818" y="224" text-anchor="start" font-family="PocketOS-SemiBold" font-size="13" fill="#48647A" font-weight="600">stream/input.</text>
 </g>
 <g id="states">
 <rect x="1164" y="149" width="364" height="194" rx="12" fill="#FFFFFF" stroke="#D6E0E8" stroke-width="1"/>
-<text x="1182" y="177" text-anchor="start" font-family="PocketOS SemiBold" font-size="17" fill="#17334B" font-weight="600">States</text>
-<text x="1182" y="204" text-anchor="start" font-family="PocketOS SemiBold" font-size="13" fill="#48647A" font-weight="600">Playing / stopped / preview / permission</text>
-<text x="1182" y="224" text-anchor="start" font-family="PocketOS SemiBold" font-size="13" fill="#48647A" font-weight="600">error / project error.</text>
+<text x="1182" y="177" text-anchor="start" font-family="PocketOS-SemiBold" font-size="17" fill="#17334B" font-weight="600">States</text>
+<text x="1182" y="204" text-anchor="start" font-family="PocketOS-SemiBold" font-size="13" fill="#48647A" font-weight="600">Playing / stopped / preview / permission</text>
+<text x="1182" y="224" text-anchor="start" font-family="PocketOS-SemiBold" font-size="13" fill="#48647A" font-weight="600">error / project error.</text>
 </g>
-<text x="32" y="354" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#17334B" font-weight="600">01 / Sequencer — LIGHT</text>
-<text x="412" y="354" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#48647A" font-weight="600">DARK</text>
+<text x="32" y="354" text-anchor="start" font-family="PocketOS-SemiBold" font-size="15" fill="#17334B" font-weight="600">01 / Sequencer — LIGHT</text>
+<text x="412" y="354" text-anchor="start" font-family="PocketOS-SemiBold" font-size="15" fill="#48647A" font-weight="600">DARK</text>
 <g id="screen-sequencer-light" data-screen="sequencer" data-profile="reference" data-theme="light" data-screen-box="32 363 360 250" data-background="#FFFFFF"><title>Riddim · Sequencer · light · reference</title><rect x="32" y="363" width="360" height="250" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(32.000 363.000) scale(1.000000)">
 <rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
-<text x="18" y="27" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#080808" font-weight="600">Riddim</text>
-<text x="342" y="27" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">12:34</text>
-<text x="18" y="50" text-anchor="start" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">SEQUENCER</text>
-<text x="18" y="61" text-anchor="start" font-family="PocketOS SemiBold" font-size="11" fill="#080808" font-weight="600">PATTERN 1   BPM 128</text>
+<text x="18" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="14" fill="#080808" font-weight="600">Riddim</text>
+<text x="317.26" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">SEQUENCER</text>
+<text x="18" y="61" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#080808" font-weight="600">PATTERN 1   BPM 128</text>
 <rect x="258" y="44" width="84" height="25" rx="5" fill="#2995EE"/>
-<text x="300.0" y="60.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">PLAY</text>
-<text x="18" y="82" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#626562" font-weight="600">KICK</text>
+<text x="287.185" y="60.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">PLAY</text>
+<text x="18" y="82" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#626562" font-weight="600">KICK</text>
 <rect x="64" y="72" width="14" height="12" rx="2" fill="#2995EE"/>
 <rect x="81" y="72" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="98" y="72" width="14" height="12" rx="2" fill="#E6E2E6"/>
@@ -56,7 +56,7 @@
 <rect x="285" y="72" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="302" y="72" width="14" height="12" rx="2" fill="#2995EE"/>
 <rect x="319" y="72" width="14" height="12" rx="2" fill="#E6E2E6"/>
-<text x="18" y="97" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#626562" font-weight="600">CLAP</text>
+<text x="18" y="97" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#626562" font-weight="600">CLAP</text>
 <rect x="64" y="87" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="81" y="87" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="98" y="87" width="14" height="12" rx="2" fill="#E6E2E6"/>
@@ -73,7 +73,7 @@
 <rect x="285" y="87" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="302" y="87" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="319" y="87" width="14" height="12" rx="2" fill="#E6E2E6"/>
-<text x="18" y="112" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#626562" font-weight="600">HAT</text>
+<text x="18" y="112" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#626562" font-weight="600">HAT</text>
 <rect x="64" y="102" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="81" y="102" width="14" height="12" rx="2" fill="#2995EE"/>
 <rect x="98" y="102" width="14" height="12" rx="2" fill="#E6E2E6"/>
@@ -90,7 +90,7 @@
 <rect x="285" y="102" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="302" y="102" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="319" y="102" width="14" height="12" rx="2" fill="#2995EE"/>
-<text x="18" y="127" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#626562" font-weight="600">BASS</text>
+<text x="18" y="127" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#626562" font-weight="600">BASS</text>
 <rect x="64" y="117" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="81" y="117" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="98" y="117" width="14" height="12" rx="2" fill="#E6E2E6"/>
@@ -107,7 +107,7 @@
 <rect x="285" y="117" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="302" y="117" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="319" y="117" width="14" height="12" rx="2" fill="#E6E2E6"/>
-<text x="18" y="142" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#626562" font-weight="600">LEAD</text>
+<text x="18" y="142" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#626562" font-weight="600">LEAD</text>
 <rect x="64" y="132" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="81" y="132" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="98" y="132" width="14" height="12" rx="2" fill="#2995EE"/>
@@ -124,7 +124,7 @@
 <rect x="285" y="132" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="302" y="132" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="319" y="132" width="14" height="12" rx="2" fill="#E6E2E6"/>
-<text x="18" y="157" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#626562" font-weight="600">KEYS</text>
+<text x="18" y="157" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#626562" font-weight="600">KEYS</text>
 <rect x="64" y="147" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="81" y="147" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="98" y="147" width="14" height="12" rx="2" fill="#E6E2E6"/>
@@ -141,7 +141,7 @@
 <rect x="285" y="147" width="14" height="12" rx="2" fill="#2995EE"/>
 <rect x="302" y="147" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="319" y="147" width="14" height="12" rx="2" fill="#E6E2E6"/>
-<text x="18" y="172" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#626562" font-weight="600">CHIP</text>
+<text x="18" y="172" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#626562" font-weight="600">CHIP</text>
 <rect x="64" y="162" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="81" y="162" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="98" y="162" width="14" height="12" rx="2" fill="#E6E2E6"/>
@@ -158,7 +158,7 @@
 <rect x="285" y="162" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="302" y="162" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="319" y="162" width="14" height="12" rx="2" fill="#E6E2E6"/>
-<text x="18" y="187" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#626562" font-weight="600">FX</text>
+<text x="18" y="187" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#626562" font-weight="600">FX</text>
 <rect x="64" y="177" width="14" height="12" rx="2" fill="#2995EE"/>
 <rect x="81" y="177" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="98" y="177" width="14" height="12" rx="2" fill="#E6E2E6"/>
@@ -176,27 +176,27 @@
 <rect x="302" y="177" width="14" height="12" rx="2" fill="#2995EE"/>
 <rect x="319" y="177" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="18.0" y="211" width="51.0" height="25" rx="5" fill="#2995EE"/>
-<text x="43.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">NEW</text>
+<text x="32" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">NEW</text>
 <rect x="72.0" y="211" width="51.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="97.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">EDIT</text>
+<text x="86.295" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">EDIT</text>
 <rect x="126.0" y="211" width="51.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="151.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">KEYS</text>
+<text x="138.24" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">KEYS</text>
 <rect x="180.0" y="211" width="51.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="205.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">MIX</text>
+<text x="196.595" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">MIX</text>
 <rect x="234.0" y="211" width="51.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="259.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">SONG</text>
+<text x="244.77" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">SONG</text>
 <rect x="288.0" y="211" width="51.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="313.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">PROJECT</text>
+<text x="290.245" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">PROJECT</text>
 </g></g>
 <g id="screen-sequencer-dark" data-screen="sequencer" data-profile="reference" data-theme="dark" data-screen-box="412 363 360 250" data-background="#001429"><title>Riddim · Sequencer · dark · reference</title><rect x="412" y="363" width="360" height="250" rx="0" fill="#001429" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(412.000 363.000) scale(1.000000)">
 <rect x="10" y="9" width="340" height="26" rx="5" fill="#202020"/>
-<text x="18" y="27" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#F6F6F6" font-weight="600">Riddim</text>
-<text x="342" y="27" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">12:34</text>
-<text x="18" y="50" text-anchor="start" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">SEQUENCER</text>
-<text x="18" y="61" text-anchor="start" font-family="PocketOS SemiBold" font-size="11" fill="#F6F6F6" font-weight="600">PATTERN 1   BPM 128</text>
+<text x="18" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="14" fill="#F6F6F6" font-weight="600">Riddim</text>
+<text x="317.26" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">SEQUENCER</text>
+<text x="18" y="61" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#F6F6F6" font-weight="600">PATTERN 1   BPM 128</text>
 <rect x="258" y="44" width="84" height="25" rx="5" fill="#2995EE"/>
-<text x="300.0" y="60.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">PLAY</text>
-<text x="18" y="82" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#737573" font-weight="600">KICK</text>
+<text x="287.185" y="60.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">PLAY</text>
+<text x="18" y="82" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#737573" font-weight="600">KICK</text>
 <rect x="64" y="72" width="14" height="12" rx="2" fill="#2995EE"/>
 <rect x="81" y="72" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="98" y="72" width="14" height="12" rx="2" fill="#202020"/>
@@ -213,7 +213,7 @@
 <rect x="285" y="72" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="302" y="72" width="14" height="12" rx="2" fill="#2995EE"/>
 <rect x="319" y="72" width="14" height="12" rx="2" fill="#202020"/>
-<text x="18" y="97" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#737573" font-weight="600">CLAP</text>
+<text x="18" y="97" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#737573" font-weight="600">CLAP</text>
 <rect x="64" y="87" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="81" y="87" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="98" y="87" width="14" height="12" rx="2" fill="#202020"/>
@@ -230,7 +230,7 @@
 <rect x="285" y="87" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="302" y="87" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="319" y="87" width="14" height="12" rx="2" fill="#202020"/>
-<text x="18" y="112" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#737573" font-weight="600">HAT</text>
+<text x="18" y="112" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#737573" font-weight="600">HAT</text>
 <rect x="64" y="102" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="81" y="102" width="14" height="12" rx="2" fill="#2995EE"/>
 <rect x="98" y="102" width="14" height="12" rx="2" fill="#202020"/>
@@ -247,7 +247,7 @@
 <rect x="285" y="102" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="302" y="102" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="319" y="102" width="14" height="12" rx="2" fill="#2995EE"/>
-<text x="18" y="127" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#737573" font-weight="600">BASS</text>
+<text x="18" y="127" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#737573" font-weight="600">BASS</text>
 <rect x="64" y="117" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="81" y="117" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="98" y="117" width="14" height="12" rx="2" fill="#202020"/>
@@ -264,7 +264,7 @@
 <rect x="285" y="117" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="302" y="117" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="319" y="117" width="14" height="12" rx="2" fill="#202020"/>
-<text x="18" y="142" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#737573" font-weight="600">LEAD</text>
+<text x="18" y="142" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#737573" font-weight="600">LEAD</text>
 <rect x="64" y="132" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="81" y="132" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="98" y="132" width="14" height="12" rx="2" fill="#2995EE"/>
@@ -281,7 +281,7 @@
 <rect x="285" y="132" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="302" y="132" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="319" y="132" width="14" height="12" rx="2" fill="#202020"/>
-<text x="18" y="157" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#737573" font-weight="600">KEYS</text>
+<text x="18" y="157" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#737573" font-weight="600">KEYS</text>
 <rect x="64" y="147" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="81" y="147" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="98" y="147" width="14" height="12" rx="2" fill="#202020"/>
@@ -298,7 +298,7 @@
 <rect x="285" y="147" width="14" height="12" rx="2" fill="#2995EE"/>
 <rect x="302" y="147" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="319" y="147" width="14" height="12" rx="2" fill="#202020"/>
-<text x="18" y="172" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#737573" font-weight="600">CHIP</text>
+<text x="18" y="172" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#737573" font-weight="600">CHIP</text>
 <rect x="64" y="162" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="81" y="162" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="98" y="162" width="14" height="12" rx="2" fill="#202020"/>
@@ -315,7 +315,7 @@
 <rect x="285" y="162" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="302" y="162" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="319" y="162" width="14" height="12" rx="2" fill="#202020"/>
-<text x="18" y="187" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#737573" font-weight="600">FX</text>
+<text x="18" y="187" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#737573" font-weight="600">FX</text>
 <rect x="64" y="177" width="14" height="12" rx="2" fill="#2995EE"/>
 <rect x="81" y="177" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="98" y="177" width="14" height="12" rx="2" fill="#202020"/>
@@ -333,153 +333,153 @@
 <rect x="302" y="177" width="14" height="12" rx="2" fill="#2995EE"/>
 <rect x="319" y="177" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="18.0" y="211" width="51.0" height="25" rx="5" fill="#2995EE"/>
-<text x="43.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">NEW</text>
+<text x="32" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">NEW</text>
 <rect x="72.0" y="211" width="51.0" height="25" rx="5" fill="#202020"/>
-<text x="97.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">EDIT</text>
+<text x="86.295" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">EDIT</text>
 <rect x="126.0" y="211" width="51.0" height="25" rx="5" fill="#202020"/>
-<text x="151.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">KEYS</text>
+<text x="138.24" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">KEYS</text>
 <rect x="180.0" y="211" width="51.0" height="25" rx="5" fill="#202020"/>
-<text x="205.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">MIX</text>
+<text x="196.595" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">MIX</text>
 <rect x="234.0" y="211" width="51.0" height="25" rx="5" fill="#202020"/>
-<text x="259.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">SONG</text>
+<text x="244.77" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">SONG</text>
 <rect x="288.0" y="211" width="51.0" height="25" rx="5" fill="#202020"/>
-<text x="313.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">PROJECT</text>
+<text x="290.245" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">PROJECT</text>
 </g></g>
-<text x="794" y="354" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#17334B" font-weight="600">02 / Synth — LIGHT</text>
-<text x="1174" y="354" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#48647A" font-weight="600">DARK</text>
+<text x="794" y="354" text-anchor="start" font-family="PocketOS-SemiBold" font-size="15" fill="#17334B" font-weight="600">02 / Synth — LIGHT</text>
+<text x="1174" y="354" text-anchor="start" font-family="PocketOS-SemiBold" font-size="15" fill="#48647A" font-weight="600">DARK</text>
 <g id="screen-synth-light" data-screen="synth" data-profile="reference" data-theme="light" data-screen-box="794 363 360 250" data-background="#FFFFFF"><title>Riddim · Synth · light · reference</title><rect x="794" y="363" width="360" height="250" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(794.000 363.000) scale(1.000000)">
 <rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
-<text x="18" y="27" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#080808" font-weight="600">Riddim</text>
-<text x="342" y="27" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">12:34</text>
-<text x="18" y="50" text-anchor="start" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">SYNTH</text>
+<text x="18" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="14" fill="#080808" font-weight="600">Riddim</text>
+<text x="317.26" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">SYNTH</text>
 <rect x="18.0" y="48" width="78.0" height="25" rx="5" fill="#2995EE"/>
-<text x="57.0" y="64.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">SINE</text>
+<text x="45.46" y="64.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">SINE</text>
 <rect x="99.0" y="48" width="78.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="138.0" y="64.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">SAW</text>
+<text x="126.65" y="64.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">SAW</text>
 <rect x="180.0" y="48" width="78.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="219.0" y="64.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">SQUARE</text>
+<text x="198.105" y="64.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">SQUARE</text>
 <rect x="261.0" y="48" width="78.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="300.0" y="64.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">TRI</text>
+<text x="291.905" y="64.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">TRI</text>
 <circle cx="50" cy="92" r="19" fill="#E6E2E6" stroke="#626562" stroke-width="1"/>
 <path d="M50 92 l9 -13" fill="none" stroke="#2995EE" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="50" y="123" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">Cutoff</text>
+<text x="37.225" y="123" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">Cutoff</text>
 <circle cx="180" cy="92" r="19" fill="#E6E2E6" stroke="#626562" stroke-width="1"/>
 <path d="M180 92 l9 -13" fill="none" stroke="#2995EE" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="180" y="123" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">Resonance</text>
+<text x="155.375" y="123" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">Resonance</text>
 <circle cx="310" cy="92" r="19" fill="#E6E2E6" stroke="#626562" stroke-width="1"/>
 <path d="M310 92 l9 -13" fill="none" stroke="#2995EE" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="310" y="123" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">Attack</text>
+<text x="296.055" y="123" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">Attack</text>
 <circle cx="50" cy="153" r="19" fill="#E6E2E6" stroke="#626562" stroke-width="1"/>
 <path d="M50 153 l9 -13" fill="none" stroke="#2995EE" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="50" y="184" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">Decay</text>
+<text x="36.21" y="184" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">Decay</text>
 <circle cx="180" cy="153" r="19" fill="#E6E2E6" stroke="#626562" stroke-width="1"/>
 <path d="M180 153 l9 -13" fill="none" stroke="#2995EE" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="180" y="184" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">Sustain</text>
+<text x="163.605" y="184" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">Sustain</text>
 <circle cx="310" cy="153" r="19" fill="#E6E2E6" stroke="#626562" stroke-width="1"/>
 <path d="M310 153 l9 -13" fill="none" stroke="#2995EE" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="310" y="184" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">Release</text>
+<text x="292.21" y="184" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">Release</text>
 <rect x="18.0" y="211" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="70.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">Pads</text>
+<text x="59.245" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">Pads</text>
 <rect x="126.0" y="211" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="178.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">Audition</text>
+<text x="160.715" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">Audition</text>
 <rect x="234.0" y="211" width="105.0" height="25" rx="5" fill="#2995EE"/>
-<text x="286.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">Apply</text>
+<text x="274.12" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">Apply</text>
 </g></g>
 <g id="screen-synth-dark" data-screen="synth" data-profile="reference" data-theme="dark" data-screen-box="1174 363 360 250" data-background="#001429"><title>Riddim · Synth · dark · reference</title><rect x="1174" y="363" width="360" height="250" rx="0" fill="#001429" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(1174.000 363.000) scale(1.000000)">
 <rect x="10" y="9" width="340" height="26" rx="5" fill="#202020"/>
-<text x="18" y="27" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#F6F6F6" font-weight="600">Riddim</text>
-<text x="342" y="27" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">12:34</text>
-<text x="18" y="50" text-anchor="start" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">SYNTH</text>
+<text x="18" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="14" fill="#F6F6F6" font-weight="600">Riddim</text>
+<text x="317.26" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">SYNTH</text>
 <rect x="18.0" y="48" width="78.0" height="25" rx="5" fill="#2995EE"/>
-<text x="57.0" y="64.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">SINE</text>
+<text x="45.46" y="64.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">SINE</text>
 <rect x="99.0" y="48" width="78.0" height="25" rx="5" fill="#202020"/>
-<text x="138.0" y="64.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">SAW</text>
+<text x="126.65" y="64.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">SAW</text>
 <rect x="180.0" y="48" width="78.0" height="25" rx="5" fill="#202020"/>
-<text x="219.0" y="64.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">SQUARE</text>
+<text x="198.105" y="64.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">SQUARE</text>
 <rect x="261.0" y="48" width="78.0" height="25" rx="5" fill="#202020"/>
-<text x="300.0" y="64.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">TRI</text>
+<text x="291.905" y="64.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">TRI</text>
 <circle cx="50" cy="92" r="19" fill="#202020" stroke="#737573" stroke-width="1"/>
 <path d="M50 92 l9 -13" fill="none" stroke="#2995EE" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="50" y="123" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">Cutoff</text>
+<text x="37.225" y="123" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">Cutoff</text>
 <circle cx="180" cy="92" r="19" fill="#202020" stroke="#737573" stroke-width="1"/>
 <path d="M180 92 l9 -13" fill="none" stroke="#2995EE" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="180" y="123" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">Resonance</text>
+<text x="155.375" y="123" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">Resonance</text>
 <circle cx="310" cy="92" r="19" fill="#202020" stroke="#737573" stroke-width="1"/>
 <path d="M310 92 l9 -13" fill="none" stroke="#2995EE" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="310" y="123" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">Attack</text>
+<text x="296.055" y="123" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">Attack</text>
 <circle cx="50" cy="153" r="19" fill="#202020" stroke="#737573" stroke-width="1"/>
 <path d="M50 153 l9 -13" fill="none" stroke="#2995EE" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="50" y="184" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">Decay</text>
+<text x="36.21" y="184" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">Decay</text>
 <circle cx="180" cy="153" r="19" fill="#202020" stroke="#737573" stroke-width="1"/>
 <path d="M180 153 l9 -13" fill="none" stroke="#2995EE" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="180" y="184" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">Sustain</text>
+<text x="163.605" y="184" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">Sustain</text>
 <circle cx="310" cy="153" r="19" fill="#202020" stroke="#737573" stroke-width="1"/>
 <path d="M310 153 l9 -13" fill="none" stroke="#2995EE" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="310" y="184" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">Release</text>
+<text x="292.21" y="184" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">Release</text>
 <rect x="18.0" y="211" width="105.0" height="25" rx="5" fill="#202020"/>
-<text x="70.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Pads</text>
+<text x="59.245" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Pads</text>
 <rect x="126.0" y="211" width="105.0" height="25" rx="5" fill="#202020"/>
-<text x="178.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Audition</text>
+<text x="160.715" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Audition</text>
 <rect x="234.0" y="211" width="105.0" height="25" rx="5" fill="#2995EE"/>
-<text x="286.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">Apply</text>
+<text x="274.12" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">Apply</text>
 </g></g>
-<text x="32" y="652" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#17334B" font-weight="600">03 / Bank — LIGHT</text>
-<text x="412" y="652" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#48647A" font-weight="600">DARK</text>
+<text x="32" y="652" text-anchor="start" font-family="PocketOS-SemiBold" font-size="15" fill="#17334B" font-weight="600">03 / Bank — LIGHT</text>
+<text x="412" y="652" text-anchor="start" font-family="PocketOS-SemiBold" font-size="15" fill="#48647A" font-weight="600">DARK</text>
 <g id="screen-bank-light" data-screen="bank" data-profile="reference" data-theme="light" data-screen-box="32 661 360 250" data-background="#FFFFFF"><title>Riddim · Bank · light · reference</title><rect x="32" y="661" width="360" height="250" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(32.000 661.000) scale(1.000000)">
 <rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
-<text x="18" y="27" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#080808" font-weight="600">Riddim</text>
-<text x="342" y="27" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">12:34</text>
-<text x="18" y="50" text-anchor="start" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">BANK</text>
+<text x="18" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="14" fill="#080808" font-weight="600">Riddim</text>
+<text x="317.26" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">BANK</text>
 <rect x="18" y="54" width="324" height="29" rx="5" fill="#E6E2E6"/>
-<text x="28" y="71" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#080808" font-weight="600">001  Piano</text>
-<text x="331" y="71" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">Selected</text>
+<text x="28" y="71" text-anchor="start" font-family="PocketOS-SemiBold" font-size="12" fill="#080808" font-weight="600">001  Piano</text>
+<text x="292.75" y="71" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">Selected</text>
 <rect x="18" y="88" width="324" height="29" rx="5" fill="#E6E2E6"/>
-<text x="28" y="105" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#080808" font-weight="600">002  Bright Piano</text>
-<text x="331" y="105" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600"></text>
+<text x="28" y="105" text-anchor="start" font-family="PocketOS-SemiBold" font-size="12" fill="#080808" font-weight="600">002  Bright Piano</text>
+<text x="331" y="105" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600"></text>
 <rect x="18" y="122" width="324" height="29" rx="5" fill="#E6E2E6"/>
-<text x="28" y="139" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#080808" font-weight="600">003  Electric Grand</text>
-<text x="331" y="139" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600"></text>
+<text x="28" y="139" text-anchor="start" font-family="PocketOS-SemiBold" font-size="12" fill="#080808" font-weight="600">003  Electric Grand</text>
+<text x="331" y="139" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600"></text>
 <rect x="18" y="156" width="324" height="29" rx="5" fill="#E6E2E6"/>
-<text x="28" y="173" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#080808" font-weight="600">004  Honky-tonk</text>
-<text x="331" y="173" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600"></text>
+<text x="28" y="173" text-anchor="start" font-family="PocketOS-SemiBold" font-size="12" fill="#080808" font-weight="600">004  Honky-tonk</text>
+<text x="331" y="173" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600"></text>
 <rect x="18.0" y="211" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="70.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">Previous</text>
+<text x="51.485" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">Previous</text>
 <rect x="126.0" y="211" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="178.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">Audition</text>
+<text x="160.715" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">Audition</text>
 <rect x="234.0" y="211" width="105.0" height="25" rx="5" fill="#2995EE"/>
-<text x="286.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">Select</text>
+<text x="272.835" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">Select</text>
 </g></g>
 <g id="screen-bank-dark" data-screen="bank" data-profile="reference" data-theme="dark" data-screen-box="412 661 360 250" data-background="#001429"><title>Riddim · Bank · dark · reference</title><rect x="412" y="661" width="360" height="250" rx="0" fill="#001429" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(412.000 661.000) scale(1.000000)">
 <rect x="10" y="9" width="340" height="26" rx="5" fill="#202020"/>
-<text x="18" y="27" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#F6F6F6" font-weight="600">Riddim</text>
-<text x="342" y="27" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">12:34</text>
-<text x="18" y="50" text-anchor="start" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">BANK</text>
+<text x="18" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="14" fill="#F6F6F6" font-weight="600">Riddim</text>
+<text x="317.26" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">BANK</text>
 <rect x="18" y="54" width="324" height="29" rx="5" fill="#202020"/>
-<text x="28" y="71" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#F6F6F6" font-weight="600">001  Piano</text>
-<text x="331" y="71" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">Selected</text>
+<text x="28" y="71" text-anchor="start" font-family="PocketOS-SemiBold" font-size="12" fill="#F6F6F6" font-weight="600">001  Piano</text>
+<text x="292.75" y="71" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">Selected</text>
 <rect x="18" y="88" width="324" height="29" rx="5" fill="#202020"/>
-<text x="28" y="105" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#F6F6F6" font-weight="600">002  Bright Piano</text>
-<text x="331" y="105" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600"></text>
+<text x="28" y="105" text-anchor="start" font-family="PocketOS-SemiBold" font-size="12" fill="#F6F6F6" font-weight="600">002  Bright Piano</text>
+<text x="331" y="105" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600"></text>
 <rect x="18" y="122" width="324" height="29" rx="5" fill="#202020"/>
-<text x="28" y="139" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#F6F6F6" font-weight="600">003  Electric Grand</text>
-<text x="331" y="139" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600"></text>
+<text x="28" y="139" text-anchor="start" font-family="PocketOS-SemiBold" font-size="12" fill="#F6F6F6" font-weight="600">003  Electric Grand</text>
+<text x="331" y="139" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600"></text>
 <rect x="18" y="156" width="324" height="29" rx="5" fill="#202020"/>
-<text x="28" y="173" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#F6F6F6" font-weight="600">004  Honky-tonk</text>
-<text x="331" y="173" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600"></text>
+<text x="28" y="173" text-anchor="start" font-family="PocketOS-SemiBold" font-size="12" fill="#F6F6F6" font-weight="600">004  Honky-tonk</text>
+<text x="331" y="173" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600"></text>
 <rect x="18.0" y="211" width="105.0" height="25" rx="5" fill="#202020"/>
-<text x="70.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Previous</text>
+<text x="51.485" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Previous</text>
 <rect x="126.0" y="211" width="105.0" height="25" rx="5" fill="#202020"/>
-<text x="178.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Audition</text>
+<text x="160.715" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Audition</text>
 <rect x="234.0" y="211" width="105.0" height="25" rx="5" fill="#2995EE"/>
-<text x="286.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">Select</text>
+<text x="272.835" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">Select</text>
 </g></g>
-<text x="794" y="652" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#17334B" font-weight="600">04 / Sampler — LIGHT</text>
-<text x="1174" y="652" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#48647A" font-weight="600">DARK</text>
+<text x="794" y="652" text-anchor="start" font-family="PocketOS-SemiBold" font-size="15" fill="#17334B" font-weight="600">04 / Sampler — LIGHT</text>
+<text x="1174" y="652" text-anchor="start" font-family="PocketOS-SemiBold" font-size="15" fill="#48647A" font-weight="600">DARK</text>
 <g id="screen-sampler-light" data-screen="sampler" data-profile="reference" data-theme="light" data-screen-box="794 661 360 250" data-background="#FFFFFF"><title>Riddim · Sampler · light · reference</title><rect x="794" y="661" width="360" height="250" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(794.000 661.000) scale(1.000000)">
 <rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
-<text x="18" y="27" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#080808" font-weight="600">Riddim</text>
-<text x="342" y="27" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">12:34</text>
-<text x="18" y="50" text-anchor="start" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">SAMPLER</text>
+<text x="18" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="14" fill="#080808" font-weight="600">Riddim</text>
+<text x="317.26" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">SAMPLER</text>
 <rect x="18" y="54" width="324" height="85" rx="5" fill="#E6E2E6"/>
 <path d="M23 75.25 H337" fill="none" stroke="#626562" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M23 96.5 H337" fill="none" stroke="#626562" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="round"/>
@@ -487,23 +487,23 @@
 <path d="M26.00 109.25 L54.00 100.75 L82.00 115.20 L110.00 93.95 L138.00 104.15 L166.00 101.60 L194.00 76.95 L222.00 87.15 L250.00 92.25 L278.00 72.70 L306.00 86.30 L334.00 80.35" fill="none" stroke="#2995EE" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M65 55 V138 M299 55 V138" fill="none" stroke="#2995EE" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <rect x="18.0" y="146" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="70.5" y="162.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">LOAD WAV</text>
+<text x="44.455" y="162.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">LOAD WAV</text>
 <rect x="126.0" y="146" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="178.5" y="162.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">RECORD</text>
+<text x="157.29" y="162.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">RECORD</text>
 <rect x="234.0" y="146" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="286.5" y="162.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">NORMALIZE</text>
+<text x="257.38" y="162.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">NORMALIZE</text>
 <rect x="18.0" y="211" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="70.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">Pads</text>
+<text x="59.245" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">Pads</text>
 <rect x="126.0" y="211" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="178.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">Audition</text>
+<text x="160.715" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">Audition</text>
 <rect x="234.0" y="211" width="105.0" height="25" rx="5" fill="#2995EE"/>
-<text x="286.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">Select</text>
+<text x="272.835" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">Select</text>
 </g></g>
 <g id="screen-sampler-dark" data-screen="sampler" data-profile="reference" data-theme="dark" data-screen-box="1174 661 360 250" data-background="#001429"><title>Riddim · Sampler · dark · reference</title><rect x="1174" y="661" width="360" height="250" rx="0" fill="#001429" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(1174.000 661.000) scale(1.000000)">
 <rect x="10" y="9" width="340" height="26" rx="5" fill="#202020"/>
-<text x="18" y="27" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#F6F6F6" font-weight="600">Riddim</text>
-<text x="342" y="27" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">12:34</text>
-<text x="18" y="50" text-anchor="start" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">SAMPLER</text>
+<text x="18" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="14" fill="#F6F6F6" font-weight="600">Riddim</text>
+<text x="317.26" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">SAMPLER</text>
 <rect x="18" y="54" width="324" height="85" rx="5" fill="#202020"/>
 <path d="M23 75.25 H337" fill="none" stroke="#737573" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M23 96.5 H337" fill="none" stroke="#737573" stroke-width="0.6" stroke-linejoin="round" stroke-linecap="round"/>
@@ -511,26 +511,26 @@
 <path d="M26.00 109.25 L54.00 100.75 L82.00 115.20 L110.00 93.95 L138.00 104.15 L166.00 101.60 L194.00 76.95 L222.00 87.15 L250.00 92.25 L278.00 72.70 L306.00 86.30 L334.00 80.35" fill="none" stroke="#2995EE" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M65 55 V138 M299 55 V138" fill="none" stroke="#2995EE" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
 <rect x="18.0" y="146" width="105.0" height="25" rx="5" fill="#202020"/>
-<text x="70.5" y="162.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">LOAD WAV</text>
+<text x="44.455" y="162.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">LOAD WAV</text>
 <rect x="126.0" y="146" width="105.0" height="25" rx="5" fill="#202020"/>
-<text x="178.5" y="162.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">RECORD</text>
+<text x="157.29" y="162.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">RECORD</text>
 <rect x="234.0" y="146" width="105.0" height="25" rx="5" fill="#202020"/>
-<text x="286.5" y="162.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">NORMALIZE</text>
+<text x="257.38" y="162.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">NORMALIZE</text>
 <rect x="18.0" y="211" width="105.0" height="25" rx="5" fill="#202020"/>
-<text x="70.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Pads</text>
+<text x="59.245" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Pads</text>
 <rect x="126.0" y="211" width="105.0" height="25" rx="5" fill="#202020"/>
-<text x="178.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Audition</text>
+<text x="160.715" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Audition</text>
 <rect x="234.0" y="211" width="105.0" height="25" rx="5" fill="#2995EE"/>
-<text x="286.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">Select</text>
+<text x="272.835" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">Select</text>
 </g></g>
-<text x="32" y="950" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#17334B" font-weight="600">05 / Keyboard — LIGHT</text>
-<text x="412" y="950" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#48647A" font-weight="600">DARK</text>
+<text x="32" y="950" text-anchor="start" font-family="PocketOS-SemiBold" font-size="15" fill="#17334B" font-weight="600">05 / Keyboard — LIGHT</text>
+<text x="412" y="950" text-anchor="start" font-family="PocketOS-SemiBold" font-size="15" fill="#48647A" font-weight="600">DARK</text>
 <g id="screen-keyboard-light" data-screen="keyboard" data-profile="reference" data-theme="light" data-screen-box="32 959 360 250" data-background="#FFFFFF"><title>Riddim · Keyboard · light · reference</title><rect x="32" y="959" width="360" height="250" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(32.000 959.000) scale(1.000000)">
 <rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
-<text x="18" y="27" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#080808" font-weight="600">Riddim</text>
-<text x="342" y="27" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">12:34</text>
-<text x="18" y="50" text-anchor="start" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">KEYBOARD</text>
-<text x="18" y="72" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#626562" font-weight="600">Velocity 96    Length 1</text>
+<text x="18" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="14" fill="#080808" font-weight="600">Riddim</text>
+<text x="317.26" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">KEYBOARD</text>
+<text x="18" y="72" text-anchor="start" font-family="PocketOS-SemiBold" font-size="12" fill="#626562" font-weight="600">Velocity 96    Length 1</text>
 <rect x="18" y="100" width="21" height="92" rx="2" fill="#FFFFFF" stroke="#626562" stroke-width="1"/>
 <rect x="41" y="100" width="21" height="92" rx="2" fill="#FFFFFF" stroke="#626562" stroke-width="1"/>
 <rect x="64" y="100" width="21" height="92" rx="2" fill="#FFFFFF" stroke="#626562" stroke-width="1"/>
@@ -556,22 +556,22 @@
 <rect x="285" y="100" width="13" height="56" rx="2" fill="#080808"/>
 <rect x="308" y="100" width="13" height="56" rx="2" fill="#080808"/>
 <rect x="18.0" y="211" width="61.8" height="25" rx="5" fill="#E6E2E6"/>
-<text x="48.9" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">Oct -</text>
+<text x="38.135" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">Oct -</text>
 <rect x="82.8" y="211" width="61.8" height="25" rx="5" fill="#E6E2E6"/>
-<text x="113.69999999999999" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">Oct +</text>
+<text x="101.68" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">Oct +</text>
 <rect x="147.6" y="211" width="61.8" height="25" rx="5" fill="#E6E2E6"/>
-<text x="178.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">Rest</text>
+<text x="168.425" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">Rest</text>
 <rect x="212.39999999999998" y="211" width="61.8" height="25" rx="5" fill="#E6E2E6"/>
-<text x="243.29999999999998" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">Clear</text>
+<text x="231.645" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">Clear</text>
 <rect x="277.2" y="211" width="61.8" height="25" rx="5" fill="#E6E2E6"/>
-<text x="308.09999999999997" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">OFF</text>
+<text x="298.19" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">OFF</text>
 </g></g>
 <g id="screen-keyboard-dark" data-screen="keyboard" data-profile="reference" data-theme="dark" data-screen-box="412 959 360 250" data-background="#001429"><title>Riddim · Keyboard · dark · reference</title><rect x="412" y="959" width="360" height="250" rx="0" fill="#001429" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(412.000 959.000) scale(1.000000)">
 <rect x="10" y="9" width="340" height="26" rx="5" fill="#202020"/>
-<text x="18" y="27" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#F6F6F6" font-weight="600">Riddim</text>
-<text x="342" y="27" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">12:34</text>
-<text x="18" y="50" text-anchor="start" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">KEYBOARD</text>
-<text x="18" y="72" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#737573" font-weight="600">Velocity 96    Length 1</text>
+<text x="18" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="14" fill="#F6F6F6" font-weight="600">Riddim</text>
+<text x="317.26" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">KEYBOARD</text>
+<text x="18" y="72" text-anchor="start" font-family="PocketOS-SemiBold" font-size="12" fill="#737573" font-weight="600">Velocity 96    Length 1</text>
 <rect x="18" y="100" width="21" height="92" rx="2" fill="#FFFFFF" stroke="#626562" stroke-width="1"/>
 <rect x="41" y="100" width="21" height="92" rx="2" fill="#FFFFFF" stroke="#626562" stroke-width="1"/>
 <rect x="64" y="100" width="21" height="92" rx="2" fill="#FFFFFF" stroke="#626562" stroke-width="1"/>
@@ -597,183 +597,183 @@
 <rect x="285" y="100" width="13" height="56" rx="2" fill="#080808"/>
 <rect x="308" y="100" width="13" height="56" rx="2" fill="#080808"/>
 <rect x="18.0" y="211" width="61.8" height="25" rx="5" fill="#202020"/>
-<text x="48.9" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Oct -</text>
+<text x="38.135" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Oct -</text>
 <rect x="82.8" y="211" width="61.8" height="25" rx="5" fill="#202020"/>
-<text x="113.69999999999999" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Oct +</text>
+<text x="101.68" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Oct +</text>
 <rect x="147.6" y="211" width="61.8" height="25" rx="5" fill="#202020"/>
-<text x="178.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Rest</text>
+<text x="168.425" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Rest</text>
 <rect x="212.39999999999998" y="211" width="61.8" height="25" rx="5" fill="#202020"/>
-<text x="243.29999999999998" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Clear</text>
+<text x="231.645" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Clear</text>
 <rect x="277.2" y="211" width="61.8" height="25" rx="5" fill="#202020"/>
-<text x="308.09999999999997" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">OFF</text>
+<text x="298.19" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">OFF</text>
 </g></g>
-<text x="794" y="950" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#17334B" font-weight="600">06 / Mixer — LIGHT</text>
-<text x="1174" y="950" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#48647A" font-weight="600">DARK</text>
+<text x="794" y="950" text-anchor="start" font-family="PocketOS-SemiBold" font-size="15" fill="#17334B" font-weight="600">06 / Mixer — LIGHT</text>
+<text x="1174" y="950" text-anchor="start" font-family="PocketOS-SemiBold" font-size="15" fill="#48647A" font-weight="600">DARK</text>
 <g id="screen-mixer-light" data-screen="mixer" data-profile="reference" data-theme="light" data-screen-box="794 959 360 250" data-background="#FFFFFF"><title>Riddim · Mixer · light · reference</title><rect x="794" y="959" width="360" height="250" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(794.000 959.000) scale(1.000000)">
 <rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
-<text x="18" y="27" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#080808" font-weight="600">Riddim</text>
-<text x="342" y="27" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">12:34</text>
-<text x="18" y="50" text-anchor="start" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">MIXER</text>
+<text x="18" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="14" fill="#080808" font-weight="600">Riddim</text>
+<text x="317.26" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">MIXER</text>
 <circle cx="50" cy="92" r="19" fill="#E6E2E6" stroke="#626562" stroke-width="1"/>
 <path d="M50 92 l9 -13" fill="none" stroke="#2995EE" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="50" y="123" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">Gain</text>
+<text x="39.665" y="123" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">Gain</text>
 <circle cx="180" cy="92" r="19" fill="#E6E2E6" stroke="#626562" stroke-width="1"/>
 <path d="M180 92 l9 -13" fill="none" stroke="#2995EE" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="180" y="123" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">Pan</text>
+<text x="171.32" y="123" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">Pan</text>
 <circle cx="310" cy="92" r="19" fill="#E6E2E6" stroke="#626562" stroke-width="1"/>
 <path d="M310 92 l9 -13" fill="none" stroke="#2995EE" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="310" y="123" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">Master</text>
+<text x="294.865" y="123" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">Master</text>
 <rect x="22" y="165" width="316" height="18" rx="7" fill="#E6E2E6"/>
 <rect x="22" y="165" width="227.51999999999998" height="18" rx="7" fill="#2995EE"/>
 <rect x="18.0" y="211" width="78.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="57.0" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">Previous</text>
+<text x="37.985" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">Previous</text>
 <rect x="99.0" y="211" width="78.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="138.0" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">Mute</text>
+<text x="127.02" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">Mute</text>
 <rect x="180.0" y="211" width="78.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="219.0" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">Solo</text>
+<text x="209.255" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">Solo</text>
 <rect x="261.0" y="211" width="78.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="300.0" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">Next</text>
+<text x="289.905" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">Next</text>
 </g></g>
 <g id="screen-mixer-dark" data-screen="mixer" data-profile="reference" data-theme="dark" data-screen-box="1174 959 360 250" data-background="#001429"><title>Riddim · Mixer · dark · reference</title><rect x="1174" y="959" width="360" height="250" rx="0" fill="#001429" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(1174.000 959.000) scale(1.000000)">
 <rect x="10" y="9" width="340" height="26" rx="5" fill="#202020"/>
-<text x="18" y="27" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#F6F6F6" font-weight="600">Riddim</text>
-<text x="342" y="27" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">12:34</text>
-<text x="18" y="50" text-anchor="start" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">MIXER</text>
+<text x="18" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="14" fill="#F6F6F6" font-weight="600">Riddim</text>
+<text x="317.26" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">MIXER</text>
 <circle cx="50" cy="92" r="19" fill="#202020" stroke="#737573" stroke-width="1"/>
 <path d="M50 92 l9 -13" fill="none" stroke="#2995EE" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="50" y="123" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">Gain</text>
+<text x="39.665" y="123" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">Gain</text>
 <circle cx="180" cy="92" r="19" fill="#202020" stroke="#737573" stroke-width="1"/>
 <path d="M180 92 l9 -13" fill="none" stroke="#2995EE" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="180" y="123" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">Pan</text>
+<text x="171.32" y="123" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">Pan</text>
 <circle cx="310" cy="92" r="19" fill="#202020" stroke="#737573" stroke-width="1"/>
 <path d="M310 92 l9 -13" fill="none" stroke="#2995EE" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="310" y="123" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">Master</text>
+<text x="294.865" y="123" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">Master</text>
 <rect x="22" y="165" width="316" height="18" rx="7" fill="#202020"/>
 <rect x="22" y="165" width="227.51999999999998" height="18" rx="7" fill="#2995EE"/>
 <rect x="18.0" y="211" width="78.0" height="25" rx="5" fill="#202020"/>
-<text x="57.0" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Previous</text>
+<text x="37.985" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Previous</text>
 <rect x="99.0" y="211" width="78.0" height="25" rx="5" fill="#202020"/>
-<text x="138.0" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Mute</text>
+<text x="127.02" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Mute</text>
 <rect x="180.0" y="211" width="78.0" height="25" rx="5" fill="#202020"/>
-<text x="219.0" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Solo</text>
+<text x="209.255" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Solo</text>
 <rect x="261.0" y="211" width="78.0" height="25" rx="5" fill="#202020"/>
-<text x="300.0" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Next</text>
+<text x="289.905" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Next</text>
 </g></g>
-<text x="32" y="1248" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#17334B" font-weight="600">07 / Arrangement — LIGHT</text>
-<text x="412" y="1248" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#48647A" font-weight="600">DARK</text>
+<text x="32" y="1248" text-anchor="start" font-family="PocketOS-SemiBold" font-size="15" fill="#17334B" font-weight="600">07 / Arrangement — LIGHT</text>
+<text x="412" y="1248" text-anchor="start" font-family="PocketOS-SemiBold" font-size="15" fill="#48647A" font-weight="600">DARK</text>
 <g id="screen-arrangement-light" data-screen="arrangement" data-profile="reference" data-theme="light" data-screen-box="32 1257 360 250" data-background="#FFFFFF"><title>Riddim · Arrangement · light · reference</title><rect x="32" y="1257" width="360" height="250" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(32.000 1257.000) scale(1.000000)">
 <rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
-<text x="18" y="27" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#080808" font-weight="600">Riddim</text>
-<text x="342" y="27" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">12:34</text>
-<text x="18" y="50" text-anchor="start" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">ARRANGEMENT</text>
+<text x="18" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="14" fill="#080808" font-weight="600">Riddim</text>
+<text x="317.26" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">ARRANGEMENT</text>
 <rect x="18" y="57" width="324" height="29" rx="5" fill="#E6E2E6"/>
-<text x="28" y="74" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#080808" font-weight="600">01    Pattern 1</text>
-<text x="331" y="74" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">×2</text>
+<text x="28" y="74" text-anchor="start" font-family="PocketOS-SemiBold" font-size="12" fill="#080808" font-weight="600">01    Pattern 1</text>
+<text x="319.6" y="74" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">×2</text>
 <rect x="18" y="91" width="324" height="29" rx="5" fill="#E6E2E6"/>
-<text x="28" y="108" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#080808" font-weight="600">02    Pattern 2</text>
-<text x="331" y="108" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">×1</text>
+<text x="28" y="108" text-anchor="start" font-family="PocketOS-SemiBold" font-size="12" fill="#080808" font-weight="600">02    Pattern 2</text>
+<text x="319.6" y="108" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">×1</text>
 <rect x="18" y="125" width="324" height="29" rx="5" fill="#E6E2E6"/>
-<text x="28" y="142" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#080808" font-weight="600">03    Pattern 1</text>
-<text x="331" y="142" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">×1</text>
+<text x="28" y="142" text-anchor="start" font-family="PocketOS-SemiBold" font-size="12" fill="#080808" font-weight="600">03    Pattern 1</text>
+<text x="319.6" y="142" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">×1</text>
 <rect x="18.0" y="164" width="78.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="57.0" y="180.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">Add</text>
+<text x="48.08" y="180.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">Add</text>
 <rect x="99.0" y="164" width="78.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="138.0" y="180.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">Remove</text>
+<text x="119.915" y="180.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">Remove</text>
 <rect x="180.0" y="164" width="78.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="219.0" y="180.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">Up</text>
+<text x="212.605" y="180.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">Up</text>
 <rect x="261.0" y="164" width="78.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="300.0" y="180.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">Down</text>
+<text x="287.545" y="180.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">Down</text>
 <rect x="18.0" y="211" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="70.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">Pads</text>
+<text x="59.245" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">Pads</text>
 <rect x="126.0" y="211" width="105.0" height="25" rx="5" fill="#2995EE"/>
-<text x="178.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">Play</text>
+<text x="169.045" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">Play</text>
 <rect x="234.0" y="211" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="286.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">Repeat +</text>
+<text x="266.545" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">Repeat +</text>
 </g></g>
 <g id="screen-arrangement-dark" data-screen="arrangement" data-profile="reference" data-theme="dark" data-screen-box="412 1257 360 250" data-background="#001429"><title>Riddim · Arrangement · dark · reference</title><rect x="412" y="1257" width="360" height="250" rx="0" fill="#001429" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(412.000 1257.000) scale(1.000000)">
 <rect x="10" y="9" width="340" height="26" rx="5" fill="#202020"/>
-<text x="18" y="27" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#F6F6F6" font-weight="600">Riddim</text>
-<text x="342" y="27" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">12:34</text>
-<text x="18" y="50" text-anchor="start" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">ARRANGEMENT</text>
+<text x="18" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="14" fill="#F6F6F6" font-weight="600">Riddim</text>
+<text x="317.26" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">ARRANGEMENT</text>
 <rect x="18" y="57" width="324" height="29" rx="5" fill="#202020"/>
-<text x="28" y="74" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#F6F6F6" font-weight="600">01    Pattern 1</text>
-<text x="331" y="74" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">×2</text>
+<text x="28" y="74" text-anchor="start" font-family="PocketOS-SemiBold" font-size="12" fill="#F6F6F6" font-weight="600">01    Pattern 1</text>
+<text x="319.6" y="74" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">×2</text>
 <rect x="18" y="91" width="324" height="29" rx="5" fill="#202020"/>
-<text x="28" y="108" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#F6F6F6" font-weight="600">02    Pattern 2</text>
-<text x="331" y="108" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">×1</text>
+<text x="28" y="108" text-anchor="start" font-family="PocketOS-SemiBold" font-size="12" fill="#F6F6F6" font-weight="600">02    Pattern 2</text>
+<text x="319.6" y="108" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">×1</text>
 <rect x="18" y="125" width="324" height="29" rx="5" fill="#202020"/>
-<text x="28" y="142" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#F6F6F6" font-weight="600">03    Pattern 1</text>
-<text x="331" y="142" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">×1</text>
+<text x="28" y="142" text-anchor="start" font-family="PocketOS-SemiBold" font-size="12" fill="#F6F6F6" font-weight="600">03    Pattern 1</text>
+<text x="319.6" y="142" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">×1</text>
 <rect x="18.0" y="164" width="78.0" height="25" rx="5" fill="#202020"/>
-<text x="57.0" y="180.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Add</text>
+<text x="48.08" y="180.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Add</text>
 <rect x="99.0" y="164" width="78.0" height="25" rx="5" fill="#202020"/>
-<text x="138.0" y="180.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Remove</text>
+<text x="119.915" y="180.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Remove</text>
 <rect x="180.0" y="164" width="78.0" height="25" rx="5" fill="#202020"/>
-<text x="219.0" y="180.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Up</text>
+<text x="212.605" y="180.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Up</text>
 <rect x="261.0" y="164" width="78.0" height="25" rx="5" fill="#202020"/>
-<text x="300.0" y="180.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Down</text>
+<text x="287.545" y="180.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Down</text>
 <rect x="18.0" y="211" width="105.0" height="25" rx="5" fill="#202020"/>
-<text x="70.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Pads</text>
+<text x="59.245" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Pads</text>
 <rect x="126.0" y="211" width="105.0" height="25" rx="5" fill="#2995EE"/>
-<text x="178.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">Play</text>
+<text x="169.045" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">Play</text>
 <rect x="234.0" y="211" width="105.0" height="25" rx="5" fill="#202020"/>
-<text x="286.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Repeat +</text>
+<text x="266.545" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Repeat +</text>
 </g></g>
-<text x="794" y="1248" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#17334B" font-weight="600">08 / Project — LIGHT</text>
-<text x="1174" y="1248" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#48647A" font-weight="600">DARK</text>
+<text x="794" y="1248" text-anchor="start" font-family="PocketOS-SemiBold" font-size="15" fill="#17334B" font-weight="600">08 / Project — LIGHT</text>
+<text x="1174" y="1248" text-anchor="start" font-family="PocketOS-SemiBold" font-size="15" fill="#48647A" font-weight="600">DARK</text>
 <g id="screen-project-light" data-screen="project" data-profile="reference" data-theme="light" data-screen-box="794 1257 360 250" data-background="#FFFFFF"><title>Riddim · Project · light · reference</title><rect x="794" y="1257" width="360" height="250" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(794.000 1257.000) scale(1.000000)">
 <rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
-<text x="18" y="27" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#080808" font-weight="600">Riddim</text>
-<text x="342" y="27" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">12:34</text>
-<text x="18" y="50" text-anchor="start" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">PROJECT</text>
+<text x="18" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="14" fill="#080808" font-weight="600">Riddim</text>
+<text x="317.26" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">PROJECT</text>
 <rect x="18" y="56" width="324" height="29" rx="5" fill="#E6E2E6"/>
-<text x="28" y="73" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#080808" font-weight="600">Local project</text>
-<text x="331" y="73" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">One slot</text>
+<text x="28" y="73" text-anchor="start" font-family="PocketOS-SemiBold" font-size="12" fill="#080808" font-weight="600">Local project</text>
+<text x="294.75" y="73" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">One slot</text>
 <rect x="18" y="90" width="324" height="29" rx="5" fill="#E6E2E6"/>
-<text x="28" y="107" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#080808" font-weight="600">Save Project</text>
-<text x="331" y="107" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600"></text>
+<text x="28" y="107" text-anchor="start" font-family="PocketOS-SemiBold" font-size="12" fill="#080808" font-weight="600">Save Project</text>
+<text x="331" y="107" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600"></text>
 <rect x="18" y="124" width="324" height="29" rx="5" fill="#E6E2E6"/>
-<text x="28" y="141" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#080808" font-weight="600">Open Project</text>
-<text x="331" y="141" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600"></text>
+<text x="28" y="141" text-anchor="start" font-family="PocketOS-SemiBold" font-size="12" fill="#080808" font-weight="600">Open Project</text>
+<text x="331" y="141" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600"></text>
 <rect x="18.0" y="211" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="70.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">Pads</text>
+<text x="59.245" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">Pads</text>
 <rect x="126.0" y="211" width="105.0" height="25" rx="5" fill="#2995EE"/>
-<text x="178.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">Save</text>
+<text x="167.305" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">Save</text>
 <rect x="234.0" y="211" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="286.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">Open</text>
+<text x="274.435" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">Open</text>
 </g></g>
 <g id="screen-project-dark" data-screen="project" data-profile="reference" data-theme="dark" data-screen-box="1174 1257 360 250" data-background="#001429"><title>Riddim · Project · dark · reference</title><rect x="1174" y="1257" width="360" height="250" rx="0" fill="#001429" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(1174.000 1257.000) scale(1.000000)">
 <rect x="10" y="9" width="340" height="26" rx="5" fill="#202020"/>
-<text x="18" y="27" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#F6F6F6" font-weight="600">Riddim</text>
-<text x="342" y="27" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">12:34</text>
-<text x="18" y="50" text-anchor="start" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">PROJECT</text>
+<text x="18" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="14" fill="#F6F6F6" font-weight="600">Riddim</text>
+<text x="317.26" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">PROJECT</text>
 <rect x="18" y="56" width="324" height="29" rx="5" fill="#202020"/>
-<text x="28" y="73" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#F6F6F6" font-weight="600">Local project</text>
-<text x="331" y="73" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">One slot</text>
+<text x="28" y="73" text-anchor="start" font-family="PocketOS-SemiBold" font-size="12" fill="#F6F6F6" font-weight="600">Local project</text>
+<text x="294.75" y="73" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">One slot</text>
 <rect x="18" y="90" width="324" height="29" rx="5" fill="#202020"/>
-<text x="28" y="107" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#F6F6F6" font-weight="600">Save Project</text>
-<text x="331" y="107" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600"></text>
+<text x="28" y="107" text-anchor="start" font-family="PocketOS-SemiBold" font-size="12" fill="#F6F6F6" font-weight="600">Save Project</text>
+<text x="331" y="107" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600"></text>
 <rect x="18" y="124" width="324" height="29" rx="5" fill="#202020"/>
-<text x="28" y="141" text-anchor="start" font-family="PocketOS SemiBold" font-size="12" fill="#F6F6F6" font-weight="600">Open Project</text>
-<text x="331" y="141" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600"></text>
+<text x="28" y="141" text-anchor="start" font-family="PocketOS-SemiBold" font-size="12" fill="#F6F6F6" font-weight="600">Open Project</text>
+<text x="331" y="141" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600"></text>
 <rect x="18.0" y="211" width="105.0" height="25" rx="5" fill="#202020"/>
-<text x="70.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Pads</text>
+<text x="59.245" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Pads</text>
 <rect x="126.0" y="211" width="105.0" height="25" rx="5" fill="#2995EE"/>
-<text x="178.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">Save</text>
+<text x="167.305" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">Save</text>
 <rect x="234.0" y="211" width="105.0" height="25" rx="5" fill="#202020"/>
-<text x="286.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Open</text>
+<text x="274.435" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">Open</text>
 </g></g>
-<text x="32" y="1546" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#17334B" font-weight="600">09 / Compact — LIGHT</text>
-<text x="412" y="1546" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#48647A" font-weight="600">DARK</text>
+<text x="32" y="1546" text-anchor="start" font-family="PocketOS-SemiBold" font-size="15" fill="#17334B" font-weight="600">09 / Compact — LIGHT</text>
+<text x="412" y="1546" text-anchor="start" font-family="PocketOS-SemiBold" font-size="15" fill="#48647A" font-weight="600">DARK</text>
 <g id="screen-compact-light" data-screen="compact" data-profile="reference" data-theme="light" data-screen-box="32 1555 360 250" data-background="#FFFFFF"><title>Riddim · Compact · light · reference</title><rect x="32" y="1555" width="360" height="250" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(32.000 1555.000) scale(1.000000)">
 <rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
-<text x="18" y="27" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#080808" font-weight="600">Riddim</text>
-<text x="342" y="27" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">12:34</text>
-<text x="18" y="50" text-anchor="start" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">COMPACT</text>
-<text x="18" y="61" text-anchor="start" font-family="PocketOS SemiBold" font-size="11" fill="#080808" font-weight="600">PATTERN 1   BPM 128</text>
+<text x="18" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="14" fill="#080808" font-weight="600">Riddim</text>
+<text x="317.26" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">COMPACT</text>
+<text x="18" y="61" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#080808" font-weight="600">PATTERN 1   BPM 128</text>
 <rect x="258" y="44" width="84" height="25" rx="5" fill="#2995EE"/>
-<text x="300.0" y="60.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">PLAY</text>
-<text x="18" y="82" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#626562" font-weight="600">KICK</text>
+<text x="287.185" y="60.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">PLAY</text>
+<text x="18" y="82" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#626562" font-weight="600">KICK</text>
 <rect x="64" y="72" width="14" height="12" rx="2" fill="#2995EE"/>
 <rect x="81" y="72" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="98" y="72" width="14" height="12" rx="2" fill="#E6E2E6"/>
@@ -790,7 +790,7 @@
 <rect x="285" y="72" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="302" y="72" width="14" height="12" rx="2" fill="#2995EE"/>
 <rect x="319" y="72" width="14" height="12" rx="2" fill="#E6E2E6"/>
-<text x="18" y="97" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#626562" font-weight="600">CLAP</text>
+<text x="18" y="97" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#626562" font-weight="600">CLAP</text>
 <rect x="64" y="87" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="81" y="87" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="98" y="87" width="14" height="12" rx="2" fill="#E6E2E6"/>
@@ -807,7 +807,7 @@
 <rect x="285" y="87" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="302" y="87" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="319" y="87" width="14" height="12" rx="2" fill="#E6E2E6"/>
-<text x="18" y="112" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#626562" font-weight="600">HAT</text>
+<text x="18" y="112" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#626562" font-weight="600">HAT</text>
 <rect x="64" y="102" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="81" y="102" width="14" height="12" rx="2" fill="#2995EE"/>
 <rect x="98" y="102" width="14" height="12" rx="2" fill="#E6E2E6"/>
@@ -824,7 +824,7 @@
 <rect x="285" y="102" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="302" y="102" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="319" y="102" width="14" height="12" rx="2" fill="#2995EE"/>
-<text x="18" y="127" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#626562" font-weight="600">BASS</text>
+<text x="18" y="127" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#626562" font-weight="600">BASS</text>
 <rect x="64" y="117" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="81" y="117" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="98" y="117" width="14" height="12" rx="2" fill="#E6E2E6"/>
@@ -842,21 +842,21 @@
 <rect x="302" y="117" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="319" y="117" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="18.0" y="211" width="105.0" height="25" rx="5" fill="#2995EE"/>
-<text x="70.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">PADS</text>
+<text x="57.065" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">PADS</text>
 <rect x="126.0" y="211" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="178.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">SYNTH</text>
+<text x="161.36" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">SYNTH</text>
 <rect x="234.0" y="211" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="286.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">BANK</text>
+<text x="272.83" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">BANK</text>
 </g></g>
 <g id="screen-compact-dark" data-screen="compact" data-profile="reference" data-theme="dark" data-screen-box="412 1555 360 250" data-background="#001429"><title>Riddim · Compact · dark · reference</title><rect x="412" y="1555" width="360" height="250" rx="0" fill="#001429" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(412.000 1555.000) scale(1.000000)">
 <rect x="10" y="9" width="340" height="26" rx="5" fill="#202020"/>
-<text x="18" y="27" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#F6F6F6" font-weight="600">Riddim</text>
-<text x="342" y="27" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">12:34</text>
-<text x="18" y="50" text-anchor="start" font-family="PocketOS SemiBold" font-size="10" fill="#737573" font-weight="600">COMPACT</text>
-<text x="18" y="61" text-anchor="start" font-family="PocketOS SemiBold" font-size="11" fill="#F6F6F6" font-weight="600">PATTERN 1   BPM 128</text>
+<text x="18" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="14" fill="#F6F6F6" font-weight="600">Riddim</text>
+<text x="317.26" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">COMPACT</text>
+<text x="18" y="61" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#F6F6F6" font-weight="600">PATTERN 1   BPM 128</text>
 <rect x="258" y="44" width="84" height="25" rx="5" fill="#2995EE"/>
-<text x="300.0" y="60.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">PLAY</text>
-<text x="18" y="82" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#737573" font-weight="600">KICK</text>
+<text x="287.185" y="60.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">PLAY</text>
+<text x="18" y="82" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#737573" font-weight="600">KICK</text>
 <rect x="64" y="72" width="14" height="12" rx="2" fill="#2995EE"/>
 <rect x="81" y="72" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="98" y="72" width="14" height="12" rx="2" fill="#202020"/>
@@ -873,7 +873,7 @@
 <rect x="285" y="72" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="302" y="72" width="14" height="12" rx="2" fill="#2995EE"/>
 <rect x="319" y="72" width="14" height="12" rx="2" fill="#202020"/>
-<text x="18" y="97" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#737573" font-weight="600">CLAP</text>
+<text x="18" y="97" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#737573" font-weight="600">CLAP</text>
 <rect x="64" y="87" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="81" y="87" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="98" y="87" width="14" height="12" rx="2" fill="#202020"/>
@@ -890,7 +890,7 @@
 <rect x="285" y="87" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="302" y="87" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="319" y="87" width="14" height="12" rx="2" fill="#202020"/>
-<text x="18" y="112" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#737573" font-weight="600">HAT</text>
+<text x="18" y="112" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#737573" font-weight="600">HAT</text>
 <rect x="64" y="102" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="81" y="102" width="14" height="12" rx="2" fill="#2995EE"/>
 <rect x="98" y="102" width="14" height="12" rx="2" fill="#202020"/>
@@ -907,7 +907,7 @@
 <rect x="285" y="102" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="302" y="102" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="319" y="102" width="14" height="12" rx="2" fill="#2995EE"/>
-<text x="18" y="127" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#737573" font-weight="600">BASS</text>
+<text x="18" y="127" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#737573" font-weight="600">BASS</text>
 <rect x="64" y="117" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="81" y="117" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="98" y="117" width="14" height="12" rx="2" fill="#202020"/>
@@ -925,26 +925,26 @@
 <rect x="302" y="117" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="319" y="117" width="14" height="12" rx="2" fill="#202020"/>
 <rect x="18.0" y="211" width="105.0" height="25" rx="5" fill="#2995EE"/>
-<text x="70.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">PADS</text>
+<text x="57.065" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">PADS</text>
 <rect x="126.0" y="211" width="105.0" height="25" rx="5" fill="#202020"/>
-<text x="178.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">SYNTH</text>
+<text x="161.36" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">SYNTH</text>
 <rect x="234.0" y="211" width="105.0" height="25" rx="5" fill="#202020"/>
-<text x="286.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">BANK</text>
+<text x="272.83" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#F6F6F6" font-weight="600">BANK</text>
 </g></g>
 <g id="responsive">
-<text x="32" y="1856" text-anchor="start" font-family="PocketOS SemiBold" font-size="17" fill="#17334B" font-weight="600">Responsive framing studies — preserve intent, actual native layout and availability follow the configured target</text>
-<text x="32" y="2214" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#48647A" font-weight="600">Portrait  ·  landscape  ·  extra small. The wireframes are editable layout references; profile sketches are not framebuffer captures.</text>
-<text x="32" y="2237" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#48647A" font-weight="600">Shared palette and icon master: design/PocketOS_Icons.svg · Shared controls: CONTROLS.md · Raster verification: NULL / FAST</text>
+<text x="32" y="1856" text-anchor="start" font-family="PocketOS-SemiBold" font-size="17" fill="#17334B" font-weight="600">Responsive framing studies — preserve intent, actual native layout and availability follow the configured target</text>
+<text x="32" y="2214" text-anchor="start" font-family="PocketOS-SemiBold" font-size="14" fill="#48647A" font-weight="600">Portrait  ·  landscape  ·  extra small. The wireframes are editable layout references; profile sketches are not framebuffer captures.</text>
+<text x="32" y="2237" text-anchor="start" font-family="PocketOS-SemiBold" font-size="14" fill="#48647A" font-weight="600">Shared palette and icon master: design/PocketOS_Icons.svg · Shared controls: CONTROLS.md · Raster verification: NULL / FAST</text>
 </g>
 <g id="screen-compact-portrait" data-screen="compact" data-profile="portrait" data-theme="light" data-screen-box="32 1878 210 280" data-background="#FFFFFF"><title>Riddim · Compact · light · portrait</title><rect x="32" y="1878" width="210" height="280" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(32.000 1945.083) scale(0.583333)">
 <rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
-<text x="18" y="27" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#080808" font-weight="600">Riddim</text>
-<text x="342" y="27" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">12:34</text>
-<text x="18" y="50" text-anchor="start" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">COMPACT</text>
-<text x="18" y="61" text-anchor="start" font-family="PocketOS SemiBold" font-size="11" fill="#080808" font-weight="600">PATTERN 1   BPM 128</text>
+<text x="18" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="14" fill="#080808" font-weight="600">Riddim</text>
+<text x="317.26" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">COMPACT</text>
+<text x="18" y="61" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#080808" font-weight="600">PATTERN 1   BPM 128</text>
 <rect x="258" y="44" width="84" height="25" rx="5" fill="#2995EE"/>
-<text x="300.0" y="60.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">PLAY</text>
-<text x="18" y="82" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#626562" font-weight="600">KICK</text>
+<text x="287.185" y="60.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">PLAY</text>
+<text x="18" y="82" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#626562" font-weight="600">KICK</text>
 <rect x="64" y="72" width="14" height="12" rx="2" fill="#2995EE"/>
 <rect x="81" y="72" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="98" y="72" width="14" height="12" rx="2" fill="#E6E2E6"/>
@@ -961,7 +961,7 @@
 <rect x="285" y="72" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="302" y="72" width="14" height="12" rx="2" fill="#2995EE"/>
 <rect x="319" y="72" width="14" height="12" rx="2" fill="#E6E2E6"/>
-<text x="18" y="97" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#626562" font-weight="600">CLAP</text>
+<text x="18" y="97" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#626562" font-weight="600">CLAP</text>
 <rect x="64" y="87" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="81" y="87" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="98" y="87" width="14" height="12" rx="2" fill="#E6E2E6"/>
@@ -978,7 +978,7 @@
 <rect x="285" y="87" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="302" y="87" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="319" y="87" width="14" height="12" rx="2" fill="#E6E2E6"/>
-<text x="18" y="112" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#626562" font-weight="600">HAT</text>
+<text x="18" y="112" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#626562" font-weight="600">HAT</text>
 <rect x="64" y="102" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="81" y="102" width="14" height="12" rx="2" fill="#2995EE"/>
 <rect x="98" y="102" width="14" height="12" rx="2" fill="#E6E2E6"/>
@@ -995,7 +995,7 @@
 <rect x="285" y="102" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="302" y="102" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="319" y="102" width="14" height="12" rx="2" fill="#2995EE"/>
-<text x="18" y="127" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#626562" font-weight="600">BASS</text>
+<text x="18" y="127" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#626562" font-weight="600">BASS</text>
 <rect x="64" y="117" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="81" y="117" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="98" y="117" width="14" height="12" rx="2" fill="#E6E2E6"/>
@@ -1013,22 +1013,22 @@
 <rect x="302" y="117" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="319" y="117" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="18.0" y="211" width="105.0" height="25" rx="5" fill="#2995EE"/>
-<text x="70.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">PADS</text>
+<text x="57.065" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">PADS</text>
 <rect x="126.0" y="211" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="178.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">SYNTH</text>
+<text x="161.36" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">SYNTH</text>
 <rect x="234.0" y="211" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="286.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">BANK</text>
+<text x="272.83" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">BANK</text>
 </g></g>
-<text x="137.0" y="2174" text-anchor="middle" font-family="PocketOS SemiBold" font-size="11" fill="#48647A" font-weight="600">PORTRAIT  210×280 (study)</text>
+<text x="68.2555" y="2174" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#48647A" font-weight="600">PORTRAIT  210×280 (study)</text>
 <g id="screen-sequencer-landscape" data-screen="sequencer" data-profile="landscape" data-theme="light" data-screen-box="276 1878 460 259" data-background="#FFFFFF"><title>Riddim · Sequencer · light · landscape</title><rect x="276" y="1878" width="460" height="259" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(319.520 1878.000) scale(1.036000)">
 <rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
-<text x="18" y="27" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#080808" font-weight="600">Riddim</text>
-<text x="342" y="27" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">12:34</text>
-<text x="18" y="50" text-anchor="start" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">SEQUENCER</text>
-<text x="18" y="61" text-anchor="start" font-family="PocketOS SemiBold" font-size="11" fill="#080808" font-weight="600">PATTERN 1   BPM 128</text>
+<text x="18" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="14" fill="#080808" font-weight="600">Riddim</text>
+<text x="317.26" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">SEQUENCER</text>
+<text x="18" y="61" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#080808" font-weight="600">PATTERN 1   BPM 128</text>
 <rect x="258" y="44" width="84" height="25" rx="5" fill="#2995EE"/>
-<text x="300.0" y="60.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">PLAY</text>
-<text x="18" y="82" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#626562" font-weight="600">KICK</text>
+<text x="287.185" y="60.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">PLAY</text>
+<text x="18" y="82" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#626562" font-weight="600">KICK</text>
 <rect x="64" y="72" width="14" height="12" rx="2" fill="#2995EE"/>
 <rect x="81" y="72" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="98" y="72" width="14" height="12" rx="2" fill="#E6E2E6"/>
@@ -1045,7 +1045,7 @@
 <rect x="285" y="72" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="302" y="72" width="14" height="12" rx="2" fill="#2995EE"/>
 <rect x="319" y="72" width="14" height="12" rx="2" fill="#E6E2E6"/>
-<text x="18" y="97" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#626562" font-weight="600">CLAP</text>
+<text x="18" y="97" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#626562" font-weight="600">CLAP</text>
 <rect x="64" y="87" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="81" y="87" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="98" y="87" width="14" height="12" rx="2" fill="#E6E2E6"/>
@@ -1062,7 +1062,7 @@
 <rect x="285" y="87" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="302" y="87" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="319" y="87" width="14" height="12" rx="2" fill="#E6E2E6"/>
-<text x="18" y="112" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#626562" font-weight="600">HAT</text>
+<text x="18" y="112" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#626562" font-weight="600">HAT</text>
 <rect x="64" y="102" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="81" y="102" width="14" height="12" rx="2" fill="#2995EE"/>
 <rect x="98" y="102" width="14" height="12" rx="2" fill="#E6E2E6"/>
@@ -1079,7 +1079,7 @@
 <rect x="285" y="102" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="302" y="102" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="319" y="102" width="14" height="12" rx="2" fill="#2995EE"/>
-<text x="18" y="127" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#626562" font-weight="600">BASS</text>
+<text x="18" y="127" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#626562" font-weight="600">BASS</text>
 <rect x="64" y="117" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="81" y="117" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="98" y="117" width="14" height="12" rx="2" fill="#E6E2E6"/>
@@ -1096,7 +1096,7 @@
 <rect x="285" y="117" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="302" y="117" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="319" y="117" width="14" height="12" rx="2" fill="#E6E2E6"/>
-<text x="18" y="142" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#626562" font-weight="600">LEAD</text>
+<text x="18" y="142" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#626562" font-weight="600">LEAD</text>
 <rect x="64" y="132" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="81" y="132" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="98" y="132" width="14" height="12" rx="2" fill="#2995EE"/>
@@ -1113,7 +1113,7 @@
 <rect x="285" y="132" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="302" y="132" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="319" y="132" width="14" height="12" rx="2" fill="#E6E2E6"/>
-<text x="18" y="157" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#626562" font-weight="600">KEYS</text>
+<text x="18" y="157" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#626562" font-weight="600">KEYS</text>
 <rect x="64" y="147" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="81" y="147" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="98" y="147" width="14" height="12" rx="2" fill="#E6E2E6"/>
@@ -1130,7 +1130,7 @@
 <rect x="285" y="147" width="14" height="12" rx="2" fill="#2995EE"/>
 <rect x="302" y="147" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="319" y="147" width="14" height="12" rx="2" fill="#E6E2E6"/>
-<text x="18" y="172" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#626562" font-weight="600">CHIP</text>
+<text x="18" y="172" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#626562" font-weight="600">CHIP</text>
 <rect x="64" y="162" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="81" y="162" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="98" y="162" width="14" height="12" rx="2" fill="#E6E2E6"/>
@@ -1147,7 +1147,7 @@
 <rect x="285" y="162" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="302" y="162" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="319" y="162" width="14" height="12" rx="2" fill="#E6E2E6"/>
-<text x="18" y="187" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#626562" font-weight="600">FX</text>
+<text x="18" y="187" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#626562" font-weight="600">FX</text>
 <rect x="64" y="177" width="14" height="12" rx="2" fill="#2995EE"/>
 <rect x="81" y="177" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="98" y="177" width="14" height="12" rx="2" fill="#E6E2E6"/>
@@ -1165,28 +1165,28 @@
 <rect x="302" y="177" width="14" height="12" rx="2" fill="#2995EE"/>
 <rect x="319" y="177" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="18.0" y="211" width="51.0" height="25" rx="5" fill="#2995EE"/>
-<text x="43.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">NEW</text>
+<text x="32" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">NEW</text>
 <rect x="72.0" y="211" width="51.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="97.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">EDIT</text>
+<text x="86.295" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">EDIT</text>
 <rect x="126.0" y="211" width="51.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="151.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">KEYS</text>
+<text x="138.24" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">KEYS</text>
 <rect x="180.0" y="211" width="51.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="205.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">MIX</text>
+<text x="196.595" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">MIX</text>
 <rect x="234.0" y="211" width="51.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="259.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">SONG</text>
+<text x="244.77" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">SONG</text>
 <rect x="288.0" y="211" width="51.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="313.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">PROJECT</text>
+<text x="290.245" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">PROJECT</text>
 </g></g>
-<text x="506.0" y="2153" text-anchor="middle" font-family="PocketOS SemiBold" font-size="11" fill="#48647A" font-weight="600">LANDSCAPE  460×259 (study)</text>
+<text x="432.1845" y="2153" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#48647A" font-weight="600">LANDSCAPE  460×259 (study)</text>
 <g id="screen-compact-xs" data-screen="compact" data-profile="xs" data-theme="light" data-screen-box="773 1878 240 135" data-background="#FFFFFF"><title>Riddim · Compact · light · xs</title><rect x="773" y="1878" width="240" height="135" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(795.800 1878.000) scale(0.540000)">
 <rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
-<text x="18" y="27" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#080808" font-weight="600">Riddim</text>
-<text x="342" y="27" text-anchor="end" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">12:34</text>
-<text x="18" y="50" text-anchor="start" font-family="PocketOS SemiBold" font-size="10" fill="#626562" font-weight="600">COMPACT</text>
-<text x="18" y="61" text-anchor="start" font-family="PocketOS SemiBold" font-size="11" fill="#080808" font-weight="600">PATTERN 1   BPM 128</text>
+<text x="18" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="14" fill="#080808" font-weight="600">Riddim</text>
+<text x="317.26" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">COMPACT</text>
+<text x="18" y="61" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#080808" font-weight="600">PATTERN 1   BPM 128</text>
 <rect x="258" y="44" width="84" height="25" rx="5" fill="#2995EE"/>
-<text x="300.0" y="60.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">PLAY</text>
-<text x="18" y="82" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#626562" font-weight="600">KICK</text>
+<text x="287.185" y="60.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">PLAY</text>
+<text x="18" y="82" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#626562" font-weight="600">KICK</text>
 <rect x="64" y="72" width="14" height="12" rx="2" fill="#2995EE"/>
 <rect x="81" y="72" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="98" y="72" width="14" height="12" rx="2" fill="#E6E2E6"/>
@@ -1203,7 +1203,7 @@
 <rect x="285" y="72" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="302" y="72" width="14" height="12" rx="2" fill="#2995EE"/>
 <rect x="319" y="72" width="14" height="12" rx="2" fill="#E6E2E6"/>
-<text x="18" y="97" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#626562" font-weight="600">CLAP</text>
+<text x="18" y="97" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#626562" font-weight="600">CLAP</text>
 <rect x="64" y="87" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="81" y="87" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="98" y="87" width="14" height="12" rx="2" fill="#E6E2E6"/>
@@ -1220,7 +1220,7 @@
 <rect x="285" y="87" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="302" y="87" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="319" y="87" width="14" height="12" rx="2" fill="#E6E2E6"/>
-<text x="18" y="112" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#626562" font-weight="600">HAT</text>
+<text x="18" y="112" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#626562" font-weight="600">HAT</text>
 <rect x="64" y="102" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="81" y="102" width="14" height="12" rx="2" fill="#2995EE"/>
 <rect x="98" y="102" width="14" height="12" rx="2" fill="#E6E2E6"/>
@@ -1237,7 +1237,7 @@
 <rect x="285" y="102" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="302" y="102" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="319" y="102" width="14" height="12" rx="2" fill="#2995EE"/>
-<text x="18" y="127" text-anchor="start" font-family="PocketOS SemiBold" font-size="9" fill="#626562" font-weight="600">BASS</text>
+<text x="18" y="127" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#626562" font-weight="600">BASS</text>
 <rect x="64" y="117" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="81" y="117" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="98" y="117" width="14" height="12" rx="2" fill="#E6E2E6"/>
@@ -1255,13 +1255,13 @@
 <rect x="302" y="117" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="319" y="117" width="14" height="12" rx="2" fill="#E6E2E6"/>
 <rect x="18.0" y="211" width="105.0" height="25" rx="5" fill="#2995EE"/>
-<text x="70.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">PADS</text>
+<text x="57.065" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#FFFFFF" font-weight="600">PADS</text>
 <rect x="126.0" y="211" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="178.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">SYNTH</text>
+<text x="161.36" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">SYNTH</text>
 <rect x="234.0" y="211" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
-<text x="286.5" y="227.5" text-anchor="middle" font-family="PocketOS SemiBold" font-size="10" fill="#080808" font-weight="600">BANK</text>
+<text x="272.83" y="227.5" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#080808" font-weight="600">BANK</text>
 </g></g>
-<text x="893.0" y="2029" text-anchor="middle" font-family="PocketOS SemiBold" font-size="11" fill="#48647A" font-weight="600">XS  240×135 (study)</text>
-<text x="1050" y="1903" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#17334B" font-weight="600">Profile intent</text>
-<text x="1050" y="1927" text-anchor="start" font-family="PocketOS SemiBold" font-size="13" fill="#48647A" font-weight="600">V2 needs at least 800×480; compact legacy workspace below.</text>
+<text x="844.8365" y="2029" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#48647A" font-weight="600">XS  240×135 (study)</text>
+<text x="1050" y="1903" text-anchor="start" font-family="PocketOS-SemiBold" font-size="15" fill="#17334B" font-weight="600">Profile intent</text>
+<text x="1050" y="1927" text-anchor="start" font-family="PocketOS-SemiBold" font-size="13" fill="#48647A" font-weight="600">V2 needs at least 800×480; compact legacy workspace below.</text>
 </svg>

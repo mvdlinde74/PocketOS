@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 FONT = ROOT / "design/PocketOS-SemiBold.ttf"
 SVG = "{http://www.w3.org/2000/svg}"
-FAMILY = "PocketOS SemiBold"
+FAMILY = "PocketOS-SemiBold"
 
 def u16(data, offset):
     return struct.unpack_from(">H", data, offset)[0]
@@ -22,13 +22,13 @@ def tables(data):
         entries[name] = data[offset:offset+size]
     return entries
 
-def windows_names(data):
+def font_names(data, platform_id=3, encoding_id=1, language_id=0x409):
     _, count, offset = struct.unpack_from(">HHH", data)
     result = {}
     for i in range(count):
         platform, encoding, lang, name, size, pos = struct.unpack_from(">6H", data, 6+12*i)
-        if (platform, encoding, lang) == (3, 1, 0x409):
-            result[name] = data[offset+pos:offset+pos+size].decode("utf-16-be")
+        if (platform, encoding, lang) == (platform_id, encoding_id, language_id):
+            result[name] = data[offset+pos:offset+pos+size].decode("utf-16-be" if platform_id == 3 else "mac_roman")
     return result
 
 def bmp_cmap(data):
@@ -60,11 +60,16 @@ class CanonicalTypeface(unittest.TestCase):
         self.assertIn(b"glyf", table)
         self.assertIn(b"loca", table)
         self.assertEqual(u16(table[b"OS/2"], 4), 600)
-        names = windows_names(table[b"name"])
+        names = font_names(table[b"name"])
+        mac = font_names(table[b"name"], 1, 0, 0)
         self.assertEqual(names[1], FAMILY)
-        self.assertEqual(names[6], "PocketOS-SemiBold")
-        self.assertEqual(names[16], "PocketOS")
-        self.assertEqual(names[17], "SemiBold")
+        for name_id in (1, 4, 6, 16, 18):
+            self.assertEqual(names[name_id], FAMILY)
+            self.assertEqual(mac[name_id], FAMILY)
+        self.assertEqual(names[2], "Regular")
+        self.assertEqual(names[17], "Regular")
+        self.assertEqual(names[5], "Version 1.001")
+        self.assertEqual(mac[5], "Version 1.001")
         self.assertIn("GNU General Public License", names[13])
         self.assertIn("special exception", names[13])
         self.assertGreater(u16(table[b"maxp"], 4), 1000)
@@ -84,9 +89,22 @@ class CanonicalTypeface(unittest.TestCase):
                 with self.subTest(path=path.name, text=node.text):
                     self.assertEqual(node.get("font-family"), FAMILY)
                     self.assertEqual(node.get("font-weight"), "600")
+                    self.assertEqual(node.get("text-anchor"), "start")
+                    float(node.get("x"))
                     for ch in "".join(node.itertext()):
                         if not ch.isspace():
                             self.assertIn(ord(ch), chars, f"missing U+{ord(ch):04X}")
+
+    def test_shared_design_master_uses_same_face(self):
+        path = ROOT / "design/PocketOS_design.svg"
+        for node in ET.parse(path).iter(SVG+"text"):
+            self.assertEqual(node.get("font-family"), FAMILY)
+            self.assertEqual(node.get("font-weight"), "600")
+            self.assertEqual(node.get("text-anchor"), "start")
+            self.assertIn("font-family:'PocketOS-SemiBold'", node.get("style", ""))
+            for run in node.iter():
+                self.assertNotIn("text-anchor:middle", run.get("style", ""))
+                self.assertNotIn("text-anchor:end", run.get("style", ""))
 
 if __name__ == "__main__":
     unittest.main()
