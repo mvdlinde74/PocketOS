@@ -59,7 +59,7 @@ int main(){
         assert(resource_context.retrieve_resource(id)==asset);
     }
     PocketOSEvent activate{};activate.type=PocketOSEventType::KeyActivate;
-    pocketos::dispatch_shell_event(os,activate);step(os,5);assert(active(os,"SPECTACLE"));
+    pocketos::dispatch_shell_event(os,activate);settle(os);assert(active(os,"SPECTACLE"));
     std::set<uint64_t> hashes;
     for(unsigned chapter=0;chapter<10;++chapter){
         if(chapter)now+=12000;
@@ -70,13 +70,13 @@ int main(){
     assert(hashes.size()==10);
     PocketOSEvent home{};home.type=PocketOSEventType::SwipeUp;
     pocketos::dispatch_shell_event(os,home);settle(os);assert(active(os,"LAUNCHER"));
-    pocketos::dispatch_shell_event(os,activate);step(os,5);assert(active(os,"SPECTACLE"));
+    pocketos::dispatch_shell_event(os,activate);settle(os);assert(active(os,"SPECTACLE"));
     pocketos::dispatch_shell_event(os,home);settle(os);assert(active(os,"LAUNCHER"));
-    assert(pocketos::shell_launch_app(os,"FOUNTAIN"));step(os,5);
+    assert(pocketos::shell_launch_app(os,"FOUNTAIN"));settle(os);
     assert(active(os,"FOUNTAIN"));
     const auto before=presents;step(os,5);assert(presents>before);
     pocketos::dispatch_shell_event(os,home);settle(os);assert(active(os,"LAUNCHER"));
-    assert(pocketos::shell_launch_app(os,"FENIX"));step(os,3);
+    assert(pocketos::shell_launch_app(os,"FENIX"));settle(os);
     assert(active(os,"FENIX"));const auto cube=hash();step(os,2);assert(hash()!=cube);
     pocketos::dispatch_shell_event(os,activate);step(os,1);
     bool red=false,green=false,gold=false;

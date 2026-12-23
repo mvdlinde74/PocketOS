@@ -30,7 +30,9 @@ struct SilkState {
     uint32_t app_started_ms=0,theme_started_ms=0;
     uint16_t theme_previous_bg=0;
     bool theme_to_dark=false;
-    bool home_reveal = false;
+    bool home_reveal = false, launcher_departure = false;
+    uint32_t launch_started_ms = 0;
+    int launcher_source = 0;
     uint32_t home_started_ms = 0;
     int home_offset=0, home_width=0, home_height=0, home_orientation=0;
     float control_feedback = 1.0f;
@@ -66,8 +68,8 @@ public:
     SilkDispatchResult dispatch(PocketOS& os, const PocketOSEvent& event,
                                 const SilkNotification* notification = nullptr);
     static constexpr uint8_t notification_capacity = 8; // waiting, plus the active toast
-    // Before any app draws: move the actual previous frame, never a placeholder.
-    bool render_home_slide(PocketOS& os);
+    // Before the active app draws: present the outgoing HOME or launcher phase.
+    bool render_before_app(PocketOS& os);
     uint32_t home_icon_progress(PocketOS& os) const;
     void render(PocketOS& os);
     bool launch(PocketOS& os, const char* app_id);
@@ -83,7 +85,7 @@ public:
     // Read-only observation of structural shell transitions after a guest frame.
     // Continuous app motion, control feedback and notifications are not a gate.
     bool transition_active() const {
-        return state_.home_reveal || state_.app_reveal || state_.theme_reveal ||
+        return state_.home_reveal || state_.launcher_departure || state_.app_reveal || state_.theme_reveal ||
                state_.app_transition < 0.999f || state_.pulse_slide.moving() ||
                state_.pulse_pages.moving() || page_slide_.moving();
     }

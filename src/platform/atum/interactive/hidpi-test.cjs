@@ -31,7 +31,7 @@ function exact(){
             throw Error('HiDPI RGB565 mismatch '+i);
     }
 }
-function tap(x,y){app.touch(true,x,y);tick(2);app.touch(false,x,y);tick(3);}
+function tap(x,y){app.touch(true,x,y);tick(2);app.touch(false,x,y);tick(3);settleTransition();}
 function settleTransition(){
     for(let i=0;i<30&&app.transitionActive();i+=2)tick(2,34);
     assert.equal(app.transitionActive(),false,'HiDPI guest transition did not settle');

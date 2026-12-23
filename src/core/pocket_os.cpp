@@ -108,15 +108,15 @@ void PocketOS::loop(){
                 app_us=tick()-draw_start;
 #endif
             }else{
-                const bool outgoing_home=state_->silk.render_home_slide(*this);
-                if(!outgoing_home){
+                const bool outgoing=state_->silk.render_before_app(*this);
+                if(!outgoing){
                     PocketOSAppContext c(this,state_->apps[state_->current_app].id);
                     if(state_->apps[state_->current_app].update)state_->apps[state_->current_app].update(c);
                 }
 #if defined(POCKETOS_VIDEO_PROFILE_DRAW) && POCKETOS_VIDEO_PROFILE_DRAW
                 const uint32_t silk_start=tick();app_us=silk_start-draw_start;
 #endif
-                if(!outgoing_home)state_->silk.render(*this);
+                if(!outgoing)state_->silk.render(*this);
 #if defined(POCKETOS_VIDEO_PROFILE_DRAW) && POCKETOS_VIDEO_PROFILE_DRAW
                 silk_us=tick()-silk_start;
 #endif

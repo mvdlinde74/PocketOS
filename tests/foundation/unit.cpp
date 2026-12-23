@@ -1097,6 +1097,7 @@ struct TestPlatformState {
     int tones=0,last_hz=0,last_ms=0;
     int pcm_oneshots=0,pcm_channels=0;
     size_t pcm_frames=0;
+    uint32_t pcm_signature=0;
     uint32_t pcm_rate=0;
     bool pcm_non_silent=false,pcm_silent_edges=false,accept_pcm=true;
     int volume=-1,brightness=-1,orientation=-1,scans=0,serial=0,restarts=0;
@@ -1201,7 +1202,7 @@ TEST(Fenix_SilkLifecycleOnNativePortrait){
     TestPlatformState platform;auto os=make_os(platform);
     auto step=[&](){platform.ms+=90;platform.us=platform.ms*1000;os->loop();};
     EXPECT_TRUE(pocketos::shell_launch_app(*os,"FENIX"));
-    step();step();
+    os->state_->silk.finish_motion(*os);step();step();
     EXPECT_STREQ(os->state_->apps[os->state_->current_app].id,"FENIX");
     PocketOSEvent activate{};
 #if POCKET_OS_FENIX_ISLAND
@@ -1240,7 +1241,7 @@ TEST(Fenix_SilkLifecycleOnNativePortrait){
     pocketos::dispatch_shell_event(*os,activate);step();
     EXPECT_STREQ(os->state_->apps[os->state_->current_app].id,"LAUNCHER");
 #if POCKET_OS_FENIX_ISLAND
-    EXPECT_TRUE(pocketos::shell_launch_app(*os,"FENIX"));step();step();
+    EXPECT_TRUE(pocketos::shell_launch_app(*os,"FENIX"));os->state_->silk.finish_motion(*os);step();step();
     EXPECT_TRUE(platform.fb.front()!=0x8410);
 #endif
 }
@@ -1963,6 +1964,7 @@ TEST(Shell_TouchSwipesKeepActiveAppAndOpenQuickActions) {
     touch_swipe(platform, *os, 330, 220, 30, 220);
     EXPECT_STREQ(state->apps[state->current_app].id, "LAUNCHER");
     EXPECT_TRUE(pocketos::shell_launch_app(*os,"CORE"));
+    state->silk.finish_motion(*os);
     touch_swipe(platform, *os, 30, 220, 330, 220);
     EXPECT_STREQ(state->apps[state->current_app].id, "CORE");
     touch_swipe(platform, *os, 330, 220, 30, 220);
@@ -2031,7 +2033,7 @@ TEST(Silk_NotificationDispatchFIFOOwnsPayloadAndNeverReplacesActive) {
     TestPlatformState hooks, other_hooks;
     auto os=make_os(hooks), other=make_os(other_hooks);
     auto& silk=os->state_->silk;
-    EXPECT_TRUE(silk.launch(*os,"HELLO"));
+    EXPECT_TRUE(silk.launch(*os,"HELLO"));silk.finish_motion(*os);
     EXPECT_EQ(silk.dispatch(*os,{E::Notification}),R::Ignored);
     hooks.ms=UINT32_MAX-40; // cross the uint32_t clock boundary
     PocketOSAppContext app(os.get(),"HELLO");
@@ -2141,6 +2143,7 @@ TEST(Silk_RiddimKeepsVerticalGesturesAndExplicitHome) {
     auto* original_apps=state->apps;
     const size_t original_count=state->app_count;
     state->apps=apps;state->app_count=2;state->current_app=0;
+    os->set_animations_enabled(false);
     auto& silk=state->silk;
     EXPECT_TRUE(silk.launch(*os,"RIDDIM"));
     PocketOSEvent up{}; up.type=PocketOSEventType::SwipeUp; up.x=180;up.y=100;up.dy=-120;
@@ -2671,6 +2674,7 @@ TEST(Silk_ConfigurableSwipeActionsAndPulse) {
     pocketos::dispatch_shell_event(*os,e);
     EXPECT_EQ(state->current_app,0);
     EXPECT_TRUE(pocketos::shell_launch_app(*os,"VIDEO"));
+    state->silk.finish_motion(*os);
     const int active=state->current_app;
     EXPECT_EQ(state->service_registry.get_int("/SILK/swipe_left"),0);
     EXPECT_EQ(state->service_registry.get_int("/SILK/swipe_right"),0);
@@ -2857,7 +2861,7 @@ TEST(Silk_AppAndThemeRevealRespectGlobalMotion) {
     };
     os->set_animations_enabled(false);EXPECT_TRUE(silk.launch(*os,"HELLO"));
     const auto steady=paint();
-    EXPECT_TRUE(silk.launch(*os,"LAUNCHER"));os->set_animations_enabled(true);
+    EXPECT_TRUE(silk.launch(*os,"CORE"));os->set_animations_enabled(true);
     EXPECT_TRUE(silk.launch(*os,"HELLO"));silk.dispatch(*os,{E::DragEnd});
     EXPECT_TRUE(silk.view().app_reveal);
     const auto start=paint();EXPECT_TRUE(start!=steady);
@@ -2866,7 +2870,7 @@ TEST(Silk_AppAndThemeRevealRespectGlobalMotion) {
     EXPECT_TRUE(std::equal(steady.begin(),steady.begin()+w*h/2,mid.begin()));
     platform.ms+=app_reveal_ms/2;EXPECT_TRUE(paint()==steady);
     EXPECT_FALSE(silk.view().app_reveal);
-    EXPECT_TRUE(silk.launch(*os,"LAUNCHER"));EXPECT_TRUE(silk.launch(*os,"HELLO"));
+    EXPECT_TRUE(silk.launch(*os,"CORE"));EXPECT_TRUE(silk.launch(*os,"HELLO"));
     silk.dispatch(*os,{E::DragStart});EXPECT_FALSE(silk.view().app_reveal);
     EXPECT_TRUE(paint()==steady);
     const uint16_t old_bg=os->theme_color(ThemeBackgroundLow);
@@ -2971,7 +2975,28 @@ TEST(Silk_CompactPulsePagesNeverDrawBelowTheMovingPanel) {
     }
 }
 
-TEST(Silk_HomeSlidesTheLiveAppAndFliesIntoExactLauncherPixels) {
+TEST(Silk_LaunchMotionHasExactEndpointsAndReversedProgress) {
+    using namespace pocketos;
+    EXPECT_EQ(launch_flight_ms,280u);
+    EXPECT_EQ(launch_empty_ms,40u);
+    EXPECT_EQ(launch_slide_ms,240u);
+    EXPECT_EQ(launch_reveal_ms,560u);
+    EXPECT_EQ(launch_icon_progress(0),1024u);
+    EXPECT_EQ(launch_icon_progress(70),864u);
+    EXPECT_EQ(launch_icon_progress(140),512u);
+    EXPECT_EQ(launch_icon_progress(210),160u);
+    EXPECT_EQ(launch_icon_progress(280),0u);
+    EXPECT_EQ(launch_icon_progress(320),0u);
+    EXPECT_EQ(launch_slide_offset(160,319),160);
+    EXPECT_EQ(launch_slide_offset(160,320),160);
+    EXPECT_EQ(launch_slide_offset(160,380),135);
+    EXPECT_EQ(launch_slide_offset(160,440),80);
+    EXPECT_EQ(launch_slide_offset(160,500),25);
+    EXPECT_EQ(launch_slide_offset(160,560),0);
+    EXPECT_EQ(launch_slide_offset(160,600),0);
+}
+
+TEST(Silk_HomeAndLaunchMoveLiveAppFramesAndFlyIntoExactLauncherPixels) {
     using namespace pocketos;
     using E=PocketOSEventType;
     for(const auto& dims:{std::pair<int,int>{368,448},{240,160}}){
@@ -3062,6 +3087,57 @@ TEST(Silk_HomeSlidesTheLiveAppAndFliesIntoExactLauncherPixels) {
             EXPECT_TRUE(paint(home_flight_ms-home_flight_ms/2)==stable);
             EXPECT_EQ(launcher.home_icon_progress(),motion_one);
             EXPECT_FALSE(silk.view().home_reveal);EXPECT_FALSE(silk.transition_active());
+
+            // Launch is the inverse spectacle. The current app identity changes
+            // now, but the outgoing source is still the exact launcher layer.
+            EXPECT_TRUE(silk.launch(*os,"HELLO"));
+            EXPECT_STREQ(s->apps[s->current_app].id,"HELLO");
+            EXPECT_TRUE(silk.view().launcher_departure);EXPECT_TRUE(silk.transition_active());
+            EXPECT_EQ(launcher.home_icon_progress(),motion_one);
+            EXPECT_TRUE(paint()==stable);
+            const auto blocked=[&]{
+                EXPECT_EQ(silk.dispatch(*os,{E::Tap,int16_t(w/2),int16_t(h*3/5)}),SilkDispatchResult::Handled);
+                EXPECT_EQ(silk.dispatch(*os,{E::KeyActivate}),SilkDispatchResult::Handled);
+                EXPECT_FALSE(silk.view().alert_active); // HELLO's button was never tapped.
+                EXPECT_STREQ(s->apps[s->current_app].id,"HELLO");
+                EXPECT_FALSE(silk.view().quick_actions_open);
+                EXPECT_TRUE(silk.transition_active());
+            };
+            blocked();
+            EXPECT_TRUE(paint(launch_flight_ms/2)==flying);
+            EXPECT_EQ(launcher.home_icon_progress(),motion_one/2);
+            blocked();
+            EXPECT_TRUE(paint(launch_flight_ms-launch_flight_ms/2)==empty);
+            EXPECT_EQ(launcher.home_icon_progress(),0u);
+            EXPECT_TRUE(paint(launch_empty_ms/2)==empty);
+            EXPECT_TRUE(silk.transition_active());
+            blocked();
+            const auto arrival=paint(launch_empty_ms-launch_empty_ms/2);
+            EXPECT_TRUE(std::all_of(arrival.begin(),arrival.end(),[&](uint16_t p){return p==bg;}));
+            const auto halfway=paint(launch_slide_ms/2);
+            // The bottom half of the REAL app, including its backdrop, begins
+            // at the top; remaining rows are pristine theme background.
+            std::vector<uint16_t> expected(w*h,bg);
+            std::copy(live.begin()+w*(h/2),live.end(),expected.begin());
+            EXPECT_TRUE(halfway==expected);
+            blocked();
+            // The complete frame, including its own title bar, must land
+            // without a residual launcher or transition tint.
+            EXPECT_TRUE(paint(launch_slide_ms-launch_slide_ms/2)==live);
+            EXPECT_FALSE(silk.view().launcher_departure);EXPECT_FALSE(silk.transition_active());
+
+            // Reduced motion interrupts the reverse flight and incoming slide.
+            for(const auto delay:{launch_flight_ms/2,launch_flight_ms+launch_empty_ms+launch_slide_ms/2}){
+                os->set_animations_enabled(false);silk.home(*os);EXPECT_TRUE(paint()==stable);
+                os->set_animations_enabled(true);EXPECT_TRUE(silk.launch(*os,"HELLO"));paint(delay);
+                os->set_animations_enabled(false);
+                EXPECT_TRUE(paint()==live);
+                EXPECT_FALSE(silk.view().launcher_departure);EXPECT_FALSE(silk.transition_active());
+            }
+            silk.home(*os);EXPECT_TRUE(paint()==stable);
+            EXPECT_TRUE(silk.launch(*os,"HELLO"));EXPECT_TRUE(paint()==live);
+            EXPECT_FALSE(silk.transition_active());
+            silk.home(*os);EXPECT_TRUE(paint()==stable);
             // Reduced motion interrupts both the outgoing and arriving phases.
             for(const auto delay:{home_slide_ms/2,home_slide_ms+home_empty_ms+home_flight_ms/2}){
                 os->set_animations_enabled(false);
@@ -3077,7 +3153,7 @@ TEST(Silk_HomeSlidesTheLiveAppAndFliesIntoExactLauncherPixels) {
     }
 }
 
-TEST(Silk_HomeChimeIsSingleMutedAndHasToneFallback) {
+TEST(Silk_LaunchAndHomeChimesAreDistinctSingleMutedAndHaveToneFallback) {
     using namespace pocketos;
     TestPlatformState platform;
     auto native=make_platform(platform);
@@ -3085,34 +3161,63 @@ TEST(Silk_HomeChimeIsSingleMutedAndHasToneFallback) {
         auto& p=fixture(u);++p.pcm_oneshots;p.pcm_frames=frames;p.pcm_rate=rate;p.pcm_channels=channels;
         p.pcm_non_silent=std::any_of(samples,samples+frames*channels,[](int16_t v){return v!=0;});
         p.pcm_silent_edges=samples[0]==0&&samples[frames*channels-1]==0;
+        uint32_t hash=2166136261u;
+        for(size_t i=0;i<frames*channels;++i){
+            const auto v=uint16_t(samples[i]);
+            hash=(hash^uint8_t(v))*16777619u;
+            hash=(hash^uint8_t(v>>8))*16777619u;
+        }
+        p.pcm_signature=hash;
         return p.accept_pcm;
     };
     auto os=std::make_unique<PocketOS>(native);EXPECT_TRUE(os->init());
     finish_boot(platform,*os);
     auto& silk=os->state_->silk;
     ServiceContext audio(os.get(),"AUDIO");
-    EXPECT_TRUE(silk.launch(*os,"HELLO"));service_audio_update(audio);
+    auto step=[&](uint32_t dt){platform.ms+=dt;platform.us=platform.ms*1000u;os->loop();};
+    auto check=[&](uint32_t signature){
+        EXPECT_EQ(platform.pcm_channels,1);EXPECT_EQ(platform.pcm_rate,16000u);
+        EXPECT_EQ(platform.pcm_frames,2880u);
+        EXPECT_TRUE(platform.pcm_non_silent);EXPECT_TRUE(platform.pcm_silent_edges);
+        EXPECT_EQ(platform.pcm_signature,signature);
+    };
+    constexpr uint32_t confirm=0xd7712d78u,cancel=0xa88fc47eu;
     const int before=platform.pcm_oneshots;
-    silk.home(*os);
-    EXPECT_EQ(platform.pcm_oneshots,before+1);
-    EXPECT_EQ(platform.pcm_channels,1);EXPECT_EQ(platform.pcm_rate,16000u);
-    EXPECT_TRUE(platform.pcm_frames>=1600&&platform.pcm_frames<=4000);
-    EXPECT_TRUE(platform.pcm_non_silent);EXPECT_TRUE(platform.pcm_silent_edges);
-    platform.ms+=home_reveal_ms;platform.us=platform.ms*1000u;os->loop();
-    silk.home(*os); // already HOME; never restart the sound
-    EXPECT_EQ(platform.pcm_oneshots,before+1);
     EXPECT_TRUE(silk.launch(*os,"HELLO"));service_audio_update(audio);
+    EXPECT_EQ(platform.pcm_oneshots,before+1);check(confirm);
+    EXPECT_TRUE(silk.launch(*os,"HELLO")); // already active; never restart the sound
+    step(launch_reveal_ms);
+    EXPECT_EQ(platform.pcm_oneshots,before+1);
+    silk.home(*os);service_audio_update(audio);
+    EXPECT_EQ(platform.pcm_oneshots,before+2);check(cancel);
+    step(home_reveal_ms);
+    silk.home(*os); // already HOME; never restart the sound
+    EXPECT_EQ(platform.pcm_oneshots,before+2);
+
     const int tones=platform.tones;
     os->app_service_set("AUDIO","muted",PocketOSValue::boolean(true));service_audio_update(audio);
-    silk.home(*os);service_audio_update(audio);
-    EXPECT_EQ(platform.pcm_oneshots,before+1);EXPECT_EQ(platform.tones,tones);
-    os->app_service_set("AUDIO","muted",PocketOSValue::boolean(false));service_audio_update(audio);
     EXPECT_TRUE(silk.launch(*os,"HELLO"));service_audio_update(audio);
+    step(launch_reveal_ms);silk.home(*os);service_audio_update(audio);step(home_reveal_ms);
+    EXPECT_EQ(platform.pcm_oneshots,before+2);EXPECT_EQ(platform.tones,tones);
+    os->app_service_set("AUDIO","muted",PocketOSValue::boolean(false));service_audio_update(audio);
+
     platform.accept_pcm=false;const int tones_before_fallback=platform.tones;
-    silk.home(*os);service_audio_update(audio);
-    EXPECT_EQ(platform.pcm_oneshots,before+2);
+    EXPECT_TRUE(silk.launch(*os,"HELLO"));service_audio_update(audio);
+    EXPECT_EQ(platform.pcm_oneshots,before+3);check(confirm);
     EXPECT_EQ(platform.tones,tones_before_fallback+1);
     EXPECT_TRUE(platform.last_hz>0&&platform.last_ms>0);
+    const int confirm_hz=platform.last_hz,confirm_ms=platform.last_ms;
+    step(launch_reveal_ms);silk.home(*os);service_audio_update(audio);
+    EXPECT_EQ(platform.pcm_oneshots,before+4);check(cancel);
+    EXPECT_EQ(platform.tones,tones_before_fallback+2);
+    EXPECT_TRUE(platform.last_hz>0&&platform.last_ms>0);
+    EXPECT_TRUE(platform.last_hz!=confirm_hz || platform.last_ms!=confirm_ms);
+
+    // Reduced motion still provides single audio confirmation, no animation.
+    step(home_reveal_ms);platform.accept_pcm=true;os->set_animations_enabled(false);
+    EXPECT_TRUE(silk.launch(*os,"HELLO"));service_audio_update(audio);
+    EXPECT_EQ(platform.pcm_oneshots,before+5);check(confirm);
+    EXPECT_FALSE(silk.transition_active());
 }
 
 TEST(Launcher_PageSlideRendersBothDirectionsAndProtectsHitTests) {
@@ -3515,7 +3620,7 @@ TEST(System_VisibleCatalogueResponsiveNavigationAndLegacyIds) {
         EXPECT_FALSE(l.previous.contains(l.details.x,l.details.y));
         EXPECT_FALSE(l.details.contains(l.next.x,l.next.y));
     }
-    EXPECT_TRUE(os->app_launch("SYSTEM"));
+    EXPECT_TRUE(os->app_launch("SYSTEM"));s->silk.finish_motion(*os);
     PocketOSAppContext c(os.get(),"SYSTEM");
     auto* page=static_cast<uint8_t*>(c.private_memory(1));EXPECT_TRUE(page!=nullptr);
     EXPECT_EQ(*page,0u);
@@ -3598,6 +3703,7 @@ TEST(HelloButton_PostsFiveSecondNotificationBelowQuickActions) {
     auto os = make_os(platform);
     auto* state = os->state_;
     EXPECT_TRUE(pocketos::shell_launch_app(*os, "HELLO"));
+    state->silk.finish_motion(*os);
 
     PocketOSEvent tap;
     tap.type = PocketOSEventType::Tap;
@@ -3645,6 +3751,7 @@ TEST(AnimationApp_OffersDirectSmoothAndNoneMotion) {
     auto os = make_os(platform);
     auto* state = os->state_;
     EXPECT_TRUE(pocketos::shell_launch_app(*os, "ANIMATION"));
+    state->silk.finish_motion(*os);
     platform.ms += 240;
     pocketos::update_animations(*os);
 
@@ -3923,6 +4030,7 @@ TEST(VideoQuickActions_OpenRenderAndControlDriver) {
     auto os = make_os(platform);
     auto* state = os->state_;
     EXPECT_TRUE(pocketos::shell_launch_app(*os, "VIDEO"));
+    state->silk.finish_motion(*os);
     PocketOSApp& app = state->apps[state->current_app];
     EXPECT_STREQ(app.id, "VIDEO");
     EXPECT_EQ(app.quick_action_count, 2);
@@ -3968,6 +4076,7 @@ TEST(LevelQuickAction_RendersAndInvokesButtonCard) {
     auto os = make_os(platform);
     auto* state = os->state_;
     EXPECT_TRUE(pocketos::shell_launch_app(*os, "LEVEL"));
+    state->silk.finish_motion(*os);
     PocketOSEvent event;
     EXPECT_STREQ(state->apps[state->current_app].id, "LEVEL");
     event.type = PocketOSEventType::SwipeDown;
@@ -4306,6 +4415,7 @@ TEST(DefaultApps_HardwareNavigationWrapsCompleteCatalogue) {
     auto os = make_os(platform);
     auto* state = os->state_;
     EXPECT_TRUE(pocketos::shell_launch_app(*os,state->apps[1].id));
+    state->silk.finish_motion(*os);
     for (size_t i = 2; i < state->app_count; ++i) {
         ++state->hw.button_right_count;
         pocketos::update_shell(*os);
@@ -4315,6 +4425,7 @@ TEST(DefaultApps_HardwareNavigationWrapsCompleteCatalogue) {
     pocketos::update_shell(*os);
     EXPECT_EQ(state->current_app, 0);
     EXPECT_TRUE(pocketos::shell_launch_app(*os,"SYSTEM"));
+    state->silk.finish_motion(*os);
     for (int i=static_cast<int>(state->app_count)-2;i>=0;--i) {
         ++state->hw.button_left_count;
         pocketos::update_shell(*os);
@@ -4335,6 +4446,7 @@ TEST(DefaultApps_HardwareButtonsNavigateCatalogue) {
     EXPECT_STREQ(state->apps[state->current_app].id, "LAUNCHER");
 
     EXPECT_TRUE(pocketos::shell_launch_app(*os,"GROVEGUARD"));
+    state->silk.finish_motion(*os);
     ++state->hw.button_right_count;
     pocketos::update_shell(*os);
     EXPECT_STREQ(state->apps[state->current_app].id, "CORE");
@@ -4556,7 +4668,7 @@ TEST(Release_ColorKeySpriteAndHomeGesture) {
     sprite.clear(B);
     sprite.image_colorkey(image,1,1,2,2,0xF81F,true);
     EXPECT_TRUE(graphics_test::matches_rgb565(fb,16,4,4,4,flipped));
-    EXPECT_TRUE(pocketos::shell_launch_app(*os,"CORE"));
+    EXPECT_TRUE(pocketos::shell_launch_app(*os,"CORE"));s->silk.finish_motion(*os);
     PocketOSEvent home;home.type=PocketOSEventType::SwipeUp;
     home.y=100;home.dy=-340;
     pocketos::dispatch_shell_event(*os,home);

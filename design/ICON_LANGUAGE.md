@@ -25,34 +25,57 @@ Display acceptance checks catalogue coverage, distinct masks, partial alpha,
 transparent borders and bounds at three output sizes. Visual and performance
 acceptance on hardware remain separate.
 
-## Editing the master in Amadine
+## PocketOS Resource Master — editing in Amadine
 
-1. Download/open `design/PocketOS_Icons.svg` in Amadine. All 36 symbols are
-   editable strokes, not PNGs. Blue tiles, text labels and the white artboard
-   are preview-only; the launcher still chooses the live theme colors.
-2. Keep the 36 named icon groups (`RIDDIM`, `TIME`, etc.) and their original grid
-   placement. Edit the vector path inside each group, not the group name,
-   tile or label. Each group uses a local 24 × 24 grid and the reference
-   stroke is 1.7 units, round caps/joins, no fill. Snap to whole grid units;
-   the current freestanding renderer handles integer coordinates only.
-3. Export SVG, preserving named groups and editable path geometry, without
-   outlining strokes or flattening/scaling the groups into page coordinates.
-   Replace the master in the working tree. Real Amadine iPad round-trip
-   qualification is still required: the extractor rejects incompatible
-   exports with an error instead of silently changing artwork.
-4. From the repository root, regenerate and run FAST:
+The existing `design/PocketOS_Icons.svg` is now the entire visual system
+resource sheet. Black symbols are loose paths on one white artboard, without
+per-icon tiles. Sections contain:
 
-   ```sh
-   python3 tools/extract_launcher_icons.py
-   sh build.sh fast
-   ```
+- The 36 editable launcher paths (24-unit grid, 1.7 stroke).
+- All 19 native 1bpp 32×32 semantic masks, represented by exact filled vectors.
+- The six actual light and six actual dark RGB565 defaults. Labels show
+  expanded device hex and the packed RGB565 value.
+- Both FreeSans 2bpp atlases: 96 characters each, including space/DEL and
+  original advances. Big uses the Normal 32px atlas at 2×.
+- The 12 native clock outlines (Roboto; existing 1/256-unit geometry).
+- The canonical and native crowns, RGB565 crown texture, and both full and
+  compact boot wordmarks.
 
-FAST checks the generated file is byte-identical to extraction and runs the
-extractor's unit tests, before compiling the native C++ suite. This catches
-missing/duplicate IDs, unsupported path geometry and stale generated data.
-The checked-in output makes cross builds independent of Python. The 1bpp
-resource catalogue remains unchanged; it is a separate semantic fallback
-for compact displays and not generated from these strokes.
+The bitmap fonts and raster-only images use exact editable vector pixel runs;
+they are not invented smooth FreeSans/Bézier re-tracings. Only the original
+clock/crown sources and launcher symbols contain native vector outlines.
+This is the built-in visual system catalogue, not audio, dynamic textures,
+external resources, or app-owned game art.
+
+The launcher remains SVG-authored. Keep named groups (`RIDDIM`, `TIME`, etc.),
+local integer geometry, black/unfilled 1.7-unit round strokes and original
+24-unit grid. Export SVG without flattening the group transforms or outlining
+strokes. Regenerate the C++ table:
+
+```sh
+python3 tools/extract_launcher_icons.py
+sh build.sh fast
+```
+
+All other sections currently mirror the native resource tables. Their shapes
+can be edited in Amadine as proposals, but arbitrary edits are not yet
+automatically imported into the runtime tables. The strict conversion helpers
+prove the bitmap masks/glyphs can reproduce the exact packed data and swatches
+reproduce RGB565; the inverse of an arbitrary editor export is not yet a
+general asset compiler. FAST refuses stale native reference geometry rather
+than silently discarding edits. To refresh after an intentional native asset
+change, explicitly run:
+
+```sh
+python3 tools/generate_resource_design.py --refresh
+sh build.sh fast
+```
+
+Refresh rebuilds the reference sections from native sources, keeping the
+launcher paths. It overwrites reference-only edits; preserve any design draft
+separately before refreshing. Physical Amadine round-trip remains to be tested.
+There is no new runtime XML parser, memory requirement or cross-build Python
+dependency; the native resource headers and 1bpp fallbacks remain unchanged.
 
 ## Mask reuse
 

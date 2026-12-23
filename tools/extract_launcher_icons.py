@@ -242,7 +242,7 @@ def extract(svg_data):
             if group.tag == SVG + "path" and not identifier.startswith("preview-"):
                 raise ValueError("root-level paths must be marked preview- or placed in an icon group")
             continue
-        if identifier.startswith("preview-"):
+        if identifier.startswith("preview-") or identifier == "resource-reference":
             continue
         if identifier not in ICON_IDS:
             raise ValueError(f"unknown top-level icon group: {identifier!r}")
