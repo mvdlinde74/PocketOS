@@ -31,7 +31,16 @@ const server=http.createServer((req,res)=>{
    document.querySelector('#status').textContent.includes(' | '+id+' | 34 apps')&&
    !app.transitionActive(),id,{timeout:30000});
   const waitApp=id=>waitGuest(page,id);
+  const checkBuild=async(target,manifest,resolution)=>{
+   const identity=target.locator('#buildIdentity'),commit=target.locator('#buildCommit');
+   assert.ok(await identity.isVisible(),'Build identity must be visible outside diagnostics');
+   assert.equal(await commit.getAttribute('data-source-commit'),manifest.source_commit);
+   assert.equal(await commit.getAttribute('data-build-state'),'clean');
+   assert.equal(await commit.textContent(),manifest.source_commit.slice(0,12));
+   assert.equal(await identity.textContent(),'Build '+manifest.source_commit.slice(0,12)+' · '+resolution);
+  };
   await page.goto(url);await waitApp('LAUNCHER');
+  await checkBuild(page,manifest,'800×480');
   assert.match(await page.locator('#publicStatus').textContent(),/PocketOS is running/);
   assert.equal(await page.evaluate(()=>audio.ready()),false);
   assert.equal(await page.evaluate(()=>!!ac),false,'No audio context before gesture');
@@ -46,6 +55,7 @@ const server=http.createServer((req,res)=>{
   assert.equal(await page.locator('#sound').isVisible(),false,'Audio retry must not be a primary boot control');
   await page.waitForFunction(()=>audio.ready(),null,{timeout:10000});
   await page.reload();await waitApp('LAUNCHER');
+  await checkBuild(page,manifest,'800×480');
   assert.equal(await page.evaluate(()=>!!ac),false,'Reload remains gesture-safe');
   const reloadBox=await page.locator('#screen').boundingBox();
   if(engine==='webkit')await page.touchscreen.tap(reloadBox.x+76*reloadBox.width/800,reloadBox.y+92*reloadBox.height/480);
@@ -66,6 +76,7 @@ const server=http.createServer((req,res)=>{
   const hiErrors=[];hi.on('pageerror',e=>hiErrors.push(e.message));
   await hi.goto(url+'hidpi.html');
   await waitGuest(hi,'LAUNCHER');
+  await checkBuild(hi,hiManifest,'1600×960');
   assert.deepEqual(await hi.evaluate(()=>[screen.width,screen.height,app.nativePixels().length]),[1600,960,1536000]);
   assert.ok(await hi.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
   const hb=await hi.locator('#screen').boundingBox();

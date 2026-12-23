@@ -6,12 +6,16 @@ import json
 import os
 from pathlib import Path
 import sys
+sys.dont_write_bytecode = True
+from build_identity import require_public_identity
 
 source = Path(sys.argv[1])
 site = Path(sys.argv[2])
 site.mkdir(parents=True, exist_ok=True)
 root = Path(__file__).resolve().parents[4]
+source_commit = os.environ["GITHUB_SHA"]
 data = source.read_bytes()
+require_public_identity(data, source_commit, "800×480")
 marker = b'data-public-boot="false"'
 assert data.count(marker) == 1
 assert all(token not in data for token in (b'@burner.wasm@', b'@raith.img@', b'@pocketos.img@', b'@public.crown@'))
@@ -22,6 +26,7 @@ data = data.replace(marker, b'data-public-boot="true"', 1)
 hi_source = source.parent / "hidpi" / source.name
 if hi_source.is_file():
     hi = hi_source.read_bytes()
+    require_public_identity(hi, source_commit, "1600×960")
     assert hi.count(marker) == 1
     assert b'width="1600" height="960"' in hi
     assert all(token not in hi for token in (b'@burner.wasm@', b'@raith.img@', b'@pocketos.img@', b'@public.crown@'))
@@ -30,7 +35,7 @@ if hi_source.is_file():
     (site / "hidpi.json").write_text(json.dumps({
         "schema": "pocketos.public-boot.v1",
         "url": "https://vincentteuben.github.io/PocketOS/hidpi.html",
-        "source_commit": os.environ["GITHUB_SHA"],
+        "source_commit": source_commit,
         "workflow_run": os.environ["GITHUB_RUN_ID"],
         "sha256": hashlib.sha256(hi).hexdigest(),
     }, indent=2) + "\n")
@@ -38,7 +43,7 @@ if hi_source.is_file():
 (site / "boot.json").write_text(json.dumps({
     "schema": "pocketos.public-boot.v1",
     "url": "https://vincentteuben.github.io/PocketOS/",
-    "source_commit": os.environ["GITHUB_SHA"],
+    "source_commit": source_commit,
     "workflow_run": os.environ["GITHUB_RUN_ID"],
     "sha256": hashlib.sha256(data).hexdigest(),
 }, indent=2) + "\n")

@@ -15,12 +15,15 @@ html[data-public-boot="true"] #publicHeading img{width:42px;height:42px;object-f
 html[data-public-boot="true"] #publicHeading[hidden],#publicStatus[hidden],#publicLinks[hidden]{display:none}
 html[data-public-boot="true"] #publicStatus{margin:12px 0;font-size:15px}
 html[data-public-boot="true"] details{margin:12px 0}
+#buildIdentity{margin:8px 0 12px;font-size:13px;font-variant-numeric:tabular-nums;opacity:.8}
+#buildCommit{font-size:inherit;overflow-wrap:anywhere}
 </style></head><body>
 <header id="developerHeading"><h1>PocketOS · Interactive candidate</h1><p>ATUM → RAITH → PocketOS · Original 800×480 RGB565 pixels · 33 apps · Offline-capable</p></header>
 <header id="publicHeading" hidden><img alt="" src="@public.crown@"><h1>PocketOS</h1></header>
 <noscript>PocketOS needs JavaScript and WebAssembly. Open this page in a normal browser with JavaScript enabled. <a href="https://github.com/vincentteuben/PocketOS">Official source</a>.</noscript>
 <canvas id="screen" tabindex="0" width="800" height="480" aria-label="PocketOS display"></canvas>
 <p id="publicStatus" role="status" hidden>Starting PocketOS…</p>
+@build.identity@
 <button id="start">IGNITE</button> <button id="pause" disabled>PAUSE</button>
 <details id="diagnostics" open><summary>Controls and diagnostics</summary>
 <p id="status" role="status">Ready. Audio starts with the first normal interaction.</p>
