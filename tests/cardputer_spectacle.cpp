@@ -95,7 +95,7 @@ int main(){
         assert(varied);hashes.insert(hash());
     }
     assert(hashes.size()==10);
-    PocketOSEvent home{};home.type=PocketOSEventType::SwipeUp;
+    PocketOSEvent home{};home.type=PocketOSEventType::SwipeUp;home.y=H/2;home.dy=home.y-(H-1);
     pocketos::dispatch_shell_event(os,home);settle(os);assert(active(os,"LAUNCHER"));
     pocketos::dispatch_shell_event(os,activate);settle(os);assert(active(os,"SPECTACLE"));
     pocketos::dispatch_shell_event(os,home);settle(os);assert(active(os,"LAUNCHER"));

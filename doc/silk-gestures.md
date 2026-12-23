@@ -27,8 +27,9 @@ mutate raw shell fields. Rendering caches remain shared implementation details.
 
 `silk/silk_input.h` contains the bounded, allocation-free input recognizer and
 pure non-overlay routing decision. It does not depend on Core internals, a
-real device, rendering or a clock service. Existing gesture mappings and
-thresholds in CONTROLS.md are unchanged, including classification then DragEnd.
+real device, rendering or a clock service. The release threshold and classification-then-DragEnd order are unchanged.
+The routing policy gates vertical system actions on the initial bottom/top
+10% of logical display rows; interior swipes go to the app.
 The host boundary is still the internal PocketOS adapter; a separate host
 interface and independent renderer are follow-up work, not required for the
 pure input tests.
@@ -39,7 +40,7 @@ Run the isolated tests with:
     /tmp/silk-input
 
 The same test cases are registered in Foundation (normal/sanitizer and FAST
-when available). They cover threshold boundaries, 680 routing combinations (including RIDDIM’s reserved vertical gestures),
+when available). They cover threshold boundaries, 1360 routing combinations and edge boundaries (including RIDDIM’s reserved vertical gestures),
 boot, uint32 clock wrap, wide coordinates and 200,000 deterministic interleaved
 gestures (600,000 samples). A two-instance integration test also drives 4,096
 PULSE open/close events through real Silk dispatch and checks notification

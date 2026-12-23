@@ -140,7 +140,7 @@ int main(){
     if(std::strcmp(s->apps[s->current_app].id,"SYSTEM"))return 8;
     e.type=PocketOSEventType::SwipeLeft;pocketos::dispatch_shell_event(os,e);tick(os,a,15);
     if(std::strcmp(s->apps[s->current_app].id,"SYSTEM"))return 20;
-    e.type=PocketOSEventType::SwipeUp;pocketos::dispatch_shell_event(os,e);tick(os,a,15);
+    e={PocketOSEventType::SwipeUp,static_cast<int16_t>(W/2),static_cast<int16_t>(H/2),0,static_cast<int16_t>(1-H/2)};pocketos::dispatch_shell_event(os,e);tick(os,a,15);
     if(s->current_app!=0||!a.valid)return 9;
     std::printf("TAB5 | 14 apps, filtered System launcher | %u frames | lifecycle / touch / RGB565 regions PASS\n",a.frames);
 }

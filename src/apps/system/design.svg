@@ -12,10 +12,10 @@
 <g id="controls">
 <rect x="32" y="149" width="750" height="194" rx="12" fill="#FFFFFF" stroke="#D6E0E8" stroke-width="1"/>
 <text x="50" y="177" text-anchor="start" font-family="sans-serif" font-size="17" fill="#17334B" font-weight="700">Controls &amp; navigation</text>
-<text x="50" y="204" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">Swipe left/right or page keys; tap footer previous/next. Center action where shown; lists</text>
-<text x="50" y="224" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">Up/Down, Audio Up/Down + touch volume slider. SILK Home and PULSE. Advanced opens existing</text>
-<text x="50" y="244" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">hardware controls; theme editor and benchmarks available when configured. Shared: Home / Back and</text>
-<text x="50" y="264" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">PULSE as defined in CONTROLS.md; physical key mappings are target-specific.</text>
+<text x="50" y="204" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">Swipe left/right or page keys; tap footer previous/next. Swipe up/down inside lists or use</text>
+<text x="50" y="224" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">Up/Down. Audio uses Up/Down + touch slider. HOME from bottom 10%; PULSE from top 10%.</text>
+<text x="50" y="244" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">Advanced opens hardware, Level from Accelerometer, theme editor and benchmark when configured.</text>
+<text x="50" y="264" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">See CONTROLS.md for shared gestures and physical key mappings.</text>
 </g>
 <g id="capabilities">
 <rect x="800" y="149" width="346" height="194" rx="12" fill="#FFFFFF" stroke="#D6E0E8" stroke-width="1"/>
@@ -383,7 +383,8 @@
 <rect x="282" y="213" width="68" height="27" rx="4" fill="#E6E2E6"/>
 <text x="44" y="231" text-anchor="middle" font-family="sans-serif" font-size="19" fill="#080808" font-weight="700">‹</text>
 <text x="316" y="231" text-anchor="middle" font-family="sans-serif" font-size="19" fill="#080808" font-weight="700">›</text>
-<text x="180" y="231" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#080808" font-weight="700">10 / 18</text>
+<rect x="85" y="213" width="190" height="27" rx="4" fill="#E6E2E6"/>
+<text x="180" y="231" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#080808" font-weight="700">Level</text>
 </g></g>
 <g id="screen-accelerometer-dark" data-screen="accelerometer" data-profile="reference" data-theme="dark" data-screen-box="1174 1555 360 250" data-background="#001429"><title>System · Accelerometer · dark · reference</title><rect x="1174" y="1555" width="360" height="250" rx="0" fill="#001429" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(1174.000 1555.000) scale(1.000000)">
 <text x="180" y="27" text-anchor="middle" font-family="sans-serif" font-size="16" fill="#F6F6F6" font-weight="700">Accelerometer  10/18</text>
@@ -406,7 +407,8 @@
 <rect x="282" y="213" width="68" height="27" rx="4" fill="#202020"/>
 <text x="44" y="231" text-anchor="middle" font-family="sans-serif" font-size="19" fill="#F6F6F6" font-weight="700">‹</text>
 <text x="316" y="231" text-anchor="middle" font-family="sans-serif" font-size="19" fill="#F6F6F6" font-weight="700">›</text>
-<text x="180" y="231" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#F6F6F6" font-weight="700">10 / 18</text>
+<rect x="85" y="213" width="190" height="27" rx="4" fill="#202020"/>
+<text x="180" y="231" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#F6F6F6" font-weight="700">Level</text>
 </g></g>
 <text x="32" y="1844" text-anchor="start" font-family="sans-serif" font-size="15" fill="#17334B" font-weight="700">11 / Network — LIGHT</text>
 <text x="412" y="1844" text-anchor="start" font-family="sans-serif" font-size="15" fill="#48647A" font-weight="700">DARK</text>

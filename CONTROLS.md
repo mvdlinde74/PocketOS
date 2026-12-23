@@ -13,10 +13,15 @@ new CI and physical tests pass.
 
 ## 1. SILK — common touch and pointer controls
 
-A swipe may start anywhere on the guest display. On release, movement below
-35 logical pixels on both axes is a tap; otherwise the dominant axis
-determines the swipe direction (ties are vertical). Apps may receive drag
-events before release.
+On release, movement below 35 logical pixels on both axes is a tap;
+otherwise the dominant axis determines the swipe direction (ties are vertical).
+For the default vertical system actions, SILK uses the **initial touch** in
+logical display coordinates (including rotated displays). The bottom 10% of
+rows is reserved for an upward HOME swipe; the top 10% for a downward PULSE
+swipe, rounding up to a complete pixel row. Vertical swipes starting outside
+their respective edge bands go to the active app for scrolling; a swipe may
+end anywhere. Taps, horizontal swipes, and explicit key/host actions are
+unchanged. Apps may receive drag events before release.
 All valid `PocketOSEvent` values enter `Silk::dispatch()`, including Escape
 from keyboard queues and desktop host adapters. Escape is handled before PULSE
 and app callbacks. An exit-host result is a request to the desktop adapter,
@@ -28,8 +33,9 @@ see [Silk gestures](doc/silk-gestures.md). These tests preserve the mappings bel
 | Input | HOME (LAUNCHER) | Active app | PULSE open |
 | --- | --- | --- | --- |
 | Tap | Open tile; footer selects page | App-specific | Activate control |
-| Swipe up | HOME | HOME | Dismiss PULSE |
-| Swipe down | Open PULSE | Open PULSE | Overlay-specific |
+| Swipe up from bottom 10% | HOME | HOME | Dismiss PULSE |
+| Swipe down from top 10% | Open PULSE | Open PULSE | Overlay-specific |
+| Other vertical swipes | Page navigation | Forward to app (scroll) | Swipe up dismisses PULSE |
 | Swipe left | Next launcher page, wrapping | Forward to app | Next overlay page* |
 | Swipe right | Previous launcher page, wrapping | Forward to app | Previous overlay page* |
 
@@ -66,7 +72,7 @@ No additional framebuffers are allocated for any of these effects.
 Taps and activation of moving HOME, app launch and PULSE controls are suppressed, including
 touches begun while moving; a swipe or F3 can still reverse PULSE. Horizontal
 PULSE navigation can retarget the logical destination; sliders accept input
-when settled. Gestures and keyboard mappings themselves are unchanged.
+when settled. Explicit keyboard mappings are unchanged; opening/reopening PULSE by swipe requires the top edge.
 
 `core animations off` (or CORE's PULSE animation toggle) immediately finishes
 active and delayed Core animation slots and SILK transitions, skips boot motion
@@ -89,17 +95,19 @@ System: horizontal swipes, Left/Right and page keys cycle the capability-filtere
 fullscreen diagnostic views. The footer has previous, page-specific action and
 next controls. Enter activates the displayed action (when enabled); a normal
 page change stays inside SYSTEM. The advanced Hardware workstation, benchmark
-and Theme editor retain their respective application routes. SILK's configurable
+and Theme editor retain their respective application routes; the Accelerometer
+page opens the existing Level tool when available. SILK's configurable
 horizontal actions still take precedence, as do the common HOME/PULSE gestures.
 Old diagnostic IDs remain individually callable by console, but the launcher
 groups CORE, RAM, STORAGE, POWER, REGISTRY, LOG, PERF, VIDEO, INPUT, AUDIO,
-GYROACCEL, ORIENTATION, AIR, APPMGR, HARDWARE and THEME under System where
+GYROACCEL, ORIENTATION, LEVEL, AIR, APPMGR, HARDWARE and THEME under System where
 SYSTEM is enabled. TODO stays the first tile. A page absent because its
 capability is not supported has no navigation slot.
 Audio volume can be tapped or dragged, or adjusted in 5% steps with Up/Down;
 the page action plays a test tone.
 Orientation's action toggles lock/auto; Network starts a Wi-Fi scan. Registry,
-Log and Applications use More or Up/Down to scroll their entries. A successful
+Log and Applications use vertical swipes within the list, More, or Up/Down
+to scroll their entries. A successful
 page change plays a short direction-specific tone on audio-output targets
 (subject to mute); no telemetry refresh plays a sound.
 
@@ -113,7 +121,8 @@ Default SILK runtime registry values:
 0 forwards to app; 1 HOME; 2 opens PULSE. Former actions 3 and 4
 (previous/next app) are retired and forward to the app, as do unknown
 values. HOME horizontal page navigation and PULSE handling take precedence
-over these mappings. Defaults are recreated on initialization; no persistent
+over these mappings. Configured vertical system actions also require their
+respective start edge. Defaults are recreated on initialization; no persistent
 gesture editor is promised. App-specific actions remain in each app's own
 documentation.
 
@@ -392,11 +401,10 @@ exit, focus loss or opening overlays.
 - **TextView:** read-only wrapped text with a caller-owned source; focused
   Up/Down moves by a line and Previous/NextPage moves by a screen. Drag
   scrolling is available where the app receives the pointer events. The
-  app must provide visible page controls where SILK owns vertical swipes.
+  app must provide visible page controls for keyboard or non-touch operation.
 
-Default SILK vertical swipes remain system HOME/PULSE actions, so a vertical
-grid or text drag in other apps can be intercepted on release; use focused
-navigation or app scroll controls where the system gesture is reserved.
+Interior vertical swipes are forwarded to apps for list, grid or text scrolling.
+Only the bottom/top starting edge bands reserve vertical HOME/PULSE actions.
 RIDDIM is exempt. The components do not promise new device mappings or
 independently qualified touch/physical input.
 

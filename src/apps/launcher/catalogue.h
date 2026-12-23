@@ -11,7 +11,7 @@ inline bool in_system(const char* id) {
     return equal_id(id,"CORE")||equal_id(id,"RAM")||equal_id(id,"STORAGE")||
            equal_id(id,"POWER")||equal_id(id,"REGISTRY")||equal_id(id,"LOG")||
            equal_id(id,"PERF")||equal_id(id,"VIDEO")||equal_id(id,"INPUT")||
-           equal_id(id,"AUDIO")||equal_id(id,"GYROACCEL")||equal_id(id,"ORIENTATION")||
+           equal_id(id,"AUDIO")||equal_id(id,"GYROACCEL")||equal_id(id,"ORIENTATION")||equal_id(id,"LEVEL")||
            equal_id(id,"AIR")||equal_id(id,"APPMGR")||equal_id(id,"HARDWARE")||equal_id(id,"THEME");
 }
 // Original registry indices remain canonical. Only launcher presentation is
