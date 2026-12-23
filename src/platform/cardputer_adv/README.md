@@ -29,7 +29,9 @@ with newline (115200). Keyboard controller register interface is ADV-specific;
 hardware input is unqualified. The show loops every 120 seconds (10 x 12 s).
 The current compact catalogue also includes FENIX (original rotating crown
 cube and native 2D engine demo); see [CONTROLS.md](../../../CONTROLS.md)
-for its controls. The launcher uses four full-card slots in either orientation.
+for its controls. The launcher uses four original square icons with captions below: one row
+in landscape and a 2x2 grid in portrait. Keyboard focus fills the entire
+icon-and-caption background.
 The ES8311 playback port accepts the existing 16kHz mono/stereo PCM sounds
 and tones through Core's AUDIO contract with nonblocking I2S DMA. BMI270
 raw acceleration and gyroscope feed ORIENT/VIDEO, including orientation lock;
@@ -67,7 +69,7 @@ References: [Demo](https://github.com/vincentteuben/Demo/tree/459c9fabc9bf0221f3
 
 1. Confirm the device is the ADV variant before uploading; preserve any existing firmware/data needed.
 2. Cold boot: verify Silk animation and launcher, with serial log at 115200 baud.
-   Verify BMI270/ES8311 ready, boot chime, four full cards, light/dark focus,
+   Verify BMI270/ES8311 ready, boot chime, four square tiles, light/dark focus,
    horizontal and vertical movement, page wrap and launch/home chimes.
    Rotate through all four orientations, verify the focus stays on the same
    app, and verify orientation lock. Check the portrait SPECTACLE letterbox.

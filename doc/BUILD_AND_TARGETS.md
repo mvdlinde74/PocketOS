@@ -114,7 +114,7 @@ The manual [Safari HTTPS preview workflow](https://github.com/vincentteuben/Pock
 
 ## Cardputer ADV / SPECTACLE candidate
 
-The new target boots PocketOS through the pinned ATUM/RAITH native path and registers SPECTACLE as an ordinary full-screen PocketOS app. It uses the original ten-chapter Cardputer renderer, 240x135 RGB565 / AA1. See [build, flash and qualification instructions](../src/platform/cardputer_adv/README.md). This is a reduced catalogue hardware candidate with four-card HOME, ES8311 PCM output and BMI270-driven orientation. Audio and orientation require physical acceptance; it is not an all-app release.
+The new target boots PocketOS through the pinned ATUM/RAITH native path and registers SPECTACLE as an ordinary full-screen PocketOS app. It uses the original ten-chapter Cardputer renderer, 240x135 RGB565 / AA1. See [build, flash and qualification instructions](../src/platform/cardputer_adv/README.md). This is a reduced catalogue hardware candidate with four-icon HOME (one row in landscape), ES8311 PCM output and BMI270-driven orientation. Audio and orientation require physical acceptance; it is not an all-app release.
 
 ## RAITH Windows x64 candidate
 
