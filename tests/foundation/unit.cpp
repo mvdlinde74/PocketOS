@@ -3222,7 +3222,7 @@ TEST(Silk_LaunchAndHomeChimesAreDistinctSingleMutedAndHaveToneFallback) {
     EXPECT_FALSE(silk.transition_active());
 }
 
-TEST(Launcher_CompactFourCardsAndSolidKeyboardFocus) {
+TEST(Launcher_CompactFourSquareTilesAndSolidKeyboardFocus) {
     using E=PocketOSEventType;
     for(const bool portrait:{false,true}) {
         const int w=portrait?135:240,h=portrait?240:135;
@@ -3235,10 +3235,11 @@ TEST(Launcher_CompactFourCardsAndSolidKeyboardFocus) {
         const auto& app=s->apps[0];
         const pocketos_launcher::VisibleCatalogue cat(int(s->app_count),[&](int i){return s->apps[i].id;});
         const pocketos_launcher::Layout l(w,h,cat.count);
-        EXPECT_TRUE(l.compact_cards);EXPECT_TRUE(l.valid());EXPECT_EQ(l.page_size,4);
-        EXPECT_EQ(l.columns,portrait?1:2);EXPECT_EQ(l.rows,portrait?4:2);
+        EXPECT_TRUE(l.compact_tiles);EXPECT_TRUE(l.valid());EXPECT_EQ(l.page_size,4);
+        EXPECT_EQ(l.columns,portrait?2:4);EXPECT_EQ(l.rows,portrait?2:1);
+        EXPECT_EQ(l.tile_width,l.tile_height);EXPECT_TRUE(l.tile_width>=54);
         EXPECT_TRUE(l.icon>=32);EXPECT_TRUE(l.label_height>=12);
-        EXPECT_TRUE(c.text_width_at_height("Spectacle",PocketOSTextSize::Normal,l.label_height)<=l.label_width());
+        EXPECT_TRUE(c.text_width_at_height("Spectacle",PocketOSTextSize::Normal,10)<=l.label_width());
         for(int i=0;i<4;++i){
             const int x=l.x(i%l.columns),y=l.y(i/l.columns);
             EXPECT_EQ(l.slot_at(x+l.tile_width-3,y+l.tile_height/2),i);
@@ -3249,14 +3250,22 @@ TEST(Launcher_CompactFourCardsAndSolidKeyboardFocus) {
             app.init(c);EXPECT_TRUE(app.event(c,{E::KeyRight}));
             s->graphics.begin_frame();app.update(c);
             const auto* pixels=static_cast<const pocketos::Graphics&>(s->graphics).pixels();
-            // The full label area above the text has the selected card
-            // fill, not a 1px ring. Check unselected peer and intercard gap.
+            // The gap below the square icon is painted only for the selected
+            // tile, and its focus fill continues behind the entire text area.
             for(int i=0;i<4;++i){
                 const int x=l.x(i%l.columns),y=l.y(i/l.columns);
-                const uint16_t expected=i==1?c.theme_color(PocketOSThemeColor::AccentBright):c.theme_color(PocketOSThemeColor::Surface);
-                for(int px=x+l.icon+2*l.gap;px<x+l.tile_width-7;++px)
-                    EXPECT_EQ(pixels[(y+5)*w+px],expected);
-                EXPECT_EQ(pixels[(y+l.tile_height/2)*w+x+l.tile_width],c.theme_color(PocketOSThemeColor::Background));
+                const uint16_t bg=c.theme_color(PocketOSThemeColor::Background);
+                const uint16_t expected=i==1?c.theme_color(PocketOSThemeColor::AccentBright):bg;
+                const int label_y=y+l.tile_height+l.label_gap;
+                for(int px=x+7;px<x+l.tile_width-7;++px)
+                    EXPECT_EQ(pixels[(label_y-1)*w+px],expected);
+                EXPECT_EQ(pixels[(label_y+l.label_height)*w+x+l.tile_width/2],expected);
+                EXPECT_EQ(pixels[(y+l.tile_height/2)*w+x+l.tile_width+l.gap/2],bg);
+                bool has_label_ink=false;
+                for(int py=label_y;py<label_y+l.label_height;++py)
+                    for(int px=x;px<x+l.tile_width;++px)
+                        has_label_ink|=pixels[py*w+px]!=expected;
+                EXPECT_TRUE(has_label_ink);
             }
             EXPECT_TRUE(app.event(c,{E::KeyNextPage}));
             s->graphics.begin_frame();app.update(c);

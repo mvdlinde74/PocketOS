@@ -66,10 +66,12 @@ int main(){
         assert(resource_context.retrieve_resource(id)==asset);
     }
     // Rotate while maintaining the same four slots and the selected app.
-    assert(pocketos_launcher::Layout(W,H,int(state->app_count)).page_size==4);
+    const pocketos_launcher::Layout landscape(W,H,int(state->app_count));
+    assert(landscape.page_size==4&&landscape.columns==4&&landscape.rows==1);
     ay=1;step(os,4);assert(rotation==0);
     assert(state->graphics.width()==H&&state->graphics.height()==W);
-    assert(pocketos_launcher::Layout(H,W,int(state->app_count)).page_size==4);
+    const pocketos_launcher::Layout portrait(H,W,int(state->app_count));
+    assert(portrait.page_size==4&&portrait.columns==2&&portrait.rows==2);
     PocketOSEvent activate{};activate.type=PocketOSEventType::KeyActivate;
     pocketos::dispatch_shell_event(os,activate);settle(os);assert(active(os,"SPECTACLE"));
     assert(clips>=2);
@@ -102,5 +104,5 @@ int main(){
     assert(red&&green&&gold);const auto paths=hash();step(os,2);assert(hash()==paths);
     pocketos::dispatch_shell_event(os,activate);step(os,2);assert(hash()!=paths);
     pocketos::dispatch_shell_event(os,home);settle(os);assert(active(os,"LAUNCHER"));
-    std::printf("PASS | ten apps | four-card launcher | portrait/landscape | boot/launch PCM | FENIX cube and 2D modes | ten distinct chapters | return/relaunch | FOUNTAIN resources | RAITH alias | %u presents\n",presents);
+    std::printf("PASS | ten apps | four-icon launcher | portrait/landscape | boot/launch PCM | FENIX cube and 2D modes | ten distinct chapters | return/relaunch | FOUNTAIN resources | RAITH alias | %u presents\n",presents);
 }
