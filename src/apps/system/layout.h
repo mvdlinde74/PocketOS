@@ -54,21 +54,28 @@ struct Rect {
     constexpr Rect shifted(int dx)const{return {x+dx,y,w,h};}
     constexpr Rect inset(int margin)const{return {x+margin,y+margin,larger(0,w-2*margin),larger(0,h-2*margin)};}
 };
+// The accepted System reference sheet uses a 360 x 250 logical frame.
+// Placement scales per axis; font and icon thickness scale uniformly.
 struct Layout {
+    int width,height,origin;
     pocketos::DisplayTokens tokens;
     Rect header,body,previous,details,next;
-    explicit constexpr Layout(int w,int h,int offset=0):tokens(pocketos::display_tokens(w,h)),
-        header{},body{},previous{},details{},next{} {
-        const int gap=smaller(tokens.gap,larger(1,smaller(w,h)/18));
-        const int header_h=smaller(tokens.large_font+gap,h/4);
-        const int footer_h=smaller(tokens.normal_font+gap,h/4);
-        const int width=larger(0,w-2*gap),edge=width/5;
-        header={offset+gap,gap,width,header_h};
-        body={offset+gap,header.y+header.h+gap,width,larger(0,h-header.h-footer_h-4*gap)};
-        const int footer=h-footer_h-gap;
-        previous={offset+gap,footer,edge,footer_h};
-        next={offset+w-gap-edge,footer,edge,footer_h};
-        details={previous.x+edge+gap,footer,larger(0,width-2*edge-2*gap),footer_h};
+    constexpr int scale(int nominal) const {
+        return larger(1,smaller((width*nominal+180)/360,(height*nominal+125)/250));
+    }
+    constexpr int font(int nominal) const {return larger(5,scale(nominal));}
+    constexpr Rect ref(int x,int y,int w,int h) const {
+        const int x0=width*x/360,y0=height*y/250;
+        return {origin+x0,y0,larger(1,width*(x+w)/360-x0),
+                larger(1,height*(y+h)/250-y0)};
+    }
+    explicit constexpr Layout(int w,int h,int offset=0):width(w),height(h),origin(offset),
+        tokens(pocketos::display_tokens(w,h)),header{},body{},previous{},details{},next{} {
+        tokens.small_font=font(11);tokens.normal_font=font(13);
+        tokens.large_font=font(16);tokens.gap=scale(6);tokens.radius=scale(6);
+        header=ref(10,8,340,26);body=ref(18,42,324,161);
+        previous=ref(10,213,68,27);next=ref(282,213,68,27);
+        details=ref(88,213,184,27);
     }
 };
 
@@ -87,7 +94,7 @@ constexpr MeterLayout meter_layout(Rect body,MeterKind kind) {
     const int height=larger(0,body.h-label_h);
     const int top=kind==MeterKind::Battery?height/9:0;
     const int shell_h=height-top;
-    const int shell_w=smaller(body.w*3/4,shell_h*3/5);
+    const int shell_w=smaller(body.w*3/4,shell_h*2/3);
     const int border=larger(1,shell_w/12);
     const int x=body.x+(body.w-shell_w)/2;
     const int y=body.y+top;

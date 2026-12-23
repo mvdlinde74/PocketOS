@@ -3740,6 +3740,40 @@ TEST(System_VisibleCatalogueResponsiveNavigationAndLegacyIds) {
     EXPECT_TRUE(os->app_launch("PERF"));
 }
 
+TEST(System_ApprovedReferenceFrameAndLiveCorePlate) {
+    using namespace pocketos_system;
+    // Hand-specified reference coordinates from the accepted 360x250 sheet.
+    constexpr Layout l(360,250);
+    EXPECT_EQ(l.header.x,10);EXPECT_EQ(l.header.y,8);
+    EXPECT_EQ(l.body.x,18);EXPECT_EQ(l.body.y,42);
+    EXPECT_EQ(l.body.w,324);EXPECT_EQ(l.body.h,161);
+    EXPECT_EQ(l.previous.x,10);EXPECT_EQ(l.previous.y,213);
+    EXPECT_EQ(l.previous.w,68);EXPECT_EQ(l.next.x,282);
+    EXPECT_EQ(l.font(46),46);
+    constexpr Layout hd(720,500,9);
+    EXPECT_EQ(hd.body.x,45);EXPECT_EQ(hd.body.y,84);
+    EXPECT_EQ(hd.font(46),92);
+    TestPlatformState platform;auto os=make_os(platform);auto* state=os->state_;
+    os->set_animations_enabled(false);EXPECT_TRUE(os->app_launch("SYSTEM"));
+    state->silk.finish_motion(*os);
+    PocketOSAppContext c(os.get(),"SYSTEM");
+    const auto& app=state->apps[state->current_app];
+    std::vector<uint16_t> fb(360*250+2,0xa55a);
+    state->graphics.attach(fb.data()+1,360*250,360,250);
+    os->platform_.video_width=360;os->platform_.video_height=250;
+    EXPECT_TRUE(state->service_registry.set("/SYSINFO/workload_pct",PocketOSValue::real(27.0f),0));
+    auto pixel=[&](int x,int y){return fb[1+y*360+x];};
+    for(bool dark:{false,true}){
+        state->theme_dark=dark;app.init(c);state->graphics.begin_frame();app.update(c);
+        const uint16_t surface=c.theme_color(PocketOSThemeColor::Surface);
+        const uint16_t accent=c.theme_color(PocketOSThemeColor::AccentBright);
+        const uint16_t background=c.theme_color(PocketOSThemeColor::Background);
+        EXPECT_EQ(pixel(40,135),accent);EXPECT_EQ(pixel(300,135),surface);
+        EXPECT_EQ(pixel(94,194),surface);EXPECT_EQ(pixel(99,180),background);
+        EXPECT_EQ(pixel(34,217),surface);
+        EXPECT_EQ(fb.front(),0xa55a);EXPECT_EQ(fb.back(),0xa55a);
+    }
+}
 TEST(System_ListTouchScrollAndEdgeHome) {
     TestPlatformState platform;auto os=make_os(platform);auto* s=os->state_;
     os->set_animations_enabled(false);EXPECT_TRUE(os->app_launch("SYSTEM"));
@@ -3910,7 +3944,7 @@ TEST(System_AllEnabledViewsRenderAcrossThemesAndTargetProfiles) {
         // in, and no subsequent assertion is derived from these captures.
         const char* directory=getenv("POCKETOS_TEST_SYSTEM_SNAPSHOT_DIR");
         auto capture=[&](int page,bool dark){
-            if(!directory||!*directory||(w!=800&&w!=720)||page>3)return;
+            if(!directory||!*directory||(w!=800&&w!=720))return;
             char name[512];
             const int length=snprintf(name,sizeof(name),"%s/system-%dx%d-%s-%d.ppm",
                 directory,w,h,dark?"dark":"light",page);

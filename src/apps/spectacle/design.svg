@@ -5,80 +5,80 @@
 <g id="identity">
 <rect x="32" y="26" width="78" height="78" rx="16" fill="#2995EE"/>
 <g transform="translate(47 41) scale(2.00000)"><path d="M12 2 L15 9 L22 12 L15 15 L12 22 L9 15 L2 12 L9 9 Z M4 3 L4 6 M2 4 L6 4 M20 18 L20 22 M18 20 L22 20" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
-<text x="131" y="61" text-anchor="start" font-family="PocketOS SemiBold" font-size="33" fill="#17334B" font-weight="600">PocketOS / Spectacle</text>
-<text x="132" y="86" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#48647A" font-weight="600">DEMO  ·  EDITABLE DESIGN SHEET  ·  src/apps/spectacle/design.svg</text>
-<text x="32" y="127" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#48647A" font-weight="600">Reference wireframes — illustration values, actual target support depends on configured capabilities. No pixel-accuracy claim.</text>
+<text x="131" y="61" text-anchor="start" font-family="PocketOS-SemiBold" font-size="33" fill="#17334B" font-weight="600">PocketOS / Spectacle</text>
+<text x="132" y="86" text-anchor="start" font-family="PocketOS-SemiBold" font-size="15" fill="#48647A" font-weight="600">DEMO  ·  EDITABLE DESIGN SHEET  ·  src/apps/spectacle/design.svg</text>
+<text x="32" y="127" text-anchor="start" font-family="PocketOS-SemiBold" font-size="15" fill="#48647A" font-weight="600">Reference wireframes — illustration values, actual target support depends on configured capabilities. No pixel-accuracy claim.</text>
 </g>
 <g id="controls">
 <rect x="32" y="149" width="750" height="194" rx="12" fill="#FFFFFF" stroke="#D6E0E8" stroke-width="1"/>
-<text x="50" y="177" text-anchor="start" font-family="PocketOS SemiBold" font-size="17" fill="#17334B" font-weight="600">Controls &amp; navigation</text>
-<text x="50" y="204" text-anchor="start" font-family="PocketOS SemiBold" font-size="13" fill="#48647A" font-weight="600">Demoscene displays scene chapters; animations off pauses. Backspace/Home where mapped. Shared:</text>
-<text x="50" y="224" text-anchor="start" font-family="PocketOS SemiBold" font-size="13" fill="#48647A" font-weight="600">Home / Back and PULSE as defined in CONTROLS.md; physical key mappings are target-specific.</text>
+<text x="50" y="177" text-anchor="start" font-family="PocketOS-SemiBold" font-size="17" fill="#17334B" font-weight="600">Controls &amp; navigation</text>
+<text x="50" y="204" text-anchor="start" font-family="PocketOS-SemiBold" font-size="13" fill="#48647A" font-weight="600">Demoscene displays scene chapters; animations off pauses. Backspace/Home where mapped. Shared:</text>
+<text x="50" y="224" text-anchor="start" font-family="PocketOS-SemiBold" font-size="13" fill="#48647A" font-weight="600">Home / Back and PULSE as defined in CONTROLS.md; physical key mappings are target-specific.</text>
 </g>
 <g id="capabilities">
 <rect x="800" y="149" width="346" height="194" rx="12" fill="#FFFFFF" stroke="#D6E0E8" stroke-width="1"/>
-<text x="818" y="177" text-anchor="start" font-family="PocketOS SemiBold" font-size="17" fill="#17334B" font-weight="600">Capabilities</text>
-<text x="818" y="204" text-anchor="start" font-family="PocketOS SemiBold" font-size="13" fill="#48647A" font-weight="600">Video; scene geometry / resources.</text>
+<text x="818" y="177" text-anchor="start" font-family="PocketOS-SemiBold" font-size="17" fill="#17334B" font-weight="600">Capabilities</text>
+<text x="818" y="204" text-anchor="start" font-family="PocketOS-SemiBold" font-size="13" fill="#48647A" font-weight="600">Video; scene geometry / resources.</text>
 </g>
 <g id="states">
 <rect x="1164" y="149" width="364" height="194" rx="12" fill="#FFFFFF" stroke="#D6E0E8" stroke-width="1"/>
-<text x="1182" y="177" text-anchor="start" font-family="PocketOS SemiBold" font-size="17" fill="#17334B" font-weight="600">States</text>
-<text x="1182" y="204" text-anchor="start" font-family="PocketOS SemiBold" font-size="13" fill="#48647A" font-weight="600">Playback / allocation failure.</text>
+<text x="1182" y="177" text-anchor="start" font-family="PocketOS-SemiBold" font-size="17" fill="#17334B" font-weight="600">States</text>
+<text x="1182" y="204" text-anchor="start" font-family="PocketOS-SemiBold" font-size="13" fill="#48647A" font-weight="600">Playback / allocation failure.</text>
 </g>
-<text x="32" y="354" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#17334B" font-weight="600">01 / Show — LIGHT</text>
-<text x="412" y="354" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#48647A" font-weight="600">DARK</text>
+<text x="32" y="354" text-anchor="start" font-family="PocketOS-SemiBold" font-size="15" fill="#17334B" font-weight="600">01 / Show — LIGHT</text>
+<text x="412" y="354" text-anchor="start" font-family="PocketOS-SemiBold" font-size="15" fill="#48647A" font-weight="600">DARK</text>
 <g id="screen-show-light" data-screen="show" data-profile="reference" data-theme="light" data-screen-box="32 363 360 250" data-background="#FFFFFF"><title>Spectacle · Show · light · reference</title><rect x="32" y="363" width="360" height="250" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(32.000 363.000) scale(1.000000)">
 <rect x="10" y="10" width="340" height="230" rx="5" fill="#101427"/>
 <path d="M35 187 L102 80 L155 161 L231 54 L315 180 Z" fill="none" stroke="#1889D9" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="180" cy="112" r="65" fill="none" stroke="#4dc4ee" stroke-width="1"/>
-<text x="180" y="120" text-anchor="middle" font-family="PocketOS SemiBold" font-size="26" fill="#FFFFFF" font-weight="600">SPECTACLE</text>
-<text x="180" y="225" text-anchor="middle" font-family="PocketOS SemiBold" font-size="11" fill="#d7e8f4" font-weight="600">Scene chapter — representative</text>
+<text x="103.716" y="120" text-anchor="start" font-family="PocketOS-SemiBold" font-size="26" fill="#FFFFFF" font-weight="600">SPECTACLE</text>
+<text x="102.8845" y="225" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#d7e8f4" font-weight="600">Scene chapter — representative</text>
 </g></g>
 <g id="screen-show-dark" data-screen="show" data-profile="reference" data-theme="dark" data-screen-box="412 363 360 250" data-background="#001429"><title>Spectacle · Show · dark · reference</title><rect x="412" y="363" width="360" height="250" rx="0" fill="#001429" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(412.000 363.000) scale(1.000000)">
 <rect x="10" y="10" width="340" height="230" rx="5" fill="#101427"/>
 <path d="M35 187 L102 80 L155 161 L231 54 L315 180 Z" fill="none" stroke="#1889D9" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="180" cy="112" r="65" fill="none" stroke="#4dc4ee" stroke-width="1"/>
-<text x="180" y="120" text-anchor="middle" font-family="PocketOS SemiBold" font-size="26" fill="#FFFFFF" font-weight="600">SPECTACLE</text>
-<text x="180" y="225" text-anchor="middle" font-family="PocketOS SemiBold" font-size="11" fill="#d7e8f4" font-weight="600">Scene chapter — representative</text>
+<text x="103.716" y="120" text-anchor="start" font-family="PocketOS-SemiBold" font-size="26" fill="#FFFFFF" font-weight="600">SPECTACLE</text>
+<text x="102.8845" y="225" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#d7e8f4" font-weight="600">Scene chapter — representative</text>
 </g></g>
-<text x="794" y="354" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#17334B" font-weight="600">02 / Error — LIGHT</text>
-<text x="1174" y="354" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#48647A" font-weight="600">DARK</text>
+<text x="794" y="354" text-anchor="start" font-family="PocketOS-SemiBold" font-size="15" fill="#17334B" font-weight="600">02 / Error — LIGHT</text>
+<text x="1174" y="354" text-anchor="start" font-family="PocketOS-SemiBold" font-size="15" fill="#48647A" font-weight="600">DARK</text>
 <g id="screen-error-light" data-screen="error" data-profile="reference" data-theme="light" data-screen-box="794 363 360 250" data-background="#FFFFFF"><title>Spectacle · Error · light · reference</title><rect x="794" y="363" width="360" height="250" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(794.000 363.000) scale(1.000000)">
-<text x="180" y="130" text-anchor="middle" font-family="PocketOS SemiBold" font-size="22" fill="#080808" font-weight="600">SPECTACLE FAIL</text>
+<text x="89.536" y="130" text-anchor="start" font-family="PocketOS-SemiBold" font-size="22" fill="#080808" font-weight="600">SPECTACLE FAIL</text>
 </g></g>
 <g id="screen-error-dark" data-screen="error" data-profile="reference" data-theme="dark" data-screen-box="1174 363 360 250" data-background="#001429"><title>Spectacle · Error · dark · reference</title><rect x="1174" y="363" width="360" height="250" rx="0" fill="#001429" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(1174.000 363.000) scale(1.000000)">
-<text x="180" y="130" text-anchor="middle" font-family="PocketOS SemiBold" font-size="22" fill="#F6F6F6" font-weight="600">SPECTACLE FAIL</text>
+<text x="89.536" y="130" text-anchor="start" font-family="PocketOS-SemiBold" font-size="22" fill="#F6F6F6" font-weight="600">SPECTACLE FAIL</text>
 </g></g>
 <g id="responsive">
-<text x="32" y="664" text-anchor="start" font-family="PocketOS SemiBold" font-size="17" fill="#17334B" font-weight="600">Responsive framing studies — preserve intent, actual native layout and availability follow the configured target</text>
-<text x="32" y="1022" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#48647A" font-weight="600">Portrait  ·  landscape  ·  extra small. The wireframes are editable layout references; profile sketches are not framebuffer captures.</text>
-<text x="32" y="1045" text-anchor="start" font-family="PocketOS SemiBold" font-size="14" fill="#48647A" font-weight="600">Shared palette and icon master: design/PocketOS_Icons.svg · Shared controls: CONTROLS.md · Raster verification: NULL / FAST</text>
+<text x="32" y="664" text-anchor="start" font-family="PocketOS-SemiBold" font-size="17" fill="#17334B" font-weight="600">Responsive framing studies — preserve intent, actual native layout and availability follow the configured target</text>
+<text x="32" y="1022" text-anchor="start" font-family="PocketOS-SemiBold" font-size="14" fill="#48647A" font-weight="600">Portrait  ·  landscape  ·  extra small. The wireframes are editable layout references; profile sketches are not framebuffer captures.</text>
+<text x="32" y="1045" text-anchor="start" font-family="PocketOS-SemiBold" font-size="14" fill="#48647A" font-weight="600">Shared palette and icon master: design/PocketOS_Icons.svg · Shared controls: CONTROLS.md · Raster verification: NULL / FAST</text>
 </g>
 <g id="screen-show-portrait" data-screen="show" data-profile="portrait" data-theme="light" data-screen-box="32 686 210 280" data-background="#FFFFFF"><title>Spectacle · Show · light · portrait</title><rect x="32" y="686" width="210" height="280" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(32.000 753.083) scale(0.583333)">
 <rect x="10" y="10" width="340" height="230" rx="5" fill="#101427"/>
 <path d="M35 187 L102 80 L155 161 L231 54 L315 180 Z" fill="none" stroke="#1889D9" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="180" cy="112" r="65" fill="none" stroke="#4dc4ee" stroke-width="1"/>
-<text x="180" y="120" text-anchor="middle" font-family="PocketOS SemiBold" font-size="26" fill="#FFFFFF" font-weight="600">SPECTACLE</text>
-<text x="180" y="225" text-anchor="middle" font-family="PocketOS SemiBold" font-size="11" fill="#d7e8f4" font-weight="600">Scene chapter — representative</text>
+<text x="103.716" y="120" text-anchor="start" font-family="PocketOS-SemiBold" font-size="26" fill="#FFFFFF" font-weight="600">SPECTACLE</text>
+<text x="102.8845" y="225" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#d7e8f4" font-weight="600">Scene chapter — representative</text>
 </g></g>
-<text x="137.0" y="982" text-anchor="middle" font-family="PocketOS SemiBold" font-size="11" fill="#48647A" font-weight="600">PORTRAIT  210×280 (study)</text>
+<text x="68.2555" y="982" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#48647A" font-weight="600">PORTRAIT  210×280 (study)</text>
 <g id="screen-show-landscape" data-screen="show" data-profile="landscape" data-theme="light" data-screen-box="276 686 460 259" data-background="#FFFFFF"><title>Spectacle · Show · light · landscape</title><rect x="276" y="686" width="460" height="259" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(319.520 686.000) scale(1.036000)">
 <rect x="10" y="10" width="340" height="230" rx="5" fill="#101427"/>
 <path d="M35 187 L102 80 L155 161 L231 54 L315 180 Z" fill="none" stroke="#1889D9" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="180" cy="112" r="65" fill="none" stroke="#4dc4ee" stroke-width="1"/>
-<text x="180" y="120" text-anchor="middle" font-family="PocketOS SemiBold" font-size="26" fill="#FFFFFF" font-weight="600">SPECTACLE</text>
-<text x="180" y="225" text-anchor="middle" font-family="PocketOS SemiBold" font-size="11" fill="#d7e8f4" font-weight="600">Scene chapter — representative</text>
+<text x="103.716" y="120" text-anchor="start" font-family="PocketOS-SemiBold" font-size="26" fill="#FFFFFF" font-weight="600">SPECTACLE</text>
+<text x="102.8845" y="225" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#d7e8f4" font-weight="600">Scene chapter — representative</text>
 </g></g>
-<text x="506.0" y="961" text-anchor="middle" font-family="PocketOS SemiBold" font-size="11" fill="#48647A" font-weight="600">LANDSCAPE  460×259 (study)</text>
+<text x="432.1845" y="961" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#48647A" font-weight="600">LANDSCAPE  460×259 (study)</text>
 <g id="screen-show-xs" data-screen="show" data-profile="xs" data-theme="light" data-screen-box="773 686 240 135" data-background="#FFFFFF"><title>Spectacle · Show · light · xs</title><rect x="773" y="686" width="240" height="135" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(795.800 686.000) scale(0.540000)">
 <rect x="10" y="10" width="340" height="230" rx="5" fill="#101427"/>
 <path d="M35 187 L102 80 L155 161 L231 54 L315 180 Z" fill="none" stroke="#1889D9" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="180" cy="112" r="65" fill="none" stroke="#4dc4ee" stroke-width="1"/>
-<text x="180" y="120" text-anchor="middle" font-family="PocketOS SemiBold" font-size="26" fill="#FFFFFF" font-weight="600">SPECTACLE</text>
-<text x="180" y="225" text-anchor="middle" font-family="PocketOS SemiBold" font-size="11" fill="#d7e8f4" font-weight="600">Scene chapter — representative</text>
+<text x="103.716" y="120" text-anchor="start" font-family="PocketOS-SemiBold" font-size="26" fill="#FFFFFF" font-weight="600">SPECTACLE</text>
+<text x="102.8845" y="225" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#d7e8f4" font-weight="600">Scene chapter — representative</text>
 </g></g>
-<text x="893.0" y="837" text-anchor="middle" font-family="PocketOS SemiBold" font-size="11" fill="#48647A" font-weight="600">XS  240×135 (study)</text>
-<text x="1050" y="711" text-anchor="start" font-family="PocketOS SemiBold" font-size="15" fill="#17334B" font-weight="600">Profile intent</text>
-<text x="1050" y="735" text-anchor="start" font-family="PocketOS SemiBold" font-size="13" fill="#48647A" font-weight="600">Preserve hierarchy, labels and hit areas; page or clip</text>
-<text x="1050" y="755" text-anchor="start" font-family="PocketOS SemiBold" font-size="13" fill="#48647A" font-weight="600">content on smaller screens. Target support is not implied.</text>
+<text x="844.8365" y="837" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#48647A" font-weight="600">XS  240×135 (study)</text>
+<text x="1050" y="711" text-anchor="start" font-family="PocketOS-SemiBold" font-size="15" fill="#17334B" font-weight="600">Profile intent</text>
+<text x="1050" y="735" text-anchor="start" font-family="PocketOS-SemiBold" font-size="13" fill="#48647A" font-weight="600">Preserve hierarchy, labels and hit areas; page or clip</text>
+<text x="1050" y="755" text-anchor="start" font-family="PocketOS-SemiBold" font-size="13" fill="#48647A" font-weight="600">content on smaller screens. Target support is not implied.</text>
 </svg>

@@ -1,6 +1,6 @@
 // Auto-generated from design/PocketOS-SemiBold.ttf (GNU FreeSans derivative).
 // See design/FONT.md for source, license and regeneration.
-// TTF SHA256: 17704f85d36a2ce2af0401e8caf1c517d0923ccceadf8349780aca85733aa47b
+// TTF SHA256: 4c0719105fa802145768840f30db3419da887f77eef9ed23e1870b498753a6ca
 #pragma once
 
 #include "pocketos/resource.h"
