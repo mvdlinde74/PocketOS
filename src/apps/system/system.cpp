@@ -554,7 +554,7 @@ bool event(PocketOSAppContext& c,const PocketOSEvent& e){
 }
 PocketOSApp pocket_os_system_app(){
     return pocketos_app::make_descriptor("SYSTEM","System diagnostics",pocket_os_app_icon("SYSTEM"),
-        init,update,nullptr,event,nullptr,0,nullptr,0,0x532f,true,true,
+        init,update,nullptr,event,nullptr,0,nullptr,0,0x2cbd,true,true,
         POCKET_OS_APP_HARDWARE?PocketOSPermissionPeripherals:0);
 }
 #endif

@@ -3768,7 +3768,8 @@ TEST(System_ApprovedReferenceFrameAndLiveCorePlate) {
         const uint16_t surface=c.theme_color(PocketOSThemeColor::Surface);
         const uint16_t accent=c.theme_color(PocketOSThemeColor::AccentBright);
         const uint16_t background=c.theme_color(PocketOSThemeColor::Background);
-        EXPECT_EQ(pixel(40,135),accent);EXPECT_EQ(pixel(300,135),surface);
+        // Approved #2995EE, quantized to RGB565, not an app-derived oracle.
+        EXPECT_EQ(accent,0x2cbd);EXPECT_EQ(pixel(40,135),0x2cbd);EXPECT_EQ(pixel(300,135),surface);
         EXPECT_EQ(pixel(94,194),surface);EXPECT_EQ(pixel(99,180),background);
         EXPECT_EQ(pixel(34,217),surface);
         EXPECT_EQ(fb.front(),0xa55a);EXPECT_EQ(fb.back(),0xa55a);

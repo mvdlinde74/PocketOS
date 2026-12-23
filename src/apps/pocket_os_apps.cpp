@@ -204,7 +204,7 @@ PocketOSApp* pocket_os_default_apps(size_t& count) {
         {"SPECTACLE",0x7a98},
         {"GROVEGUARD",0x342a},
         {"CORE",0x532f},
-        {"SYSTEM",0x532f},
+        {"SYSTEM",0x2cbd},
         {"VIDEO",0x23d9},
         {"INPUT",0x0473},
         {"AUDIO",0xdbc6},
