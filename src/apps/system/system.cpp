@@ -27,16 +27,16 @@ struct State {
 Capabilities available(PocketOSAppContext& c){
     constexpr uint32_t cap=pocket_os_target_capabilities();
     Capabilities a{};
-    a.power=POCKET_OS_SERVICE_POWER&&(cap&PocketOSCapabilityPower)&&c.service_bool("POWER","ready");
+    a.power=POCKET_OS_SERVICE_POWER ? (cap&PocketOSCapabilityPower)!=0 && c.service_bool("POWER","ready") : false;
     // Removable media is distinct from an absent driver: keep the Storage
     // page for an empty slot and show No media until a card is mounted.
-    a.storage=POCKET_OS_SERVICE_STORAGE&&(cap&PocketOSCapabilityStorage);
-    a.video=POCKET_OS_SERVICE_VIDEO&&(cap&PocketOSCapabilityVideo);
-    a.audio=POCKET_OS_SERVICE_AUDIO&&(cap&(PocketOSCapabilityAudioOut|PocketOSCapabilityAudioIn));
-    a.input=POCKET_OS_SERVICE_INPUT&&(cap&(PocketOSCapabilityTouch|PocketOSCapabilityButtons));
-    a.orientation=POCKET_OS_SERVICE_ORIENTATION&&(cap&PocketOSCapabilityOrientation)&&c.service_bool("ORIENT","ready");
-    a.network=POCKET_OS_SERVICE_NETWORK&&(cap&PocketOSCapabilityNetwork);
-    a.rtc=POCKET_OS_SERVICE_DATETIME&&(cap&PocketOSCapabilityRTC)&&c.service_bool("DATETIME","ready");
+    a.storage=POCKET_OS_SERVICE_STORAGE ? (cap&PocketOSCapabilityStorage)!=0 : false;
+    a.video=POCKET_OS_SERVICE_VIDEO ? (cap&PocketOSCapabilityVideo)!=0 : false;
+    a.audio=POCKET_OS_SERVICE_AUDIO ? (cap&(PocketOSCapabilityAudioOut|PocketOSCapabilityAudioIn))!=0 : false;
+    a.input=POCKET_OS_SERVICE_INPUT ? (cap&(PocketOSCapabilityTouch|PocketOSCapabilityButtons))!=0 : false;
+    a.orientation=POCKET_OS_SERVICE_ORIENTATION ? (cap&PocketOSCapabilityOrientation)!=0 && c.service_bool("ORIENT","ready") : false;
+    a.network=POCKET_OS_SERVICE_NETWORK ? (cap&PocketOSCapabilityNetwork)!=0 : false;
+    a.rtc=POCKET_OS_SERVICE_DATETIME ? (cap&PocketOSCapabilityRTC)!=0 && c.service_bool("DATETIME","ready") : false;
     a.hardware=POCKET_OS_APP_HARDWARE;
     a.performance=POCKET_OS_APP_PERF;
     a.registry=POCKET_OS_APP_REGISTRY;
@@ -440,8 +440,10 @@ void move(PocketOSAppContext& c,State& s,const Catalogue& pages,int direction){
     const int old_list_start=s.list_start;
     s.page=pages.at(next);s.list_start=0;
     c.begin_page_slide(previous,next,old_list_start,direction,pages.count);
-    if(POCKET_OS_SERVICE_AUDIO&&(pocket_os_target_capabilities()&PocketOSCapabilityAudioOut))
+#if POCKET_OS_SERVICE_AUDIO
+    if(pocket_os_target_capabilities()&PocketOSCapabilityAudioOut)
         c.beep(direction>0?820:720,14);
+#endif
     c.invalidate();
 }
 bool activate(PocketOSAppContext& c,State& s,const Layout& l){
