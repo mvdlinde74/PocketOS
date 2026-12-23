@@ -3772,6 +3772,15 @@ TEST(System_ApprovedReferenceFrameAndLiveCorePlate) {
         EXPECT_EQ(accent,0x2cbd);EXPECT_EQ(pixel(40,135),0x2cbd);EXPECT_EQ(pixel(300,135),surface);
         EXPECT_EQ(pixel(94,194),surface);EXPECT_EQ(pixel(99,180),background);
         EXPECT_EQ(pixel(34,217),surface);
+        EXPECT_TRUE(state->service_registry.set("/SYSINFO/state_bytes",PocketOSValue::integer(50),0));
+        EXPECT_TRUE(state->service_registry.set("/SYSINFO/state_capacity",PocketOSValue::integer(100),0));
+        EXPECT_TRUE(app.event(c,{PocketOSEventType::SwipeLeft}));
+        state->graphics.begin_frame();app.update(c);
+        // The approved small plate occupies the centre only, with visible
+        // empty and full well immediately outside it.
+        EXPECT_EQ(pixel(152,93),surface);
+        EXPECT_EQ(pixel(152,110),background);
+        EXPECT_EQ(pixel(152,128),0x2cbd);
         EXPECT_EQ(fb.front(),0xa55a);EXPECT_EQ(fb.back(),0xa55a);
     }
 }

@@ -156,12 +156,16 @@ void meter(PocketOSAppContext& c,const Layout& l,MeterKind kind,int percent,cons
     char value[16];if(percent>=0)snprintf(value,sizeof(value),"%d%%",percent);else snprintf(value,sizeof(value),"--");
     // Neutral label background remains legible across both fill boundaries,
     // themes, custom accent colors, and low battery warning states.
-    const int text_h=smaller(m.well.h/4,l.tokens.large_font*2);
-    Rect number{m.well.x,m.well.y+(m.well.h-text_h*2)/2,m.well.w,larger(1,text_h*2)};
-    const int pad=larger(1,m.well.w/12);
-    number.x+=pad;number.w=larger(0,number.w-2*pad);
-    paint(c,number,larger(1,number.h/6),bg(c));
-    label(c,number,value,larger(1,text_h),ink(c));
+    // Approved reference is a 66x29 plate within the 80px well, not
+    // a square covering most of the instrument. Maintain its proportion
+    // on narrow/portrait displays and centre on the shell (also for SD).
+    const int number_h=smaller(m.well.h,l.scale(29));
+    const int pad=larger(1,m.well.w*7/80);
+    const Rect number{m.well.x+pad,
+        clamp(b.y+(b.h-number_h)/2,m.well.y,m.well.y+m.well.h-number_h),
+        larger(0,m.well.w-2*pad),number_h};
+    paint(c,number,l.scale(4),bg(c));
+    label(c,number,value,l.font(20),ink(c));
     label(c,m.label,caption,l.font(10),muted(c));
 }
 
