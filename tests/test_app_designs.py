@@ -143,12 +143,12 @@ class AppDesignTests(unittest.TestCase):
             if shutil.which("fc-match") and Path("/etc/fonts/fonts.conf").exists():
                 config = Path(temp) / "fonts.conf"
                 root = ET.Element("fontconfig")
-                ET.SubElement(root, "include").text = "/etc/fonts/fonts.conf"
+                ET.SubElement(root, "cachedir").text = str(Path(temp) / "font-cache")
                 ET.SubElement(root, "dir").text = str(ROOT / "design")
                 ET.ElementTree(root).write(config, encoding="utf-8", xml_declaration=True)
                 env["FONTCONFIG_FILE"] = str(config)
                 face = subprocess.check_output(
-                    ["fc-match", "-f", "%{file}", "PocketOS SemiBold:weight=demibold"],
+                    ["fc-match", "-f", "%{file}", "PocketOS-SemiBold:weight=demibold"],
                     text=True, env=env)
                 self.assertEqual(Path(face).read_bytes(),
                                  (ROOT / "design/PocketOS-SemiBold.ttf").read_bytes(),
