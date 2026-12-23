@@ -10,6 +10,7 @@ bool driver_sensors_init(DriverContext& c) {
 }
 
 void driver_sensors_update(DriverContext& c) {
+    c.push("imu_ready", PocketOSValue::boolean(c.hw().imu_ready));
     c.push("ax", PocketOSValue::real(c.hw().accel_x));
     c.push("ay", PocketOSValue::real(c.hw().accel_y));
     c.push("az", PocketOSValue::real(c.hw().accel_z));

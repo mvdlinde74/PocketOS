@@ -209,6 +209,12 @@ on the ADV, especially directional keys.
 | Enter (67) or Space (68) | Activate focused tile |
 | Escape (1) or Backspace (65) | Return HOME from an app; dismiss PULSE on HOME if open |
 
+HOME selects the complete icon-and-label card, including the first card on
+arrival. Four apps per page: two rows of two in landscape, one column of
+four in portrait. The same app remains focused when the screen rotates.
+Automatic orientation uses the BMI270; use USB CONSOLE `orientation get`
+and `orientation lock on/off` for diagnosis or to hold the current angle.
+Physical direction keys retain their original logical actions.
 Focus and pages wrap. Direction events and activation in apps are
 app-specific, not guaranteed game actions. On HOME Escape is not a host
 shutdown on Cardputer: the embedded shell ignores the exit return value.

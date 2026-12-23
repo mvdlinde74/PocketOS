@@ -7,9 +7,31 @@ struct Layout {
     int width, height, columns, rows, page_size, page_count, dots, bottom;
     int tile_width, tile_height, cell_width, cell_height, grid_left, grid_top, top, gap, label_gap, icon, radius;
     int label_height, small_height;
+    bool compact_cards = false;
+    int label_width() const { return compact_cards ? tile_width-icon-3*gap : tile_width; }
     Layout(int w, int h, int total)
         : width(w), height(h) {
         const auto tokens = pocketos::launcher_display_tokens(width,height);
+        // A small wide display wastes most of its height with a single
+        // row of square icons. Use four readable, full-width cards instead.
+        // Equal page capacity on both orientations preserves the selected app.
+        if ((w==240 && h==135) || (w==135 && h==240)) {
+            compact_cards=true;
+            const int count=total>1?total-1:0;
+            columns=w>h?2:1; rows=4/columns; page_size=4;
+            page_count=count?(count+3)/4:1;
+            gap=4; label_gap=0; label_height=13; small_height=10;
+            radius=7; top=tokens.titlebar+gap;
+            dots=page_count>1?14:0; bottom=h-dots;
+            tile_width=(w-(columns+1)*gap)/columns;
+            tile_height=(bottom-top-rows*gap)/rows;
+            cell_width=tile_width+gap; cell_height=tile_height+gap;
+            icon=tile_height-2*gap;
+            if(icon>38)icon=38;
+            grid_left=(w-(columns*cell_width-gap))/2;
+            grid_top=top+(bottom-top-(rows*cell_height-gap))/2;
+            return;
+        }
         label_height = tokens.normal_font;
         small_height = tokens.small_font;
         tile_width = tile_height = tokens.tile;

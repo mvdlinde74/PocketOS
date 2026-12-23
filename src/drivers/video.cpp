@@ -75,6 +75,7 @@ void driver_video_update(DriverContext& c) {
         }
         if (!switch_page && c.platform().video_orientation) {
             c.platform().video_orientation(c.platform().user, orientation);
+            c.os()->invalidate();
         }
     }
     c.push("ready", PocketOSValue::boolean(c.hw().video_ready));

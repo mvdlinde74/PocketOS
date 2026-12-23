@@ -655,7 +655,9 @@ bool dispatch_quick_action_event(PocketOS& os, SilkState& silk, const PocketOSEv
 // Reuse the launcher design language; four independent slots avoid
 // rerasterizing the status icons whenever the app icon changes.
 bool title_vector_icon(Graphics& g,int slot,const char* id,int x,int y,int size,uint16_t ink) {
-#if !defined(POCKET_OS_FREESTANDING)
+// Compact 18px title bars cannot reach Raster::min_size (24). Avoid four
+// unused 120px mask buffers while preserving the original image fallback.
+#if !defined(POCKET_OS_FREESTANDING) && !defined(POCKETOS_COMPACT_TITLEBAR)
     static POCKETOS_LARGE_BSS pocketos_launcher_icons::Raster cache[4];
     auto& mask=cache[slot];
     if(!mask.render(id,size))return false;
@@ -673,7 +675,12 @@ bool title_vector_icon(Graphics& g,int slot,const char* id,int x,int y,int size,
 bool title_crown(Graphics& g,int x,int y,int size,uint16_t gold) {
 #if !defined(POCKET_OS_FREESTANDING)
     (void)gold;
+#if defined(POCKETOS_COMPACT_TITLEBAR)
+    static_assert(display_tokens(240,135).titlebar*3/5<=12,"compact crown capacity");
+    static POCKETOS_LARGE_BSS pocketos_crown::CacheOf<12> cache;
+#else
     static POCKETOS_LARGE_BSS pocketos_crown::Cache cache;
+#endif
     if(!cache.render(size))return false;
     const uint16_t colors[]={rgb565(0,0,0),rgb565(147,22,22),rgb565(153,99,41),rgb565(56,133,34)};
     for(int i=0;i<4;++i){

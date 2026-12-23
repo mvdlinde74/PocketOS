@@ -62,7 +62,21 @@ struct SpectacleFrame { double seconds; int width, height; };
 static bool spectacle_render(void* user, uint16_t* output) {
     const auto& frame = *static_cast<SpectacleFrame*>(user);
 #ifdef SPECTACLE_CARDPUTER
-    return Show::frame(*spectacle_show, frame.seconds, output);
+    if (!Show::frame(*spectacle_show, frame.seconds, output)) return false;
+    if (frame.width==Show::W && frame.height==Show::H) return true;
+    // The Cardputer has exactly one full framebuffer. In portrait, compact
+    // the landscape show into the beginning of that same buffer (each source
+    // index is >= its destination), then move the result into the centre.
+    if(frame.width!=Show::H||frame.height!=Show::W)return false;
+    const int w=frame.width,h=w*Show::H/Show::W;
+    const int top=(frame.height-h)/2;
+    for(int y=0;y<h;++y)
+        for(int x=0;x<w;++x)
+            output[y*w+x]=output[(y*Show::H/h)*Show::W+x*Show::W/w];
+    memmove(output+top*w,output,size_t(w)*h*sizeof(uint16_t));
+    memset(output,0,size_t(top)*w*sizeof(uint16_t));
+    memset(output+(top+h)*w,0,size_t(frame.height-top-h)*w*sizeof(uint16_t));
+    return true;
 #else
 #ifdef SPECTACLE_TAB5
     // Render the show at 640x360; the display and all other apps stay 720p.
@@ -105,11 +119,7 @@ static void spectacle_update(PocketOSAppContext& c) {
     spectacle_last=now;
     const uint32_t elapsed=spectacle_elapsed;
     SpectacleFrame frame{elapsed/1000.0, c.width(), c.height()};
-#ifdef SPECTACLE_CARDPUTER
-    const bool rendered = !spectacle_failed && c.draw_rgb565_frame(Show::W, Show::H, spectacle_render, &frame);
-#else
     const bool rendered = !spectacle_failed && c.draw_rgb565_frame(c.width(), c.height(), spectacle_render, &frame);
-#endif
     if (rendered) {
         const int chapter = elapsed / (Show::chapter_seconds*1000u);
         if (chapter != spectacle_chapter) {
