@@ -380,6 +380,7 @@ const char* action(Page page){
     switch(page){
     case Page::Audio:return (pocket_os_target_capabilities()&PocketOSCapabilityAudioOut)?"Test tone":nullptr;
     case Page::Orientation:return "Lock / Auto";
+    case Page::Accelerometer:return POCKET_OS_APP_LEVEL?"Level":nullptr;
     case Page::Network:return "Scan WiFi";
     case Page::Hardware:return POCKET_OS_APP_HARDWARE?"Advanced":nullptr;
     case Page::Performance:return POCKET_OS_APP_PERF?"Benchmark":nullptr;
@@ -450,6 +451,7 @@ bool activate(PocketOSAppContext& c,State& s,const Layout& l){
     switch(s.page){
     case Page::Audio:if(!(pocket_os_target_capabilities()&PocketOSCapabilityAudioOut))return false;c.beep(880,120);return true;
     case Page::Orientation:c.service_set_bool("ORIENT","locked",!c.service_bool("ORIENT","locked"));return true;
+    case Page::Accelerometer:return POCKET_OS_APP_LEVEL&&c.launch_app("LEVEL");
     case Page::Network:c.service_set_bool("NETWORK","scan_request",true);return true;
     case Page::Hardware:return POCKET_OS_APP_HARDWARE&&c.launch_app("HARDWARE");
     case Page::Performance:return POCKET_OS_APP_PERF&&c.launch_app("PERF");
@@ -480,6 +482,16 @@ bool event(PocketOSAppContext& c,const PocketOSEvent& e){
     if(s.value.page==Page::Audio&&(e.type==PocketOSEventType::Tap||e.type==PocketOSEventType::Drag)){
         const Rect r=audio_volume_bar(l);if(r.contains(e.x,e.y)){
             c.service_set_int("AUDIO","volume",clamp((e.x-r.x)*100/larger(1,r.w-1),0,100));c.invalidate();return true;
+        }
+    }
+    if(e.type==PocketOSEventType::SwipeUp||e.type==PocketOSEventType::SwipeDown){
+        const int count=item_count(c,s.value.page);
+        if(count>0&&l.body.contains(int(e.x)-e.dx,int(e.y)-e.dy)){
+            const int rows=row_count(l);
+            const int travel=e.dy<0?-int(e.dy):int(e.dy);
+            const int step=larger(1,travel/larger(1,l.body.h/rows));
+            s.value.list_start=clamp(s.value.list_start+(e.type==PocketOSEventType::SwipeUp?step:-step),0,larger(0,count-rows));
+            c.invalidate();return true;
         }
     }
     if(e.type==PocketOSEventType::KeyUp||e.type==PocketOSEventType::KeyDown){

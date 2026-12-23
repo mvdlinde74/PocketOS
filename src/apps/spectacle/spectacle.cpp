@@ -135,15 +135,12 @@ static void spectacle_update(PocketOSAppContext& c) {
     c.center_text("SPECTACLE FAIL", 40, PocketOSTextSize::Small, 0xF800);
     c.center_text("BACKSPACE: HOME", 75, PocketOSTextSize::Small, 0xFFFF);
 }
-static bool spectacle_event(PocketOSAppContext& c,const PocketOSEvent& e) {
-    return e.type==PocketOSEventType::SwipeDown && c.launch_app("LAUNCHER");
-}
 
 } // namespace
 
 PocketOSApp pocket_os_spectacle_app() {
     return pocketos_app::make_descriptor("SPECTACLE", "Ten-chapter RAITH demoscene", pocket_os_app_icon("SPECTACLE"),
-     spectacle_init, spectacle_update, spectacle_exit, spectacle_event,
+     spectacle_init, spectacle_update, spectacle_exit, nullptr,
      nullptr, 0, nullptr, 0, 0xFFE0, true, true);
 }
 #endif

@@ -12,8 +12,8 @@
 <g id="controls">
 <rect x="32" y="149" width="750" height="194" rx="12" fill="#FFFFFF" stroke="#D6E0E8" stroke-width="1"/>
 <text x="50" y="177" text-anchor="start" font-family="sans-serif" font-size="17" fill="#17334B" font-weight="700">Controls &amp; navigation</text>
-<text x="50" y="204" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">Tap tile/dots; swipe left/right pages. Keyboard arrows select; Activate launches; Tab page</text>
-<text x="50" y="224" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">navigation on Cardputer. Shared: Home / Back and PULSE as defined in CONTROLS.md; physical key</text>
+<text x="50" y="204" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">Tap tile/dots; swipe left/right pages. Middle vertical swipes page too. Keyboard arrows select;</text>
+<text x="50" y="224" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">Activate launches; Tab pages on Cardputer. HOME bottom 10%, PULSE top 10%; physical key</text>
 <text x="50" y="244" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">mappings are target-specific.</text>
 </g>
 <g id="capabilities">
@@ -52,12 +52,12 @@
 <rect x="120" y="131" width="52" height="48" rx="9" fill="#397DBD"/>
 <g transform="translate(130 139) scale(1.33333)"><path d="M12 3 C17 3 21 7 21 12 C21 17 17 21 12 21 C7 21 3 17 3 12 C3 7 7 3 12 3 Z M12 6 L12 12 L16 14" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
 <text x="146" y="194" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="400">Time</text>
-<rect x="205" y="131" width="52" height="48" rx="9" fill="#527D41"/>
-<g transform="translate(215 139) scale(1.33333)"><path d="M3 7 Q3 5 5 5 L19 5 Q21 5 21 7 L21 17 Q21 19 19 19 L5 19 Q3 19 3 17 Z M7 10 L7 14 M17 10 L17 14 M12 9 C16 9 16 15 12 15 C8 15 8 9 12 9 Z" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
-<text x="231" y="194" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="400">Level</text>
-<rect x="290" y="131" width="52" height="48" rx="9" fill="#9C559C"/>
-<g transform="translate(300 139) scale(1.33333)"><path d="M12 3 C5 3 3 8 3 12 C3 18 7 21 12 21 C16 21 17 18 15 16 Q12 12 17 12 L19 12 Q22 12 21 9 C19 5 16 3 12 3 Z M7 9 L7 9 M11 6 L11 6 M16 7 L16 7 M7 15 L7 15" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
-<text x="316" y="194" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="400">Theme</text>
+<rect x="205" y="131" width="52" height="48" rx="9" fill="#BAA0D4"/>
+<g transform="translate(215 139) scale(1.33333)"><path d="M4 20 L4 4 L20 4 L20 20 Z M8 16 L12 8 L16 16" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="231" y="194" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="400">Animation</text>
+<rect x="290" y="131" width="52" height="48" rx="9" fill="#345F55"/>
+<g transform="translate(300 139) scale(1.33333)"><path d="M12 21 L12 12 M12 12 Q6 2 3 10 M12 12 Q18 2 21 10 M12 12 Q7 7 6 16 M12 12 Q17 7 18 16" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="316" y="194" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="400">Fountain</text>
 <circle cx="140" cy="226" r="4" fill="#2995EE"/>
 <circle cx="160" cy="226" r="4" fill="#626562"/>
 <circle cx="180" cy="226" r="4" fill="#626562"/>
@@ -87,12 +87,12 @@
 <rect x="120" y="131" width="52" height="48" rx="9" fill="#397DBD"/>
 <g transform="translate(130 139) scale(1.33333)"><path d="M12 3 C17 3 21 7 21 12 C21 17 17 21 12 21 C7 21 3 17 3 12 C3 7 7 3 12 3 Z M12 6 L12 12 L16 14" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
 <text x="146" y="194" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="400">Time</text>
-<rect x="205" y="131" width="52" height="48" rx="9" fill="#527D41"/>
-<g transform="translate(215 139) scale(1.33333)"><path d="M3 7 Q3 5 5 5 L19 5 Q21 5 21 7 L21 17 Q21 19 19 19 L5 19 Q3 19 3 17 Z M7 10 L7 14 M17 10 L17 14 M12 9 C16 9 16 15 12 15 C8 15 8 9 12 9 Z" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
-<text x="231" y="194" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="400">Level</text>
-<rect x="290" y="131" width="52" height="48" rx="9" fill="#9C559C"/>
-<g transform="translate(300 139) scale(1.33333)"><path d="M12 3 C5 3 3 8 3 12 C3 18 7 21 12 21 C16 21 17 18 15 16 Q12 12 17 12 L19 12 Q22 12 21 9 C19 5 16 3 12 3 Z M7 9 L7 9 M11 6 L11 6 M16 7 L16 7 M7 15 L7 15" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
-<text x="316" y="194" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="400">Theme</text>
+<rect x="205" y="131" width="52" height="48" rx="9" fill="#BAA0D4"/>
+<g transform="translate(215 139) scale(1.33333)"><path d="M4 20 L4 4 L20 4 L20 20 Z M8 16 L12 8 L16 16" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="231" y="194" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="400">Animation</text>
+<rect x="290" y="131" width="52" height="48" rx="9" fill="#345F55"/>
+<g transform="translate(300 139) scale(1.33333)"><path d="M12 21 L12 12 M12 12 Q6 2 3 10 M12 12 Q18 2 21 10 M12 12 Q7 7 6 16 M12 12 Q17 7 18 16" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="316" y="194" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="400">Fountain</text>
 <circle cx="140" cy="226" r="4" fill="#2995EE"/>
 <circle cx="160" cy="226" r="4" fill="#737573"/>
 <circle cx="180" cy="226" r="4" fill="#737573"/>
@@ -125,12 +125,12 @@
 <rect x="120" y="131" width="52" height="48" rx="9" fill="#397DBD"/>
 <g transform="translate(130 139) scale(1.33333)"><path d="M12 3 C17 3 21 7 21 12 C21 17 17 21 12 21 C7 21 3 17 3 12 C3 7 7 3 12 3 Z M12 6 L12 12 L16 14" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
 <text x="146" y="194" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="400">Time</text>
-<rect x="205" y="131" width="52" height="48" rx="9" fill="#527D41"/>
-<g transform="translate(215 139) scale(1.33333)"><path d="M3 7 Q3 5 5 5 L19 5 Q21 5 21 7 L21 17 Q21 19 19 19 L5 19 Q3 19 3 17 Z M7 10 L7 14 M17 10 L17 14 M12 9 C16 9 16 15 12 15 C8 15 8 9 12 9 Z" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
-<text x="231" y="194" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="400">Level</text>
-<rect x="290" y="131" width="52" height="48" rx="9" fill="#9C559C"/>
-<g transform="translate(300 139) scale(1.33333)"><path d="M12 3 C5 3 3 8 3 12 C3 18 7 21 12 21 C16 21 17 18 15 16 Q12 12 17 12 L19 12 Q22 12 21 9 C19 5 16 3 12 3 Z M7 9 L7 9 M11 6 L11 6 M16 7 L16 7 M7 15 L7 15" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
-<text x="316" y="194" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="400">Theme</text>
+<rect x="205" y="131" width="52" height="48" rx="9" fill="#BAA0D4"/>
+<g transform="translate(215 139) scale(1.33333)"><path d="M4 20 L4 4 L20 4 L20 20 Z M8 16 L12 8 L16 16" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="231" y="194" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="400">Animation</text>
+<rect x="290" y="131" width="52" height="48" rx="9" fill="#345F55"/>
+<g transform="translate(300 139) scale(1.33333)"><path d="M12 21 L12 12 M12 12 Q6 2 3 10 M12 12 Q18 2 21 10 M12 12 Q7 7 6 16 M12 12 Q17 7 18 16" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="316" y="194" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="400">Fountain</text>
 <circle cx="140" cy="226" r="4" fill="#2995EE"/>
 <circle cx="160" cy="226" r="4" fill="#626562"/>
 <circle cx="180" cy="226" r="4" fill="#626562"/>
@@ -161,12 +161,12 @@
 <rect x="120" y="131" width="52" height="48" rx="9" fill="#397DBD"/>
 <g transform="translate(130 139) scale(1.33333)"><path d="M12 3 C17 3 21 7 21 12 C21 17 17 21 12 21 C7 21 3 17 3 12 C3 7 7 3 12 3 Z M12 6 L12 12 L16 14" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
 <text x="146" y="194" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="400">Time</text>
-<rect x="205" y="131" width="52" height="48" rx="9" fill="#527D41"/>
-<g transform="translate(215 139) scale(1.33333)"><path d="M3 7 Q3 5 5 5 L19 5 Q21 5 21 7 L21 17 Q21 19 19 19 L5 19 Q3 19 3 17 Z M7 10 L7 14 M17 10 L17 14 M12 9 C16 9 16 15 12 15 C8 15 8 9 12 9 Z" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
-<text x="231" y="194" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="400">Level</text>
-<rect x="290" y="131" width="52" height="48" rx="9" fill="#9C559C"/>
-<g transform="translate(300 139) scale(1.33333)"><path d="M12 3 C5 3 3 8 3 12 C3 18 7 21 12 21 C16 21 17 18 15 16 Q12 12 17 12 L19 12 Q22 12 21 9 C19 5 16 3 12 3 Z M7 9 L7 9 M11 6 L11 6 M16 7 L16 7 M7 15 L7 15" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
-<text x="316" y="194" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="400">Theme</text>
+<rect x="205" y="131" width="52" height="48" rx="9" fill="#BAA0D4"/>
+<g transform="translate(215 139) scale(1.33333)"><path d="M4 20 L4 4 L20 4 L20 20 Z M8 16 L12 8 L16 16" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="231" y="194" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="400">Animation</text>
+<rect x="290" y="131" width="52" height="48" rx="9" fill="#345F55"/>
+<g transform="translate(300 139) scale(1.33333)"><path d="M12 21 L12 12 M12 12 Q6 2 3 10 M12 12 Q18 2 21 10 M12 12 Q7 7 6 16 M12 12 Q17 7 18 16" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="316" y="194" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="400">Fountain</text>
 <circle cx="140" cy="226" r="4" fill="#2995EE"/>
 <circle cx="160" cy="226" r="4" fill="#737573"/>
 <circle cx="180" cy="226" r="4" fill="#737573"/>
@@ -201,12 +201,12 @@
 <rect x="120" y="131" width="52" height="48" rx="9" fill="#397DBD"/>
 <g transform="translate(130 139) scale(1.33333)"><path d="M12 3 C17 3 21 7 21 12 C21 17 17 21 12 21 C7 21 3 17 3 12 C3 7 7 3 12 3 Z M12 6 L12 12 L16 14" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
 <text x="146" y="194" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="400">Time</text>
-<rect x="205" y="131" width="52" height="48" rx="9" fill="#527D41"/>
-<g transform="translate(215 139) scale(1.33333)"><path d="M3 7 Q3 5 5 5 L19 5 Q21 5 21 7 L21 17 Q21 19 19 19 L5 19 Q3 19 3 17 Z M7 10 L7 14 M17 10 L17 14 M12 9 C16 9 16 15 12 15 C8 15 8 9 12 9 Z" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
-<text x="231" y="194" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="400">Level</text>
-<rect x="290" y="131" width="52" height="48" rx="9" fill="#9C559C"/>
-<g transform="translate(300 139) scale(1.33333)"><path d="M12 3 C5 3 3 8 3 12 C3 18 7 21 12 21 C16 21 17 18 15 16 Q12 12 17 12 L19 12 Q22 12 21 9 C19 5 16 3 12 3 Z M7 9 L7 9 M11 6 L11 6 M16 7 L16 7 M7 15 L7 15" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
-<text x="316" y="194" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="400">Theme</text>
+<rect x="205" y="131" width="52" height="48" rx="9" fill="#BAA0D4"/>
+<g transform="translate(215 139) scale(1.33333)"><path d="M4 20 L4 4 L20 4 L20 20 Z M8 16 L12 8 L16 16" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="231" y="194" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="400">Animation</text>
+<rect x="290" y="131" width="52" height="48" rx="9" fill="#345F55"/>
+<g transform="translate(300 139) scale(1.33333)"><path d="M12 21 L12 12 M12 12 Q6 2 3 10 M12 12 Q18 2 21 10 M12 12 Q7 7 6 16 M12 12 Q17 7 18 16" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="316" y="194" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="400">Fountain</text>
 <circle cx="140" cy="226" r="4" fill="#2995EE"/>
 <circle cx="160" cy="226" r="4" fill="#626562"/>
 <circle cx="180" cy="226" r="4" fill="#626562"/>
@@ -237,12 +237,12 @@
 <rect x="120" y="131" width="52" height="48" rx="9" fill="#397DBD"/>
 <g transform="translate(130 139) scale(1.33333)"><path d="M12 3 C17 3 21 7 21 12 C21 17 17 21 12 21 C7 21 3 17 3 12 C3 7 7 3 12 3 Z M12 6 L12 12 L16 14" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
 <text x="146" y="194" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="400">Time</text>
-<rect x="205" y="131" width="52" height="48" rx="9" fill="#527D41"/>
-<g transform="translate(215 139) scale(1.33333)"><path d="M3 7 Q3 5 5 5 L19 5 Q21 5 21 7 L21 17 Q21 19 19 19 L5 19 Q3 19 3 17 Z M7 10 L7 14 M17 10 L17 14 M12 9 C16 9 16 15 12 15 C8 15 8 9 12 9 Z" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
-<text x="231" y="194" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="400">Level</text>
-<rect x="290" y="131" width="52" height="48" rx="9" fill="#9C559C"/>
-<g transform="translate(300 139) scale(1.33333)"><path d="M12 3 C5 3 3 8 3 12 C3 18 7 21 12 21 C16 21 17 18 15 16 Q12 12 17 12 L19 12 Q22 12 21 9 C19 5 16 3 12 3 Z M7 9 L7 9 M11 6 L11 6 M16 7 L16 7 M7 15 L7 15" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
-<text x="316" y="194" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="400">Theme</text>
+<rect x="205" y="131" width="52" height="48" rx="9" fill="#BAA0D4"/>
+<g transform="translate(215 139) scale(1.33333)"><path d="M4 20 L4 4 L20 4 L20 20 Z M8 16 L12 8 L16 16" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="231" y="194" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="400">Animation</text>
+<rect x="290" y="131" width="52" height="48" rx="9" fill="#345F55"/>
+<g transform="translate(300 139) scale(1.33333)"><path d="M12 21 L12 12 M12 12 Q6 2 3 10 M12 12 Q18 2 21 10 M12 12 Q7 7 6 16 M12 12 Q17 7 18 16" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="316" y="194" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="400">Fountain</text>
 <circle cx="140" cy="226" r="4" fill="#2995EE"/>
 <circle cx="160" cy="226" r="4" fill="#626562"/>
 <circle cx="180" cy="226" r="4" fill="#626562"/>

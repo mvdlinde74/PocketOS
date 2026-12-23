@@ -9,9 +9,24 @@ namespace pocketos {
 // interception and the boot guard live in Silk::dispatch.
 enum class SilkRoute : uint8_t { ActiveApp, Home, Pulse };
 
+// Vertical system actions are edge gestures, not content-scrolling gestures.
+// The recognizer supplies the complete displacement; reconstruct the initial
+// contact, never the release point. Round up to whole logical display pixels.
+constexpr bool silk_vertical_edge(const PocketOSEvent& event, int height) {
+    if(height<=0)return false;
+    const int32_t start=int32_t(event.y)-int32_t(event.dy);
+    if(start<0||start>=height)return false;
+    const int32_t band=(int32_t(height)+9)/10;
+    if(event.type==PocketOSEventType::SwipeUp)
+        return event.dy<0 && start>=height-band;
+    if(event.type==PocketOSEventType::SwipeDown)
+        return event.dy>0 && start<band;
+    return false;
+}
+
 constexpr SilkRoute silk_route(PocketOSEventType type, bool at_home,
                                int configured_action,
-                               bool app_owns_vertical = false) {
+                               bool app_owns_vertical, bool vertical_edge) {
     switch (type) {
     case PocketOSEventType::SwipeLeft:
     case PocketOSEventType::SwipeRight:
@@ -20,7 +35,7 @@ constexpr SilkRoute silk_route(PocketOSEventType type, bool at_home,
         break;
     case PocketOSEventType::SwipeUp:
     case PocketOSEventType::SwipeDown:
-        if (app_owns_vertical) return SilkRoute::ActiveApp;
+        if (app_owns_vertical || !vertical_edge) return SilkRoute::ActiveApp;
         break;
     default:
         return SilkRoute::ActiveApp;

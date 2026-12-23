@@ -138,23 +138,45 @@ inline void routing_matrix() {
     for (const E type : event_types) {
         for (const bool home : {false, true}) {
             for (const bool owns_vertical : {false, true}) {
-                for (int action = -2; action < 8; ++action) {
+                for (const bool edge : {false,true}) for (int action = -2; action < 8; ++action) {
                     const bool horizontal = type == E::SwipeLeft || type == E::SwipeRight;
                     const bool vertical = type == E::SwipeUp || type == E::SwipeDown;
-                    const bool system_swipe = (vertical && !owns_vertical) || (horizontal && !home);
+                    const bool system_swipe = (vertical && !owns_vertical && edge) || (horizontal && !home);
                     const SilkRoute expected = !system_swipe ? SilkRoute::ActiveApp
                         : action == 1 ? SilkRoute::Home
                         : action == 2 ? SilkRoute::Pulse : SilkRoute::ActiveApp;
-                    SILK_CHECK(silk_route(type, home, action, owns_vertical) == expected);
+                    SILK_CHECK(silk_route(type, home, action, owns_vertical,edge) == expected);
                 }
             }
         }
     }
     // Reject arbitrary large registry values without translating them to an
     // action, and preserve compile-time usability.
-    static_assert(silk_route(E::SwipeUp, false, 1) == SilkRoute::Home);
-    static_assert(silk_route(E::SwipeDown, false, 2) == SilkRoute::Pulse);
-    SILK_CHECK(silk_route(E::SwipeRight, false, 1000000) == SilkRoute::ActiveApp);
+    static_assert(silk_route(E::SwipeUp, false, 1,false,true) == SilkRoute::Home);
+    static_assert(silk_route(E::SwipeDown, false, 2,false,true) == SilkRoute::Pulse);
+    SILK_CHECK(silk_route(E::SwipeRight, false, 1000000,false,false) == SilkRoute::ActiveApp);
+}
+
+inline void vertical_edge_boundaries() {
+    using pocketos::silk_vertical_edge;
+    // Independent exact boundaries: 135 rows => 14 reserved rows; 480 => 48.
+    for (const int height : {135,240,480,720,1280,1920}) {
+        const int boundary=height==135?121:height*9/10;
+        const int top=height-boundary;
+        auto up=[](int start){return PocketOSEvent{E::SwipeUp,0,static_cast<int16_t>(start-40),0,-40};};
+        auto down=[](int start){return PocketOSEvent{E::SwipeDown,0,static_cast<int16_t>(start+40),0,40};};
+        SILK_CHECK(silk_vertical_edge(up(boundary),height));
+        SILK_CHECK(silk_vertical_edge(up(height-1),height));
+        SILK_CHECK(!silk_vertical_edge(up(boundary-1),height));
+        SILK_CHECK(!silk_vertical_edge(up(height),height));
+        SILK_CHECK(silk_vertical_edge(down(0),height));
+        SILK_CHECK(silk_vertical_edge(down(top-1),height));
+        SILK_CHECK(!silk_vertical_edge(down(top),height));
+        SILK_CHECK(!silk_vertical_edge(down(-1),height));
+        SILK_CHECK(!silk_vertical_edge(PocketOSEvent{E::SwipeUp},height));
+        SILK_CHECK(!silk_vertical_edge(PocketOSEvent{E::SwipeDown},height));
+    }
+    SILK_CHECK(!silk_vertical_edge(PocketOSEvent{E::SwipeUp,0,10,0,-40},0));
 }
 
 inline void interleaved_instances_stress() {
@@ -203,8 +225,9 @@ inline void run() {
     boot_lifecycle();
     wraparound_and_wide_coordinates();
     routing_matrix();
+    vertical_edge_boundaries();
     interleaved_instances_stress();
-    std::puts("SILK input PASS: tap/drag/swipe thresholds, boot, clock wrap, wide coordinates, route matrix (680 cases), 200000 interleaved gestures (600000 samples)");
+    std::puts("SILK input PASS: tap/drag/swipe thresholds, boot, clock wrap, wide coordinates, edge boundaries, route matrix (1360 cases), 200000 interleaved gestures (600000 samples)");
 }
 
 #undef SILK_CHECK
