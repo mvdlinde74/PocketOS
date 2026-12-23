@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1560" height="3470" viewBox="0 0 1560 3470" data-pocketos-app="system">
+<svg xmlns="http://www.w3.org/2000/svg" width="1560" height="4090" viewBox="0 0 1560 4090" data-pocketos-app="system">
 <title>System — PocketOS app design sheet</title>
 <desc>Editable reference wireframes, all values illustrative. Source: src/apps/system/ and CONTROLS.md; not a screenshot or pixel oracle. The profile studies are framing sketches, not new target support claims.</desc>
-<rect x="0" y="0" width="1560" height="3470" rx="0" fill="#EFF3F7"/>
+<rect x="0" y="0" width="1560" height="4090" rx="0" fill="#EFF3F7"/>
 <g id="identity">
 <rect x="32" y="26" width="78" height="78" rx="16" fill="#2995EE"/>
 <g transform="translate(47 41) scale(2.00000)"><path d="M3 4 L21 4 L21 17 L3 17 Z M9 17 L9 21 M15 17 L15 21 M6 21 L18 21 M6 13 L9 10 L12 12 L17 7 L19 7" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
@@ -54,7 +54,7 @@
 <rect x="282" y="213" width="68" height="27" rx="4" fill="#E6E2E6"/>
 <text x="41.625" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="19" fill="#080808" font-weight="600">‹</text>
 <text x="313.625" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="19" fill="#080808" font-weight="600">›</text>
-<text x="166.547" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#080808" font-weight="600">1 / 18</text>
+<text x="166.547" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#080808" font-weight="600">Details</text>
 </g></g>
 <g id="screen-core-dark" data-screen="core" data-profile="reference" data-theme="dark" data-screen-box="412 363 360 250" data-background="#001429"><title>System · Core · dark · reference</title><rect x="412" y="363" width="360" height="250" rx="0" fill="#001429" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(412.000 363.000) scale(1.000000)">
 <text x="145.568" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="16" fill="#F6F6F6" font-weight="600">Core  1/18</text>
@@ -78,7 +78,7 @@
 <rect x="282" y="213" width="68" height="27" rx="4" fill="#202020"/>
 <text x="41.625" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="19" fill="#F6F6F6" font-weight="600">‹</text>
 <text x="313.625" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="19" fill="#F6F6F6" font-weight="600">›</text>
-<text x="166.547" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#F6F6F6" font-weight="600">1 / 18</text>
+<text x="166.547" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#F6F6F6" font-weight="600">Details</text>
 </g></g>
 <text x="794" y="354" text-anchor="start" font-family="PocketOS-SemiBold" font-size="15" fill="#17334B" font-weight="600">02 / Memory — LIGHT</text>
 <text x="1174" y="354" text-anchor="start" font-family="PocketOS-SemiBold" font-size="15" fill="#48647A" font-weight="600">DARK</text>
@@ -445,7 +445,7 @@
 <g id="screen-rtc-light" data-screen="rtc" data-profile="reference" data-theme="light" data-screen-box="794 1853 360 250" data-background="#FFFFFF"><title>System · Rtc · light · reference</title><rect x="794" y="1853" width="360" height="250" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(794.000 1853.000) scale(1.000000)">
 <text x="146.024" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="16" fill="#080808" font-weight="600">Rtc  12/18</text>
 <text x="74.51" y="115" text-anchor="start" font-family="PocketOS-SemiBold" font-size="55" fill="#080808" font-weight="600">12:34:56</text>
-<text x="133.079" y="181" text-anchor="start" font-family="PocketOS-SemiBold" font-size="14" fill="#626562" font-weight="600">Real-time clock</text>
+<text x="133.079" y="181" text-anchor="start" font-family="PocketOS-SemiBold" font-size="14" fill="#626562" font-weight="600">2026-12-24</text>
 <rect x="10" y="213" width="68" height="27" rx="4" fill="#E6E2E6"/>
 <rect x="282" y="213" width="68" height="27" rx="4" fill="#E6E2E6"/>
 <text x="41.625" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="19" fill="#080808" font-weight="600">‹</text>
@@ -455,7 +455,7 @@
 <g id="screen-rtc-dark" data-screen="rtc" data-profile="reference" data-theme="dark" data-screen-box="1174 1853 360 250" data-background="#001429"><title>System · Rtc · dark · reference</title><rect x="1174" y="1853" width="360" height="250" rx="0" fill="#001429" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(1174.000 1853.000) scale(1.000000)">
 <text x="146.024" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="16" fill="#F6F6F6" font-weight="600">Rtc  12/18</text>
 <text x="74.51" y="115" text-anchor="start" font-family="PocketOS-SemiBold" font-size="55" fill="#F6F6F6" font-weight="600">12:34:56</text>
-<text x="133.079" y="181" text-anchor="start" font-family="PocketOS-SemiBold" font-size="14" fill="#737573" font-weight="600">Real-time clock</text>
+<text x="133.079" y="181" text-anchor="start" font-family="PocketOS-SemiBold" font-size="14" fill="#737573" font-weight="600">2026-12-24</text>
 <rect x="10" y="213" width="68" height="27" rx="4" fill="#202020"/>
 <rect x="282" y="213" width="68" height="27" rx="4" fill="#202020"/>
 <text x="41.625" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="19" fill="#F6F6F6" font-weight="600">‹</text>
@@ -529,42 +529,42 @@
 <g id="screen-registry-light" data-screen="registry" data-profile="reference" data-theme="light" data-screen-box="32 2449 360 250" data-background="#FFFFFF"><title>System · Registry · light · reference</title><rect x="32" y="2449" width="360" height="250" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(32.000 2449.000) scale(1.000000)">
 <text x="129.208" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="16" fill="#080808" font-weight="600">Registry  15/18</text>
 <rect x="18" y="51" width="324" height="29" rx="5" fill="#E6E2E6"/>
-<text x="28" y="68" text-anchor="start" font-family="PocketOS-SemiBold" font-size="12" fill="#080808" font-weight="600">/SYSINFO/app_count</text>
-<text x="319.88" y="68" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">36</text>
+<text x="28" y="68" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#080808" font-weight="600">SERVICES /SYSINFO/app_count</text>
+<text x="242" y="68" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">RO INT 36</text>
 <rect x="18" y="85" width="324" height="29" rx="5" fill="#E6E2E6"/>
-<text x="28" y="102" text-anchor="start" font-family="PocketOS-SemiBold" font-size="12" fill="#080808" font-weight="600">/VIDEO/fps</text>
-<text x="311.82" y="102" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">29.4</text>
+<text x="28" y="102" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#080808" font-weight="600">DRIVERS /VIDEO/fps</text>
+<text x="242" y="102" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">RO FLOAT 29.4</text>
 <rect x="18" y="119" width="324" height="29" rx="5" fill="#E6E2E6"/>
-<text x="28" y="136" text-anchor="start" font-family="PocketOS-SemiBold" font-size="12" fill="#080808" font-weight="600">/POWER/ready</text>
-<text x="314.18" y="136" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">true</text>
+<text x="28" y="136" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#080808" font-weight="600">SERVICES /POWER/ready</text>
+<text x="242" y="136" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">RO BOOL true</text>
 <rect x="18" y="153" width="324" height="29" rx="5" fill="#E6E2E6"/>
-<text x="28" y="170" text-anchor="start" font-family="PocketOS-SemiBold" font-size="12" fill="#080808" font-weight="600">/THEME/dark</text>
-<text x="310.37" y="170" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">false</text>
+<text x="28" y="170" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#080808" font-weight="600">SERVICES /THEME/dark</text>
+<text x="242" y="170" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#626562" font-weight="600">RO BOOL false</text>
 <rect x="10" y="213" width="68" height="27" rx="4" fill="#E6E2E6"/>
 <rect x="282" y="213" width="68" height="27" rx="4" fill="#E6E2E6"/>
 <text x="41.625" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="19" fill="#080808" font-weight="600">‹</text>
 <text x="313.625" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="19" fill="#080808" font-weight="600">›</text>
-<text x="167.6525" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#080808" font-weight="600">More</text>
+<text x="167.6525" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#080808" font-weight="600">Settings</text>
 </g></g>
 <g id="screen-registry-dark" data-screen="registry" data-profile="reference" data-theme="dark" data-screen-box="412 2449 360 250" data-background="#001429"><title>System · Registry · dark · reference</title><rect x="412" y="2449" width="360" height="250" rx="0" fill="#001429" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(412.000 2449.000) scale(1.000000)">
 <text x="129.208" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="16" fill="#F6F6F6" font-weight="600">Registry  15/18</text>
 <rect x="18" y="51" width="324" height="29" rx="5" fill="#202020"/>
-<text x="28" y="68" text-anchor="start" font-family="PocketOS-SemiBold" font-size="12" fill="#F6F6F6" font-weight="600">/SYSINFO/app_count</text>
-<text x="319.88" y="68" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">36</text>
+<text x="28" y="68" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#F6F6F6" font-weight="600">SERVICES /SYSINFO/app_count</text>
+<text x="242" y="68" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">RO INT 36</text>
 <rect x="18" y="85" width="324" height="29" rx="5" fill="#202020"/>
-<text x="28" y="102" text-anchor="start" font-family="PocketOS-SemiBold" font-size="12" fill="#F6F6F6" font-weight="600">/VIDEO/fps</text>
-<text x="311.82" y="102" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">29.4</text>
+<text x="28" y="102" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#F6F6F6" font-weight="600">DRIVERS /VIDEO/fps</text>
+<text x="242" y="102" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">RO FLOAT 29.4</text>
 <rect x="18" y="119" width="324" height="29" rx="5" fill="#202020"/>
-<text x="28" y="136" text-anchor="start" font-family="PocketOS-SemiBold" font-size="12" fill="#F6F6F6" font-weight="600">/POWER/ready</text>
-<text x="314.18" y="136" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">true</text>
+<text x="28" y="136" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#F6F6F6" font-weight="600">SERVICES /POWER/ready</text>
+<text x="242" y="136" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">RO BOOL true</text>
 <rect x="18" y="153" width="324" height="29" rx="5" fill="#202020"/>
-<text x="28" y="170" text-anchor="start" font-family="PocketOS-SemiBold" font-size="12" fill="#F6F6F6" font-weight="600">/THEME/dark</text>
-<text x="310.37" y="170" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">false</text>
+<text x="28" y="170" text-anchor="start" font-family="PocketOS-SemiBold" font-size="9" fill="#F6F6F6" font-weight="600">SERVICES /THEME/dark</text>
+<text x="242" y="170" text-anchor="start" font-family="PocketOS-SemiBold" font-size="10" fill="#737573" font-weight="600">RO BOOL false</text>
 <rect x="10" y="213" width="68" height="27" rx="4" fill="#202020"/>
 <rect x="282" y="213" width="68" height="27" rx="4" fill="#202020"/>
 <text x="41.625" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="19" fill="#F6F6F6" font-weight="600">‹</text>
 <text x="313.625" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="19" fill="#F6F6F6" font-weight="600">›</text>
-<text x="167.6525" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#F6F6F6" font-weight="600">More</text>
+<text x="167.6525" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#F6F6F6" font-weight="600">Settings</text>
 </g></g>
 <text x="794" y="2440" text-anchor="start" font-family="PocketOS-SemiBold" font-size="15" fill="#17334B" font-weight="600">16 / Log — LIGHT</text>
 <text x="1174" y="2440" text-anchor="start" font-family="PocketOS-SemiBold" font-size="15" fill="#48647A" font-weight="600">DARK</text>
@@ -709,7 +709,7 @@
 <rect x="282" y="213" width="68" height="27" rx="4" fill="#E6E2E6"/>
 <text x="41.625" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="19" fill="#080808" font-weight="600">‹</text>
 <text x="313.625" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="19" fill="#080808" font-weight="600">›</text>
-<text x="166.547" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#080808" font-weight="600">1 / 18</text>
+<text x="166.547" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#080808" font-weight="600">Details</text>
 </g></g>
 <text x="68.2555" y="3366" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#48647A" font-weight="600">PORTRAIT  210×280 (study)</text>
 <g id="screen-core-landscape" data-screen="core" data-profile="landscape" data-theme="light" data-screen-box="276 3070 460 259" data-background="#FFFFFF"><title>System · Core · light · landscape</title><rect x="276" y="3070" width="460" height="259" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(319.520 3070.000) scale(1.036000)">
@@ -734,7 +734,7 @@
 <rect x="282" y="213" width="68" height="27" rx="4" fill="#E6E2E6"/>
 <text x="41.625" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="19" fill="#080808" font-weight="600">‹</text>
 <text x="313.625" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="19" fill="#080808" font-weight="600">›</text>
-<text x="166.547" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#080808" font-weight="600">1 / 18</text>
+<text x="166.547" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#080808" font-weight="600">Details</text>
 </g></g>
 <text x="432.1845" y="3345" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#48647A" font-weight="600">LANDSCAPE  460×259 (study)</text>
 <g id="screen-core-xs" data-screen="core" data-profile="xs" data-theme="light" data-screen-box="773 3070 240 135" data-background="#FFFFFF"><title>System · Core · light · xs</title><rect x="773" y="3070" width="240" height="135" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(795.800 3070.000) scale(0.540000)">
@@ -759,10 +759,19 @@
 <rect x="282" y="213" width="68" height="27" rx="4" fill="#E6E2E6"/>
 <text x="41.625" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="19" fill="#080808" font-weight="600">‹</text>
 <text x="313.625" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="19" fill="#080808" font-weight="600">›</text>
-<text x="166.547" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#080808" font-weight="600">1 / 18</text>
+<text x="166.547" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#080808" font-weight="600">Details</text>
 </g></g>
 <text x="844.8365" y="3221" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#48647A" font-weight="600">XS  240×135 (study)</text>
 <text x="1050" y="3095" text-anchor="start" font-family="PocketOS-SemiBold" font-size="15" fill="#17334B" font-weight="600">Profile intent</text>
 <text x="1050" y="3119" text-anchor="start" font-family="PocketOS-SemiBold" font-size="13" fill="#48647A" font-weight="600">Fill the screen with live subsystem view. Footer remains</text>
 <text x="1050" y="3139" text-anchor="start" font-family="PocketOS-SemiBold" font-size="13" fill="#48647A" font-weight="600">visible; pages filtered by capabilities.</text>
+<text x="32" y="3496" font-family="PocketOS-SemiBold" font-weight="600" font-size="15" fill="#17334B" text-anchor="start">Registry Editor — LIGHT / DARK</text>
+<g id="screen-registry-editor-light" data-screen="registry-editor" data-profile="reference" data-theme="light" data-screen-box="32 3506 360 250" data-background="#FFFFFF"><title>registry-editor · light</title><rect x="32" y="3506" width="360" height="250" fill="#FFFFFF" stroke="#9EB0BF"/><g transform="translate(32 3506)"><text x="129.544" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="16" fill="#080808" font-weight="600">Registry editor</text><text x="125.376" y="62" text-anchor="start" font-family="PocketOS-SemiBold" font-size="16" fill="#080808" font-weight="600">/AUDIO/volume</text><text x="149.123" y="86" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#626562" font-weight="600">INT | 0 .. 100</text><rect x="30" y="104" width="62" height="47" rx="5" fill="#E6E2E6"/><rect x="268" y="104" width="62" height="47" rx="5" fill="#E6E2E6"/><text x="57.004" y="136" text-anchor="start" font-family="PocketOS-SemiBold" font-size="24" fill="#080808" font-weight="600">-</text><text x="291.992" y="136" text-anchor="start" font-family="PocketOS-SemiBold" font-size="24" fill="#080808" font-weight="600">+</text><text x="150.737" y="136" text-anchor="start" font-family="PocketOS-SemiBold" font-size="26" fill="#080808" font-weight="600">65 %</text><text x="117.714" y="184" text-anchor="start" font-family="PocketOS-SemiBold" font-size="12" fill="#626562" font-weight="600">Apply to running system</text><rect x="10" y="213" width="68" height="27" rx="5" fill="#E6E2E6"/><rect x="88" y="213" width="184" height="27" rx="5" fill="#E6E2E6"/><text x="27.269" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#080808" font-weight="600">Cancel</text><text x="163.906" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="13" fill="#080808" font-weight="600">Apply</text></g></g>
+<g id="screen-registry-editor-dark" data-screen="registry-editor" data-profile="reference" data-theme="dark" data-screen-box="412 3506 360 250" data-background="#001429"><title>registry-editor · dark</title><rect x="412" y="3506" width="360" height="250" fill="#001429" stroke="#9EB0BF"/><g transform="translate(412 3506)"><text x="129.544" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="16" fill="#F6F6F6" font-weight="600">Registry editor</text><text x="125.376" y="62" text-anchor="start" font-family="PocketOS-SemiBold" font-size="16" fill="#F6F6F6" font-weight="600">/AUDIO/volume</text><text x="149.123" y="86" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#737573" font-weight="600">INT | 0 .. 100</text><rect x="30" y="104" width="62" height="47" rx="5" fill="#202020"/><rect x="268" y="104" width="62" height="47" rx="5" fill="#202020"/><text x="57.004" y="136" text-anchor="start" font-family="PocketOS-SemiBold" font-size="24" fill="#F6F6F6" font-weight="600">-</text><text x="291.992" y="136" text-anchor="start" font-family="PocketOS-SemiBold" font-size="24" fill="#F6F6F6" font-weight="600">+</text><text x="150.737" y="136" text-anchor="start" font-family="PocketOS-SemiBold" font-size="26" fill="#F6F6F6" font-weight="600">65 %</text><text x="117.714" y="184" text-anchor="start" font-family="PocketOS-SemiBold" font-size="12" fill="#737573" font-weight="600">Apply to running system</text><rect x="10" y="213" width="68" height="27" rx="5" fill="#202020"/><rect x="88" y="213" width="184" height="27" rx="5" fill="#202020"/><text x="27.269" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#F6F6F6" font-weight="600">Cancel</text><text x="163.906" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="13" fill="#F6F6F6" font-weight="600">Apply</text></g></g>
+<text x="794" y="3496" font-family="PocketOS-SemiBold" font-weight="600" font-size="15" fill="#17334B" text-anchor="start">Core Details — LIGHT / DARK</text>
+<g id="screen-core-details-light" data-screen="core-details" data-profile="reference" data-theme="light" data-screen-box="794 3506 360 250" data-background="#FFFFFF"><title>core-details · light</title><rect x="794" y="3506" width="360" height="250" fill="#FFFFFF" stroke="#9EB0BF"/><g transform="translate(794 3506)"><text x="145.568" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="16" fill="#080808" font-weight="600">Core 1/18</text><rect x="19" y="43" width="322" height="21" rx="4" fill="#E6E2E6"/><text x="26" y="57" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#080808" font-weight="600">PocketOS 1.1</text><rect x="19" y="66" width="322" height="21" rx="4" fill="#E6E2E6"/><text x="26" y="80" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#080808" font-weight="600">Uptime 650 s | App SYSTEM</text><rect x="19" y="89" width="322" height="21" rx="4" fill="#E6E2E6"/><text x="26" y="103" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#080808" font-weight="600">240 MHz | 2 cores</text><rect x="19" y="112" width="322" height="21" rx="4" fill="#E6E2E6"/><text x="26" y="126" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#080808" font-weight="600">Sleepy core | Animations ON</text><rect x="19" y="135" width="322" height="21" rx="4" fill="#E6E2E6"/><text x="26" y="149" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#080808" font-weight="600">Owner: unclaimed</text><rect x="19" y="158" width="322" height="21" rx="4" fill="#E6E2E6"/><text x="26" y="172" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#080808" font-weight="600">Address: device-0001</text><rect x="19" y="181" width="322" height="21" rx="4" fill="#E6E2E6"/><text x="26" y="195" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#080808" font-weight="600">Registry errors: 0</text><rect x="10" y="213" width="68" height="27" rx="5" fill="#E6E2E6"/><rect x="282" y="213" width="68" height="27" rx="5" fill="#E6E2E6"/><text x="38.452" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="19" fill="#080808" font-weight="600">&lt;</text><text x="310.452" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="19" fill="#080808" font-weight="600">&gt;</text><text x="157.351" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#080808" font-weight="600">Overview</text></g></g>
+<g id="screen-core-details-dark" data-screen="core-details" data-profile="reference" data-theme="dark" data-screen-box="1174 3506 360 250" data-background="#001429"><title>core-details · dark</title><rect x="1174" y="3506" width="360" height="250" fill="#001429" stroke="#9EB0BF"/><g transform="translate(1174 3506)"><text x="145.568" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="16" fill="#F6F6F6" font-weight="600">Core 1/18</text><rect x="19" y="43" width="322" height="21" rx="4" fill="#202020"/><text x="26" y="57" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#F6F6F6" font-weight="600">PocketOS 1.1</text><rect x="19" y="66" width="322" height="21" rx="4" fill="#202020"/><text x="26" y="80" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#F6F6F6" font-weight="600">Uptime 650 s | App SYSTEM</text><rect x="19" y="89" width="322" height="21" rx="4" fill="#202020"/><text x="26" y="103" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#F6F6F6" font-weight="600">240 MHz | 2 cores</text><rect x="19" y="112" width="322" height="21" rx="4" fill="#202020"/><text x="26" y="126" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#F6F6F6" font-weight="600">Sleepy core | Animations ON</text><rect x="19" y="135" width="322" height="21" rx="4" fill="#202020"/><text x="26" y="149" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#F6F6F6" font-weight="600">Owner: unclaimed</text><rect x="19" y="158" width="322" height="21" rx="4" fill="#202020"/><text x="26" y="172" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#F6F6F6" font-weight="600">Address: device-0001</text><rect x="19" y="181" width="322" height="21" rx="4" fill="#202020"/><text x="26" y="195" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#F6F6F6" font-weight="600">Registry errors: 0</text><rect x="10" y="213" width="68" height="27" rx="5" fill="#202020"/><rect x="282" y="213" width="68" height="27" rx="5" fill="#202020"/><text x="38.452" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="19" fill="#F6F6F6" font-weight="600">&lt;</text><text x="310.452" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="19" fill="#F6F6F6" font-weight="600">&gt;</text><text x="157.351" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#F6F6F6" font-weight="600">Overview</text></g></g>
+<text x="32" y="3806" font-family="PocketOS-SemiBold" font-weight="600" font-size="15" fill="#17334B" text-anchor="start">Network Browser — LIGHT / DARK</text>
+<g id="screen-network-browser-light" data-screen="network-browser" data-profile="reference" data-theme="light" data-screen-box="32 3816 360 250" data-background="#FFFFFF"><title>network-browser · light</title><rect x="32" y="3816" width="360" height="250" fill="#FFFFFF" stroke="#9EB0BF"/><g transform="translate(32 3816)"><text x="150.84" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="16" fill="#080808" font-weight="600">Network</text><text x="128.504" y="78" text-anchor="start" font-family="PocketOS-SemiBold" font-size="16" fill="#080808" font-weight="600">Browser online</text><text x="92.159" y="132" text-anchor="start" font-family="PocketOS-SemiBold" font-size="13" fill="#626562" font-weight="600">Internet reachability not verified</text><text x="101.548" y="185" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#626562" font-weight="600">WiFi scan unavailable in browser</text><rect x="10" y="213" width="68" height="27" rx="5" fill="#E6E2E6"/><rect x="282" y="213" width="68" height="27" rx="5" fill="#E6E2E6"/><text x="38.452" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="19" fill="#080808" font-weight="600">&lt;</text><text x="310.452" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="19" fill="#080808" font-weight="600">&gt;</text></g></g>
+<g id="screen-network-browser-dark" data-screen="network-browser" data-profile="reference" data-theme="dark" data-screen-box="412 3816 360 250" data-background="#001429"><title>network-browser · dark</title><rect x="412" y="3816" width="360" height="250" fill="#001429" stroke="#9EB0BF"/><g transform="translate(412 3816)"><text x="150.84" y="27" text-anchor="start" font-family="PocketOS-SemiBold" font-size="16" fill="#F6F6F6" font-weight="600">Network</text><text x="128.504" y="78" text-anchor="start" font-family="PocketOS-SemiBold" font-size="16" fill="#F6F6F6" font-weight="600">Browser online</text><text x="92.159" y="132" text-anchor="start" font-family="PocketOS-SemiBold" font-size="13" fill="#737573" font-weight="600">Internet reachability not verified</text><text x="101.548" y="185" text-anchor="start" font-family="PocketOS-SemiBold" font-size="11" fill="#737573" font-weight="600">WiFi scan unavailable in browser</text><rect x="10" y="213" width="68" height="27" rx="5" fill="#202020"/><rect x="282" y="213" width="68" height="27" rx="5" fill="#202020"/><text x="38.452" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="19" fill="#F6F6F6" font-weight="600">&lt;</text><text x="310.452" y="231" text-anchor="start" font-family="PocketOS-SemiBold" font-size="19" fill="#F6F6F6" font-weight="600">&gt;</text></g></g>
 </svg>

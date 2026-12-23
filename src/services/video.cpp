@@ -3,6 +3,10 @@
 namespace pocketos {
 
 static void publish_video_state(ServiceContext& c) {
+    c.push("ready",PocketOSValue::boolean(c.driver_bool("VIDEO","ready")));
+    c.push("width",PocketOSValue::integer(c.driver_int("VIDEO","width")));
+    c.push("height",PocketOSValue::integer(c.driver_int("VIDEO","height")));
+    c.push("format",PocketOSValue::integer(c.driver_int("VIDEO","format",-1)));
     c.push("fps", PocketOSValue::real(c.driver_float("VIDEO", "fps")));
     c.push("frame_ms", PocketOSValue::real(c.driver_float("VIDEO", "frame_ms")));
 }

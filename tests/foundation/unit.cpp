@@ -25,6 +25,7 @@
 #include "silk/page_slide.h"
 #include <algorithm>
 #include "apps/system/layout.h"
+#include "apps/registry/editor.h"
 #include "apps/video/history.h"
 #include "platform/tab5_native/tab5_logic.h"
 #include "apps/domotica/scene_state.h"
@@ -32,7 +33,7 @@
 #include <string>
 #include <vector>
 
-TEST(CoreRegistry_ValueAndCapacity){using namespace pocketos;FixedRegistry<2> r;EXPECT_TRUE(r.set("/a",PocketOSValue::integer(7),1));EXPECT_TRUE(r.set("/b",PocketOSValue::boolean(true),2));EXPECT_FALSE(r.set("/c",PocketOSValue::real(3),3));EXPECT_EQ(r.get_int("/a"),7);EXPECT_TRUE(r.get_bool("/b"));EXPECT_EQ(r.size(),2u);EXPECT_STREQ(r.nth(0)->path,"/a");EXPECT_TRUE(registry_hash("abc")!=0);EXPECT_TRUE(value_equal(PocketOSValue::integer(1),PocketOSValue::integer(1)));EXPECT_FALSE(value_equal(PocketOSValue::integer(1),PocketOSValue::integer(2)));}
+TEST(CoreRegistry_ValueAndCapacity){using namespace pocketos;FixedRegistry<2> r;EXPECT_TRUE(r.set("/a",PocketOSValue::integer(7),1));EXPECT_TRUE(r.set("/b",PocketOSValue::boolean(true),2));EXPECT_FALSE(r.set("/c",PocketOSValue::real(3),3));EXPECT_FALSE(r.set("/a",PocketOSValue::real(7),4));EXPECT_EQ(r.get_int("/a"),7);EXPECT_EQ(r.rejected_writes(),2u);EXPECT_TRUE(r.get_bool("/b"));EXPECT_EQ(r.size(),2u);EXPECT_STREQ(r.nth(0)->path,"/a");EXPECT_TRUE(registry_hash("abc")!=0);EXPECT_TRUE(value_equal(PocketOSValue::integer(1),PocketOSValue::integer(1)));EXPECT_FALSE(value_equal(PocketOSValue::integer(1),PocketOSValue::integer(2)));}
 
 namespace {
 constexpr uint16_t BLACK=0x0000, WHITE=0xFFFF, RED=0xF800,
@@ -3576,10 +3577,10 @@ TEST(AppContext_ServiceTypesBoundsAndInstanceStrings) {
     EXPECT_EQ(ca.service_int("TEST","missing",-21),-21);
     EXPECT_EQ(ca.service_float("TEST","missing",0.25f),0.25f);
     EXPECT_STREQ(ca.service_string("TEST","missing","fallback"),"fallback");
-    ca.service_set_bool("TEST","bool",true);
-    ca.service_set_int("TEST","int",-42);
-    ca.service_set_float("TEST","float",12.75f);
-    ca.service_set_string("TEST","str","Vincent");
+    a->state_->service_registry.set("/TEST/bool",PocketOSValue::boolean(true),0);
+    a->state_->service_registry.set("/TEST/int",PocketOSValue::integer(-42),0);
+    a->state_->service_registry.set("/TEST/float",PocketOSValue::real(12.75f),0);
+    a->state_->service_registry.set("/TEST/str",PocketOSValue::string("Vincent"),0);
     EXPECT_TRUE(ca.service_bool("TEST","bool"));
     EXPECT_EQ(ca.service_int("TEST","bool"),1);
     EXPECT_EQ(ca.service_int("TEST","int"),-42);
@@ -3590,18 +3591,18 @@ TEST(AppContext_ServiceTypesBoundsAndInstanceStrings) {
     EXPECT_STREQ(ca.service_string("TEST","str"),"Vincent");
     EXPECT_STREQ(ca.service_string("TEST","int","not text"),"not text");
     const char* borrowed=ca.service_string("TEST","str");
-    cb.service_set_string("TEST","str","second instance");
+    b->state_->service_registry.set("/TEST/str",PocketOSValue::string("second instance"),0);
     for(int i=0;i<8;++i) EXPECT_STREQ(cb.service_string("TEST","str"),"second instance");
     EXPECT_STREQ(borrowed,"Vincent");
-    ca.service_set_float("TEST","float",2147483648.0f);
+    a->state_->service_registry.set("/TEST/float",PocketOSValue::real(2147483648.0f),0);
     EXPECT_EQ(ca.service_int("TEST","float",99),99);
-    ca.service_set_float("TEST","float",-2147483648.0f);
+    a->state_->service_registry.set("/TEST/float",PocketOSValue::real(-2147483648.0f),0);
     EXPECT_EQ(ca.service_int("TEST","float",99),INT32_MIN);
-    ca.service_set_float("TEST","float",-1.0e30f);
+    a->state_->service_registry.set("/TEST/float",PocketOSValue::real(-1.0e30f),0);
     EXPECT_EQ(ca.service_int("TEST","float",99),99);
-    ca.service_set_float("TEST","float",NAN);
+    a->state_->service_registry.set("/TEST/float",PocketOSValue::real(NAN),0);
     EXPECT_EQ(ca.service_int("TEST","float",99),99);
-    ca.service_set_string("TEST","str","1234567890123456789012345678901234567890EXTRA");
+    a->state_->service_registry.set("/TEST/str",PocketOSValue::string("1234567890123456789012345678901234567890EXTRA"),0);
     EXPECT_EQ(strlen(ca.service_string("TEST","str")),39u);
     EXPECT_STREQ(ca.service_string("TEST","str"),"123456789012345678901234567890123456789");
     ca.service_set_string("TOOLONGSERVICE","key","not accepted");
@@ -4012,10 +4013,10 @@ TEST(DiagnosticApps_IsolateScanCalibrationAndThemePicker) {
     PocketOSAppContext air_a(a.get(),"AIR"), air_b(b.get(),"AIR");
     auto& air=a->state_->apps[a->state_->current_app];
     air.quick_actions[0].invoke(air_a);
-    air_b.service_set_bool("NETWORK","scanning",false);
+    b->state_->service_registry.set("/NETWORK/scanning",PocketOSValue::boolean(false),0);
     air.update(air_b);
     EXPECT_FALSE(b->state_->silk.view().alert_active);
-    air_a.service_set_bool("NETWORK","scanning",false);
+    a->state_->service_registry.set("/NETWORK/scanning",PocketOSValue::boolean(false),0);
     air.update(air_a);
     EXPECT_TRUE(a->state_->silk.view().alert_active);
     EXPECT_STREQ(a->state_->silk.view().alert_title,"WiFi scan complete");
@@ -4023,8 +4024,8 @@ TEST(DiagnosticApps_IsolateScanCalibrationAndThemePicker) {
     // Calibration must affect only the instance whose ZERO action ran.
     EXPECT_TRUE(a->app_launch("LEVEL")); EXPECT_TRUE(b->app_launch("LEVEL"));
     PocketOSAppContext level_a(a.get(),"LEVEL"), level_b(b.get(),"LEVEL");
-    level_a.service_set_float("ORIENT","roll",12.5f);
-    level_b.service_set_float("ORIENT","roll",12.5f);
+    a->state_->service_registry.set("/ORIENT/roll",PocketOSValue::real(12.5f),0);
+    b->state_->service_registry.set("/ORIENT/roll",PocketOSValue::real(12.5f),0);
     auto& level=a->state_->apps[a->state_->current_app];
     level.update(level_b);
     const auto uncalibrated=second.fb;
@@ -4049,6 +4050,66 @@ TEST(DiagnosticApps_IsolateScanCalibrationAndThemePicker) {
     EXPECT_TRUE(theme.event(theme_a,PocketOSEvent{PocketOSEventType::Tap,75,100}));
 }
 
+TEST(Registry_SchemaProjectionAndEditorSafety) {
+    using namespace pocketos_registry;
+    TestPlatformState st;auto os=make_os(st);auto* state=os->state_;
+    PocketOSAppContext c(os.get(),"SYSTEM");
+    for(int i=0;i<75;++i){st.ms+=20;st.us=st.ms*1000;os->loop();}
+    auto& registry=state->service_registry;
+    const size_t initial=registry.size();
+    EXPECT_FALSE(os->app_service_set_checked("VIDEO","brighntess",PocketOSValue::integer(77)));
+    EXPECT_FALSE(os->app_service_set_checked("VIDEO","fps",PocketOSValue::real(7)));
+    EXPECT_FALSE(os->app_service_set_checked("AUDIO","volume",PocketOSValue::string("60")));
+    EXPECT_FALSE(os->app_service_set_checked("AUDIO","volume",PocketOSValue::integer(101)));
+    EXPECT_FALSE(os->app_service_set_checked("VIDEO","orientation",PocketOSValue::integer(45)));
+    EXPECT_EQ(registry.size(),initial);
+    EXPECT_TRUE(os->app_service_set_checked("AUDIO","volume",PocketOSValue::integer(65)));
+    EXPECT_EQ(c.service_int("AUDIO","volume"),65);
+    EXPECT_TRUE(os->app_service_set_checked("SYSINFO","target_fps",PocketOSValue::integer(35)));
+    EXPECT_EQ(os->target_fps(),35);
+    EXPECT_TRUE(os->app_service_set_checked("SYSINFO","animations",PocketOSValue::boolean(false)));
+    EXPECT_FALSE(os->animations_enabled());
+    pocketos::publish_core_bridge(*os);
+    EXPECT_EQ(c.service_int("SYSINFO","target_fps"),35);
+    EXPECT_TRUE(c.service_int("SYSINFO","registry_rejected")>=5);
+    EXPECT_EQ(c.registry_count(),state->core_registry.size()+state->driver_registry.size()+registry.size()+state->app_registry.size());
+    EXPECT_EQ(static_cast<size_t>(c.service_int("SYSREG","count")),c.registry_count());
+    EXPECT_EQ(registry.size(),initial);
+    c.service_set_int("SYSREG","view_start",0);
+    EXPECT_STREQ(c.service_string("SYSREG","row0_group"),"CORE");
+    EXPECT_STREQ(c.service_string("SYSREG","row0_path"),"/version");
+    EXPECT_FALSE(registry.get_int("/SYSREG/count"));
+    PocketOSRegistryRow r{};bool driver=false,service=false;
+    for(size_t i=0;i<c.registry_count();++i){
+        EXPECT_TRUE(c.registry_read(i,r));
+        if(strcmp(r.path,"/VIDEO/brightness")!=0)continue;
+        if(r.layer==PocketOSRegistryLayer::Drivers){driver=true;EXPECT_FALSE(c.registry_write(r,PocketOSValue::integer(70)));}
+        if(r.layer==PocketOSRegistryLayer::Services){service=true;EXPECT_TRUE(c.registry_write(r,PocketOSValue::integer(70)));}
+    }
+    EXPECT_TRUE(driver&&service);EXPECT_EQ(c.service_int("VIDEO","brightness"),70);
+    EXPECT_FALSE(c.registry_read(c.registry_count(),r));
+    EXPECT_EQ(registry.size(),initial);
+    EXPECT_TRUE(c.service_int("VIDEO","width")>0);EXPECT_TRUE(c.service_int("VIDEO","height")>0);
+    EXPECT_TRUE(registry.size()+32u<POCKETOS_SERVICE_REGISTRY_CAPACITY);
+    // Each enabled UI-editable schema key must be published with its declared type.
+    for(const auto& spec:controls)if(spec.enabled&&spec.editable){
+        PocketOSValue v{};EXPECT_TRUE(c.service_read(spec.service,spec.key,v));EXPECT_EQ(v.type,spec.type);
+    }
+}
+TEST(Registry_EditorDraftCancelApplyAndReadOnly) {
+    using namespace pocketos_registry_ui;
+    TestPlatformState st;auto os=make_os(st);
+    PocketOSAppContext c(os.get(),"SYSTEM");
+    PocketOSRegistryRow r{};const auto* spec=pocketos_registry::find("AUDIO","volume");
+    EXPECT_TRUE(spec&&control_row(c,*spec,r));Editor e{};
+    EXPECT_TRUE(begin(e,r));const int original=c.service_int("AUDIO","volume");
+    adjust(e,-1);EXPECT_EQ(c.service_int("AUDIO","volume"),original);
+    Layout l(c.width(),c.height());
+    EXPECT_TRUE(edit_event(c,l,e,{PocketOSEventType::Tap,static_cast<int16_t>(l.previous.x+1),static_cast<int16_t>(l.previous.y+1)}));
+    EXPECT_EQ(e.spec,-1);EXPECT_EQ(c.service_int("AUDIO","volume"),original);
+    EXPECT_TRUE(begin(e,r));adjust(e,-1);EXPECT_TRUE(save(c,e));EXPECT_EQ(c.service_int("AUDIO","volume"),original-5);
+    r.layer=PocketOSRegistryLayer::Drivers;EXPECT_FALSE(begin(e,r));
+}
 TEST(Registry_RejectionsAreObservableAndDoNotTruncate) {
     pocketos::FixedRegistry<1> registry;
     char long_path[100];memset(long_path,'x',sizeof(long_path));long_path[99]=0;
@@ -4058,7 +4119,7 @@ TEST(Registry_RejectionsAreObservableAndDoNotTruncate) {
     EXPECT_EQ(registry.rejected_writes(),2u);
     EXPECT_EQ(registry.size(),1u);
     TestPlatformState platform;auto os=make_os(platform);auto* s=os->state_;
-    for(int i=0;i<1000&&os->app_service_set_checked("THEME",("test"+std::to_string(i)).c_str(),PocketOSValue::integer(i));++i){}
+    for(int i=0;i<1000&&s->service_registry.set(("/TEST/fill"+std::to_string(i)).c_str(),PocketOSValue::integer(i),0);++i){}
     EXPECT_FALSE(os->app_service_set_checked("THEME","one_more",PocketOSValue::integer(5)));
     pocketos::publish_core_bridge(*os);
     EXPECT_TRUE(s->service_registry.get_int("/SYSINFO/registry_rejected")>0);

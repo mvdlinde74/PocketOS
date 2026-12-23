@@ -689,6 +689,11 @@ bool execute_command(PocketOS& os, const PocketOSConsoleCommandInfo& command,
                 break;
             }
         }
+        if(!service_id){
+            if(equal_ci(tokens.value[2],"SILK"))service_id="SILK";
+            else if(equal_ci(tokens.value[2],"SYSINFO"))service_id="SYSINFO";
+            else if(equal_ci(tokens.value[2],"SYSREG"))service_id="SYSREG";
+        }
         if (!service_id) return false;
         if(!os.app_service_set_checked(service_id,tokens.value[3],parse_public_value(tokens.value[4])))return false;
         pocket_os_console_write(os, "OK.");
@@ -701,6 +706,7 @@ bool execute_command(PocketOS& os, const PocketOSConsoleCommandInfo& command,
                      state->driver_registry.get(tokens.value[2], value) ||
                      state->service_registry.get(tokens.value[2], value) ||
                      state->app_registry.get(tokens.value[2], value);
+        if(!found&&strlen(tokens.value[2])>=8&&tokens.value[2][0]=='/'&&tokens.value[2][1]=='S'&&tokens.value[2][2]=='Y'&&tokens.value[2][3]=='S'&&tokens.value[2][4]=='R'&&tokens.value[2][5]=='E'&&tokens.value[2][6]=='G'&&tokens.value[2][7]=='/')found=os.app_service_get("SYSREG",tokens.value[2]+8,value);
         if (!found) return false;
         char output[48];
         value_text(value, output, sizeof(output));

@@ -506,6 +506,10 @@ void update(void*,PocketOSPlatformState* s){
     }
     if(now-b.last_slow>=1000||b.last_slow==0){
         b.last_slow=now;
+        const size_t total=heap_caps_get_total_size(MALLOC_CAP_8BIT);
+        const size_t free=heap_caps_get_free_size(MALLOC_CAP_8BIT);
+        s->heap_total_bytes=total<=INT32_MAX?static_cast<int32_t>(total):-1;
+        s->heap_free_bytes=free<=INT32_MAX?static_cast<int32_t>(free):-1;
         hw::Clock c{};s->rtc_ready=read_calendar(c);b.rtc_valid=s->rtc_ready;
         if(s->rtc_ready){s->rtc_hour=c.hour;s->rtc_minute=c.minute;s->rtc_second=c.second;
             s->rtc_year=c.year;s->rtc_month=c.month;s->rtc_day=c.day;}

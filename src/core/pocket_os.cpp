@@ -1,4 +1,5 @@
 #include "pocketos/internal.h"
+#include "pocketos/registry_schema.h"
 #include "pocketos/contracts/File.h"
 
 PocketOS::PocketOS(PocketOSPlatform p):platform_(p){state_=new(state_storage_)State();}
@@ -10,14 +11,25 @@ void PocketOS::invalidate(){if(state_)state_->dirty=true;}
 uint16_t PocketOS::theme_color(int slot)const{if(!state_||slot<0||slot>=pocketos::ThemeSlotCount)return 0;const auto&t=state_->theme_dark?state_->dark:state_->light;return t.color[slot];}
 uint16_t PocketOS::rgb565(uint8_t r,uint8_t g,uint8_t b)const{return pocketos::rgb565(r,g,b);}
 
-bool PocketOS::app_service_get(const char*s,const char*k,PocketOSValue&out)const{char p[64];pocketos::make_path(p,sizeof(p),s,k);return state_->service_registry.get(p,out);}
+bool PocketOS::app_service_get(const char*s,const char*k,PocketOSValue&out)const{if(!state_||!s||!k)return false;if(pocketos::str_eq(s,"SYSREG"))return pocketos::registry_projection(*this,k,out);char p[64];pocketos::make_path(p,sizeof(p),s,k);return state_->service_registry.get(p,out);}
 void PocketOS::app_service_set(const char* s,const char* k,const PocketOSValue& v){app_service_set_checked(s,k,v);}
 bool PocketOS::app_service_set_checked(const char* s,const char* k,const PocketOSValue& v){
-    if(!state_||!s||!*s||!k||!*k)return false;
-    char path[64];
-    const int n=snprintf(path,sizeof(path),"/%s/%s",s,k);
-    if(n<=0||static_cast<size_t>(n)>=sizeof(path))return false;
-    return state_->service_registry.set(path,v,clock_millis());
+    if(!state_)return false;
+    const auto* spec=pocketos_registry::find(s,k);
+    if(!spec||!pocketos_registry::valid(*spec,v)){
+        if(state_->registry_invalid_writes<INT32_MAX)++state_->registry_invalid_writes;
+        return false;
+    }
+    if(pocketos::str_eq(s,"SYSREG")){state_->registry_view_start=v.i;return true;}
+    char path[64];pocketos::make_path(path,sizeof(path),s,k);
+    if(!state_->service_registry.set(path,v,clock_millis()))return false;
+    // Core settings are not mailbox commands: update their authoritative
+    // state, otherwise the next bridge tick would silently revert the edit.
+    if(pocketos::str_eq(s,"SYSINFO")){
+        if(pocketos::str_eq(k,"target_fps"))set_target_fps(v.i);
+        else if(pocketos::str_eq(k,"animations"))set_animations_enabled(v.b);
+    }
+    return true;
 }
 
 bool PocketOS::app_play_pcm(const int16_t* samples,size_t frames,uint32_t rate,uint8_t channels){
@@ -45,13 +57,13 @@ bool PocketOS::app_supports_capture_pcm()const{return platform_.audio_capture_pc
 bool PocketOS::app_capture_pcm(void (*receive)(void*,const int16_t*,size_t,uint32_t),void* user){
     return platform_.audio_capture_pcm_s16&&platform_.audio_capture_pcm_s16(platform_.user,receive,user);
 }
-void PocketOS::app_beep(int hz,int ms){if(hz<0)hz=state_->ui_beep_hz;app_service_set("AUDIO","hz",PocketOSValue::integer(hz));app_service_set("AUDIO","ms",PocketOSValue::integer(ms));app_service_set("AUDIO","command",PocketOSValue::integer(1));}
+void PocketOS::app_beep(int hz,int ms){if(!POCKET_OS_SERVICE_AUDIO)return;if(hz<0)hz=state_->ui_beep_hz;app_service_set("AUDIO","hz",PocketOSValue::integer(hz));app_service_set("AUDIO","ms",PocketOSValue::integer(ms));app_service_set("AUDIO","command",PocketOSValue::integer(1));}
 void PocketOS::app_alert(const char* source,const char* title,const char* message,uint32_t duration,uint16_t accent){
     const pocketos::SilkNotification request{source,title,message,duration,accent};
     state_->silk.dispatch(*this,{PocketOSEventType::Notification},&request);
 }
 
-bool PocketOS::init(){if(!state_)return false;if(platform_.init&&!platform_.init(platform_.user,&state_->hw))return false;pocketos::init_console(*this);uint32_t now=clock_millis();state_->core_registry.set("/version",PocketOSValue::string(pocket_os_version()),now);state_->core_registry.set("/root/os_name",PocketOSValue::string("PocketOS"),now);state_->core_registry.set("/IDENTITY/address",PocketOSValue::string(POCKETOS_IDENTITY_ADDRESS),now);state_->core_registry.set("/IDENTITY/owner",PocketOSValue::string(POCKETOS_IDENTITY_OWNER),now);state_->core_registry.set("/architecture",PocketOSValue::string("core-drivers-services-apps-platform"),now);state_->core_registry.set("/target/capabilities",PocketOSValue::integer(static_cast<int32_t>(pocket_os_target_capabilities())),now);state_->service_registry.set("/SYSINFO/registry_rejected",PocketOSValue::integer(0),now);state_->service_registry.set("/SILK/swipe_down",PocketOSValue::integer(2),now);state_->service_registry.set("/SILK/swipe_up",PocketOSValue::integer(1),now);state_->service_registry.set("/SILK/swipe_left",PocketOSValue::integer(0),now);state_->service_registry.set("/SILK/swipe_right",PocketOSValue::integer(0),now);pocketos::register_drivers(*this);pocketos::register_services(*this);state_->apps=pocket_os_default_apps(state_->app_count);
+bool PocketOS::init(){if(!state_)return false;if(platform_.init&&!platform_.init(platform_.user,&state_->hw))return false;pocketos::init_console(*this);uint32_t now=clock_millis();state_->core_registry.set("/version",PocketOSValue::string(pocket_os_version()),now);state_->core_registry.set("/root/os_name",PocketOSValue::string("PocketOS"),now);state_->core_registry.set("/IDENTITY/address",PocketOSValue::string(POCKETOS_IDENTITY_ADDRESS),now);state_->core_registry.set("/IDENTITY/owner",PocketOSValue::string(POCKETOS_IDENTITY_OWNER),now);state_->core_registry.set("/architecture",PocketOSValue::string("core-drivers-services-apps-platform"),now);state_->core_registry.set("/target/capabilities",PocketOSValue::integer(static_cast<int32_t>(pocket_os_target_capabilities())),now);state_->service_registry.set("/SYSINFO/registry_rejected",PocketOSValue::integer(0),now);state_->service_registry.set("/SILK/titlebar",PocketOSValue::boolean(POCKETOS_TITLE_BAR_ON!=0),now);state_->service_registry.set("/SILK/swipe_down",PocketOSValue::integer(2),now);state_->service_registry.set("/SILK/swipe_up",PocketOSValue::integer(1),now);state_->service_registry.set("/SILK/swipe_left",PocketOSValue::integer(0),now);state_->service_registry.set("/SILK/swipe_right",PocketOSValue::integer(0),now);pocketos::register_drivers(*this);pocketos::register_services(*this);state_->apps=pocket_os_default_apps(state_->app_count);
 for(size_t i=0;i<state_->app_count;++i){const PocketOSAppCompatibility compatibility=pocket_os_app_compatibility(state_->apps[i].manifest);if(compatibility!=PocketOSAppCompatibility::Compatible){pocketos::core_log(*this,pocketos::LogLevel::Error,"BOOT","app %s incompatible (%d)",state_->apps[i].id,static_cast<int>(compatibility));return false;}}
 for(size_t i=0;i<state_->driver_count;++i){pocketos::DriverContext c(this,state_->drivers[i].id);bool ok=state_->drivers[i].init?state_->drivers[i].init(c):true;state_->driver_init_ok[i]=ok;pocketos::core_log(*this,ok?pocketos::LogLevel::Info:pocketos::LogLevel::Error,"BOOT","driver %s %s",state_->drivers[i].id,ok?"OK":"FAIL");}
 for(size_t i=0;i<state_->service_count;++i){pocketos::ServiceContext c(this,state_->services[i].id);bool ok=state_->services[i].init?state_->services[i].init(c):true;state_->service_init_ok[i]=ok;pocketos::core_log(*this,ok?pocketos::LogLevel::Info:pocketos::LogLevel::Error,"BOOT","service %s %s",state_->services[i].id,ok?"OK":"FAIL");}

@@ -1,4 +1,5 @@
 #include "pocketos/internal.h"
+#include "pocketos/registry_schema.h"
 #include "runtime/application_abi.h"
 
 namespace {
@@ -37,6 +38,21 @@ void PocketOSAppContext::service_set_string(const char* s,const char* k,const ch
     auto v=abi_value(POCKETOS_ABI_VALUE_STRING);
     pocketos::str_copy(v.string_value,sizeof(v.string_value),value);
     a.services->set(a.handle,s,text_length(s),k,text_length(k),&v);
+}
+size_t PocketOSAppContext::registry_count()const{return pocketos::registry_count(*os_);}
+bool PocketOSAppContext::registry_read(size_t index,PocketOSRegistryRow& out)const{return pocketos::registry_read(*os_,index,out);}
+bool PocketOSAppContext::service_read(const char* s,const char* k,PocketOSValue& out)const{return os_->app_service_get(s,k,out);}
+bool PocketOSAppContext::registry_write(const PocketOSRegistryRow& row,const PocketOSValue& value){
+    if(row.layer!=PocketOSRegistryLayer::Services||row.path[0]!='/')return false;
+    size_t length=0;while(length<sizeof(row.path)&&row.path[length])++length;
+    if(length==sizeof(row.path))return false;
+    const char* slash=row.path+1;while(*slash&&*slash!='/')++slash;
+    if(!*slash||slash-row.path>9)return false;
+    char service[9]={};memcpy(service,row.path+1,slash-row.path-1);
+    PocketOSValue current{};
+    if(!os_->app_service_get(service,slash+1,current)||current.type!=row.value.type)return false;
+    const auto* spec=pocketos_registry::find(service,slash+1);
+    return spec&&spec->editable&&os_->app_service_set_checked(service,slash+1,value);
 }
 uint32_t PocketOSAppContext::millis()const{auto a=abi_for(os_,app_id_);return a.system->millis(a.handle);}
 uint32_t PocketOSAppContext::micros()const{auto a=abi_for(os_,app_id_);return a.system->micros(a.handle);}

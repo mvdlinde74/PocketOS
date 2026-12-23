@@ -141,6 +141,8 @@ struct PocketOSPlatformState {
     // Unknown is -1, even when a storage service or removable slot exists.
     int32_t storage_total_mb = -1;
     int32_t storage_free_mb = -1;
+    int32_t heap_total_bytes = -1;
+    int32_t heap_free_bytes = -1;
 
     bool enqueue_text_key(uint16_t key) {
         if(text_key_count >= sizeof(text_keys)/sizeof(text_keys[0])) return false;
