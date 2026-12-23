@@ -1241,7 +1241,7 @@ TEST(Fenix_SilkLifecycleOnNativePortrait){
     const auto paths=platform.fb;step();EXPECT_TRUE(platform.fb==paths);
     activate.type=PocketOSEventType::Tap;activate.x=180;activate.y=220;
     pocketos::dispatch_shell_event(*os,activate);step();EXPECT_TRUE(platform.fb!=paths);
-    activate.type=PocketOSEventType::SwipeUp;
+    activate.type=PocketOSEventType::SwipeUp;activate.y=os->state_->graphics.height()/2;activate.dy=activate.y-(os->state_->graphics.height()-1);
     pocketos::dispatch_shell_event(*os,activate);step();
     EXPECT_STREQ(os->state_->apps[os->state_->current_app].id,"LAUNCHER");
 #if POCKET_OS_FENIX_ISLAND
@@ -1973,7 +1973,7 @@ TEST(Shell_TouchSwipesKeepActiveAppAndOpenQuickActions) {
     EXPECT_STREQ(state->apps[state->current_app].id, "CORE");
     touch_swipe(platform, *os, 330, 220, 30, 220);
     EXPECT_STREQ(state->apps[state->current_app].id, "CORE");
-    touch_swipe(platform, *os, 180, 340, 180, 80);
+    touch_swipe(platform, *os, 180, 430, 180, 80);
     EXPECT_STREQ(state->apps[state->current_app].id, "LAUNCHER");
     touch_swipe(platform, *os, 180, 12, 180, 280);
     EXPECT_TRUE(state->silk.view().quick_actions_open);
@@ -1981,6 +1981,24 @@ TEST(Shell_TouchSwipesKeepActiveAppAndOpenQuickActions) {
     EXPECT_FALSE(state->silk.view().quick_actions_open);
 }
 
+
+TEST(Silk_VerticalEdgesPreserveInteriorAppScrolling) {
+    TestPlatformState platform;auto os=make_os(platform);auto* s=os->state_;
+    os->set_animations_enabled(false);EXPECT_TRUE(os->app_launch("CORE"));
+    const int h=s->graphics.height(),x=s->graphics.width()/2,edge=(h+9)/10;
+    // Same displacement, different starting row: only the edge can leave.
+    touch_swipe(platform,*os,x,h-edge-1,x,h/2);
+    EXPECT_STREQ(s->apps[s->current_app].id,"CORE");
+    touch_swipe(platform,*os,x,edge,x,h/2);
+    EXPECT_FALSE(s->silk.view().quick_actions_open);
+    EXPECT_STREQ(s->apps[s->current_app].id,"CORE");
+    touch_swipe(platform,*os,x,edge-1,x,h/2);
+    EXPECT_TRUE(s->silk.view().quick_actions_open);
+    touch_swipe(platform,*os,x,h/2,x,edge);
+    EXPECT_FALSE(s->silk.view().quick_actions_open);
+    touch_swipe(platform,*os,x,h-edge,x,h/2);
+    EXPECT_STREQ(s->apps[s->current_app].id,"LAUNCHER");
+}
 
 TEST(SilkInput_EventPolicyAndStress) { silk_test::run(); }
 
@@ -1997,8 +2015,8 @@ TEST(Silk_InstancesOwnShellStateAndRouteRepeatedEvents) {
     a->app_alert("A","title","instance A",100,0);
     EXPECT_TRUE(silk_a.view().alert_active);
     EXPECT_FALSE(silk_b.view().alert_active);
-    PocketOSEvent up{}; up.type=PocketOSEventType::SwipeUp;
-    PocketOSEvent down{}; down.type=PocketOSEventType::SwipeDown;
+    PocketOSEvent up{PocketOSEventType::SwipeUp,180,120,0,-310};
+    PocketOSEvent down{PocketOSEventType::SwipeDown,180,120,0,110};
     for (int i=0;i<2048;++i) {
         silk_a.dispatch(*a,down);
         EXPECT_TRUE(silk_a.view().quick_actions_open);
@@ -2064,7 +2082,7 @@ TEST(Silk_NotificationDispatchFIFOOwnsPayloadAndNeverReplacesActive) {
     EXPECT_EQ(silk.view().alert_pending,Silk::notification_capacity);
     // App switch and PULSE do not discard or intercept notifications.
     EXPECT_TRUE(silk.launch(*os,"CORE"));
-    silk.dispatch(*os,{E::SwipeDown});
+    silk.dispatch(*os,{E::SwipeDown,0,120,0,110});
     EXPECT_TRUE(silk.view().quick_actions_open);
     hooks.ms+=99;silk.render(*os);
     EXPECT_STREQ(silk.view().alert_message,"visible");
@@ -2150,8 +2168,8 @@ TEST(Silk_RiddimKeepsVerticalGesturesAndExplicitHome) {
     os->set_animations_enabled(false);
     auto& silk=state->silk;
     EXPECT_TRUE(silk.launch(*os,"RIDDIM"));
-    PocketOSEvent up{}; up.type=PocketOSEventType::SwipeUp; up.x=180;up.y=100;up.dy=-120;
-    PocketOSEvent down{};down.type=PocketOSEventType::SwipeDown;down.x=180;down.y=300;down.dy=120;
+    PocketOSEvent up{}; up.type=PocketOSEventType::SwipeUp; up.x=180;up.y=100;up.dy=-330;
+    PocketOSEvent down{};down.type=PocketOSEventType::SwipeDown;down.x=180;down.y=300;down.dy=290;
     for (int action=0;action<5;++action) {
         os->app_service_set("SILK","swipe_up",PocketOSValue::integer(action));
         os->app_service_set("SILK","swipe_down",PocketOSValue::integer(action));
@@ -2703,10 +2721,10 @@ TEST(Silk_ConfigurableSwipeActionsAndPulse) {
     pocketos::dispatch_shell_event(*os,e);
     EXPECT_FALSE(state->silk.view().quick_actions_open);
     EXPECT_TRUE(pocketos::shell_launch_app(*os,"VIDEO"));
-    e.type=PocketOSEventType::SwipeUp;
+    e={PocketOSEventType::SwipeUp,180,100,0,-330};
     pocketos::dispatch_shell_event(*os,e);
     EXPECT_EQ(state->current_app,0);
-    e.type=PocketOSEventType::SwipeDown;
+    e={PocketOSEventType::SwipeDown,180,120,0,110};
     pocketos::dispatch_shell_event(*os,e);
     EXPECT_TRUE(state->silk.view().quick_actions_open);
     EXPECT_EQ(state->silk.view().quick_actions_page,0);
@@ -2841,7 +2859,7 @@ TEST(Silk_PulseSlidesBothWaysAndProtectsMovingControls) {
     silk.toggle_pulse(*os);platform.ms+=120;const auto closing=paint();
     EXPECT_TRUE(std::equal(app_page.begin()+w*h/2,app_page.end(),closing.begin()));
     EXPECT_TRUE(std::equal(under.begin()+w*h/2,under.end(),closing.begin()+w*h/2));
-    silk.dispatch(*os,{E::SwipeDown});EXPECT_TRUE(paint()==closing);
+    silk.dispatch(*os,{E::SwipeDown,0,120,0,110});EXPECT_TRUE(paint()==closing);
     EXPECT_EQ(silk.view().quick_actions_page,1);
     os->set_animations_enabled(false);paint();
     EXPECT_EQ(silk.view().pulse_slide.position(),pocketos::motion_one);
@@ -3669,7 +3687,7 @@ TEST(System_VisibleCatalogueResponsiveNavigationAndLegacyIds) {
     EXPECT_STREQ(s->apps[visible.at(2)].id,"GROVEGUARD");
     EXPECT_STREQ(s->apps[visible.at(3)].id,"SYSTEM");
     const char* legacy[]={"CORE","RAM","STORAGE","POWER","REGISTRY","LOG","PERF",
-        "VIDEO","INPUT","AUDIO","GYROACCEL","ORIENTATION","AIR","APPMGR","HARDWARE","THEME"};
+        "VIDEO","INPUT","AUDIO","GYROACCEL","ORIENTATION","LEVEL","AIR","APPMGR","HARDWARE","THEME"};
     for(const char* id:legacy)EXPECT_TRUE(pocketos_launcher::in_system(id));
     int hidden=0;
     for(size_t i=1;i<s->app_count;++i)if(pocketos_launcher::in_system(s->apps[i].id))++hidden;
@@ -3720,6 +3738,25 @@ TEST(System_VisibleCatalogueResponsiveNavigationAndLegacyIds) {
     s->theme_dark=!s->theme_dark;EXPECT_TRUE(paint()!=memory);
     EXPECT_TRUE(os->app_launch("REGISTRY"));EXPECT_TRUE(os->app_launch("LOG"));
     EXPECT_TRUE(os->app_launch("PERF"));
+}
+
+TEST(System_ListTouchScrollAndEdgeHome) {
+    TestPlatformState platform;auto os=make_os(platform);auto* s=os->state_;
+    os->set_animations_enabled(false);EXPECT_TRUE(os->app_launch("SYSTEM"));
+    PocketOSAppContext c(os.get(),"SYSTEM");
+    const auto& app=s->apps[s->current_app];
+    // Core -> Theme -> Applications (all available on the Foundation profile).
+    s->silk.dispatch(*os,{PocketOSEventType::KeyPreviousPage});
+    s->silk.dispatch(*os,{PocketOSEventType::KeyPreviousPage});
+    EXPECT_TRUE(c.service_int("APPMGR","count")>7);
+    auto frame=[&]{s->graphics.begin_frame();app.update(c);const auto* p=s->graphics.pixels();return std::vector<uint16_t>(p,p+c.width()*c.height());};
+    const auto first=frame();const int x=c.width()/2,high=c.height()/3,low=c.height()*3/4;
+    touch_swipe(platform,*os,x,low,x,high);
+    EXPECT_STREQ(s->apps[s->current_app].id,"SYSTEM");EXPECT_TRUE(frame()!=first);
+    touch_swipe(platform,*os,x,high,x,low);
+    EXPECT_STREQ(s->apps[s->current_app].id,"SYSTEM");EXPECT_TRUE(frame()==first);
+    touch_swipe(platform,*os,x,c.height()-1,x,high);
+    EXPECT_STREQ(s->apps[s->current_app].id,"LAUNCHER");
 }
 
 TEST(System_CatalogueFiltersMissingHardwareWithoutLosingStablePageIdentity) {
@@ -5039,7 +5076,7 @@ TEST(Release_ColorKeySpriteAndHomeGesture) {
     EXPECT_TRUE(graphics_test::matches_rgb565(fb,16,4,4,4,flipped));
     EXPECT_TRUE(pocketos::shell_launch_app(*os,"CORE"));s->silk.finish_motion(*os);
     PocketOSEvent home;home.type=PocketOSEventType::SwipeUp;
-    home.y=100;home.dy=-340;
+    home.y=100;home.dy=home.y-(s->graphics.height()-1);
     pocketos::dispatch_shell_event(*os,home);
     EXPECT_STREQ(s->apps[s->current_app].id,"LAUNCHER");
 }

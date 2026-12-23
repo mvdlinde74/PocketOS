@@ -78,6 +78,14 @@ const systemCore=app.nativePixels().slice();
 swipe(650,225,150,225);assert.equal(app.active(),'SYSTEM','Memory must stay in the integrated System app');
 assert.ok(app.nativePixels().some((pixel,i)=>pixel!==systemCore[i]),'System swipe must change the rendered page');
 swipe(150,225,650,225);assert.equal(app.active(),'SYSTEM');
+// Core -> Theme -> Applications: scroll the real guest list in both directions.
+swipe(150,225,650,225);swipe(150,225,650,225);
+const firstList=app.nativePixels().slice();
+swipe(400,350,400,140);assert.equal(app.active(),'SYSTEM','Interior list swipe must not open HOME');
+assert.ok(app.nativePixels().some((v,i)=>v!==firstList[i]),'Application list must actually scroll');
+swipe(400,140,400,350);assert.equal(app.active(),'SYSTEM','Interior downward swipe must not open PULSE');
+assert.ok(app.nativePixels().every((v,i)=>v===firstList[i]),'Reverse list swipe must return to the first entries');
+swipe(400,450,400,140);assert.equal(app.active(),'LAUNCHER','Bottom-edge swipe must still leave System');
 launch('HELLO');tap(400,270);assert.ok(app.alert(),'Original HELLO did not receive tap');
 // Capture a task through the current centered add button and keyboard.
 launch('TODO');tap(400,440);tap(40,232);tap(716,435);
@@ -146,7 +154,9 @@ tap(728,80);assert.ok(looping&&queuedPcm.some((v,i)=>v!==previousAudition[i]),'L
 swipe(600,180,600,270);assert.equal(app.active(),'RIDDIM','RIDDIM downward drag must not leave the workstation');
 tap(710,25);assert.equal(looping,false);tap(48,25);
 tap(48,25);assert.equal(app.active(),'LAUNCHER','RIDDIM HOME returns directly to launcher');
-launch('HELLO');swipe(400,350,400,140);assert.equal(app.active(),'LAUNCHER','Normal apps retain SILK HOME');
+launch('HELLO');swipe(400,350,400,140);assert.equal(app.active(),'HELLO','Interior upward swipe stays in app');
+swipe(400,130,400,350);assert.equal(app.active(),'HELLO','Interior downward swipe stays in app');
+swipe(400,450,400,140);assert.equal(app.active(),'LAUNCHER','Bottom-edge upward swipe opens HOME');
 launch('RIDDIM');
 console.log('RIDDIM V2 live synth audition and local vertical gesture ownership PASS');
 

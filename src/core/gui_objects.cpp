@@ -345,7 +345,7 @@ bool PocketGUITextView::event(PocketOSAppContext& c,const PocketOSEvent& e){
     }
     if((e.type==PocketOSEventType::SwipeLeft||e.type==PocketOSEventType::SwipeRight)&&
        bounds_.contains(int(e.x)-e.dx,int(e.y)-e.dy)){
-        // Horizontal swipes do not compete with default SILK HOME/PULSE.
+        // Horizontal swipes page the reader; interior vertical drags scroll it.
         cancel();page(c,e.type==PocketOSEventType::SwipeLeft?1:-1);return true;
     }
     if(!focused_)return false;

@@ -8,7 +8,7 @@
 
 ## PocketOS support
 
-Platform `touch_ready`, `touching`, `touch_x/y` represent one active contact; no universal multitouch IDs. Tab5 touch, Android logical mapping, SDL mouse and browser pointer. Silk tap/swipe threshold 35 logical pixels; current documented defaults swipe up HOME, down PULSE, horizontal HOME paging; in-app horizontal forwarded. App-specific drag and taps. See [controls](../CONTROLS.md).
+Platform `touch_ready`, `touching`, `touch_x/y` represent one active contact; no universal multitouch IDs. Tab5 touch, Android logical mapping, SDL mouse and browser pointer. Silk tap/swipe threshold 35 logical pixels; current documented defaults swipe up from bottom 10% HOME, down from top 10% PULSE, interior vertical swipes forwarded to apps, horizontal HOME paging; in-app horizontal forwarded. App-specific drag and taps. See [controls](../CONTROLS.md).
 
 ## Source
 

@@ -1180,7 +1180,7 @@ int32_t run(void* opaque){
     if(!host_escape(*os,*t))return -22;
     // An explicitly opened PULSE overlay on HOME is still dismissible.
     PocketOSEvent pulse{};
-    pulse.type=PocketOSEventType::SwipeDown;
+    pulse.type=PocketOSEventType::SwipeDown;pulse.y=100;pulse.dy=90;
     pocketos::dispatch_shell_event(*os,pulse);
     if(!s->silk.view().quick_actions_open)return -22;
     vm->keyboard.inject(41,true);vm->keyboard.inject(41,false);

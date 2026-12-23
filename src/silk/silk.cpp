@@ -969,7 +969,8 @@ SilkDispatchResult Silk::dispatch(PocketOS& os, const PocketOSEvent& event,
     }
     if (!state->app_count || state->boot_active) return Result::Ignored;
     if (!silk.quick_actions_open && pulse_moving) {
-        if(event.type==Type::SwipeDown)set_quick_actions_open(os,silk,true);
+        if(event.type==Type::SwipeDown&&silk_vertical_edge(event,state->graphics.height()))
+            set_quick_actions_open(os,silk,true);
         return Result::Handled;
     }
     if (silk.quick_actions_open) {
@@ -1008,7 +1009,8 @@ SilkDispatchResult Silk::dispatch(PocketOS& os, const PocketOSEvent& event,
     // have already taken precedence; explicit host HOME is not an event.
     const bool app_owns_vertical = str_eq(app_id, "RIDDIM");
     const int action = key ? state->service_registry.get_int(key, fallback) : 0;
-    switch (silk_route(event.type, at_home, action, app_owns_vertical)) {
+    switch (silk_route(event.type, at_home, action, app_owns_vertical,
+                       silk_vertical_edge(event,state->graphics.height()))) {
         case SilkRoute::Home: return launch(os, "LAUNCHER") ? Result::Handled : Result::Ignored;
         case SilkRoute::Pulse: if(text_editing())dispatch(os,{Type::TextCancel}); set_quick_actions_open(os, silk, true); return Result::Handled;
         case SilkRoute::ActiveApp: break;
