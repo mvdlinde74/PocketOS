@@ -7,6 +7,7 @@ The Foundation fixtures exercise actual RGB565 rendering separately.
 import argparse
 import ctypes
 import ctypes.util
+import os
 from pathlib import Path
 import re
 import shutil
@@ -136,17 +137,33 @@ class AppDesignTests(unittest.TestCase):
         self.assertTrue(rsvg or inkscape, "Install librsvg2-bin (rsvg-convert) or Inkscape")
         screens = 0
         with tempfile.TemporaryDirectory(prefix="pocketos-design-") as temp:
+            env = os.environ.copy()
+            # Fontconfig-aware renderers must use the exact in-tree face, not
+            # a machine-specific sans-serif fallback or a similarly named font.
+            if shutil.which("fc-match") and Path("/etc/fonts/fonts.conf").exists():
+                config = Path(temp) / "fonts.conf"
+                root = ET.Element("fontconfig")
+                ET.SubElement(root, "include").text = "/etc/fonts/fonts.conf"
+                ET.SubElement(root, "dir").text = str(ROOT / "design")
+                ET.ElementTree(root).write(config, encoding="utf-8", xml_declaration=True)
+                env["FONTCONFIG_FILE"] = str(config)
+                face = subprocess.check_output(
+                    ["fc-match", "-f", "%{file}", "PocketOS SemiBold:weight=demibold"],
+                    text=True, env=env)
+                self.assertEqual(Path(face).read_bytes(),
+                                 (ROOT / "design/PocketOS-SemiBold.ttf").read_bytes(),
+                                 "SVG rasterizer must resolve the checked-in font")
             for path in app_sheets():
                 with self.subTest(app=path.parent.name):
                     doc, boxes = read_sheet(path)
                     png = Path(temp) / "sheet.png"
                     if rsvg:
                         subprocess.run([rsvg, "-o", str(png), str(path)], check=True,
-                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
                     else:
                         subprocess.run([inkscape, str(path), "--export-type=png",
                                         f"--export-filename={png}"], check=True,
-                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
                     image = CairoPng(png)
                     try:
                         _, _, vw, vh = map(float, doc.attrib["viewBox"].split())

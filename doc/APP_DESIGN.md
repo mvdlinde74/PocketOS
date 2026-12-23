@@ -8,6 +8,11 @@ asset tree. It is not a replacement for the compiled PocketGUI renderer.
 
 ## The sheet
 
+- Typography: install [PocketOS SemiBold](../design/PocketOS-SemiBold.ttf). Use
+  the explicit family `PocketOS SemiBold`, weight 600, in editable UI text;
+  never substitute a generic family or synthetic bold. See [FONT.md](../design/FONT.md)
+  for native font generation, license and exception assets.
+
 - Identity: app name, icon and one category.
 - Wireframes: distinct views and essential normal, loading, empty, unavailable,
   error and interaction states (only states that apply).

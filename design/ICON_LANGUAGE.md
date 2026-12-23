@@ -35,7 +35,7 @@ per-icon tiles. Sections contain:
 - All 19 native 1bpp 32×32 semantic masks, represented by exact filled vectors.
 - The six actual light and six actual dark RGB565 defaults. Labels show
   expanded device hex and the packed RGB565 value.
-- Both FreeSans 2bpp atlases: 96 characters each, including space/DEL and
+- Both PocketOS SemiBold 2bpp atlases: 96 characters each, including space/DEL and
   original advances. Big uses the Normal 32px atlas at 2×.
 - The 12 native clock outlines (Roboto; existing 1/256-unit geometry).
 - The canonical and native crowns, RGB565 crown texture, and both full and
@@ -100,12 +100,12 @@ Visual signoff and physical-device performance still require human review.
 
 ## System typography
 
-The existing FreeSans 16px and 32px masks stay unchanged. Advance widths are
+The PocketOS SemiBold 16px and 32px masks are generated from the canonical TTF (see [FONT.md](FONT.md)). Advance widths are
 derived from the last nonzero alpha column with a 1px or 2px right sidebearing,
 respectively. The 32px word space is 9px (16px remains 5px). Drawing and text
 measurement share the same advance table, including Big at 2x scale.
 This deliberately improves tracking throughout PocketOS, not just the launcher.
-No font renderer, API, atlas dimensions or pixel data change. This is not
+The font renderer, API, and atlas dimensions are unchanged; SemiBold replaces the glyph pixels and advance metrics. This is not
 pair-specific kerning. Foundation tests check all glyph bounds and actual
 rendered inter-letter space. Visual acceptance on hardware remains separate.
 

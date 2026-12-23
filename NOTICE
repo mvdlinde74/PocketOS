@@ -4,6 +4,8 @@ Contact: vincentteuben@gmail.com
 
 PocketOS project software is distributed under the MIT License (see LICENSE).
 Existing third-party components remain subject to their own licenses and notices.
+PocketOS SemiBold is derived from GNU FreeFont under GPL-3.0-or-later with
+the font embedding exception; see design/FONT.md and design/FONT-LICENSE.txt.
 Cardputer ADV: see src/platform/cardputer_adv/THIRD_PARTY.md for the Bosch
 BMI270 configuration and M5Unified ES8311 setup notices.
 
