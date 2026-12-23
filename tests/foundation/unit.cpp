@@ -3660,34 +3660,264 @@ TEST(AppContext_ListCallsAndEmptySelectionAreBounded) {
 }
 
 TEST(System_VisibleCatalogueResponsiveNavigationAndLegacyIds) {
+    using namespace pocketos_system;
     TestPlatformState platform;auto os=make_os(platform);auto* s=os->state_;
     const pocketos_launcher::VisibleCatalogue visible(static_cast<int>(s->app_count),[&](int i){return s->apps[i].id;});
     EXPECT_STREQ(s->apps[visible.at(1)].id,"TODO");
     EXPECT_STREQ(s->apps[visible.at(2)].id,"GROVEGUARD");
     EXPECT_STREQ(s->apps[visible.at(3)].id,"SYSTEM");
-    EXPECT_EQ(visible.count,static_cast<int>(s->app_count)-7);
+    const char* legacy[]={"CORE","RAM","STORAGE","POWER","REGISTRY","LOG","PERF",
+        "VIDEO","INPUT","AUDIO","GYROACCEL","ORIENTATION","AIR","APPMGR","HARDWARE","THEME"};
+    for(const char* id:legacy)EXPECT_TRUE(pocketos_launcher::in_system(id));
+    int hidden=0;
+    for(size_t i=1;i<s->app_count;++i)if(pocketos_launcher::in_system(s->apps[i].id))++hidden;
+    EXPECT_TRUE(hidden>=14);
+    EXPECT_EQ(visible.count,static_cast<int>(s->app_count)-hidden);
     for(int i=1;i<visible.count;++i)EXPECT_FALSE(pocketos_launcher::in_system(s->apps[visible.at(i)].id));
     const int sizes[][2]={{64,64},{240,135},{320,240},{368,448},{800,480},{1280,720},{1920,1080}};
     for(const auto& size:sizes)for(int rotation=0;rotation<2;++rotation){
-        const int w=size[rotation],h=size[1-rotation];const pocketos_system::Layout l(w,h);
+        const int w=size[rotation],h=size[1-rotation];const Layout l(w,h);
         EXPECT_TRUE(l.body.h>0);
         EXPECT_TRUE(l.previous.w>0);EXPECT_TRUE(l.next.x+l.next.w<=w);
         EXPECT_TRUE(l.previous.y+l.previous.h<=h);
         EXPECT_FALSE(l.previous.contains(l.details.x,l.details.y));
         EXPECT_FALSE(l.details.contains(l.next.x,l.next.y));
+        for(auto kind:{MeterKind::Battery,MeterKind::Chip,MeterKind::SD}){
+            const auto m=meter_layout(l.body,kind);
+            EXPECT_TRUE(m.shell.w>0&&m.shell.h>0);
+            EXPECT_TRUE(m.well.w>0&&m.well.h>0);
+            EXPECT_TRUE(m.shell.contains(m.well.x,m.well.y));
+            EXPECT_TRUE(m.shell.contains(m.well.x+m.well.w-1,m.well.y+m.well.h-1));
+            EXPECT_TRUE(l.body.contains(m.shell.x,m.shell.y));
+            EXPECT_TRUE(l.body.contains(m.shell.x+m.shell.w-1,m.shell.y+m.shell.h-1));
+            EXPECT_FALSE(m.shell.contains(m.label.x,m.label.y));
+        }
     }
     EXPECT_TRUE(os->app_launch("SYSTEM"));s->silk.finish_motion(*os);
+    os->set_animations_enabled(false);
     PocketOSAppContext c(os.get(),"SYSTEM");
-    auto* page=static_cast<uint8_t*>(c.private_memory(1));EXPECT_TRUE(page!=nullptr);
-    EXPECT_EQ(*page,0u);
+    const auto& app=s->apps[s->current_app];
+    auto paint=[&]{
+        s->graphics.begin_frame();app.update(c);
+        const auto* pixels=static_cast<const pocketos::Graphics&>(s->graphics).pixels();
+        EXPECT_TRUE(s->graphics.damage().valid);
+        return std::vector<uint16_t>(pixels,pixels+c.width()*c.height());
+    };
+    const auto first=paint();
     PocketOSEvent e{};e.type=PocketOSEventType::SwipeLeft;
-    pocketos::dispatch_shell_event(*os,e);EXPECT_EQ(*page,1u);
-    e.type=PocketOSEventType::SwipeRight;pocketos::dispatch_shell_event(*os,e);EXPECT_EQ(*page,0u);
-    const pocketos_system::Layout l(c.width(),c.height());
-    e.type=PocketOSEventType::Tap;e.x=l.details.x+l.details.w/2;e.y=l.details.y+l.details.h/2;
-    pocketos::dispatch_shell_event(*os,e);EXPECT_STREQ(s->apps[s->current_app].id,"CORE");
+    pocketos::dispatch_shell_event(*os,e);
+    EXPECT_STREQ(s->apps[s->current_app].id,"SYSTEM");
+    const auto memory=paint();EXPECT_TRUE(memory!=first);
+    e.type=PocketOSEventType::SwipeRight;pocketos::dispatch_shell_event(*os,e);
+    EXPECT_TRUE(paint()==first);
+    e.type=PocketOSEventType::KeyRight;pocketos::dispatch_shell_event(*os,e);
+    EXPECT_STREQ(s->apps[s->current_app].id,"SYSTEM");
+    EXPECT_TRUE(paint()==memory);
+    e.type=PocketOSEventType::KeyActivate;pocketos::dispatch_shell_event(*os,e);
+    EXPECT_STREQ(s->apps[s->current_app].id,"SYSTEM"); // Memory stays integrated.
+    s->theme_dark=!s->theme_dark;EXPECT_TRUE(paint()!=memory);
     EXPECT_TRUE(os->app_launch("REGISTRY"));EXPECT_TRUE(os->app_launch("LOG"));
     EXPECT_TRUE(os->app_launch("PERF"));
+}
+
+TEST(System_CatalogueFiltersMissingHardwareWithoutLosingStablePageIdentity) {
+    using namespace pocketos_system;
+    Capabilities caps{};
+    const auto minimum=catalogue(caps);
+    EXPECT_EQ(minimum.count,2);EXPECT_EQ(minimum.at(0),Page::Core);
+    EXPECT_EQ(minimum.at(1),Page::Memory);EXPECT_EQ(minimum.index(Page::Power),-1);
+    caps.power=true;caps.storage=true;caps.video=true;caps.input=true;
+    auto partial=catalogue(caps);
+    EXPECT_EQ(partial.count,6);EXPECT_EQ(partial.at(2),Page::Power);
+    EXPECT_EQ(partial.at(3),Page::Storage);EXPECT_EQ(partial.at(4),Page::Video);
+    EXPECT_EQ(partial.at(5),Page::Input);
+    EXPECT_EQ(partial.index(Page::Orientation),-1);
+    EXPECT_EQ(partial.index(Page::Gyroscope),-1);
+    EXPECT_EQ(partial.index(Page::Accelerometer),-1);
+    const auto selected=partial.at(3);
+    caps.audio=true;caps.orientation=true;
+    const auto expanded=catalogue(caps);
+    EXPECT_EQ(expanded.at(expanded.index(selected)),Page::Storage);
+    EXPECT_EQ(expanded.count,10);
+    EXPECT_EQ(expanded.at(7),Page::Orientation);EXPECT_EQ(expanded.at(8),Page::Gyroscope);
+    EXPECT_EQ(expanded.at(9),Page::Accelerometer);
+    EXPECT_EQ(expanded.at(-1),Page::Core);EXPECT_EQ(expanded.at(expanded.count),Page::Core);
+    EXPECT_EQ(fraction_percent(0,100),0);
+    EXPECT_EQ(fraction_percent(1,2),50);
+    EXPECT_EQ(fraction_percent(100,100),100);
+    EXPECT_EQ(fraction_percent(-1,100),-1);
+    EXPECT_EQ(fraction_percent(101,100),-1);
+    EXPECT_EQ(fraction_percent(0,0),-1);
+    EXPECT_EQ(fraction_percent(2147483647,2147483647),100);
+}
+
+TEST(System_MeterFillHasExactPixelsAtEmptyHalfFullAndClamp) {
+    using namespace pocketos_system;
+    // Independent hand-authored complete framebuffer, including margins.
+    // 4x4 well is at (1,1) in a 6x6 logical RGB565 screen.
+    constexpr uint16_t B=BLACK,G=GREEN;
+    constexpr uint16_t empty[36]={
+        B,B,B,B,B,B,
+        B,B,B,B,B,B,
+        B,B,B,B,B,B,
+        B,B,B,B,B,B,
+        B,B,B,B,B,B,
+        B,B,B,B,B,B};
+    constexpr uint16_t half[36]={
+        B,B,B,B,B,B,
+        B,B,B,B,B,B,
+        B,B,B,B,B,B,
+        B,G,G,G,G,B,
+        B,G,G,G,G,B,
+        B,B,B,B,B,B};
+    constexpr uint16_t full[36]={
+        B,B,B,B,B,B,
+        B,G,G,G,G,B,
+        B,G,G,G,G,B,
+        B,G,G,G,G,B,
+        B,G,G,G,G,B,
+        B,B,B,B,B,B};
+    PrimitiveFrame<6,6> f;
+    auto draw=[&](int percentage,const uint16_t (&expected)[36]){
+        f.reset();const auto rect=meter_fill({1,1,4,4},percentage);
+        f.graphics.fill_rect(rect.x,rect.y,rect.w,rect.h,G);f.expect(expected);
+        if(percentage<=0)EXPECT_FALSE(f.graphics.damage().valid);
+    };
+    draw(0,empty);draw(50,half);draw(100,full);draw(-10,empty);draw(130,full);
+}
+
+TEST(System_LiveRgb565MeterMatchesIndependentVerticalFillForBothThemes) {
+    using namespace pocketos_system;
+    TestPlatformState platform;auto os=make_os(platform);auto* s=os->state_;
+    os->set_animations_enabled(false);
+    EXPECT_TRUE(os->app_launch("SYSTEM"));s->silk.finish_motion(*os);
+    PocketOSAppContext c(os.get(),"SYSTEM");
+    const auto& app=s->apps[s->current_app];
+    // Directly through the production app events and production compositor;
+    // no renderer-derived snapshot or regenerated hash oracle.
+    const Layout layout(c.width(),c.height());
+    auto service=[&](const char* path,int value){EXPECT_TRUE(s->service_registry.set(path,PocketOSValue::integer(value),0));};
+    auto flag=[&](const char* path,bool value){EXPECT_TRUE(s->service_registry.set(path,PocketOSValue::boolean(value),0));};
+    service("/SYSINFO/state_capacity",100);
+    service("/STORAGE/total_mb",100);
+    flag("/POWER/ready",true);flag("/STORAGE/ready",true);
+    for(const bool dark:{false,true}){
+        s->theme_dark=dark;app.init(c);app.update(c);
+        for(auto kind:{MeterKind::Chip,MeterKind::Battery,MeterKind::SD}){
+            EXPECT_TRUE(app.event(c,{PocketOSEventType::SwipeLeft})); // Core -> Memory -> Power -> Storage
+            const auto m=meter_layout(layout.body,kind);
+            EXPECT_TRUE(m.well.w>=12);
+            for(int p:{0,30,50,100,-1}){
+                if(kind==MeterKind::Chip)service("/SYSINFO/state_bytes",p);
+                if(kind==MeterKind::Battery)service("/POWER/percent",p);
+                if(kind==MeterKind::SD)service("/STORAGE/free_mb",p);
+                s->graphics.begin_frame();app.update(c);
+                const uint16_t surface=c.theme_color(PocketOSThemeColor::Surface);
+                // Battery uses green at normal charge, blue follows the
+                // active theme for the two other meters.
+                const uint16_t accent=kind==MeterKind::Battery?0x2488:c.theme_color(PocketOSThemeColor::AccentBright);
+                EXPECT_TRUE(surface!=accent);
+                const auto* pixels=static_cast<const pocketos::Graphics&>(s->graphics).pixels();
+                // The number label is centered with side padding, so the
+                // entire outer well column is an unobstructed exact oracle.
+                for(int y=0;y<m.well.h;++y){
+                    const int fill_rows=m.well.h*(p<0?0:p)/100;
+                    const uint16_t expected=y>=m.well.h-fill_rows?accent:surface;
+                    EXPECT_EQ(pixels[(m.well.y+y)*c.width()+m.well.x],expected);
+                }
+            }
+        }
+    }
+}
+
+TEST(System_AllEnabledViewsRenderAcrossThemesAndTargetProfiles) {
+    using namespace pocketos_system;
+    TestPlatformState platform;auto os=make_os(platform);auto* s=os->state_;
+    os->set_animations_enabled(false);
+    EXPECT_TRUE(os->app_launch("SYSTEM"));s->silk.finish_motion(*os);
+    PocketOSAppContext c(os.get(),"SYSTEM");
+    const auto& app=s->apps[s->current_app];
+    for(const char* path:{"/POWER/ready","/ORIENT/ready","/DATETIME/ready","/STORAGE/ready"})
+        EXPECT_TRUE(s->service_registry.set(path,PocketOSValue::boolean(true),0));
+    // Fixed illustrative telemetry also makes the optional manual visual
+    // review useful. Exported images are not acceptance oracles.
+    auto sample=[&](const char* path,int value){EXPECT_TRUE(s->service_registry.set(path,PocketOSValue::integer(value),0));};
+    sample("/SYSINFO/state_bytes",26624);sample("/SYSINFO/state_capacity",65536);
+    sample("/SYSINFO/framebuffer_bytes",768000);sample("/POWER/percent",76);
+    sample("/POWER/mv",3910);sample("/STORAGE/total_mb",32000);sample("/STORAGE/free_mb",9600);
+    EXPECT_TRUE(s->service_registry.set("/SYSINFO/workload_pct",PocketOSValue::real(34.7f),0));
+    // Full software NULL profile has every System page except the native
+    // hardware workstation. The realistic smaller fixtures exercise the
+    // production responsive layout independent of platform hardware.
+    const int full_pages=static_cast<int>(Page::Count)-(POCKET_OS_APP_HARDWARE?0:1);
+    const int profiles[][2]={{240,135},{135,240},{368,448},{800,480},{720,1280}};
+    for(const auto& profile:profiles){
+        const int w=profile[0],h=profile[1];const size_t n=size_t(w)*h;
+        std::vector<uint16_t> guarded(n+2,0xa55a);
+        s->graphics.attach(guarded.data()+1,n,w,h);
+        os->platform_.video_width=w;os->platform_.video_height=h;
+        auto paint=[&]{
+            s->graphics.begin_frame();app.update(c);
+            EXPECT_TRUE(s->graphics.damage().valid);
+            EXPECT_EQ(guarded.front(),0xa55a);EXPECT_EQ(guarded.back(),0xa55a);
+            EXPECT_TRUE(std::any_of(guarded.begin()+1,guarded.end()-1,
+                [&](uint16_t p){return p!=c.theme_color(PocketOSThemeColor::Background);}));
+            uint64_t hash=1469598103934665603ull;
+            for(size_t i=1;i<=n;++i){hash^=guarded[i];hash*=1099511628211ull;}
+            return hash;
+        };
+        // Optional host-only visual inspection output, never written in a
+        // normal run. The caller creates the directory; output is not checked
+        // in, and no subsequent assertion is derived from these captures.
+        const char* directory=getenv("POCKETOS_TEST_SYSTEM_SNAPSHOT_DIR");
+        auto capture=[&](int page,bool dark){
+            if(!directory||!*directory||(w!=800&&w!=720)||page>3)return;
+            char name[512];
+            const int length=snprintf(name,sizeof(name),"%s/system-%dx%d-%s-%d.ppm",
+                directory,w,h,dark?"dark":"light",page);
+            EXPECT_TRUE(length>0&&size_t(length)<sizeof(name));
+            if(length<0||size_t(length)>=sizeof(name))return;
+            FILE* f=fopen(name,"wb");EXPECT_TRUE(f!=nullptr);if(!f)return;
+            fprintf(f,"P6\n%d %d\n255\n",w,h);
+            std::vector<uint8_t> rgb(n*3);
+            for(size_t i=0;i<n;++i){
+                const auto p=guarded[i+1];
+                rgb[i*3]=uint8_t(((p>>11)&31u)*255u/31u);
+                rgb[i*3+1]=uint8_t(((p>>5)&63u)*255u/63u);
+                rgb[i*3+2]=uint8_t((p&31u)*255u/31u);
+            }
+            EXPECT_EQ(fwrite(rgb.data(),1,rgb.size(),f),rgb.size());
+            EXPECT_EQ(fclose(f),0);
+        };
+        for(bool dark:{false,true}){
+            s->theme_dark=dark;app.init(c);
+            const auto first=paint();capture(0,dark);std::vector<uint64_t> seen{first};
+            for(int i=1;i<full_pages;++i){
+                EXPECT_TRUE(app.event(c,{PocketOSEventType::SwipeLeft}));
+                const auto page=paint();capture(i,dark);
+                EXPECT_TRUE(std::find(seen.begin(),seen.end(),page)==seen.end());
+                seen.push_back(page);
+            }
+            EXPECT_TRUE(app.event(c,{PocketOSEventType::SwipeLeft}));
+            EXPECT_EQ(paint(),first); // complete circular catalogue, no extra/missing page
+        }
+    }
+    // Runtime sensor readiness, unlike absent SD media, removes whole pages.
+    os->platform_.video_width=368;os->platform_.video_height=448;
+    s->graphics.attach(platform.fb.data(),platform.fb.size(),368,448);
+    for(const char* path:{"/POWER/ready","/ORIENT/ready","/DATETIME/ready","/STORAGE/ready"})
+        EXPECT_TRUE(s->service_registry.set(path,PocketOSValue::boolean(false),0));
+    app.init(c);app.update(c);
+    // Inspect the carousel length by its traversal, without touching private
+    // state: five absent pages (Power, Orientation, both axes, RTC).
+    const auto* pixels=static_cast<const pocketos::Graphics&>(s->graphics).pixels();
+    std::vector<uint16_t> core(pixels,pixels+368*448);
+    for(int i=1;i<full_pages-5;++i){
+        EXPECT_TRUE(app.event(c,{PocketOSEventType::SwipeLeft}));app.update(c);
+        EXPECT_FALSE(std::equal(core.begin(),core.end(),pixels));
+    }
+    EXPECT_TRUE(app.event(c,{PocketOSEventType::SwipeLeft}));app.update(c);
+    EXPECT_TRUE(std::equal(core.begin(),core.end(),pixels));
 }
 
 TEST(DiagnosticApps_IsolateScanCalibrationAndThemePicker) {
@@ -3876,6 +4106,31 @@ TEST(AnimationApp_OffersDirectSmoothAndNoneMotion) {
 
 
  // Batch 8: RC1 tests/pocket_os_services.cpp and pocket_os_motion.cpp.
+TEST(Services_StorageSpaceTelemetryNeverInventsFreeCapacity) {
+    TestPlatformState platform;auto os=make_os(platform);auto* s=os->state_;
+    pocketos::DriverContext driver(os.get(),"STORAGE");
+    pocketos::ServiceContext storage(os.get(),"STORAGE");
+    PocketOSAppContext c(os.get(),"SYSTEM");
+    auto refresh=[&]{pocketos::driver_storage_update(driver);pocketos::service_storage_update(storage);};
+    s->hw.storage_ready=true;s->hw.storage_mb=1000;
+    s->hw.storage_total_mb=1000;s->hw.storage_free_mb=300;refresh();
+    EXPECT_TRUE(c.service_bool("STORAGE","ready"));
+    EXPECT_EQ(c.service_int("STORAGE","mb"),1000);
+    EXPECT_EQ(c.service_int("STORAGE","total_mb"),1000);
+    EXPECT_EQ(c.service_int("STORAGE","free_mb"),300);
+    s->hw.storage_free_mb=0;refresh();EXPECT_EQ(c.service_int("STORAGE","free_mb"),0);
+    s->hw.storage_free_mb=1001;refresh();EXPECT_EQ(c.service_int("STORAGE","free_mb"),-1);
+    s->hw.storage_free_mb=-1;refresh();EXPECT_EQ(c.service_int("STORAGE","free_mb"),-1);
+    s->hw.storage_free_mb=300;s->hw.storage_ready=false;refresh();
+    EXPECT_FALSE(c.service_bool("STORAGE","ready"));
+    EXPECT_EQ(c.service_int("STORAGE","total_mb"),-1);
+    EXPECT_EQ(c.service_int("STORAGE","free_mb"),-1);
+    EXPECT_EQ(pocket_os_storage_mib(0),0);
+    EXPECT_EQ(pocket_os_storage_mib(1048575),0);
+    EXPECT_EQ(pocket_os_storage_mib(1048576),1);
+    EXPECT_EQ(pocket_os_storage_mib(uint64_t(2147483648)*1048576),-1);
+}
+
 TEST(Services_DateTimeOrientationPower){TestPlatformState st;auto os=make_os(st);auto*s=os->state_;s->driver_registry.set("/SENSORS/hour",PocketOSValue::integer(12),0);s->driver_registry.set("/SENSORS/minute",PocketOSValue::integer(34),0);s->driver_registry.set("/SENSORS/second",PocketOSValue::integer(56),0);s->driver_registry.set("/SENSORS/ax",PocketOSValue::real(0),0);s->driver_registry.set("/SENSORS/ay",PocketOSValue::real(0),0);s->driver_registry.set("/SENSORS/az",PocketOSValue::real(1),0);s->driver_registry.set("/SENSORS/percent",PocketOSValue::integer(88),0);pocketos::ServiceContext dt(os.get(),"DATETIME");pocketos::service_datetime_update(dt);PocketOSValue v;EXPECT_TRUE(os->app_service_get("DATETIME","hhmm",v));EXPECT_STREQ(v.s,"12:34");pocketos::ServiceContext orc(os.get(),"ORIENT");pocketos::service_orientation_update(orc);EXPECT_TRUE(os->app_service_get("ORIENT","roll",v));EXPECT_EQ((int)v.f,0);pocketos::ServiceContext pw(os.get(),"POWER");pocketos::service_power_update(pw);EXPECT_TRUE(os->app_service_get("POWER","percent",v));EXPECT_EQ(v.i,88);}
 
 TEST(InputService_PropagatesTouchAndGenericButtons) {
@@ -4488,11 +4743,19 @@ TEST(DefaultApps_ContainsAndRendersCompleteCatalogue) {
         EXPECT_EQ(apps[i].icon.surface->height, 32);
 
         PocketOSAppContext context(os.get(), apps[i].id);
-        os->state_->graphics.begin_frame();
-        if (apps[i].init) apps[i].init(context);
-        if (apps[i].update) apps[i].update(context);
-        EXPECT_TRUE(os->state_->graphics.damage().valid);
-        if (apps[i].exit) apps[i].exit(context);
+        for(bool dark:{false,true}){
+            os->state_->theme_dark=dark;
+            os->state_->graphics.clear(0x1234);
+            os->state_->graphics.begin_frame();
+            if (apps[i].init) apps[i].init(context);
+            if (apps[i].update) apps[i].update(context);
+            EXPECT_TRUE(os->state_->graphics.damage().valid);
+            const auto* pixels=static_cast<const pocketos::Graphics&>(os->state_->graphics).pixels();
+            EXPECT_TRUE(std::any_of(pixels,pixels+context.width()*context.height(),
+                                [&](uint16_t pixel){return pixel!=pixels[0];}));
+            if (apps[i].exit) apps[i].exit(context);
+        }
+        os->state_->theme_dark=false;
     }
 
     PocketOSAppContext context(os.get(), "HELLO");

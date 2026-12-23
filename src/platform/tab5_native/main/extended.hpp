@@ -353,6 +353,21 @@ void extended_update(PocketOSPlatformState* s){
         b.charge_pin=second.pin(6);b.charge_enabled=second.pin(7);
     }
     s->storage_ready=b.ready.sd;s->storage_mb=b.sd_mib;
+    // Sample the mounted filesystem, not the physical card geometry. Never
+    // wait for another storage user simply to draw the System storage meter.
+    static uint32_t space_at=0;
+    static bool space_first=true;
+    if(!b.ready.sd){
+        s->storage_total_mb=s->storage_free_mb=-1;space_first=true;
+    }else if((space_first||ms(nullptr)-space_at>=5000)&&b.sd_lock&&
+             xSemaphoreTake(b.sd_lock,0)==pdTRUE){
+        space_first=false;space_at=ms(nullptr);
+        uint64_t total=0,free=0;
+        const auto status=esp_vfs_fat_info(BSP_SD_MOUNT_POINT,&total,&free);
+        s->storage_total_mb=status==ESP_OK&&total?pocket_os_storage_mib(total):-1;
+        s->storage_free_mb=status==ESP_OK&&total&&free<=total?pocket_os_storage_mib(free):-1;
+        xSemaphoreGive(b.sd_lock);
+    }
     if(b.mouse_active){
         int x=b.mouse_x+b.mouse_dx.exchange(0),y=b.mouse_y+b.mouse_dy.exchange(0);
         const int w=width(b.rotation),h=height(b.rotation);b.mouse_x=x<0?0:x>=w?w-1:x;b.mouse_y=y<0?0:y>=h?h-1:y;

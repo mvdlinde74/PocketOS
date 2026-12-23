@@ -1,0 +1,565 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1560" height="2576" viewBox="0 0 1560 2576" data-pocketos-app="hardware">
+<title>Hardware — PocketOS app design sheet</title>
+<desc>Editable reference wireframes, all values illustrative. Source: src/apps/hardware/ and CONTROLS.md; not a screenshot or pixel oracle. The profile studies are framing sketches, not new target support claims.</desc>
+<rect x="0" y="0" width="1560" height="2576" rx="0" fill="#EFF3F7"/>
+<g id="identity">
+<rect x="32" y="26" width="78" height="78" rx="16" fill="#2995EE"/>
+<g transform="translate(47 41) scale(2.00000)"><path d="M4 4 L10 4 L10 10 L4 10 Z M14 4 L20 4 L20 10 L14 10 Z M4 14 L10 14 L10 20 L4 20 Z M14 14 L20 14 L20 20 L14 20 Z" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="131" y="61" text-anchor="start" font-family="sans-serif" font-size="33" fill="#17334B" font-weight="700">PocketOS / Hardware</text>
+<text x="132" y="86" text-anchor="start" font-family="sans-serif" font-size="15" fill="#48647A" font-weight="400">SYSTEM  ·  EDITABLE DESIGN SHEET  ·  src/apps/hardware/design.svg</text>
+<text x="32" y="127" text-anchor="start" font-family="sans-serif" font-size="15" fill="#48647A" font-weight="400">Reference wireframes — illustration values, actual target support depends on configured capabilities. No pixel-accuracy claim.</text>
+</g>
+<g id="controls">
+<rect x="32" y="149" width="750" height="194" rx="12" fill="#FFFFFF" stroke="#D6E0E8" stroke-width="1"/>
+<text x="50" y="177" text-anchor="start" font-family="sans-serif" font-size="17" fill="#17334B" font-weight="700">Controls &amp; navigation</text>
+<text x="50" y="204" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">Tap page/row controls. Explicit native audio/camera/WiFi/BLE/USB/RS485/I2C/RTC/power/SD</text>
+<text x="50" y="224" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">operations; edit fields where shown. Shared: Home / Back and PULSE as defined in CONTROLS.md;</text>
+<text x="50" y="244" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">physical key mappings are target-specific.</text>
+</g>
+<g id="capabilities">
+<rect x="800" y="149" width="346" height="194" rx="12" fill="#FFFFFF" stroke="#D6E0E8" stroke-width="1"/>
+<text x="818" y="177" text-anchor="start" font-family="sans-serif" font-size="17" fill="#17334B" font-weight="700">Capabilities</text>
+<text x="818" y="204" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">Native peripheral support and permission</text>
+<text x="818" y="224" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">bits.</text>
+</g>
+<g id="states">
+<rect x="1164" y="149" width="364" height="194" rx="12" fill="#FFFFFF" stroke="#D6E0E8" stroke-width="1"/>
+<text x="1182" y="177" text-anchor="start" font-family="sans-serif" font-size="17" fill="#17334B" font-weight="700">States</text>
+<text x="1182" y="204" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">Ready; missing; operation result; editor.</text>
+</g>
+<text x="32" y="354" text-anchor="start" font-family="sans-serif" font-size="15" fill="#17334B" font-weight="700">01 / Overview — LIGHT</text>
+<text x="412" y="354" text-anchor="start" font-family="sans-serif" font-size="15" fill="#48647A" font-weight="700">DARK</text>
+<g id="screen-overview-light" data-screen="overview" data-profile="reference" data-theme="light" data-screen-box="32 363 360 250" data-background="#FFFFFF"><title>Hardware · Overview · light · reference</title><rect x="32" y="363" width="360" height="250" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(32.000 363.000) scale(1.000000)">
+<rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
+<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#080808" font-weight="700">Hardware</text>
+<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">OVERVIEW</text>
+<rect x="18.0" y="53" width="159.0" height="54" rx="5" fill="#E6E2E6"/>
+<text x="25.0" y="69" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">AVAILABLE</text>
+<text x="25.0" y="92" text-anchor="start" font-family="sans-serif" font-size="18" fill="#080808" font-weight="700">10</text>
+<rect x="183.0" y="53" width="159.0" height="54" rx="5" fill="#E6E2E6"/>
+<text x="190.0" y="69" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">READY</text>
+<text x="190.0" y="92" text-anchor="start" font-family="sans-serif" font-size="18" fill="#080808" font-weight="700">8</text>
+<rect x="18" y="114" width="324" height="23" rx="5" fill="#E6E2E6"/>
+<text x="28" y="131" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">AUDIO / CAMERA</text>
+<text x="331" y="131" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">WI-FI / BLE</text>
+<rect x="18" y="142" width="324" height="23" rx="5" fill="#E6E2E6"/>
+<text x="28" y="159" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">USB / RS485</text>
+<text x="331" y="159" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">GROVE / RTC</text>
+<rect x="18" y="170" width="324" height="23" rx="5" fill="#E6E2E6"/>
+<text x="28" y="187" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">POWER / SD</text>
+<text x="331" y="187" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">M5-BUS</text>
+</g></g>
+<g id="screen-overview-dark" data-screen="overview" data-profile="reference" data-theme="dark" data-screen-box="412 363 360 250" data-background="#001429"><title>Hardware · Overview · dark · reference</title><rect x="412" y="363" width="360" height="250" rx="0" fill="#001429" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(412.000 363.000) scale(1.000000)">
+<rect x="10" y="9" width="340" height="26" rx="5" fill="#202020"/>
+<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#F6F6F6" font-weight="700">Hardware</text>
+<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#737573" font-weight="700">OVERVIEW</text>
+<rect x="18.0" y="53" width="159.0" height="54" rx="5" fill="#202020"/>
+<text x="25.0" y="69" text-anchor="start" font-family="sans-serif" font-size="10" fill="#737573" font-weight="700">AVAILABLE</text>
+<text x="25.0" y="92" text-anchor="start" font-family="sans-serif" font-size="18" fill="#F6F6F6" font-weight="700">10</text>
+<rect x="183.0" y="53" width="159.0" height="54" rx="5" fill="#202020"/>
+<text x="190.0" y="69" text-anchor="start" font-family="sans-serif" font-size="10" fill="#737573" font-weight="700">READY</text>
+<text x="190.0" y="92" text-anchor="start" font-family="sans-serif" font-size="18" fill="#F6F6F6" font-weight="700">8</text>
+<rect x="18" y="114" width="324" height="23" rx="5" fill="#202020"/>
+<text x="28" y="131" text-anchor="start" font-family="sans-serif" font-size="12" fill="#F6F6F6" font-weight="700">AUDIO / CAMERA</text>
+<text x="331" y="131" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">WI-FI / BLE</text>
+<rect x="18" y="142" width="324" height="23" rx="5" fill="#202020"/>
+<text x="28" y="159" text-anchor="start" font-family="sans-serif" font-size="12" fill="#F6F6F6" font-weight="700">USB / RS485</text>
+<text x="331" y="159" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">GROVE / RTC</text>
+<rect x="18" y="170" width="324" height="23" rx="5" fill="#202020"/>
+<text x="28" y="187" text-anchor="start" font-family="sans-serif" font-size="12" fill="#F6F6F6" font-weight="700">POWER / SD</text>
+<text x="331" y="187" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">M5-BUS</text>
+</g></g>
+<text x="794" y="354" text-anchor="start" font-family="sans-serif" font-size="15" fill="#17334B" font-weight="700">02 / Audio — LIGHT</text>
+<text x="1174" y="354" text-anchor="start" font-family="sans-serif" font-size="15" fill="#48647A" font-weight="700">DARK</text>
+<g id="screen-audio-light" data-screen="audio" data-profile="reference" data-theme="light" data-screen-box="794 363 360 250" data-background="#FFFFFF"><title>Hardware · Audio · light · reference</title><rect x="794" y="363" width="360" height="250" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(794.000 363.000) scale(1.000000)">
+<rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
+<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#080808" font-weight="700">Hardware</text>
+<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">AUDIO</text>
+<rect x="18" y="57" width="324" height="33" rx="5" fill="#E6E2E6"/>
+<text x="28" y="74" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">PCM</text>
+<text x="331" y="74" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">READY</text>
+<rect x="18" y="95" width="324" height="33" rx="5" fill="#E6E2E6"/>
+<text x="28" y="112" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">Record</text>
+<text x="331" y="112" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">Play</text>
+<rect x="18.0" y="177" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="70.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Back</text>
+<rect x="126.0" y="177" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="178.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Record</text>
+<rect x="234.0" y="177" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="286.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Play</text>
+</g></g>
+<g id="screen-audio-dark" data-screen="audio" data-profile="reference" data-theme="dark" data-screen-box="1174 363 360 250" data-background="#001429"><title>Hardware · Audio · dark · reference</title><rect x="1174" y="363" width="360" height="250" rx="0" fill="#001429" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(1174.000 363.000) scale(1.000000)">
+<rect x="10" y="9" width="340" height="26" rx="5" fill="#202020"/>
+<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#F6F6F6" font-weight="700">Hardware</text>
+<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#737573" font-weight="700">AUDIO</text>
+<rect x="18" y="57" width="324" height="33" rx="5" fill="#202020"/>
+<text x="28" y="74" text-anchor="start" font-family="sans-serif" font-size="12" fill="#F6F6F6" font-weight="700">PCM</text>
+<text x="331" y="74" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">READY</text>
+<rect x="18" y="95" width="324" height="33" rx="5" fill="#202020"/>
+<text x="28" y="112" text-anchor="start" font-family="sans-serif" font-size="12" fill="#F6F6F6" font-weight="700">Record</text>
+<text x="331" y="112" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">Play</text>
+<rect x="18.0" y="177" width="105.0" height="25" rx="5" fill="#202020"/>
+<text x="70.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="700">Back</text>
+<rect x="126.0" y="177" width="105.0" height="25" rx="5" fill="#202020"/>
+<text x="178.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="700">Record</text>
+<rect x="234.0" y="177" width="105.0" height="25" rx="5" fill="#202020"/>
+<text x="286.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="700">Play</text>
+</g></g>
+<text x="32" y="652" text-anchor="start" font-family="sans-serif" font-size="15" fill="#17334B" font-weight="700">03 / Camera — LIGHT</text>
+<text x="412" y="652" text-anchor="start" font-family="sans-serif" font-size="15" fill="#48647A" font-weight="700">DARK</text>
+<g id="screen-camera-light" data-screen="camera" data-profile="reference" data-theme="light" data-screen-box="32 661 360 250" data-background="#FFFFFF"><title>Hardware · Camera · light · reference</title><rect x="32" y="661" width="360" height="250" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(32.000 661.000) scale(1.000000)">
+<rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
+<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#080808" font-weight="700">Hardware</text>
+<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">CAMERA</text>
+<rect x="18" y="57" width="324" height="33" rx="5" fill="#E6E2E6"/>
+<text x="28" y="74" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">Snapshot</text>
+<text x="331" y="74" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">Export</text>
+<rect x="18" y="95" width="324" height="33" rx="5" fill="#E6E2E6"/>
+<text x="28" y="112" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">Camera</text>
+<text x="331" y="112" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">Ready</text>
+<rect x="18.0" y="177" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="70.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Back</text>
+<rect x="126.0" y="177" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="178.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Camera</text>
+<rect x="234.0" y="177" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="286.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Ready</text>
+</g></g>
+<g id="screen-camera-dark" data-screen="camera" data-profile="reference" data-theme="dark" data-screen-box="412 661 360 250" data-background="#001429"><title>Hardware · Camera · dark · reference</title><rect x="412" y="661" width="360" height="250" rx="0" fill="#001429" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(412.000 661.000) scale(1.000000)">
+<rect x="10" y="9" width="340" height="26" rx="5" fill="#202020"/>
+<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#F6F6F6" font-weight="700">Hardware</text>
+<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#737573" font-weight="700">CAMERA</text>
+<rect x="18" y="57" width="324" height="33" rx="5" fill="#202020"/>
+<text x="28" y="74" text-anchor="start" font-family="sans-serif" font-size="12" fill="#F6F6F6" font-weight="700">Snapshot</text>
+<text x="331" y="74" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">Export</text>
+<rect x="18" y="95" width="324" height="33" rx="5" fill="#202020"/>
+<text x="28" y="112" text-anchor="start" font-family="sans-serif" font-size="12" fill="#F6F6F6" font-weight="700">Camera</text>
+<text x="331" y="112" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">Ready</text>
+<rect x="18.0" y="177" width="105.0" height="25" rx="5" fill="#202020"/>
+<text x="70.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="700">Back</text>
+<rect x="126.0" y="177" width="105.0" height="25" rx="5" fill="#202020"/>
+<text x="178.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="700">Camera</text>
+<rect x="234.0" y="177" width="105.0" height="25" rx="5" fill="#202020"/>
+<text x="286.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="700">Ready</text>
+</g></g>
+<text x="794" y="652" text-anchor="start" font-family="sans-serif" font-size="15" fill="#17334B" font-weight="700">04 / Wifi — LIGHT</text>
+<text x="1174" y="652" text-anchor="start" font-family="sans-serif" font-size="15" fill="#48647A" font-weight="700">DARK</text>
+<g id="screen-wifi-light" data-screen="wifi" data-profile="reference" data-theme="light" data-screen-box="794 661 360 250" data-background="#FFFFFF"><title>Hardware · Wifi · light · reference</title><rect x="794" y="661" width="360" height="250" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(794.000 661.000) scale(1.000000)">
+<rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
+<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#080808" font-weight="700">Hardware</text>
+<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">WIFI</text>
+<rect x="18" y="57" width="324" height="33" rx="5" fill="#E6E2E6"/>
+<text x="28" y="74" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">SSID</text>
+<text x="331" y="74" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">PocketOS</text>
+<rect x="18" y="95" width="324" height="33" rx="5" fill="#E6E2E6"/>
+<text x="28" y="112" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">Scan</text>
+<text x="331" y="112" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">Join</text>
+<rect x="18.0" y="177" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="70.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Back</text>
+<rect x="126.0" y="177" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="178.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Scan</text>
+<rect x="234.0" y="177" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="286.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Join</text>
+</g></g>
+<g id="screen-wifi-dark" data-screen="wifi" data-profile="reference" data-theme="dark" data-screen-box="1174 661 360 250" data-background="#001429"><title>Hardware · Wifi · dark · reference</title><rect x="1174" y="661" width="360" height="250" rx="0" fill="#001429" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(1174.000 661.000) scale(1.000000)">
+<rect x="10" y="9" width="340" height="26" rx="5" fill="#202020"/>
+<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#F6F6F6" font-weight="700">Hardware</text>
+<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#737573" font-weight="700">WIFI</text>
+<rect x="18" y="57" width="324" height="33" rx="5" fill="#202020"/>
+<text x="28" y="74" text-anchor="start" font-family="sans-serif" font-size="12" fill="#F6F6F6" font-weight="700">SSID</text>
+<text x="331" y="74" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">PocketOS</text>
+<rect x="18" y="95" width="324" height="33" rx="5" fill="#202020"/>
+<text x="28" y="112" text-anchor="start" font-family="sans-serif" font-size="12" fill="#F6F6F6" font-weight="700">Scan</text>
+<text x="331" y="112" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">Join</text>
+<rect x="18.0" y="177" width="105.0" height="25" rx="5" fill="#202020"/>
+<text x="70.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="700">Back</text>
+<rect x="126.0" y="177" width="105.0" height="25" rx="5" fill="#202020"/>
+<text x="178.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="700">Scan</text>
+<rect x="234.0" y="177" width="105.0" height="25" rx="5" fill="#202020"/>
+<text x="286.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="700">Join</text>
+</g></g>
+<text x="32" y="950" text-anchor="start" font-family="sans-serif" font-size="15" fill="#17334B" font-weight="700">05 / Bluetooth — LIGHT</text>
+<text x="412" y="950" text-anchor="start" font-family="sans-serif" font-size="15" fill="#48647A" font-weight="700">DARK</text>
+<g id="screen-bluetooth-light" data-screen="bluetooth" data-profile="reference" data-theme="light" data-screen-box="32 959 360 250" data-background="#FFFFFF"><title>Hardware · Bluetooth · light · reference</title><rect x="32" y="959" width="360" height="250" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(32.000 959.000) scale(1.000000)">
+<rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
+<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#080808" font-weight="700">Hardware</text>
+<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">BLUETOOTH</text>
+<rect x="18" y="57" width="324" height="33" rx="5" fill="#E6E2E6"/>
+<text x="28" y="74" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">Peers</text>
+<text x="331" y="74" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">Scan</text>
+<rect x="18" y="95" width="324" height="33" rx="5" fill="#E6E2E6"/>
+<text x="28" y="112" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">Connect</text>
+<text x="331" y="112" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">Discover</text>
+<rect x="18.0" y="177" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="70.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Back</text>
+<rect x="126.0" y="177" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="178.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Connect</text>
+<rect x="234.0" y="177" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="286.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Discover</text>
+</g></g>
+<g id="screen-bluetooth-dark" data-screen="bluetooth" data-profile="reference" data-theme="dark" data-screen-box="412 959 360 250" data-background="#001429"><title>Hardware · Bluetooth · dark · reference</title><rect x="412" y="959" width="360" height="250" rx="0" fill="#001429" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(412.000 959.000) scale(1.000000)">
+<rect x="10" y="9" width="340" height="26" rx="5" fill="#202020"/>
+<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#F6F6F6" font-weight="700">Hardware</text>
+<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#737573" font-weight="700">BLUETOOTH</text>
+<rect x="18" y="57" width="324" height="33" rx="5" fill="#202020"/>
+<text x="28" y="74" text-anchor="start" font-family="sans-serif" font-size="12" fill="#F6F6F6" font-weight="700">Peers</text>
+<text x="331" y="74" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">Scan</text>
+<rect x="18" y="95" width="324" height="33" rx="5" fill="#202020"/>
+<text x="28" y="112" text-anchor="start" font-family="sans-serif" font-size="12" fill="#F6F6F6" font-weight="700">Connect</text>
+<text x="331" y="112" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">Discover</text>
+<rect x="18.0" y="177" width="105.0" height="25" rx="5" fill="#202020"/>
+<text x="70.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="700">Back</text>
+<rect x="126.0" y="177" width="105.0" height="25" rx="5" fill="#202020"/>
+<text x="178.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="700">Connect</text>
+<rect x="234.0" y="177" width="105.0" height="25" rx="5" fill="#202020"/>
+<text x="286.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="700">Discover</text>
+</g></g>
+<text x="794" y="950" text-anchor="start" font-family="sans-serif" font-size="15" fill="#17334B" font-weight="700">06 / Usb — LIGHT</text>
+<text x="1174" y="950" text-anchor="start" font-family="sans-serif" font-size="15" fill="#48647A" font-weight="700">DARK</text>
+<g id="screen-usb-light" data-screen="usb" data-profile="reference" data-theme="light" data-screen-box="794 959 360 250" data-background="#FFFFFF"><title>Hardware · Usb · light · reference</title><rect x="794" y="959" width="360" height="250" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(794.000 959.000) scale(1.000000)">
+<rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
+<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#080808" font-weight="700">Hardware</text>
+<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">USB</text>
+<rect x="18" y="57" width="324" height="33" rx="5" fill="#E6E2E6"/>
+<text x="28" y="74" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">USB host</text>
+<text x="331" y="74" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">Ready</text>
+<rect x="18" y="95" width="324" height="33" rx="5" fill="#E6E2E6"/>
+<text x="28" y="112" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">HID report</text>
+<text x="331" y="112" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">Input</text>
+<rect x="18.0" y="177" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="70.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Back</text>
+<rect x="126.0" y="177" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="178.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">HID report</text>
+<rect x="234.0" y="177" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="286.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Input</text>
+</g></g>
+<g id="screen-usb-dark" data-screen="usb" data-profile="reference" data-theme="dark" data-screen-box="1174 959 360 250" data-background="#001429"><title>Hardware · Usb · dark · reference</title><rect x="1174" y="959" width="360" height="250" rx="0" fill="#001429" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(1174.000 959.000) scale(1.000000)">
+<rect x="10" y="9" width="340" height="26" rx="5" fill="#202020"/>
+<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#F6F6F6" font-weight="700">Hardware</text>
+<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#737573" font-weight="700">USB</text>
+<rect x="18" y="57" width="324" height="33" rx="5" fill="#202020"/>
+<text x="28" y="74" text-anchor="start" font-family="sans-serif" font-size="12" fill="#F6F6F6" font-weight="700">USB host</text>
+<text x="331" y="74" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">Ready</text>
+<rect x="18" y="95" width="324" height="33" rx="5" fill="#202020"/>
+<text x="28" y="112" text-anchor="start" font-family="sans-serif" font-size="12" fill="#F6F6F6" font-weight="700">HID report</text>
+<text x="331" y="112" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">Input</text>
+<rect x="18.0" y="177" width="105.0" height="25" rx="5" fill="#202020"/>
+<text x="70.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="700">Back</text>
+<rect x="126.0" y="177" width="105.0" height="25" rx="5" fill="#202020"/>
+<text x="178.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="700">HID report</text>
+<rect x="234.0" y="177" width="105.0" height="25" rx="5" fill="#202020"/>
+<text x="286.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="700">Input</text>
+</g></g>
+<text x="32" y="1248" text-anchor="start" font-family="sans-serif" font-size="15" fill="#17334B" font-weight="700">07 / Serial — LIGHT</text>
+<text x="412" y="1248" text-anchor="start" font-family="sans-serif" font-size="15" fill="#48647A" font-weight="700">DARK</text>
+<g id="screen-serial-light" data-screen="serial" data-profile="reference" data-theme="light" data-screen-box="32 1257 360 250" data-background="#FFFFFF"><title>Hardware · Serial · light · reference</title><rect x="32" y="1257" width="360" height="250" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(32.000 1257.000) scale(1.000000)">
+<rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
+<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#080808" font-weight="700">Hardware</text>
+<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">SERIAL</text>
+<rect x="18" y="57" width="324" height="33" rx="5" fill="#E6E2E6"/>
+<text x="28" y="74" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">RS485 RX</text>
+<text x="331" y="74" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">0</text>
+<rect x="18" y="95" width="324" height="33" rx="5" fill="#E6E2E6"/>
+<text x="28" y="112" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">TX HEX</text>
+<text x="331" y="112" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">Edit</text>
+<rect x="18.0" y="177" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="70.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Back</text>
+<rect x="126.0" y="177" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="178.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">TX HEX</text>
+<rect x="234.0" y="177" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="286.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Edit</text>
+</g></g>
+<g id="screen-serial-dark" data-screen="serial" data-profile="reference" data-theme="dark" data-screen-box="412 1257 360 250" data-background="#001429"><title>Hardware · Serial · dark · reference</title><rect x="412" y="1257" width="360" height="250" rx="0" fill="#001429" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(412.000 1257.000) scale(1.000000)">
+<rect x="10" y="9" width="340" height="26" rx="5" fill="#202020"/>
+<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#F6F6F6" font-weight="700">Hardware</text>
+<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#737573" font-weight="700">SERIAL</text>
+<rect x="18" y="57" width="324" height="33" rx="5" fill="#202020"/>
+<text x="28" y="74" text-anchor="start" font-family="sans-serif" font-size="12" fill="#F6F6F6" font-weight="700">RS485 RX</text>
+<text x="331" y="74" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">0</text>
+<rect x="18" y="95" width="324" height="33" rx="5" fill="#202020"/>
+<text x="28" y="112" text-anchor="start" font-family="sans-serif" font-size="12" fill="#F6F6F6" font-weight="700">TX HEX</text>
+<text x="331" y="112" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">Edit</text>
+<rect x="18.0" y="177" width="105.0" height="25" rx="5" fill="#202020"/>
+<text x="70.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="700">Back</text>
+<rect x="126.0" y="177" width="105.0" height="25" rx="5" fill="#202020"/>
+<text x="178.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="700">TX HEX</text>
+<rect x="234.0" y="177" width="105.0" height="25" rx="5" fill="#202020"/>
+<text x="286.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="700">Edit</text>
+</g></g>
+<text x="794" y="1248" text-anchor="start" font-family="sans-serif" font-size="15" fill="#17334B" font-weight="700">08 / Grove — LIGHT</text>
+<text x="1174" y="1248" text-anchor="start" font-family="sans-serif" font-size="15" fill="#48647A" font-weight="700">DARK</text>
+<g id="screen-grove-light" data-screen="grove" data-profile="reference" data-theme="light" data-screen-box="794 1257 360 250" data-background="#FFFFFF"><title>Hardware · Grove · light · reference</title><rect x="794" y="1257" width="360" height="250" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(794.000 1257.000) scale(1.000000)">
+<rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
+<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#080808" font-weight="700">Hardware</text>
+<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">GROVE</text>
+<rect x="18" y="57" width="324" height="33" rx="5" fill="#E6E2E6"/>
+<text x="28" y="74" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">I2C addr</text>
+<text x="331" y="74" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">0x40</text>
+<rect x="18" y="95" width="324" height="33" rx="5" fill="#E6E2E6"/>
+<text x="28" y="112" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">ADDR +</text>
+<text x="331" y="112" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">ADDR -</text>
+<rect x="18.0" y="177" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="70.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Back</text>
+<rect x="126.0" y="177" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="178.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">ADDR +</text>
+<rect x="234.0" y="177" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="286.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">ADDR -</text>
+</g></g>
+<g id="screen-grove-dark" data-screen="grove" data-profile="reference" data-theme="dark" data-screen-box="1174 1257 360 250" data-background="#001429"><title>Hardware · Grove · dark · reference</title><rect x="1174" y="1257" width="360" height="250" rx="0" fill="#001429" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(1174.000 1257.000) scale(1.000000)">
+<rect x="10" y="9" width="340" height="26" rx="5" fill="#202020"/>
+<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#F6F6F6" font-weight="700">Hardware</text>
+<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#737573" font-weight="700">GROVE</text>
+<rect x="18" y="57" width="324" height="33" rx="5" fill="#202020"/>
+<text x="28" y="74" text-anchor="start" font-family="sans-serif" font-size="12" fill="#F6F6F6" font-weight="700">I2C addr</text>
+<text x="331" y="74" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">0x40</text>
+<rect x="18" y="95" width="324" height="33" rx="5" fill="#202020"/>
+<text x="28" y="112" text-anchor="start" font-family="sans-serif" font-size="12" fill="#F6F6F6" font-weight="700">ADDR +</text>
+<text x="331" y="112" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">ADDR -</text>
+<rect x="18.0" y="177" width="105.0" height="25" rx="5" fill="#202020"/>
+<text x="70.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="700">Back</text>
+<rect x="126.0" y="177" width="105.0" height="25" rx="5" fill="#202020"/>
+<text x="178.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="700">ADDR +</text>
+<rect x="234.0" y="177" width="105.0" height="25" rx="5" fill="#202020"/>
+<text x="286.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="700">ADDR -</text>
+</g></g>
+<text x="32" y="1546" text-anchor="start" font-family="sans-serif" font-size="15" fill="#17334B" font-weight="700">09 / Clock — LIGHT</text>
+<text x="412" y="1546" text-anchor="start" font-family="sans-serif" font-size="15" fill="#48647A" font-weight="700">DARK</text>
+<g id="screen-clock-light" data-screen="clock" data-profile="reference" data-theme="light" data-screen-box="32 1555 360 250" data-background="#FFFFFF"><title>Hardware · Clock · light · reference</title><rect x="32" y="1555" width="360" height="250" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(32.000 1555.000) scale(1.000000)">
+<rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
+<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#080808" font-weight="700">Hardware</text>
+<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">CLOCK</text>
+<rect x="18" y="57" width="324" height="33" rx="5" fill="#E6E2E6"/>
+<text x="28" y="74" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">RTC</text>
+<text x="331" y="74" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">12:34</text>
+<rect x="18" y="95" width="324" height="33" rx="5" fill="#E6E2E6"/>
+<text x="28" y="112" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">Alarm</text>
+<text x="331" y="112" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">Set</text>
+<rect x="18.0" y="177" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="70.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Back</text>
+<rect x="126.0" y="177" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="178.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Alarm</text>
+<rect x="234.0" y="177" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="286.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Set</text>
+</g></g>
+<g id="screen-clock-dark" data-screen="clock" data-profile="reference" data-theme="dark" data-screen-box="412 1555 360 250" data-background="#001429"><title>Hardware · Clock · dark · reference</title><rect x="412" y="1555" width="360" height="250" rx="0" fill="#001429" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(412.000 1555.000) scale(1.000000)">
+<rect x="10" y="9" width="340" height="26" rx="5" fill="#202020"/>
+<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#F6F6F6" font-weight="700">Hardware</text>
+<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#737573" font-weight="700">CLOCK</text>
+<rect x="18" y="57" width="324" height="33" rx="5" fill="#202020"/>
+<text x="28" y="74" text-anchor="start" font-family="sans-serif" font-size="12" fill="#F6F6F6" font-weight="700">RTC</text>
+<text x="331" y="74" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">12:34</text>
+<rect x="18" y="95" width="324" height="33" rx="5" fill="#202020"/>
+<text x="28" y="112" text-anchor="start" font-family="sans-serif" font-size="12" fill="#F6F6F6" font-weight="700">Alarm</text>
+<text x="331" y="112" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">Set</text>
+<rect x="18.0" y="177" width="105.0" height="25" rx="5" fill="#202020"/>
+<text x="70.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="700">Back</text>
+<rect x="126.0" y="177" width="105.0" height="25" rx="5" fill="#202020"/>
+<text x="178.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="700">Alarm</text>
+<rect x="234.0" y="177" width="105.0" height="25" rx="5" fill="#202020"/>
+<text x="286.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="700">Set</text>
+</g></g>
+<text x="794" y="1546" text-anchor="start" font-family="sans-serif" font-size="15" fill="#17334B" font-weight="700">10 / Power — LIGHT</text>
+<text x="1174" y="1546" text-anchor="start" font-family="sans-serif" font-size="15" fill="#48647A" font-weight="700">DARK</text>
+<g id="screen-power-light" data-screen="power" data-profile="reference" data-theme="light" data-screen-box="794 1555 360 250" data-background="#FFFFFF"><title>Hardware · Power · light · reference</title><rect x="794" y="1555" width="360" height="250" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(794.000 1555.000) scale(1.000000)">
+<rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
+<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#080808" font-weight="700">Hardware</text>
+<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">POWER</text>
+<rect x="18" y="57" width="324" height="33" rx="5" fill="#E6E2E6"/>
+<text x="28" y="74" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">Charging</text>
+<text x="331" y="74" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">ON/OFF</text>
+<rect x="18" y="95" width="324" height="33" rx="5" fill="#E6E2E6"/>
+<text x="28" y="112" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">Ext. 5V</text>
+<text x="331" y="112" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">ON/OFF</text>
+<rect x="18.0" y="177" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="70.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Back</text>
+<rect x="126.0" y="177" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="178.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Ext. 5V</text>
+<rect x="234.0" y="177" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="286.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">ON/OFF</text>
+</g></g>
+<g id="screen-power-dark" data-screen="power" data-profile="reference" data-theme="dark" data-screen-box="1174 1555 360 250" data-background="#001429"><title>Hardware · Power · dark · reference</title><rect x="1174" y="1555" width="360" height="250" rx="0" fill="#001429" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(1174.000 1555.000) scale(1.000000)">
+<rect x="10" y="9" width="340" height="26" rx="5" fill="#202020"/>
+<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#F6F6F6" font-weight="700">Hardware</text>
+<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#737573" font-weight="700">POWER</text>
+<rect x="18" y="57" width="324" height="33" rx="5" fill="#202020"/>
+<text x="28" y="74" text-anchor="start" font-family="sans-serif" font-size="12" fill="#F6F6F6" font-weight="700">Charging</text>
+<text x="331" y="74" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">ON/OFF</text>
+<rect x="18" y="95" width="324" height="33" rx="5" fill="#202020"/>
+<text x="28" y="112" text-anchor="start" font-family="sans-serif" font-size="12" fill="#F6F6F6" font-weight="700">Ext. 5V</text>
+<text x="331" y="112" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">ON/OFF</text>
+<rect x="18.0" y="177" width="105.0" height="25" rx="5" fill="#202020"/>
+<text x="70.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="700">Back</text>
+<rect x="126.0" y="177" width="105.0" height="25" rx="5" fill="#202020"/>
+<text x="178.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="700">Ext. 5V</text>
+<rect x="234.0" y="177" width="105.0" height="25" rx="5" fill="#202020"/>
+<text x="286.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="700">ON/OFF</text>
+</g></g>
+<text x="32" y="1844" text-anchor="start" font-family="sans-serif" font-size="15" fill="#17334B" font-weight="700">11 / Storage — LIGHT</text>
+<text x="412" y="1844" text-anchor="start" font-family="sans-serif" font-size="15" fill="#48647A" font-weight="700">DARK</text>
+<g id="screen-storage-light" data-screen="storage" data-profile="reference" data-theme="light" data-screen-box="32 1853 360 250" data-background="#FFFFFF"><title>Hardware · Storage · light · reference</title><rect x="32" y="1853" width="360" height="250" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(32.000 1853.000) scale(1.000000)">
+<rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
+<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#080808" font-weight="700">Hardware</text>
+<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">STORAGE</text>
+<rect x="18" y="57" width="324" height="33" rx="5" fill="#E6E2E6"/>
+<text x="28" y="74" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">SD</text>
+<text x="331" y="74" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">Mounted</text>
+<rect x="18" y="95" width="324" height="33" rx="5" fill="#E6E2E6"/>
+<text x="28" y="112" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">File test</text>
+<text x="331" y="112" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">Remount</text>
+<rect x="18.0" y="177" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="70.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Back</text>
+<rect x="126.0" y="177" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="178.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">File test</text>
+<rect x="234.0" y="177" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="286.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Remount</text>
+</g></g>
+<g id="screen-storage-dark" data-screen="storage" data-profile="reference" data-theme="dark" data-screen-box="412 1853 360 250" data-background="#001429"><title>Hardware · Storage · dark · reference</title><rect x="412" y="1853" width="360" height="250" rx="0" fill="#001429" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(412.000 1853.000) scale(1.000000)">
+<rect x="10" y="9" width="340" height="26" rx="5" fill="#202020"/>
+<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#F6F6F6" font-weight="700">Hardware</text>
+<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#737573" font-weight="700">STORAGE</text>
+<rect x="18" y="57" width="324" height="33" rx="5" fill="#202020"/>
+<text x="28" y="74" text-anchor="start" font-family="sans-serif" font-size="12" fill="#F6F6F6" font-weight="700">SD</text>
+<text x="331" y="74" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">Mounted</text>
+<rect x="18" y="95" width="324" height="33" rx="5" fill="#202020"/>
+<text x="28" y="112" text-anchor="start" font-family="sans-serif" font-size="12" fill="#F6F6F6" font-weight="700">File test</text>
+<text x="331" y="112" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">Remount</text>
+<rect x="18.0" y="177" width="105.0" height="25" rx="5" fill="#202020"/>
+<text x="70.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="700">Back</text>
+<rect x="126.0" y="177" width="105.0" height="25" rx="5" fill="#202020"/>
+<text x="178.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="700">File test</text>
+<rect x="234.0" y="177" width="105.0" height="25" rx="5" fill="#202020"/>
+<text x="286.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="700">Remount</text>
+</g></g>
+<text x="794" y="1844" text-anchor="start" font-family="sans-serif" font-size="15" fill="#17334B" font-weight="700">12 / Expansion — LIGHT</text>
+<text x="1174" y="1844" text-anchor="start" font-family="sans-serif" font-size="15" fill="#48647A" font-weight="700">DARK</text>
+<g id="screen-expansion-light" data-screen="expansion" data-profile="reference" data-theme="light" data-screen-box="794 1853 360 250" data-background="#FFFFFF"><title>Hardware · Expansion · light · reference</title><rect x="794" y="1853" width="360" height="250" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(794.000 1853.000) scale(1.000000)">
+<rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
+<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#080808" font-weight="700">Hardware</text>
+<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">EXPANSION</text>
+<rect x="18" y="57" width="324" height="33" rx="5" fill="#E6E2E6"/>
+<text x="28" y="74" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">M5 BUS</text>
+<text x="331" y="74" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">UART/SPI</text>
+<rect x="18" y="95" width="324" height="33" rx="5" fill="#E6E2E6"/>
+<text x="28" y="112" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">Edit UART</text>
+<text x="331" y="112" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">Transfer</text>
+<rect x="18.0" y="177" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="70.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Back</text>
+<rect x="126.0" y="177" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="178.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Edit UART</text>
+<rect x="234.0" y="177" width="105.0" height="25" rx="5" fill="#E6E2E6"/>
+<text x="286.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#080808" font-weight="700">Transfer</text>
+</g></g>
+<g id="screen-expansion-dark" data-screen="expansion" data-profile="reference" data-theme="dark" data-screen-box="1174 1853 360 250" data-background="#001429"><title>Hardware · Expansion · dark · reference</title><rect x="1174" y="1853" width="360" height="250" rx="0" fill="#001429" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(1174.000 1853.000) scale(1.000000)">
+<rect x="10" y="9" width="340" height="26" rx="5" fill="#202020"/>
+<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#F6F6F6" font-weight="700">Hardware</text>
+<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#737573" font-weight="700">EXPANSION</text>
+<rect x="18" y="57" width="324" height="33" rx="5" fill="#202020"/>
+<text x="28" y="74" text-anchor="start" font-family="sans-serif" font-size="12" fill="#F6F6F6" font-weight="700">M5 BUS</text>
+<text x="331" y="74" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">UART/SPI</text>
+<rect x="18" y="95" width="324" height="33" rx="5" fill="#202020"/>
+<text x="28" y="112" text-anchor="start" font-family="sans-serif" font-size="12" fill="#F6F6F6" font-weight="700">Edit UART</text>
+<text x="331" y="112" text-anchor="end" font-family="sans-serif" font-size="10" fill="#737573" font-weight="400">Transfer</text>
+<rect x="18.0" y="177" width="105.0" height="25" rx="5" fill="#202020"/>
+<text x="70.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="700">Back</text>
+<rect x="126.0" y="177" width="105.0" height="25" rx="5" fill="#202020"/>
+<text x="178.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="700">Edit UART</text>
+<rect x="234.0" y="177" width="105.0" height="25" rx="5" fill="#202020"/>
+<text x="286.5" y="193.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#F6F6F6" font-weight="700">Transfer</text>
+</g></g>
+<g id="responsive">
+<text x="32" y="2154" text-anchor="start" font-family="sans-serif" font-size="17" fill="#17334B" font-weight="700">Responsive framing studies — preserve intent, actual native layout and availability follow the configured target</text>
+<text x="32" y="2512" text-anchor="start" font-family="sans-serif" font-size="14" fill="#48647A" font-weight="400">Portrait  ·  landscape  ·  extra small. The wireframes are editable layout references; profile sketches are not framebuffer captures.</text>
+<text x="32" y="2535" text-anchor="start" font-family="sans-serif" font-size="14" fill="#48647A" font-weight="400">Shared palette and icon master: design/PocketOS_Icons.svg · Shared controls: CONTROLS.md · Raster verification: NULL / FAST</text>
+</g>
+<g id="screen-overview-portrait" data-screen="overview" data-profile="portrait" data-theme="light" data-screen-box="32 2176 210 280" data-background="#FFFFFF"><title>Hardware · Overview · light · portrait</title><rect x="32" y="2176" width="210" height="280" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(32.000 2243.083) scale(0.583333)">
+<rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
+<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#080808" font-weight="700">Hardware</text>
+<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">OVERVIEW</text>
+<rect x="18.0" y="53" width="159.0" height="54" rx="5" fill="#E6E2E6"/>
+<text x="25.0" y="69" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">AVAILABLE</text>
+<text x="25.0" y="92" text-anchor="start" font-family="sans-serif" font-size="18" fill="#080808" font-weight="700">10</text>
+<rect x="183.0" y="53" width="159.0" height="54" rx="5" fill="#E6E2E6"/>
+<text x="190.0" y="69" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">READY</text>
+<text x="190.0" y="92" text-anchor="start" font-family="sans-serif" font-size="18" fill="#080808" font-weight="700">8</text>
+<rect x="18" y="114" width="324" height="23" rx="5" fill="#E6E2E6"/>
+<text x="28" y="131" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">AUDIO / CAMERA</text>
+<text x="331" y="131" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">WI-FI / BLE</text>
+<rect x="18" y="142" width="324" height="23" rx="5" fill="#E6E2E6"/>
+<text x="28" y="159" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">USB / RS485</text>
+<text x="331" y="159" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">GROVE / RTC</text>
+<rect x="18" y="170" width="324" height="23" rx="5" fill="#E6E2E6"/>
+<text x="28" y="187" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">POWER / SD</text>
+<text x="331" y="187" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">M5-BUS</text>
+</g></g>
+<text x="137.0" y="2472" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#48647A" font-weight="400">PORTRAIT  210×280 (study)</text>
+<g id="screen-overview-landscape" data-screen="overview" data-profile="landscape" data-theme="light" data-screen-box="276 2176 460 259" data-background="#FFFFFF"><title>Hardware · Overview · light · landscape</title><rect x="276" y="2176" width="460" height="259" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(319.520 2176.000) scale(1.036000)">
+<rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
+<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#080808" font-weight="700">Hardware</text>
+<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">OVERVIEW</text>
+<rect x="18.0" y="53" width="159.0" height="54" rx="5" fill="#E6E2E6"/>
+<text x="25.0" y="69" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">AVAILABLE</text>
+<text x="25.0" y="92" text-anchor="start" font-family="sans-serif" font-size="18" fill="#080808" font-weight="700">10</text>
+<rect x="183.0" y="53" width="159.0" height="54" rx="5" fill="#E6E2E6"/>
+<text x="190.0" y="69" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">READY</text>
+<text x="190.0" y="92" text-anchor="start" font-family="sans-serif" font-size="18" fill="#080808" font-weight="700">8</text>
+<rect x="18" y="114" width="324" height="23" rx="5" fill="#E6E2E6"/>
+<text x="28" y="131" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">AUDIO / CAMERA</text>
+<text x="331" y="131" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">WI-FI / BLE</text>
+<rect x="18" y="142" width="324" height="23" rx="5" fill="#E6E2E6"/>
+<text x="28" y="159" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">USB / RS485</text>
+<text x="331" y="159" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">GROVE / RTC</text>
+<rect x="18" y="170" width="324" height="23" rx="5" fill="#E6E2E6"/>
+<text x="28" y="187" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">POWER / SD</text>
+<text x="331" y="187" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">M5-BUS</text>
+</g></g>
+<text x="506.0" y="2451" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#48647A" font-weight="400">LANDSCAPE  460×259 (study)</text>
+<g id="screen-overview-xs" data-screen="overview" data-profile="xs" data-theme="light" data-screen-box="773 2176 240 135" data-background="#FFFFFF"><title>Hardware · Overview · light · xs</title><rect x="773" y="2176" width="240" height="135" rx="0" fill="#FFFFFF" stroke="#9EB0BF" stroke-width="1"/><g transform="translate(795.800 2176.000) scale(0.540000)">
+<rect x="10" y="9" width="340" height="26" rx="5" fill="#E6E2E6"/>
+<text x="18" y="27" text-anchor="start" font-family="sans-serif" font-size="14" fill="#080808" font-weight="700">Hardware</text>
+<text x="342" y="27" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">12:34</text>
+<text x="18" y="50" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">OVERVIEW</text>
+<rect x="18.0" y="53" width="159.0" height="54" rx="5" fill="#E6E2E6"/>
+<text x="25.0" y="69" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">AVAILABLE</text>
+<text x="25.0" y="92" text-anchor="start" font-family="sans-serif" font-size="18" fill="#080808" font-weight="700">10</text>
+<rect x="183.0" y="53" width="159.0" height="54" rx="5" fill="#E6E2E6"/>
+<text x="190.0" y="69" text-anchor="start" font-family="sans-serif" font-size="10" fill="#626562" font-weight="700">READY</text>
+<text x="190.0" y="92" text-anchor="start" font-family="sans-serif" font-size="18" fill="#080808" font-weight="700">8</text>
+<rect x="18" y="114" width="324" height="23" rx="5" fill="#E6E2E6"/>
+<text x="28" y="131" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">AUDIO / CAMERA</text>
+<text x="331" y="131" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">WI-FI / BLE</text>
+<rect x="18" y="142" width="324" height="23" rx="5" fill="#E6E2E6"/>
+<text x="28" y="159" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">USB / RS485</text>
+<text x="331" y="159" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">GROVE / RTC</text>
+<rect x="18" y="170" width="324" height="23" rx="5" fill="#E6E2E6"/>
+<text x="28" y="187" text-anchor="start" font-family="sans-serif" font-size="12" fill="#080808" font-weight="700">POWER / SD</text>
+<text x="331" y="187" text-anchor="end" font-family="sans-serif" font-size="10" fill="#626562" font-weight="400">M5-BUS</text>
+</g></g>
+<text x="893.0" y="2327" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#48647A" font-weight="400">XS  240×135 (study)</text>
+<text x="1050" y="2201" text-anchor="start" font-family="sans-serif" font-size="15" fill="#17334B" font-weight="700">Profile intent</text>
+<text x="1050" y="2225" text-anchor="start" font-family="sans-serif" font-size="13" fill="#48647A" font-weight="400">Native-only peripheral pages depend on the adapter.</text>
+</svg>

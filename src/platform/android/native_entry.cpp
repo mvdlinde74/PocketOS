@@ -110,7 +110,12 @@ void update(void* p,PocketOSPlatformState* state){
         state->rtc_second=state->rtc_alarm_second=local.tm_sec;
     }
     struct statvfs space{};
-    if(statvfs(h.files.c_str(),&space)==0)state->storage_mb=static_cast<uint32_t>(std::min<uint64_t>(UINT32_MAX,uint64_t(space.f_bavail)*space.f_frsize/1048576));
+    state->storage_total_mb=state->storage_free_mb=-1;
+    if(statvfs(h.files.c_str(),&space)==0){
+        state->storage_mb=static_cast<uint32_t>(std::min<uint64_t>(UINT32_MAX,uint64_t(space.f_bavail)*space.f_frsize/1048576));
+        state->storage_total_mb=pocket_os_storage_mib(uint64_t(space.f_blocks)*space.f_frsize);
+        state->storage_free_mb=pocket_os_storage_mib(uint64_t(space.f_bavail)*space.f_frsize);
+    }
     const int W=h.W,H=h.H;
     state->touching=h.touching;
     int x=h.contact.x,y=h.contact.y;

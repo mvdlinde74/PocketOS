@@ -74,7 +74,10 @@ assert.ok(app.transitionActive(),'Early tap must not settle HOME');
 settleTransition();
 tap(184,92);assert.equal(app.active(),'GROVEGUARD','Second launcher tile did not dispatch tap after HOME settled');
 launch('LAUNCHER');tap(292,92);assert.equal(app.active(),'SYSTEM','Third launcher tile must open System');
-tap(400,448);assert.equal(app.active(),'CORE','System Details must open the original Core diagnostics');
+const systemCore=app.nativePixels().slice();
+swipe(650,225,150,225);assert.equal(app.active(),'SYSTEM','Memory must stay in the integrated System app');
+assert.ok(app.nativePixels().some((pixel,i)=>pixel!==systemCore[i]),'System swipe must change the rendered page');
+swipe(150,225,650,225);assert.equal(app.active(),'SYSTEM');
 launch('HELLO');tap(400,270);assert.ok(app.alert(),'Original HELLO did not receive tap');
 // Capture a task through the current centered add button and keyboard.
 launch('TODO');tap(400,440);tap(40,232);tap(716,435);

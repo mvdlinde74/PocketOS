@@ -315,7 +315,11 @@ void update(void* p,PocketOSPlatformState* s) {
     uint8_t battery=0;
     s->power_ready=vm.power.get_battery_percent(battery);
     s->battery_percent=battery;s->charging=vm.power.is_charging();s->usb_power=vm.power.is_external_power();
-    s->storage_mb=vm.filesystem.free_bytes()/1048576u;
+    const auto storage_free=vm.filesystem.free_bytes();
+    s->storage_mb=storage_free/1048576u;
+    s->storage_free_mb=pocket_os_storage_mib(storage_free);
+    // The pinned RAITH filesystem exposes free bytes but not total capacity.
+    s->storage_total_mb=-1;
     int16_t samples[128];
     const uint32_t count=vm.microphone.read(samples,128);
     float peak=0;

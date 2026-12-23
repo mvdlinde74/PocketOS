@@ -455,7 +455,11 @@ bool platform_init(void*,PocketOSPlatformState*state){
     state->cpu_cores=(uint8_t)std::clamp<unsigned>(cores?cores:1,1,255);
     std::error_code storage_error;
     const auto space=std::filesystem::space(".",storage_error);
-    if(!storage_error)state->storage_mb=(uint32_t)(space.available/(1024ull*1024ull));
+    if(!storage_error){
+        state->storage_mb=(uint32_t)(space.available/(1024ull*1024ull));
+        state->storage_total_mb=pocket_os_storage_mib(space.capacity);
+        state->storage_free_mb=pocket_os_storage_mib(space.available);
+    }
 
     SDL_AudioSpec wanted{};
     SDL_AudioSpec got{};

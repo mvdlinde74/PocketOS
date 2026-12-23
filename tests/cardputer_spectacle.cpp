@@ -3,6 +3,7 @@
 #include "raith_pixels.h"
 #include "platform/cardputer_adv/media.h"
 #include "apps/launcher/layout.h"
+#include "apps/launcher/catalogue.h"
 #include <array>
 #include <cstdio>
 #include <cstring>
@@ -52,7 +53,7 @@ int main(){
     PocketOS os(p);assert(os.init());
     step(os,90);assert(active(os,"LAUNCHER"));assert(clips==1);
     const char* expected[]={"LAUNCHER","SPECTACLE","CORE","VIDEO","INPUT",
-        "FOUNTAIN","HELLO","RAM","FULLSCREEN","FENIX"};
+        "FOUNTAIN","HELLO","RAM","FULLSCREEN","FENIX","SYSTEM"};
     auto* state=pocketos::S(&os);
     assert(state->app_count==sizeof(expected)/sizeof(expected[0]));
     for(size_t i=0;i<state->app_count;++i)
@@ -65,12 +66,18 @@ int main(){
         assert(asset->data==&pocket_os_icon(static_cast<PocketOSIcon>(i)));
         assert(resource_context.retrieve_resource(id)==asset);
     }
+    const pocketos_launcher::VisibleCatalogue catalogue(int(state->app_count),
+        [&](int i){return state->apps[i].id;});
+    const char* visible[]={"LAUNCHER","SPECTACLE","SYSTEM","FOUNTAIN","HELLO","FULLSCREEN","FENIX"};
+    assert(catalogue.count==int(sizeof visible/sizeof visible[0]));
+    for(int i=0;i<catalogue.count;++i)
+        assert(!std::strcmp(state->apps[catalogue.at(i)].id,visible[i]));
     // Rotate while maintaining the same four slots and the selected app.
-    const pocketos_launcher::Layout landscape(W,H,int(state->app_count));
+    const pocketos_launcher::Layout landscape(W,H,catalogue.count);
     assert(landscape.page_size==4&&landscape.columns==4&&landscape.rows==1);
     ay=1;step(os,4);assert(rotation==0);
     assert(state->graphics.width()==H&&state->graphics.height()==W);
-    const pocketos_launcher::Layout portrait(H,W,int(state->app_count));
+    const pocketos_launcher::Layout portrait(H,W,catalogue.count);
     assert(portrait.page_size==4&&portrait.columns==2&&portrait.rows==2);
     PocketOSEvent activate{};activate.type=PocketOSEventType::KeyActivate;
     pocketos::dispatch_shell_event(os,activate);settle(os);assert(active(os,"SPECTACLE"));
@@ -104,5 +111,10 @@ int main(){
     assert(red&&green&&gold);const auto paths=hash();step(os,2);assert(hash()==paths);
     pocketos::dispatch_shell_event(os,activate);step(os,2);assert(hash()!=paths);
     pocketos::dispatch_shell_event(os,home);settle(os);assert(active(os,"LAUNCHER"));
-    std::printf("PASS | ten apps | four-icon launcher | portrait/landscape | boot/launch PCM | FENIX cube and 2D modes | ten distinct chapters | return/relaunch | FOUNTAIN resources | RAITH alias | %u presents\n",presents);
+    assert(pocketos::shell_launch_app(os,"SYSTEM"));settle(os);step(os,1);
+    const auto system_core=hash();
+    pocketos::dispatch_shell_event(os,{PocketOSEventType::SwipeLeft});settle(os);step(os,4);
+    assert(active(os,"SYSTEM")&&hash()!=system_core);
+    pocketos::dispatch_shell_event(os,home);settle(os);assert(active(os,"LAUNCHER"));
+    std::printf("PASS | eleven apps and filtered System carousel | four-icon launcher | portrait/landscape | boot/launch PCM | FENIX cube and 2D modes | ten distinct chapters | return/relaunch | FOUNTAIN resources | RAITH alias | %u presents\n",presents);
 }

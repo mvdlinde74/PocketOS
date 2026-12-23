@@ -58,6 +58,17 @@ void update(void*,PocketOSPlatformState* s){
 #ifdef POCKETOS_TAB5_SD_RESOURCES
     s->storage_ready=sd_ready;
     s->storage_mb=sd_capacity_mb;
+    // Keep filesystem queries out of the frame-rate path.
+    static uint32_t previous_space=0;
+    static bool first_space=true;
+    const uint32_t space_now=::millis();
+    if(!sd_ready){s->storage_total_mb=s->storage_free_mb=-1;first_space=true;}
+    else if(first_space||space_now-previous_space>=5000){
+        first_space=false;previous_space=space_now;
+        const uint64_t total=SD.totalBytes(), used=SD.usedBytes();
+        s->storage_total_mb=total?pocket_os_storage_mib(total):-1;
+        s->storage_free_mb=total&&used<=total?pocket_os_storage_mib(total-used):-1;
+    }
 #endif
     s->touching=false;
     for(int i=0;i<M5.Touch.getCount();++i){

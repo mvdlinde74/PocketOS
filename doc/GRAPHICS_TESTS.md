@@ -69,6 +69,20 @@ geometry or missing pixels behind a wide tolerance.
 - **Physical acceptance:** exact host-side buffer and driver checks do not prove
   panel colors, physical scanout or refresh behavior on a device.
 
+## Application design sheets
+
+Each built-in app has one editable `design.svg` containing named reference
+screens and theme/profile variations. See [the design standard](APP_DESIGN.md).
+The fast suite validates complete sheet coverage, self-contained SVG elements,
+screen bounds and metadata. Run
+`POCKETOS_TEST_SVG_RENDER=1 sh build.sh fast` to additionally rasterize each
+sheet with librsvg or Inkscape and verify its screen backgrounds and visible
+interior content. Foundation CI requires this mode. The production RGB565
+renderer is independently tested on the NULL profile; actual live screens
+must be visually reviewed against the design, not declared pixel-identical
+to schematic vectors. Do not generate full-screen golden tests from
+production pixels.
+
 ## Where to run
 
 | Coverage | Source / runner |

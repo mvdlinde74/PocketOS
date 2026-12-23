@@ -56,6 +56,18 @@ Developers: run `sh build.sh fast` for incremental, device-free Foundation, Time
 
 See the [documentation](doc/README.md), [build and target guide](doc/BUILD_AND_TARGETS.md), [controls](CONTROLS.md), [hardware contracts](doc/CONTRACTS.md) and [current workflow results](https://github.com/vincentteuben/PocketOS/actions).
 
+## Design-first applications
+
+Every built-in application owns **one editable `design.svg`** beside its
+implementation in `src/apps/<app>/`. The design sheet describes the visual
+states, light/dark theme, display profiles, controls, navigation, capabilities
+and transitions of the entire application, not one disconnected file per page.
+Start with [System's design](src/apps/system/design.svg). Follow the
+[application design standard](doc/APP_DESIGN.md); keep source, design and
+[Testnators-style NULL render checks](doc/GRAPHICS_TESTS.md) in the same PR.
+The global [PocketOS design](design/PocketOS_design.svg) and
+[controls](CONTROLS.md) remain the shared style and input authorities.
+
 ## Create your own app
 
 **[Try Create — ChatGPT or Claude](https://vincentteuben.github.io/PocketOS/testers.html)** — copy an idea-specific prompt, use the official preview and optionally share a stage-by-stage report.
