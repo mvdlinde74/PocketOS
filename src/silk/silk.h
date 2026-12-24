@@ -95,6 +95,8 @@ public:
     // there. The same rules as for the Tap itself: not after a drag, not for
     // a touch that belongs to PULSE or to a transition.
     bool app_touches(const PocketGUIRect& bounds) const;
+    // The same for a control of the open PULSE page at rest.
+    bool pulse_touches(const PocketGUIRect& bounds) const;
     const SilkState& view() const { return state_; }
     bool begin_text_edit(PocketOS& os,PocketGUIRect bounds,const char* initial,const char* placeholder,size_t capacity);
     void forget_text_edit(PocketOS& os);
@@ -104,6 +106,7 @@ public:
     PocketGUIRect keyboard_bounds(PocketOS& os)const;
 
 private:
+    bool touches(const PocketGUIRect& bounds) const;
     struct QueuedNotification {
         char source[12] = {}, title[32] = {}, message[64] = {};
         uint32_t duration = 0;

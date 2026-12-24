@@ -97,8 +97,8 @@ public:
         if(compact()){
             const auto r=PocketGUIRect{bounds_.x+x_offset_,bounds_.y+y_offset_,bounds_.w,bounds_.h};
             const bool active=action_->kind==PocketOSQuickActionKind::Toggle&&value>=0.5f;
-            const auto base=context.theme_color(active?PocketOSThemeColor::Accent:PocketOSThemeColor::Surface);
-            const auto fg=active?context.rgb565(255,255,255):context.theme_color(PocketOSThemeColor::Text);
+            const auto base=fill(context,active);
+            const auto fg=active||touched()?context.rgb565(255,255,255):context.theme_color(PocketOSThemeColor::Text);
             context.fill_rect(r.x,r.y,r.w,r.h,3,base);
             auto& g=S(os_)->graphics;
             const int font=clamp_int(r.h/2,1,16);
@@ -128,8 +128,7 @@ public:
         const int center_x = static_cast<int>(polish.x);
         const int center_y = static_cast<int>(polish.y);
         const int shell_radius = static_cast<int>(36.0f*polish.scale);
-        const uint16_t base = active ? context.theme_color(PocketOSThemeColor::Accent)
-                                     : context.theme_color(PocketOSThemeColor::Surface);
+        const uint16_t base = fill(context, active);
         const uint16_t accent = context.theme_color(PocketOSThemeColor::AccentBright);
         context.fill_circle(center_x + 2, center_y + 3, shell_radius+2,
                             context.theme_color(PocketOSThemeColor::Surface));
@@ -141,7 +140,7 @@ public:
             context.text(center_x - context.text_width(state, SHELL_TEXT) / 2,
                          center_y - context.text_height(SHELL_TEXT) / 2,
                          SHELL_TEXT,
-                         active ? context.rgb565(255, 255, 255)
+                         active || touched() ? context.rgb565(255, 255, 255)
                                 : context.theme_color(PocketOSThemeColor::Text), state);
         } else if (action_->kind == PocketOSQuickActionKind::Slider) {
             char number[12];
@@ -223,6 +222,14 @@ public:
 
 private:
     bool compact()const{return screen_width_<200||screen_height_<320;}
+    // A slider follows the finger itself; the other kinds wait for the tap.
+    bool touched()const{
+        return action_->kind!=PocketOSQuickActionKind::Slider&&S(os_)->silk.pulse_touches(bounds_);
+    }
+    uint16_t fill(PocketOSAppContext& context,bool active)const{
+        return context.theme_color(touched()?PocketOSThemeColor::AccentBright:
+            active?PocketOSThemeColor::Accent:PocketOSThemeColor::Surface);
+    }
     static void set_value(PocketOSAppContext& context, float value, void* user) {
         auto* icon = static_cast<QuickActionIcon*>(user);
         if (icon) icon->set_action_value(context, value);
@@ -592,8 +599,10 @@ void render_pulse_system(PocketOS& os,PocketOSAppContext& c,int y_offset,int x_o
     for(int i=0;i<6;++i) {
         const auto r=l.tile(i);
         const bool active=(i==0&&muted)||(i==1&&dark)||(i==2&&net);
-        c.fill_rect(r.x,r.y,r.w,r.h,l.h<200?4:12,active?accent:surface);
-        pulse_label(c,r,labels[i],active?c.rgb565(255,255,255):fg);
+        // Tile 2 only shows the network: it has no tap, so it never lights up.
+        const bool touched=i!=2&&s->silk.pulse_touches(r);
+        c.fill_rect(r.x,r.y,r.w,r.h,l.h<200?4:12,touched?c.theme_color(PocketOSThemeColor::AccentBright):active?accent:surface);
+        pulse_label(c,r,labels[i],active||touched?c.rgb565(255,255,255):fg);
     }
 }
 bool event_pulse_system(PocketOS& os,SilkState& silk,PocketOSAppContext& c,const PocketOSEvent& e) {
@@ -1088,11 +1097,17 @@ void Silk::update(PocketOS& os) {
     }
 }
 
-bool Silk::app_touches(const PocketGUIRect& bounds) const {
+bool Silk::touches(const PocketGUIRect& bounds) const {
     int x=0,y=0;
-    return !transition_touch_&&!state_.quick_actions_open&&!state_.pulse_slide.moving()&&
+    return !transition_touch_&&!state_.pulse_slide.moving()&&
            !state_.home_reveal&&!state_.launcher_departure&&
            input_.tap_pending(x,y)&&bounds.contains(x,y);
+}
+bool Silk::app_touches(const PocketGUIRect& bounds) const {
+    return !state_.quick_actions_open&&touches(bounds);
+}
+bool Silk::pulse_touches(const PocketGUIRect& bounds) const {
+    return state_.quick_actions_open&&!state_.pulse_pages.moving()&&touches(bounds);
 }
 
 // Group opacity is shared by the same launcher grid in either direction.

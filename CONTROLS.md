@@ -74,7 +74,7 @@ No additional framebuffers are allocated for any of these effects.
 Taps and activation of moving HOME, app launch and PULSE controls are suppressed, including
 touches begun while moving; a swipe or F3 can still reverse PULSE. Horizontal
 PULSE navigation can retarget the logical destination; sliders accept input
-when settled. App buttons light up under a finger or pointer for as long as
+when settled. App buttons and PULSE controls light up under a finger or pointer for as long as
 lifting it would tap them; moving 35 pixels away releases them without a tap.
 Explicit keyboard mappings are unchanged; opening/reopening PULSE by swipe requires the top edge.
 

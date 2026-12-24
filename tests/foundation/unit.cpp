@@ -3213,6 +3213,84 @@ TEST(GUI_ButtonShowsTheFingerExactlyWhileATapIsPending) {
     s->hw.touching=false;
 }
 
+TEST(Pulse_ControlShowsTheFingerExactlyWhileATapIsPending) {
+    using namespace pocketos;
+    // Hand-measured controls: page 0 has six tiles, later pages have actions.
+    struct Screen { int w,h; PocketGUIRect mute,net,close; PocketGUIRect home; int lit_x,lit_y; };
+    const Screen screens[]={
+        {368,448,{18,264,102,85},{246,264,102,85},{246,361,102,85},{18,72,158,108},97,80},
+        {240,160,{6,92,73,32},{160,92,73,32},{160,128,73,32},{4,20,114,66},12,28}};
+    for(const auto& d:screens)for(bool dark:{false,true}){
+        TestPlatformState platform;auto native=make_platform(platform);
+        native.video_width=d.w;native.video_height=d.h;
+        auto os=std::make_unique<PocketOS>(native);EXPECT_TRUE(os->init());finish_boot(platform,*os);
+        auto* s=os->state_;auto& silk=s->silk;s->theme_dark=dark;
+        os->set_animations_enabled(false);
+        EXPECT_TRUE(silk.launch(*os,"HELLO"));
+        PocketOSAppContext c(os.get(),"HELLO");
+        const uint16_t lit=c.theme_color(PocketOSThemeColor::AccentBright);
+        const uint16_t on=c.theme_color(PocketOSThemeColor::Accent);
+        const uint16_t off=c.theme_color(PocketOSThemeColor::Surface);
+        EXPECT_TRUE(lit!=on);EXPECT_TRUE(lit!=off);
+        auto step=[&](int frames=1){
+            while(frames-->0){platform.ms+=20;platform.us=platform.ms*1000;os->invalidate();os->loop();}
+        };
+        auto finger=[&](bool down,int x=0,int y=0){
+            s->hw.touching=down;s->hw.touch_x=uint16_t(x);s->hw.touch_y=uint16_t(y);step();
+        };
+        auto pixels=[&]{const auto* p=static_cast<const Graphics&>(s->graphics).pixels();
+            return std::vector<uint16_t>(p,p+d.w*d.h);};
+        auto at=[&](int x,int y){return pixels()[size_t(y)*d.w+x];};
+        auto tile=[&](const PocketGUIRect& r){return at(r.x+r.w/2,r.y+2);};
+        auto outside=[&](const std::vector<uint16_t>& a,const std::vector<uint16_t>& b,const PocketGUIRect& r){
+            for(int y=0;y<d.h;++y)for(int x=0;x<d.w;++x)
+                if(!r.contains(x,y)&&a[size_t(y)*d.w+x]!=b[size_t(y)*d.w+x])return false;
+            return true;
+        };
+        silk.toggle_pulse(*os);step(3);
+        const auto rest=pixels();
+        EXPECT_EQ(tile(d.mute),off);
+
+        finger(true,d.mute.x+4,d.mute.y+4);
+        EXPECT_EQ(tile(d.mute),lit);EXPECT_TRUE(outside(rest,pixels(),d.mute));
+        EXPECT_FALSE(s->service_registry.get_bool("/AUDIO/muted",false)); // no tap yet
+        finger(true,d.mute.x+4,d.mute.y-40);EXPECT_EQ(tile(d.mute),off); // too far for a tap
+        finger(true,d.mute.x+4,d.mute.y+4);EXPECT_EQ(tile(d.mute),lit);
+        finger(false);step(12);
+        EXPECT_TRUE(s->service_registry.get_bool("/AUDIO/muted",false));EXPECT_EQ(tile(d.mute),on);
+        finger(true,d.mute.x+4,d.mute.y+4);EXPECT_EQ(tile(d.mute),lit); // a tile that is on answers too
+        finger(false);step(12);EXPECT_EQ(tile(d.mute),off);
+
+        // The network tile only shows a state.
+        const auto quiet=pixels();
+        finger(true,d.net.x+4,d.net.y+4);EXPECT_TRUE(pixels()==quiet);finger(false);step(2);
+
+        // Another page: only the action under the finger, inside its own bounds.
+        silk.dispatch(*os,{PocketOSEventType::SwipeLeft,int16_t(d.w/2),8});step(3);
+        EXPECT_EQ(silk.view().quick_actions_page,1);
+        const auto page=pixels();
+        EXPECT_EQ(at(d.lit_x,d.lit_y),off);
+        finger(true,d.home.x+8,d.home.y+8);
+        EXPECT_EQ(at(d.lit_x,d.lit_y),lit);EXPECT_TRUE(outside(page,pixels(),d.home));
+        finger(true,d.home.x+8,d.home.y+8+36);EXPECT_TRUE(pixels()==page);
+        finger(false);step(2);
+
+        // Neither the turning page nor the moving sheet lights up.
+        os->set_animations_enabled(true);
+        silk.dispatch(*os,{PocketOSEventType::SwipeRight,int16_t(d.w/2),8});
+        finger(true,d.mute.x+4,d.mute.y+4);EXPECT_TRUE(silk.view().pulse_pages.moving());
+        EXPECT_FALSE(silk.pulse_touches(d.mute));
+        step(15);EXPECT_FALSE(silk.view().pulse_pages.moving());
+        EXPECT_EQ(tile(d.mute),off); // that touch taps nothing
+        finger(false);step(2);
+        finger(true,d.close.x+4,d.close.y+4);EXPECT_EQ(tile(d.close),lit);
+        finger(false);EXPECT_FALSE(silk.view().quick_actions_open);
+        finger(true,d.close.x+4,d.close.y+4);EXPECT_FALSE(silk.pulse_touches(d.close));
+        step(15);EXPECT_FALSE(silk.pulse_touches(d.close));
+        finger(false);
+    }
+}
+
 TEST(Time_DoesNotRasterizeUnderOpenPulse) {
     TestPlatformState platform;auto os=make_os(platform);
     auto* s=os->state_;
