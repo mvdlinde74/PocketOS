@@ -58,6 +58,8 @@ upward (240 ms), holds an empty launcher for 40 ms, then flies the launcher
 icons into their final positions (280 ms), from double size and fully
 transparent to normal size and fully opaque. The title bar returns when
 the launcher appears; a short descending HOME sound accompanies the exit.
+Boot ends with the same motion, without the HOME sound: its last, blank
+frame slides away and the launcher icons fly in.
 Launching an app from HOME reverses that choreography: launcher icons fly
 out from normal size/opaque to double size/transparent (280 ms), the empty
 launcher holds (40 ms), then the actual new app frame slides down into view

@@ -1233,10 +1233,10 @@ std::unique_ptr<PocketOS> make_booting_os(TestPlatformState& st){
     return os;
 }
 void finish_boot(TestPlatformState& st,PocketOS& os){
-    // Boot animation (3450 ms) plus handoff (260 ms), with a bounded 5 s fixture deadline.
+    // Boot animation (3300 ms), with a bounded 5 s fixture deadline, then SILK's HOME motion (560 ms).
     for(int i=0;i<250&&os.state_->boot_active;++i){st.ms+=20;st.us=st.ms*1000;os.loop();}
     EXPECT_FALSE(os.state_->boot_active);
-    for(int i=0;i<12;++i){st.ms+=20;st.us=st.ms*1000;os.loop();}
+    for(int i=0;i<30;++i){st.ms+=20;st.us=st.ms*1000;os.loop();}
 }
 std::unique_ptr<PocketOS> make_os(TestPlatformState& st){
     auto os=make_booting_os(st);
@@ -1967,7 +1967,7 @@ void touch_swipe(TestPlatformState& platform, PocketOS& os,
 
 } // namespace
 
-TEST(BootScreen_StagesResourcesAndFadesToLauncher) {
+TEST(BootScreen_StagesResourcesAndHandsOverToLauncher) {
     TestPlatformState platform;
     auto os = make_booting_os(platform);
     auto* state = os->state_;
@@ -2013,8 +2013,82 @@ TEST(BootScreen_StagesResourcesAndFadesToLauncher) {
     EXPECT_TRUE(state->boot_active);
 
     finish_boot(platform, *os);
-    EXPECT_TRUE(state->boot_fade >= 0.999f);
+    EXPECT_FALSE(state->silk.transition_active());
     EXPECT_STREQ(state->apps[state->current_app].id, "LAUNCHER");
+}
+
+TEST(BootScreen_LastFrameSlidesAwayWithTheHomeMotion) {
+    using namespace pocketos;
+    using E=PocketOSEventType;
+    const uint16_t paper=rgb565(253,253,253);
+    for(const auto& dims:{std::pair<int,int>{368,448},{240,160}})for(bool dark:{false,true}){
+        TestPlatformState platform;
+        auto native=make_platform(platform);
+        native.video_width=dims.first;native.video_height=dims.second;
+        int chimes=0;
+        static int* chime_count;chime_count=&chimes;
+        native.audio_play_pcm_s16=[](void*,const int16_t*,size_t,uint32_t,uint8_t){++*chime_count;return true;};
+        auto os=std::make_unique<PocketOS>(native);EXPECT_TRUE(os->init());
+        auto* s=os->state_;auto& silk=s->silk;s->theme_dark=dark;
+        const int w=s->graphics.width(),h=s->graphics.height();
+        const int bar=launcher_display_tokens(w,h).titlebar;
+        const uint16_t bg=os->theme_color(ThemeBackgroundLow);
+        auto paint=[&](uint32_t ms){
+            platform.ms=ms;platform.us=ms*1000u;os->invalidate();os->loop();
+            const auto* px=static_cast<const Graphics&>(s->graphics).pixels();
+            return std::vector<uint16_t>(px,px+w*h);
+        };
+        const uint32_t start=s->boot_started_ms,end=start+3300;
+        // The wordmark is gone: the last boot frame is blank paper.
+        const std::vector<uint16_t> blank(w*h,paper);
+        EXPECT_TRUE(paint(end-20)==blank);EXPECT_TRUE(s->boot_active);
+        EXPECT_TRUE(paint(end)==blank);
+        EXPECT_FALSE(s->boot_active);EXPECT_TRUE(silk.view().home_reveal);
+        for(const auto at:{home_slide_ms/4,home_slide_ms/2,home_slide_ms-16u}){
+            const auto moving=paint(end+at);
+            std::vector<uint16_t> expected(w*h,bg);
+            std::fill(expected.begin(),expected.end()-w*home_slide_offset(h,at),paper);
+            EXPECT_TRUE(moving==expected);
+        }
+        // A touch on the moving launcher starts nothing.
+        EXPECT_EQ(silk.dispatch(*os,{E::Tap,int16_t(w/2),int16_t(h/2)}),SilkDispatchResult::Handled);
+        const auto empty=paint(end+home_slide_ms);
+        EXPECT_TRUE(std::all_of(empty.begin()+w*bar,empty.end(),[&](uint16_t p){return p==bg;}));
+        const auto flying=paint(end+home_slide_ms+home_empty_ms+home_flight_ms/2);
+        EXPECT_TRUE(flying!=empty);EXPECT_TRUE(silk.transition_active());
+        const auto landed=paint(end+home_reveal_ms);
+        EXPECT_FALSE(silk.transition_active());
+        EXPECT_STREQ(s->apps[s->current_app].id,"LAUNCHER");
+        EXPECT_EQ(chimes,1); // the boot sound, no HOME chime on top
+        os->set_animations_enabled(false);
+        EXPECT_TRUE(paint(end+home_reveal_ms)==landed);
+
+        // Without animations boot ends at once, on the launcher itself.
+        TestPlatformState still_platform;
+        native.user=&still_platform;
+        auto still=std::make_unique<PocketOS>(native);EXPECT_TRUE(still->init());
+        still->state_->theme_dark=dark;
+        still->set_animations_enabled(false);
+        still_platform.ms+=20;still_platform.us=still_platform.ms*1000u;still->loop();
+        EXPECT_FALSE(still->state_->boot_active);
+        EXPECT_FALSE(still->state_->silk.transition_active());
+        const auto* px=static_cast<const Graphics&>(still->state_->graphics).pixels();
+        EXPECT_TRUE(std::equal(landed.begin()+w*bar,landed.end(),px+w*bar));
+
+        // Motion switched off halfway settles on the same launcher pixels.
+        TestPlatformState cut_platform;native.user=&cut_platform;
+        auto cut=std::make_unique<PocketOS>(native);EXPECT_TRUE(cut->init());
+        cut->state_->theme_dark=dark;
+        auto cut_loop=[&](uint32_t ms){cut_platform.ms=ms;cut_platform.us=ms*1000u;cut->invalidate();cut->loop();};
+        const uint32_t begin=cut->state_->boot_started_ms;
+        cut_loop(begin+3280);cut_loop(begin+3300);cut_loop(begin+3420);
+        EXPECT_TRUE(cut->state_->silk.view().home_reveal);
+        cut->set_animations_enabled(false);
+        EXPECT_FALSE(cut->state_->silk.transition_active());
+        cut_loop(begin+3420);
+        px=static_cast<const Graphics&>(cut->state_->graphics).pixels();
+        EXPECT_TRUE(std::equal(landed.begin()+w*bar,landed.end(),px+w*bar));
+    }
 }
 
 TEST(Animation_LerpsDelayedPropertiesAndHonoursDisableSetting) {

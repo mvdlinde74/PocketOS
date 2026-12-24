@@ -77,7 +77,8 @@ public:
     bool escape(PocketOS& os);
     void home(PocketOS& os);
     void toggle_pulse(PocketOS& os);
-    void begin_transition(PocketOS& os);
+    // Boot has painted its last frame: that frame leaves as an app does on HOME.
+    void boot_finished(PocketOS& os);
     void begin_theme_transition(PocketOS& os,uint16_t old_background,bool to_dark);
     void finish_motion(PocketOS& os);
     void begin_page_slide(PocketOS& os,int from,int to,int source_focus,int direction,int total);

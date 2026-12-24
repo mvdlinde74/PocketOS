@@ -335,7 +335,7 @@ struct PocketOS::State {
     pocketos::DriverDescriptor drivers[POCKETOS_DRIVER_CAPACITY]={};size_t driver_count=0;
     pocketos::ServiceDescriptor services[POCKETOS_SERVICE_CAPACITY]={};size_t service_count=0;
 
-    bool boot_active=true;bool boot_fade_started=false;bool boot_sound_played=false;uint32_t boot_started_ms=0;float boot_fade=0.0f;
+    bool boot_active=true;bool boot_sound_played=false;uint32_t boot_started_ms=0;
     bool driver_init_ok[POCKETOS_DRIVER_CAPACITY]={};bool service_init_ok[POCKETOS_SERVICE_CAPACITY]={};
     pocketos::Animation animation_slots[POCKETOS_ANIMATION_CAPACITY]={};
     pocketos::Silk silk{POCKETOS_TITLE_BAR_ON!=0, POCKETOS_SILK_ENABLED!=0};

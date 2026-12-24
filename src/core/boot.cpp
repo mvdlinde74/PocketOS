@@ -8,8 +8,9 @@
 namespace pocketos {
 namespace {
 
-constexpr uint32_t BOOT_ANIMATION_MS = 3450;
-constexpr uint32_t BOOT_HANDOFF_MS = 260;
+// The wordmark has left the screen: only the white paper remains, and SILK
+// slides that last frame away to the launcher with its own HOME motion.
+constexpr uint32_t BOOT_ANIMATION_MS = 3300;
 constexpr uint32_t STATUS_START_MS = 1220;
 constexpr uint32_t STATUS_ITEM_MS = 54;
 
@@ -534,9 +535,8 @@ void update_boot(PocketOS& os) {
         }
     }
     if (!os.animations_enabled()) {
-        animate(os,&state->boot_fade,1.0f,0);
         state->boot_active=false;
-        state->silk.begin_transition(os);
+        state->silk.boot_finished(os);
         os.invalidate();
         return;
     }
@@ -544,14 +544,8 @@ void update_boot(PocketOS& os) {
         os.invalidate();
         return;
     }
-    if (!state->boot_fade_started) {
-        state->boot_fade_started = true;
-        animate(os, &state->boot_fade, 1.0f, BOOT_HANDOFF_MS);
-    }
-    if (state->boot_fade >= 0.999f) {
-        state->boot_active = false;
-        state->silk.begin_transition(os);
-    }
+    state->boot_active = false;
+    state->silk.boot_finished(os);
 }
 
 void render_boot(PocketOS& os) {
@@ -561,10 +555,6 @@ void render_boot(PocketOS& os) {
         elapsed * (1.0f / 1000.0f), 0.0f,
         BOOT_ANIMATION_MS * (1.0f / 1000.0f));
     render_startup(os, time);
-    if (state->boot_fade > 0.0f) {
-        state->graphics.fade_to(os.theme_color(ThemeBackgroundLow),
-            static_cast<uint8_t>(clamp01(state->boot_fade) * 255.0f));
-    }
 }
 
 } // namespace pocketos

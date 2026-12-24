@@ -463,6 +463,25 @@ void move_quick_action_page(PocketOS& os, SilkState& silk, int delta) {
     os.app_beep(delta > 0 ? 820 : 720, 14);
 }
 
+// The current app comes into view: the launcher under the last presented frame,
+// an app after the launcher's departure, or any other app behind its panel.
+void begin_reveal(PocketOS& os,SilkState& silk,bool home,bool depart) {
+    auto* state=S(&os);
+    const bool motion=os.animations_enabled();
+    silk.home_offset=0;
+    silk.home_width=state->graphics.width();
+    silk.home_height=state->graphics.height();
+    silk.home_orientation=state->display_orientation;
+    silk.home_reveal=home&&motion&&state->graphics.ready()&&!state->boot_active;
+    silk.launcher_departure=depart;
+    silk.app_reveal=!home&&!depart&&motion;
+    silk.home_started_ms=silk.launch_started_ms=silk.app_started_ms=os.clock_millis();
+    silk.theme_reveal=false;
+    silk.app_transition=0.0f;
+    animate(os,&silk.app_transition,1.0f,home?home_reveal_ms:depart?launch_reveal_ms:app_reveal_ms);
+    os.invalidate();
+}
+
 void switch_app(PocketOS& os, SilkState& silk, int next) {
     auto* state = S(&os);
     if (!state->app_count) return;
@@ -470,13 +489,9 @@ void switch_app(PocketOS& os, SilkState& silk, int next) {
     if (next >= static_cast<int>(state->app_count)) next = 0;
     if (next == state->current_app) return;
     const bool home=str_eq(state->apps[next].id,"LAUNCHER");
-    const bool animate_frame=os.animations_enabled()&&state->graphics.ready()&&!state->boot_active;
-    const bool depart=!home&&str_eq(state->apps[state->current_app].id,"LAUNCHER")&&animate_frame;
+    const bool depart=!home&&str_eq(state->apps[state->current_app].id,"LAUNCHER")&&
+        os.animations_enabled()&&state->graphics.ready()&&!state->boot_active;
     silk.launcher_source=state->current_app;
-    silk.home_offset=0;
-    silk.home_width=state->graphics.width();
-    silk.home_height=state->graphics.height();
-    silk.home_orientation=state->display_orientation;
     state->silk.forget_text_edit(os);
     state->silk.cancel_page_slide();
     PocketOSAppContext old_context(&os, state->apps[state->current_app].id);
@@ -494,14 +509,7 @@ void switch_app(PocketOS& os, SilkState& silk, int next) {
     state->current_app = next;
     PocketOSAppContext new_context(&os, state->apps[next].id);
     if (state->apps[next].init) state->apps[next].init(new_context);
-    silk.home_reveal = home && animate_frame;
-    silk.launcher_departure=depart;
-    silk.app_reveal = !home && !depart && os.animations_enabled();
-    silk.home_started_ms=silk.launch_started_ms=silk.app_started_ms=os.clock_millis();
-    silk.theme_reveal=false;
-    silk.app_transition = 0.0f;
-    animate(os, &silk.app_transition, 1.0f, home?home_reveal_ms:depart?launch_reveal_ms:app_reveal_ms);
-    os.invalidate();
+    begin_reveal(os,silk,home,depart);
     // The pair is available even with visual motion disabled. The platform
     // audio contract still owns mute, volume and the immutable PCM lifetime.
     if(!state->hw.audio_ready||state->audio_muted||
@@ -1235,11 +1243,9 @@ PocketOSPageSlide Silk::page_slide(PocketOS& os,int destination,int total) {
                               graphics.height(),total,destination);
 }
 
-void Silk::begin_transition(PocketOS& os) {
-    state_.home_reveal=state_.launcher_departure=false;
-    state_.app_reveal=false;
-    state_.app_transition = 0.0f;
-    animate(os, &state_.app_transition, 1.0f, 220);
+void Silk::boot_finished(PocketOS& os) {
+    auto* state=S(&os);
+    begin_reveal(os,state_,str_eq(state->apps[state->current_app].id,"LAUNCHER"),false);
 }
 
 void Silk::begin_theme_transition(PocketOS& os,uint16_t old_background,bool to_dark) {
