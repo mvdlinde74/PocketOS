@@ -363,6 +363,7 @@ void Graphics::attach(uint16_t* b, size_t cap, int w, int h) {
 
 void Graphics::bind_surface(uint16_t* b, size_t cap, int w, int h) {
     previous_ = nullptr;
+    covered_ = nullptr;
     pixels_ = b;
     capacity_ = cap;
     width_ = w;
@@ -420,6 +421,16 @@ void Graphics::begin_frame() { damage_ = {}; ++frames_begun; }
 #else
 void Graphics::begin_frame() { damage_ = {}; }
 #endif
+
+// The caller now replaces the whole page. So the displayed page need not be
+// copied in before a partial draw, as preserve() would do.
+void Graphics::uncover() {
+    if (!covered_) return;
+    pixels_ = covered_;
+    covered_ = nullptr;
+    previous_ = nullptr;
+    invalidate_retained();
+}
 
 void Graphics::damage(int x, int y, int w, int h) {
     if (w <= 0 || h <= 0) return;

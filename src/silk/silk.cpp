@@ -423,6 +423,10 @@ void sample_shell_motion(PocketOS& os,SilkState& silk) {
     if(silk.theme_reveal&&(!os.animations_enabled()||os.clock_millis()-silk.theme_started_ms>=theme_reveal_ms))
         silk.theme_reveal=false;
 }
+// PULSE is opaque. Open and at rest it hides the app and the title bar.
+bool pulse_covers(const SilkState& silk){
+    return silk.pulse_slide.position()==motion_one&&!silk.pulse_slide.moving();
+}
 PocketOSPageSlide sample_pulse_pages(PocketOS& os,SilkState& silk){
     if(!silk.pulse_pages.moving())return {};
     auto& g=S(&os)->graphics;
@@ -1076,6 +1080,13 @@ void Silk::update(PocketOS& os) {
     }
 }
 
+bool Silk::app_touches(const PocketGUIRect& bounds) const {
+    int x=0,y=0;
+    return !transition_touch_&&!state_.quick_actions_open&&!state_.pulse_slide.moving()&&
+           !state_.home_reveal&&!state_.launcher_departure&&
+           input_.tap_pending(x,y)&&bounds.contains(x,y);
+}
+
 // Group opacity is shared by the same launcher grid in either direction.
 static void fade_launcher(PocketOS& os,uint32_t progress){
     if(progress>0&&progress<motion_one)
@@ -1084,7 +1095,10 @@ static void fade_launcher(PocketOS& os,uint32_t progress){
 }
 
 bool Silk::render_before_app(PocketOS& os) {
-    if(!state_.home_reveal&&!state_.launcher_departure)return false;
+    if(!state_.home_reveal&&!state_.launcher_departure){
+        if(pulse_covers(state_))S(&os)->graphics.cover();
+        return false;
+    }
     sample_shell_motion(os,state_);
     if(state_.launcher_departure){
         const auto elapsed=os.clock_millis()-state_.launch_started_ms;
@@ -1147,6 +1161,11 @@ void Silk::render(PocketOS& os) {
     else if (!silk.home_reveal && !silk.launcher_departure && silk.app_transition < 0.999f && !controls_visible) {
         state->graphics.fade_to(os.theme_color(ThemeBackgroundLow),
             static_cast<uint8_t>((1.0f - silk.app_transition) * 255.0f));
+    }
+    if(state->graphics.covered()){
+        state->graphics.uncover();
+        // The hidden app itself may have closed PULSE, by launching an app.
+        if(!pulse_covers(silk))state->graphics.clear(os.theme_color(ThemeBackgroundLow));
     }
     const auto pages=sample_pulse_pages(os,silk);
     if(pulse_visible>0){

@@ -116,18 +116,21 @@ void gui_panel(PocketOS& os, int x, int y, int w, int h, int radius,
 }
 
 void gui_button(PocketOS& os, int x, int y, int w, int h, const char* label,
-                bool pressed, bool selected) {
+                bool pressed, bool selected, bool touched) {
     Graphics& target = graphics(os);
-    const uint16_t fill = selected
-        ? color(os, ThemeAccentLow)
-        : (pressed ? color(os, ThemeAccentHigh)
-                   : color(os, ThemeBackgroundHigh));
+    const uint16_t accent_low = color(os, ThemeAccentLow);
+    const uint16_t accent_high = color(os, ThemeAccentHigh);
+    uint16_t fill = selected
+        ? accent_low
+        : (pressed ? accent_high : color(os, ThemeBackgroundHigh));
+    // Under a finger every button takes the other accent, whatever it shows.
+    if (touched) fill = fill == accent_high ? accent_low : accent_high;
     target.ui_round_rect(x, y, w, h, 12, fill);
 
     char fitted[40];
     fit_text(target, label, TEXT_NORMAL, w - 20, fitted,
              sizeof(fitted));
-    const uint16_t foreground = (pressed || selected)
+    const uint16_t foreground = (pressed || selected || touched)
         ? rgb565(255, 255, 255)
         : color(os, ThemeStandardHigh);
     target.text(x + (w - target.text_width(fitted, TEXT_NORMAL)) / 2,

@@ -95,6 +95,11 @@ frames after it. FENIX opens on the island where the target has it; it is
 also measured after a tap, on the crown cube, and after the next tap, in
 its 2D scene.
 
+Two more scenarios follow the catalogue and launch an app again. `PULSE`
+swipes PULSE down over TIME, leaves it open, turns a page and swipes it away.
+`BUTTON hold` keeps a finger on the button of HELLO and lifts it outside.
+Both are names for `count` and `profile`, like the apps.
+
 The columns are million instructions for the first frame, the mean, the
 cheapest and the dearest frame, and the deepest stack use in bytes. The TSV
 also holds one hash over every pixel of every frame of the scenario, and

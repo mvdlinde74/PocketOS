@@ -160,6 +160,14 @@ public:
     int stride()const{return width_;}
 
     void begin_frame();
+    // From cover() to uncover() there is no surface, so every drawing call
+    // returns at once. For a layer that an opaque one hides completely in the
+    // same frame: it still runs and keeps its state, but writes no pixels
+    // that nobody will see. After uncover() the caller must replace every
+    // pixel or clear: the page still holds an older image.
+    void cover(){if(pixels_){covered_=pixels_;pixels_=nullptr;}}
+    void uncover();
+    bool covered()const{return covered_!=nullptr;}
     DamageRect damage()const{return damage_;}
     // Native RGB565 compositors writing through pixels() must report their clipped bounds.
     void mark_damage(int x,int y,int w,int h){damage(x,y,w,h);}
@@ -253,7 +261,7 @@ private:
     void damage(int x,int y,int w,int h);
     void glyph(const PocketOSFont&font,int x,int y,int scale,uint16_t c,uint8_t ch);
     static uint8_t mask_sample(const PocketOSSurface&surface,int x,int y);
-    uint16_t*pixels_=nullptr;const uint16_t* previous_=nullptr;size_t capacity_=0;int width_=0,height_=0;DamageRect damage_={};
+    uint16_t*pixels_=nullptr;uint16_t*covered_=nullptr;const uint16_t* previous_=nullptr;size_t capacity_=0;int width_=0,height_=0;DamageRect damage_={};
 #if defined(POCKETOS_GRAPHICS_PRESERVED_CLEAR) && POCKETOS_GRAPHICS_PRESERVED_CLEAR
     // Opt-in history for page-flipped framebuffers. It lets clear() restore
     // only regions changed on that particular page's previous use.
@@ -389,7 +397,7 @@ inline PocketOSPlatform&P(PocketOS*os){return os->platform_;}
 void gui_page(PocketOS&os,const char*title,const char*subtitle);
 void gui_page_header(PocketOS&os,const char*title,const char*subtitle,int y_offset=0,int x_offset=0);
 void gui_panel(PocketOS&os,int x,int y,int w,int h,int radius,bool elevated);
-void gui_button(PocketOS&os,int x,int y,int w,int h,const char*label,bool pressed,bool selected);
+void gui_button(PocketOS&os,int x,int y,int w,int h,const char*label,bool pressed,bool selected,bool touched=false);
 void gui_toggle(PocketOS&os,int x,int y,int w,bool on);
 void gui_progress(PocketOS&os,int x,int y,int w,float value,uint16_t accent,bool knob);
 void gui_metric(PocketOS&os,int x,int y,int w,int h,const char*label,const char*value,int style);

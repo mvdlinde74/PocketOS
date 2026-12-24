@@ -303,6 +303,10 @@ public:
                         int icon_size=32);
     void draw_image(const PocketOSImage& image,int x,int y,int scale=1,uint16_t mono_color=0xFFFF);
     void draw_image_scaled(const PocketOSImage& image,int x,int y,int width,int height,uint16_t mono_color=0xFFFF);
+    // True while PULSE hides this app completely. Drawing calls then do
+    // nothing by themselves; an app that rasterizes on its own can skip that
+    // work. Its time, input, sensors and other state must go on as usual.
+    bool hidden() const;
     // Snapshot the complete logical RGB565 layer into caller-owned storage.
     // Exact dimensions and sufficient capacity are required; no pointer escapes.
     bool copy_rgb565_frame(uint16_t w, uint16_t h, uint16_t* out, size_t pixels) const;

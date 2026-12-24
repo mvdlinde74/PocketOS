@@ -100,7 +100,7 @@ public:
             event.dx = static_cast<int16_t>(dx);
             event.dy = static_cast<int16_t>(dy);
             event.duration_ms = now - started_ms_;
-            if (magnitude(dx) < 35 && magnitude(dy) < 35) {
+            if (near_start()) {
                 event.type = PocketOSEventType::Tap;
             } else if (magnitude(dx) > magnitude(dy)) {
                 event.type = dx < 0 ? PocketOSEventType::SwipeLeft
@@ -117,11 +117,25 @@ public:
         return batch;
     }
 
+    // A finger is down, and lifting it now makes a Tap at x, y.
+    bool tap_pending(int& x, int& y) const {
+        if (!previous_touch_ || !near_start()) return false;
+        x = static_cast<int16_t>(last_x_);
+        y = static_cast<int16_t>(last_y_);
+        return true;
+    }
+
 private:
     // Differences of two uint16_t samples fit safely in int32_t even on
     // targets where int is only 16 bits.
     static constexpr int32_t magnitude(int32_t value) {
         return value < 0 ? -value : value;
+    }
+
+    // Within the tap distance of the first contact.
+    bool near_start() const {
+        return magnitude(int32_t(last_x_) - start_x_) < 35 &&
+               magnitude(int32_t(last_y_) - start_y_) < 35;
     }
 
     bool previous_touch_ = false;

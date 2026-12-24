@@ -49,3 +49,13 @@ cover every event type, exact event payload/order, ignored events and redraw,
 modal interception, lifecycle callbacks, host Escape, queued device Escape,
 and touch samples through the real update path. This is host-side test evidence,
 not physical hardware qualification.
+
+## An app under an open PULSE
+
+PULSE is opaque. While it is open and at rest, the active app still runs once
+per frame, so its time, input, sensors and state go on, but its drawing calls
+return at once (`Graphics::cover()`). A `draw_rgb565_frame` callback is not
+called and counts as drawn; `copy_rgb565_frame` returns false. As soon as
+PULSE starts to close, the app paints complete frames again. An app that
+rasterizes on its own, as TIME does, can ask `context.hidden()` and skip that
+work. Keep every other update in place.

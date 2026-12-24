@@ -68,7 +68,8 @@ public:
     SilkDispatchResult dispatch(PocketOS& os, const PocketOSEvent& event,
                                 const SilkNotification* notification = nullptr);
     static constexpr uint8_t notification_capacity = 8; // waiting, plus the active toast
-    // Before the active app draws: present the outgoing HOME or launcher phase.
+    // Before the active app draws: present the outgoing HOME or launcher phase,
+    // or cover the canvas when PULSE will hide everything the app draws.
     bool render_before_app(PocketOS& os);
     uint32_t home_icon_progress(PocketOS& os) const;
     void render(PocketOS& os);
@@ -89,6 +90,10 @@ public:
                state_.app_transition < 0.999f || state_.pulse_slide.moving() ||
                state_.pulse_pages.moving() || page_slide_.moving();
     }
+    // A finger rests on this part of the active app, and lifting it now taps
+    // there. The same rules as for the Tap itself: not after a drag, not for
+    // a touch that belongs to PULSE or to a transition.
+    bool app_touches(const PocketGUIRect& bounds) const;
     const SilkState& view() const { return state_; }
     bool begin_text_edit(PocketOS& os,PocketGUIRect bounds,const char* initial,const char* placeholder,size_t capacity);
     void forget_text_edit(PocketOS& os);
