@@ -68,7 +68,8 @@ public:
     SilkDispatchResult dispatch(PocketOS& os, const PocketOSEvent& event,
                                 const SilkNotification* notification = nullptr);
     static constexpr uint8_t notification_capacity = 8; // waiting, plus the active toast
-    // Before the active app draws: present the outgoing HOME or launcher phase.
+    // Before the active app draws: present the outgoing HOME or launcher phase,
+    // or cover the canvas when PULSE will hide everything the app draws.
     bool render_before_app(PocketOS& os);
     uint32_t home_icon_progress(PocketOS& os) const;
     void render(PocketOS& os);

@@ -9,6 +9,7 @@
 constexpr uint16_t TIME_ACCENT = 0x07FF;
 
 static void time_update(PocketOSAppContext& c) {
+    if(c.hidden())return; // The digits are rasterized here, not in Graphics.
     const bool dark=c.service_bool("THEME","dark",false);
     c.clear(dark?0x0000:0xffff);
     const char* t=c.service_bool("DATETIME","ready",false)

@@ -132,6 +132,87 @@ TEST(Graphics_HomeSlidePreservesRGB565InPlaceAndOnUnpreservedPages) {
     EXPECT_EQ(b[0],0xA55A);EXPECT_EQ(b[13],0x5AA5);
 }
 
+TEST(Graphics_CoveredLayerWritesNothingAndIsReplacedWhole) {
+    using namespace pocketos;
+    constexpr int W=8,H=8,N=W*H;
+    uint16_t a[N+2],b[N+2];
+    for(auto& pixel:a)pixel=RED;
+    for(auto& pixel:b)pixel=GREEN;
+    a[0]=a[N+1]=b[0]=b[N+1]=0xA55A;
+    uint16_t red[N],green[N];
+    for(auto& pixel:red)pixel=RED;
+    for(auto& pixel:green)pixel=GREEN;
+    // Every family of drawing calls, each of which paints when not covered.
+    static const uint16_t art[]={BLUE,BLUE,BLUE,BLUE};
+    static const uint8_t mask[]={0xff};
+    static const PocketOSSurface art_surface{PocketOSSurfaceFormat::RGB565,2,2,sizeof art,art};
+    static const PocketOSSurface mask_surface{PocketOSSurfaceFormat::Mask1Bpp,2,2,sizeof mask,mask};
+    static const PocketOSImage picture{PocketOSImageType::RGB565,&art_surface};
+    static const PocketOSImage stencil{PocketOSImageType::Mask,&mask_surface};
+    static uint16_t palette[71];
+    for(auto& color:palette)color=BLUE;
+    using Draw=void(*)(Graphics&);
+    const Draw draws[]={
+        [](Graphics& g){g.clear(BLUE);},
+        [](Graphics& g){g.pixel(1,1,BLUE);},
+        [](Graphics& g){g.line(0,0,7,5,BLUE);},
+        [](Graphics& g){g.graph_gradient(1,0,3,0,6,palette);},
+        [](Graphics& g){g.rect(1,1,4,4,BLUE);},
+        [](Graphics& g){g.fill_rect(1,1,4,4,BLUE);},
+        [](Graphics& g){g.fill_rect(0,0,W,H,BLUE);},
+        [](Graphics& g){g.round_rect(0,0,8,8,2,BLUE,true);},
+        [](Graphics& g){g.round_rect(0,0,8,8,2,BLUE,false);},
+        [](Graphics& g){g.circle(4,4,2,BLUE);},
+        [](Graphics& g){g.fill_circle(4,4,2,BLUE);},
+        [](Graphics& g){g.round_rect_aa(0,0,8,8,2,BLUE);},
+        [](Graphics& g){g.fill_circle_aa(4,4,2,BLUE);},
+        [](Graphics& g){g.line_aa(0,0,7,5,BLUE);},
+        [](Graphics& g){g.triangle(0,0,6,1,3,6,BLUE);},
+        [](Graphics& g){g.fill_triangle(0,0,6,1,3,6,BLUE);},
+        [](Graphics& g){g.text_at_height(0,0,PocketOSTextSize::Small,8,BLUE,"W");},
+        [](Graphics& g){g.text(*pocket_os_text_style(PocketOSTextSize::Small).font,0,-4,1,BLUE,"W");},
+        [](Graphics& g){g.image(picture,1,1,1,BLUE);},
+        [](Graphics& g){g.image(stencil,1,1,1,BLUE);},
+        [](Graphics& g){g.image_scaled(picture,0,0,5,5,BLUE);},
+        [](Graphics& g){g.image_colorkey(picture,0,0,5,5,BLACK);},
+        [](Graphics& g){g.slide_up(1,BLUE);},
+        [](Graphics& g){g.fade_to(BLUE,128);}};
+    for(const auto draw:draws){
+        Graphics g;g.attach(a+1,N,W,H);g.begin_frame();
+        g.cover();g.cover();
+        EXPECT_TRUE(g.covered());
+        EXPECT_EQ(g.width(),W);EXPECT_EQ(g.height(),H);
+        draw(g);
+        EXPECT_TRUE(graphics_test::matches_rgb565(a+1,N,W,H,W,red));
+        g.uncover();
+        EXPECT_FALSE(g.covered());
+        draw(g); // the same call does paint without the cover
+        EXPECT_FALSE(std::equal(red,red+N,a+1));
+        std::fill(a+1,a+1+N,RED);
+    }
+    // Two pages: the displayed one is neither written nor copied in, because
+    // the caller of uncover() replaces the frame. Without cover() a partial
+    // draw does copy it.
+    Graphics g;g.attach(a+1,N,W,H);g.begin_frame();
+    g.attach_next(b+1,N);g.begin_frame();
+    g.cover();g.fill_rect(0,0,3,3,BLUE);g.uncover();
+    g.fill_rect(0,0,W/2,H,WHITE);g.fill_rect(W/2,0,W-W/2,H,BLACK);
+    uint16_t halves[N];
+    for(int i=0;i<N;++i)halves[i]=i%W<W/2?WHITE:BLACK;
+    EXPECT_TRUE(graphics_test::matches_rgb565(b+1,N,W,H,W,halves));
+    EXPECT_TRUE(graphics_test::matches_rgb565(a+1,N,W,H,W,red));
+    EXPECT_EQ(g.damage().w,W);EXPECT_EQ(g.damage().h,H);
+    std::fill(b+1,b+1+N,GREEN);
+    g.attach(a+1,N,W,H);g.attach_next(b+1,N);g.begin_frame();
+    g.cover();g.uncover();g.pixel(0,0,GREEN);
+    EXPECT_TRUE(graphics_test::matches_rgb565(b+1,N,W,H,W,green));
+    // A new surface ends the cover. A canvas without one stays without.
+    g.cover();g.attach(a+1,N,W,H);EXPECT_FALSE(g.covered());EXPECT_TRUE(g.ready());
+    Graphics empty;empty.cover();EXPECT_FALSE(empty.covered());empty.uncover();EXPECT_FALSE(empty.ready());
+    EXPECT_EQ(a[0],0xA55A);EXPECT_EQ(a[N+1],0xA55A);
+    EXPECT_EQ(b[0],0xA55A);EXPECT_EQ(b[N+1],0xA55A);
+}
+
 TEST(Graphics_StripedGraphExactGradientAndDamage) {
     PrimitiveFrame<4,6> f;
     auto& g=f.graphics;
@@ -1162,6 +1243,13 @@ std::unique_ptr<PocketOS> make_os(TestPlatformState& st){
     finish_boot(st,*os);
     return os;
 }
+// The descriptors outlive an OS. A test that replaces the callbacks of the
+// running app puts the app back for the tests after it.
+struct BorrowedApp {
+    PocketOSApp& app;const PocketOSApp original;
+    explicit BorrowedApp(PocketOS& os):app(os.state_->apps[os.state_->current_app]),original(app){}
+    ~BorrowedApp(){app=original;}
+};
 }
 
 TEST(Graphics_NativeFrameCoverageAndFailureDamage){
@@ -2868,6 +2956,106 @@ TEST(Silk_PulseSlidesBothWaysAndProtectsMovingControls) {
     os->set_animations_enabled(true);EXPECT_TRUE(paint()==app_page);
     os->set_animations_enabled(false);
     silk.toggle_pulse(*os);EXPECT_TRUE(paint()==under);
+}
+
+TEST(Silk_AppKeepsRunningButPaintsNothingUnderOpenPulse) {
+    using namespace pocketos;
+    using E=PocketOSEventType;
+    // An app that uses every way to the canvas, and counts what happens.
+    static struct { int updates,frames,copies;bool hidden,leave,drawn;uint32_t* clock; } app;
+    static uint16_t copy[368*448];
+    app={};
+    TestPlatformState platform;auto os=make_os(platform);
+    auto* s=os->state_;auto& silk=s->silk;
+    const int w=s->graphics.width(),h=s->graphics.height();
+    auto step=[&](int frames=1){
+        while(frames-->0){platform.ms+=20;platform.us=platform.ms*1000;os->loop();}
+        return platform.fb;
+    };
+    const auto update=[](PocketOSAppContext& c){
+        ++app.updates;
+        app.hidden=c.hidden();
+        // Counts on success only, like an animation that advances per frame.
+        app.drawn=c.draw_rgb565_frame(c.width(),c.height(),[](void* user,uint16_t* out){
+            ++app.frames;
+            for(int i=0;i<368*448;++i)out[i]=*static_cast<uint16_t*>(user);
+            return true;
+        },const_cast<uint16_t*>(&BLUE),true);
+        c.fill_rect(0,0,c.width(),40,0,RED);
+        if(c.copy_rgb565_frame(c.width(),c.height(),copy,sizeof copy/sizeof copy[0]))++app.copies;
+        if(app.clock)*app.clock+=60;
+        if(app.leave){app.leave=false;c.launch_app("LAUNCHER");}
+    };
+    EXPECT_TRUE(silk.launch(*os,"HELLO"));
+    BorrowedApp borrowed(*os);
+    borrowed.app.update=update;
+    step(40);
+    const auto under=step();
+    EXPECT_EQ(under[size_t(w)*(h-1)],BLUE);
+    EXPECT_FALSE(app.hidden);
+
+    // Sliding: the app shows below the sheet, so it paints. At rest: hidden.
+    silk.toggle_pulse(*os);
+    app.frames=0;step(5);EXPECT_TRUE(silk.view().pulse_slide.moving());
+    EXPECT_FALSE(app.hidden);EXPECT_EQ(app.frames,5);
+    step(10);EXPECT_FALSE(silk.view().pulse_slide.moving());
+    app={};const auto open=step(4);
+    EXPECT_EQ(app.updates,4);EXPECT_EQ(app.frames,0);EXPECT_EQ(app.copies,0);
+    EXPECT_TRUE(app.hidden);EXPECT_TRUE(app.drawn);
+    EXPECT_FALSE(s->graphics.covered()); // never left covered between frames
+    // The visible frame is the one PULSE makes over a painted app.
+    s->graphics.begin_frame();s->graphics.clear(GREEN);silk.render(*os);
+    EXPECT_TRUE(platform.fb==open);
+
+    // The pages of PULSE hide the app as well, also while they slide.
+    silk.dispatch(*os,{E::SwipeLeft,2,2,-40,0});
+    const auto paging=step(5);EXPECT_TRUE(silk.view().pulse_pages.moving());
+    EXPECT_EQ(app.frames,0);EXPECT_TRUE(paging!=open);
+    s->graphics.begin_frame();s->graphics.clear(GREEN);silk.render(*os);
+    EXPECT_TRUE(platform.fb==paging);
+    step(10);
+
+    // Closing starts with the sheet still at the top. The clock moves on
+    // while the app draws, so the same frame can show the app already.
+    silk.toggle_pulse(*os);app.frames=0;app.clock=&platform.ms;
+    EXPECT_EQ(silk.view().pulse_slide.position(),motion_one);
+    os->loop();app.clock=nullptr;
+    EXPECT_FALSE(app.hidden);EXPECT_EQ(app.frames,1);
+    EXPECT_TRUE(silk.view().pulse_slide.position()<motion_one);
+    EXPECT_TRUE(step(15)==under);
+
+    // An app that leaves while hidden: no PULSE pixels stay behind, with and
+    // without motion.
+    for(const bool motion:{false,true}){
+        os->set_animations_enabled(true);
+        EXPECT_TRUE(silk.launch(*os,"HELLO"));step(40);
+        silk.toggle_pulse(*os);step(15);EXPECT_TRUE(app.hidden);
+        os->set_animations_enabled(motion);
+        app.leave=true;const auto left=step();
+        EXPECT_TRUE(str_eq(s->apps[s->current_app].id,"LAUNCHER"));
+        EXPECT_FALSE(silk.view().quick_actions_open);
+        const uint16_t background=os->theme_color(ThemeBackgroundLow);
+        EXPECT_TRUE(std::all_of(left.begin()+w*(h/2),left.end(),[&](uint16_t p){return p==background;}));
+        const auto home=step(40);
+        s->graphics.clear(GREEN);
+        EXPECT_TRUE(step()==home);
+    }
+}
+
+TEST(Time_DoesNotRasterizeUnderOpenPulse) {
+    TestPlatformState platform;auto os=make_os(platform);
+    auto* s=os->state_;
+    auto step=[&](int frames){
+        while(frames-->0){platform.ms+=20;platform.us=platform.ms*1000;os->loop();}
+        return platform.fb;
+    };
+    EXPECT_TRUE(s->silk.launch(*os,"TIME"));
+    const auto clock=step(40);
+    s->silk.toggle_pulse(*os);step(15);
+    // hidden() is for this: the app does its own raster work, then asks the
+    // canvas for spans. It must come back complete.
+    s->silk.toggle_pulse(*os);
+    EXPECT_TRUE(step(15)==clock);
 }
 
 TEST(Silk_AppAndThemeRevealRespectGlobalMotion) {

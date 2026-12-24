@@ -142,6 +142,8 @@ uint32_t PocketOSAppContext::home_icon_progress() const {
     return pocketos::motion_one;
 }
 
+bool PocketOSAppContext::hidden() const {return os_->state_->graphics.covered();}
+
 bool PocketOSAppContext::copy_rgb565_frame(uint16_t w,uint16_t h,uint16_t* out,size_t pixels) const {
     const auto& g=os_->state_->graphics;
     if(!out||!g.ready()||g.width()!=w||g.height()!=h||pixels<size_t(w)*h)return false;
@@ -157,6 +159,8 @@ bool PocketOSAppContext::draw_rgb565_frame(uint16_t w,uint16_t h,
 bool PocketOSAppContext::draw_rgb565_frame(uint16_t w,uint16_t h,
         bool (*render)(void*,uint16_t*),void* user,bool writes_all_pixels) {
     auto& g=os_->state_->graphics;
+    // Hidden behind PULSE: the frame counts as drawn, so the app goes on.
+    if(render&&g.covered()&&g.width()==w&&g.height()==h)return true;
     if (!render || !g.ready() || g.width()!=w || g.height()!=h) return false;
     if(!writes_all_pixels)g.clear(0);
     // Record raw writes in damage AND preserved-clear history (including
