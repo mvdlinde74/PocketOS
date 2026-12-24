@@ -307,6 +307,15 @@ bool launch(const char* id) {
     snprintf(line, sizeof(line), "app launch %s", id);
     return pocket_os_console_execute(*os, line) && pocketos::str_eq(active_app(), id);
 }
+// An app that has run before, past its launch transition. False without it.
+bool relaunch(const char* id) {
+    if (!launch(id)) return false;
+    for (unsigned i = 0; i < 60; ++i) {
+        frame();
+        if (!pocketos::S(os)->silk.transition_active()) return true;
+    }
+    return false;
+}
 void tap(Measure& measure, int x, int y) {
     touch_x = uint16_t(x); touch_y = uint16_t(y);
     touching = true;
@@ -331,6 +340,11 @@ void settle(Measure& measure) {
         measure.add(frame());
         if (pocketos::S(os)->silk.view().app_transition >= 0.999f) break;
     }
+}
+
+// Frames until PULSE and its pages stand still, bounded.
+void slide(Measure& measure) {
+    for (unsigned i = 0; i < 40 && pocketos::S(os)->silk.transition_active(); ++i) measure.run(1);
 }
 
 // The words after the program name on QEMU's semihosting command line.
@@ -463,6 +477,35 @@ int main() {
         if (!pocketos::str_eq(active_app(), id) && !pocketos::str_eq(id, "FENIX")) {
             printf("W\t%s left the foreground\n", id);
         }
+    }
+    // The last scenarios launch an app again. They come after the catalogue,
+    // so the clock of every scenario above does not depend on them.
+    if (wanted("PULSE") && relaunch("TIME")) {
+        // PULSE slides down over TIME, stays, turns a page and slides away.
+        // An edge swipe opens it and a swipe up closes it, as a finger does.
+        { Measure open("PULSE open"); swipe(open, W / 2, 10, W / 2, H / 2); slide(open); }
+        if (!state->silk.view().quick_actions_open) { puts("FATAL\tPULSE did not open"); return 1; }
+        { Measure sheet("PULSE"); sheet.run(steady); }
+        {
+            // Along the header: a swipe that starts on a slider moves the slider.
+            Measure page("PULSE page");
+            swipe(page, W * 4 / 5, 30, W / 5, 30);
+            slide(page);
+        }
+        if (state->silk.view().quick_actions_page != 1) { puts("FATAL\tPULSE did not turn its page"); return 1; }
+        { Measure close("PULSE close"); swipe(close, W / 2, H - 10, W / 2, H / 2); slide(close); }
+        if (state->silk.view().quick_actions_open) { puts("FATAL\tPULSE did not close"); return 1; }
+    }
+    if (wanted("BUTTON") && relaunch("HELLO")) {
+        // A finger holds the button of HELLO and lifts outside it.
+        Measure hold("BUTTON hold");
+        touch_x = uint16_t(W / 2); touch_y = 270;
+        touching = true;
+        hold.run(10);
+        touch_y = uint16_t(H / 2);
+        hold.run(2);
+        touching = false;
+        hold.run(1);
     }
     for (int i = 0; i < word_count; ++i) {
         if (!option(words[i]) && !word_used[i]) { printf("FATAL\tno scenario is named %s\n", words[i]); return 2; }
