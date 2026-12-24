@@ -1080,6 +1080,13 @@ void Silk::update(PocketOS& os) {
     }
 }
 
+bool Silk::app_touches(const PocketGUIRect& bounds) const {
+    int x=0,y=0;
+    return !transition_touch_&&!state_.quick_actions_open&&!state_.pulse_slide.moving()&&
+           !state_.home_reveal&&!state_.launcher_departure&&
+           input_.tap_pending(x,y)&&bounds.contains(x,y);
+}
+
 // Group opacity is shared by the same launcher grid in either direction.
 static void fade_launcher(PocketOS& os,uint32_t progress){
     if(progress>0&&progress<motion_one)

@@ -3042,6 +3042,103 @@ TEST(Silk_AppKeepsRunningButPaintsNothingUnderOpenPulse) {
     }
 }
 
+TEST(GUI_ButtonShowsTheFingerExactlyWhileATapIsPending) {
+    using namespace pocketos;
+    constexpr int X=40,Y=200,W=160,H=60; // the left button; the right one is 20 further
+    static int taps[2];taps[0]=taps[1]=0;
+    static bool pressed=false,selected=false;pressed=selected=false;
+    TestPlatformState platform;auto os=make_os(platform);
+    auto* s=os->state_;auto& silk=s->silk;
+    const int w=s->graphics.width();
+    EXPECT_TRUE(silk.launch(*os,"HELLO"));
+    BorrowedApp borrowed(*os);
+    auto& app=borrowed.app;
+    app.update=[](PocketOSAppContext& c){
+        c.clear(BLUE);
+        c.gui_button(X,Y,W,H,"",pressed,selected);
+        PocketGUIButton({X+W+20,Y,90,H},"").render(c);
+    };
+    app.event=[](PocketOSAppContext&,const PocketOSEvent& e){
+        if(e.type!=PocketOSEventType::Tap||e.y<Y||e.y>=Y+H)return false;
+        if(e.x>=X&&e.x<X+W)++taps[0];
+        if(e.x>=X+W+20&&e.x<X+W+110)++taps[1];
+        return true;
+    };
+    auto step=[&](int frames=1){
+        while(frames-->0){platform.ms+=20;platform.us=platform.ms*1000;os->loop();}
+    };
+    auto finger=[&](bool down,int x=0,int y=0){
+        s->hw.touching=down;s->hw.touch_x=uint16_t(x);s->hw.touch_y=uint16_t(y);step();
+    };
+    auto at=[&](int x,int y){return platform.fb[size_t(y)*w+x];};
+    auto left=[&]{return at(X+W/2,Y+H/2);};
+    auto right=[&]{return at(X+W+65,Y+H/2);};
+    step(40);
+    const uint16_t idle=os->theme_color(ThemeBackgroundHigh);
+    const uint16_t high=app.accent,low=mix565(app.accent,0,65);
+    const auto rest=platform.fb;
+    EXPECT_EQ(left(),idle);EXPECT_EQ(right(),idle);
+
+    // Down: only the button under the finger. Every changed pixel is its own.
+    finger(true,X+10,Y+10);
+    EXPECT_EQ(left(),high);EXPECT_EQ(right(),idle);
+    for(int y=0;y<s->graphics.height();++y)for(int x=0;x<w;++x)
+        if(x<X||x>=X+W||y<Y||y>=Y+H)if(at(x,y)!=rest[size_t(y)*w+x]){EXPECT_TRUE(false);y=1000;break;}
+    // It stays as long as the finger does, and goes with the tap.
+    step(20);EXPECT_EQ(left(),high);EXPECT_EQ(taps[0],0);
+    finger(false);EXPECT_TRUE(platform.fb==rest);EXPECT_EQ(taps[0],1);
+
+    // Bounds are half open, like those of the tap.
+    finger(true,X+W-1,Y+H-1);EXPECT_EQ(left(),high);finger(false);EXPECT_EQ(taps[0],2);
+    finger(true,X+W,Y+H-1);EXPECT_TRUE(platform.fb==rest);finger(false);EXPECT_EQ(taps[0],2);
+
+    // Moving onto the neighbour within the tap distance moves the light, and
+    // the tap goes there too. Farther is a swipe: no light, no tap.
+    finger(true,X+W-5,Y+30);EXPECT_EQ(left(),high);
+    finger(true,X+W+25,Y+30);EXPECT_EQ(left(),idle);EXPECT_EQ(right(),high);
+    finger(false);EXPECT_EQ(taps[0],2);EXPECT_EQ(taps[1],1);
+    finger(true,X+20,Y+30);EXPECT_EQ(left(),high);
+    finger(true,X+55,Y+30);EXPECT_EQ(left(),idle);
+    finger(true,X+20,Y+30);EXPECT_EQ(left(),high); // back: a tap again
+    finger(true,X+55,Y+30);finger(false);EXPECT_EQ(taps[0],2);
+
+    // A button that is lit or chosen already still answers the finger.
+    pressed=true;step();EXPECT_EQ(left(),high);
+    finger(true,X+20,Y+30);EXPECT_EQ(left(),low);finger(false);
+    pressed=false;selected=true;step();EXPECT_EQ(left(),low);
+    finger(true,X+20,Y+30);EXPECT_EQ(left(),high);finger(false);
+    selected=false;
+
+    // It is direct feedback, not motion, so it stays without animations.
+    os->set_animations_enabled(false);
+    finger(true,X+20,Y+30);EXPECT_EQ(left(),high);finger(false);
+    EXPECT_TRUE(platform.fb==rest);
+    os->set_animations_enabled(true);
+
+    // PULSE takes the touch: the app below the moving sheet stays quiet.
+    taps[0]=0;silk.toggle_pulse(*os);step();
+    finger(true,X+20,Y+30);EXPECT_TRUE(silk.view().pulse_slide.moving());
+    EXPECT_FALSE(silk.app_touches({X,Y,W,H}));
+    step(15);EXPECT_FALSE(silk.app_touches({X,Y,W,H}));
+    finger(false);
+    finger(true,X+20,Y+30);EXPECT_FALSE(silk.app_touches({X,Y,W,H})); // at rest too
+    finger(false);
+    silk.toggle_pulse(*os);step();
+    finger(true,X+20,Y+30);step(15);
+    EXPECT_EQ(silk.view().pulse_slide.position(),0u);
+    EXPECT_EQ(left(),idle); // the touch began on moving controls, so no tap follows
+    finger(false);EXPECT_EQ(taps[0],0);
+    finger(true,X+20,Y+30);EXPECT_EQ(left(),high);finger(false);EXPECT_EQ(taps[0],1);
+
+    // A button in a console drawing is a picture: it has no tap.
+    s->graphics.begin_frame();s->graphics.clear(BLUE);
+    s->hw.touching=true;s->hw.touch_x=X+20;s->hw.touch_y=Y+30;silk.update(*os);
+    EXPECT_TRUE(silk.app_touches({X,Y,W,H}));
+    gui_button(*os,X,Y,W,H,"",false,false);
+    EXPECT_EQ(left(),idle);
+    s->hw.touching=false;
+}
+
 TEST(Time_DoesNotRasterizeUnderOpenPulse) {
     TestPlatformState platform;auto os=make_os(platform);
     auto* s=os->state_;

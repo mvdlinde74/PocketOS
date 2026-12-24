@@ -397,7 +397,7 @@ inline PocketOSPlatform&P(PocketOS*os){return os->platform_;}
 void gui_page(PocketOS&os,const char*title,const char*subtitle);
 void gui_page_header(PocketOS&os,const char*title,const char*subtitle,int y_offset=0,int x_offset=0);
 void gui_panel(PocketOS&os,int x,int y,int w,int h,int radius,bool elevated);
-void gui_button(PocketOS&os,int x,int y,int w,int h,const char*label,bool pressed,bool selected);
+void gui_button(PocketOS&os,int x,int y,int w,int h,const char*label,bool pressed,bool selected,bool touched=false);
 void gui_toggle(PocketOS&os,int x,int y,int w,bool on);
 void gui_progress(PocketOS&os,int x,int y,int w,float value,uint16_t accent,bool knob);
 void gui_metric(PocketOS&os,int x,int y,int w,int h,const char*label,const char*value,int style);

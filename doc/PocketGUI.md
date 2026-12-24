@@ -252,6 +252,16 @@ controller if needed, rather than silently changing the shared gesture mapping.
 The controller owns source lifetime, event routing, and invalidation on document
 or UI changes. No device-specific input adapter or physical acceptance is claimed.
 
+## Buttons under a finger
+
+`gui_button`, `PocketGUIButton` and `PocketGUIChoice` show the finger by
+themselves; an app adds nothing. A button changes to the other accent colour
+while a finger is down on it and lifting that finger would tap it. The rule
+is the one of the tap itself (`Silk::app_touches`): within the tap distance of
+the first contact, and not for a touch that belongs to PULSE or a transition.
+It is direct feedback, not motion, so it also works with animations off.
+Buttons in a console drawing have no tap and do not react.
+
 ## Acceptance
 
 Run `sh tests/pocketgui.sh normal` and `sh tests/pocketgui.sh sanitize`.

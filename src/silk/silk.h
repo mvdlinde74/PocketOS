@@ -90,6 +90,10 @@ public:
                state_.app_transition < 0.999f || state_.pulse_slide.moving() ||
                state_.pulse_pages.moving() || page_slide_.moving();
     }
+    // A finger rests on this part of the active app, and lifting it now taps
+    // there. The same rules as for the Tap itself: not after a drag, not for
+    // a touch that belongs to PULSE or to a transition.
+    bool app_touches(const PocketGUIRect& bounds) const;
     const SilkState& view() const { return state_; }
     bool begin_text_edit(PocketOS& os,PocketGUIRect bounds,const char* initial,const char* placeholder,size_t capacity);
     void forget_text_edit(PocketOS& os);

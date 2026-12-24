@@ -43,8 +43,12 @@ inline void check_release(const SilkInput::Batch& batch, E type, int16_t x,
 
 inline void tap_and_idle() {
     SilkInput input;
+    int x = 0, y = 0;
+    SILK_CHECK(!input.tap_pending(x, y));
     SILK_CHECK(input.sample(false, 0, 0, 0, false).count == 0);
+    SILK_CHECK(!input.tap_pending(x, y));
     check_start(input.sample(true, 320, 100, 10, false), 320, 100);
+    SILK_CHECK(input.tap_pending(x, y) && x == 320 && y == 100);
     SILK_CHECK(input.sample(true, 320, 100, 20, false).count == 0);
     check_release(input.sample(false, 0, 0, 45, false),
                   E::Tap, 320, 100, 0, 0, 35);
@@ -73,8 +77,13 @@ inline void check_displacement(int dx, int dy, E expected) {
     const uint16_t x = static_cast<uint16_t>(100 + dx);
     const uint16_t y = static_cast<uint16_t>(100 + dy);
     check_drag(input.sample(true, x, y, 501, false), x, y, dx, dy);
+    // What a control shows under the finger is what the release will do.
+    int px = -1, py = -1;
+    SILK_CHECK(input.tap_pending(px, py) == (expected == E::Tap));
+    if (expected == E::Tap) SILK_CHECK(px == x && py == y);
     check_release(input.sample(false, 0, 0, 507, false),
                   expected, x, y, dx, dy, 7);
+    SILK_CHECK(!input.tap_pending(px, py));
 }
 
 inline void swipe_boundaries() {
@@ -209,6 +218,9 @@ inline void interleaved_instances_stress() {
         else check_drag(am, ax, ay, dx[k], dy[k]);
         if (j == 0) SILK_CHECK(bm.count == 0);
         else check_drag(bm, bx, by, dx[j], dy[j]);
+        int px = 0, py = 0;
+        SILK_CHECK(a.tap_pending(px, py) == (k == 0));
+        SILK_CHECK(b.tap_pending(px, py) == (j == 0));
         // Releases interleave in reverse order. Interaction state, gesture
         // classification and timestamps must remain isolated per instance.
         check_release(b.sample(false, 0, 0, tick + 4, false),
