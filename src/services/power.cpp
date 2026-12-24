@@ -6,6 +6,7 @@ namespace pocketos {bool service_power_init(ServiceContext&){return true;}void s
  c.push("percent",PocketOSValue::integer(c.hw().battery_percent));
  c.push("charging",PocketOSValue::boolean(c.hw().charging));
  c.push("source",PocketOSValue::string("UNKNOWN"));
+ c.push("managed",PocketOSValue::boolean(S(c.os())->core_mode==PocketOSCoreMode::SleepyCore));
  c.push("mv",PocketOSValue::integer(-1));
  return;
 #endif

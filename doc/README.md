@@ -27,6 +27,7 @@
 - [Hardware contracts (all interfaces)](CONTRACTS.md).
 - [Filesystem and resource contracts](FILESYSTEM_RESOURCES.md).
 - [Foundation API](foundation/PUBLIC_API.md) and [subsystems](foundation/SUBSYSTEMS.md).
+- [Registry architecture and typed controls](REGISTRY.md) · [Key inventory](REGISTRY_KEYS.md).
 - [Qualification ledger](qualification-ledger-2026-12-13.md), [integration review](integration-review-2026-12-13.md), [Tab5 SD acceptance](TAB5_SD_ACCEPTANCE.md).
 - [Riddim](riddim.md), [RIDDIM V2 contracts and architecture](riddim-v2-architecture.md), [Silk gestures](silk-gestures.md).
 - [LLM-ChatGPT runner](LLM-CHATGPT.md) — automatic SPARK, FLAME and BURNER.

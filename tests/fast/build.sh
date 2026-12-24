@@ -10,6 +10,7 @@ esac
 ROOT=.
 . ./src/sources.sh
 sh tests/fast/check_contracts.sh
+python3 -B tools/check_registry_schema.py --check
 # Verify the editable design master and checked-in, freestanding path table.
 python3 -B tools/extract_launcher_icons.py --check
 python3 -B tests/test_extract_launcher_icons.py

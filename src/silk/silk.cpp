@@ -481,7 +481,7 @@ void switch_app(PocketOS& os, SilkState& silk, int next) {
     }
     if ((state->apps[state->current_app].permissions & PocketOSPermissionPeripherals) && state->peripherals.release)
         state->peripherals.release(state->peripherals.user);
-    os.app_service_set("INPUT", "text_focus", PocketOSValue::boolean(false));
+    if(POCKET_OS_SERVICE_INPUT)os.app_service_set("INPUT", "text_focus", PocketOSValue::boolean(false));
     silk.quick_actions_open = false;
     silk.quick_actions_progress = 0.0f;
     silk.pulse_slide.reset();
