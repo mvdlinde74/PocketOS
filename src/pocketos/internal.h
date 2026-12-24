@@ -82,6 +82,7 @@ public:
         const size_t found=find_entry(path,h,slot);
         if(found!=N){
             RegistryEntry&e=entries_[found];
+            if(e.value.type!=value.type)return reject();
             if(value_equal(e.value,value))return true;
             e.value=value;e.changed_ms=now;return true;
         }
@@ -315,6 +316,10 @@ struct PocketOS::State {
     pocketos::FixedRegistry<POCKETOS_DRIVER_REGISTRY_CAPACITY> driver_registry;
     pocketos::FixedRegistry<POCKETOS_SERVICE_REGISTRY_CAPACITY> service_registry;
     pocketos::FixedRegistry<POCKETOS_APP_REGISTRY_CAPACITY> app_registry;
+    int registry_view_start=0; // compatibility cursor; never stored as telemetry
+    bool app_metadata_published=false;
+    uint32_t last_hardware_registry_ms=0;
+    uint32_t registry_invalid_writes=0;
     pocketos::Graphics graphics;
     pocketos::Graphics console_graphics;
 

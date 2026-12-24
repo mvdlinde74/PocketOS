@@ -52,6 +52,9 @@ void render_console_overlay(PocketOS& os);
 
 // Publish read-only Core/app metadata into the service-facing registry bridge.
 void publish_core_bridge(PocketOS& os);
+size_t registry_count(const PocketOS& os);
+bool registry_read(const PocketOS& os,size_t index,PocketOSRegistryRow& out);
+bool registry_projection(const PocketOS& os,const char* key,PocketOSValue& out);
 
 // Append a bounded log record; the logging service handles external delivery.
 void core_log(PocketOS& os, LogLevel level, const char* source,

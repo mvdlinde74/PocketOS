@@ -94,6 +94,16 @@ struct PocketOSValue {
     static PocketOSValue string(const char* value);
 };
 
+// Copy-only inspection of a registry entry. Layer disambiguates identical
+// driver/service paths; no caller receives a pointer into Core storage.
+enum class PocketOSRegistryLayer : uint8_t { Core, Drivers, Services, Apps };
+struct PocketOSRegistryRow {
+    PocketOSRegistryLayer layer=PocketOSRegistryLayer::Core;
+    char path[64]={};
+    PocketOSValue value={};
+    uint32_t changed_ms=0;
+};
+
 enum class PocketOSSettingType : uint8_t { Bool, Int, Float };
 // Settings are deliberately plain typed metadata over stable app-owned
 // storage. PocketGUI can render them and the Core CONSOLE can enumerate/get/set
@@ -228,6 +238,11 @@ public:
     void service_set_int(const char* service, const char* key, int value);
     void service_set_float(const char* service, const char* key, float value);
     void service_set_string(const char* service, const char* key, const char* value);
+
+    size_t registry_count() const;
+    bool registry_read(size_t index,PocketOSRegistryRow& out) const;
+    bool registry_write(const PocketOSRegistryRow& row,const PocketOSValue& value);
+    bool service_read(const char* service,const char* key,PocketOSValue& out) const;
 
     uint32_t millis() const;
     uint32_t micros() const;

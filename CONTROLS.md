@@ -105,9 +105,16 @@ SYSTEM is enabled. TODO stays the first tile. A page absent because its
 capability is not supported has no navigation slot.
 Audio volume can be tapped or dragged, or adjusted in 5% steps with Up/Down;
 the page action plays a test tone.
-Orientation's action toggles lock/auto; Network starts a Wi-Fi scan. Registry,
-Log and Applications use vertical swipes within the list, More, or Up/Down
-to scroll their entries. A successful
+Core Details switches between the approved meter and OS metadata. Orientation's
+action toggles lock/auto; Network starts a Wi-Fi scan on native scan-capable
+targets only (browser shows its online hint). Log and Applications use vertical
+swipes within the list, More, or Up/Down to scroll their entries. Registry uses
+vertical swipes or Up/Down, and Settings / All keys filters editable controls.
+Tap an RW row to edit it; on keyboard Enter opens Settings and then the first
+visible control. In the editor, +/- or arrows adjust a draft, Apply/Enter
+commits, Cancel discards. HOME discards any draft without saving. The standalone
+REGISTRY ID also offers Settings / All keys through PULSE, and Enter or a tap
+on a writable row opens the same editor. A successful
 page change plays a short direction-specific tone on audio-output targets
 (subject to mute); no telemetry refresh plays a sound.
 

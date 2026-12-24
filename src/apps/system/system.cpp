@@ -1,6 +1,7 @@
 #include "apps/app_state.h"
 #include "apps/system/runtime.h"
 #include "apps/system/layout.h"
+#include "apps/registry/editor.h"
 
 #if POCKET_OS_APP_SYSTEM
 namespace {
@@ -19,6 +20,9 @@ struct State {
     Page page=Page::Core;
     uint32_t page_mask=0;
     int list_start=0;
+    pocketos_registry_ui::Editor editor{};
+    bool registry_settings=false;
+    bool core_detail=false;
     uint16_t video_history[HistoryLength]={};
     uint8_t video_head=0;
     uint32_t video_ms=0;
@@ -39,7 +43,7 @@ Capabilities available(PocketOSAppContext& c){
     a.rtc=POCKET_OS_SERVICE_DATETIME ? (cap&PocketOSCapabilityRTC)!=0 && c.service_bool("DATETIME","ready") : false;
     a.hardware=POCKET_OS_APP_HARDWARE;
     a.performance=POCKET_OS_APP_PERF;
-    a.registry=POCKET_OS_APP_REGISTRY;
+    a.registry=true;
     a.log=POCKET_OS_SERVICE_LOGGING;
     a.applications=POCKET_OS_APP_APPMGR;
     a.theme=POCKET_OS_SERVICE_THEME;
@@ -186,10 +190,29 @@ void core(PocketOSAppContext& c,const Layout& l){
     hbar(c,l.ref(22,126,316,18),static_cast<int>(workload),accent(c));
     const char* names[]={"Drivers","Services","Apps","Target FPS"};
     const int values[]={c.service_int("SYSINFO","driver_count"),c.service_int("SYSINFO","service_count"),
-        c.service_int("SYSINFO","app_count"),c.target_fps()};
+        c.service_int("SYSINFO","app_count"),c.service_int("SYSINFO","target_fps")};
     for(int i=0;i<4;++i){
         snprintf(value,sizeof(value),"%d",values[i]);
         metric_card(c,l,column(l.ref(18,149,324,54),i,4).inset(l.scale(2)),names[i],value);
+    }
+
+}
+void core_details(PocketOSAppContext& c,const Layout& l){
+    char values[7][80]={};
+    snprintf(values[0],sizeof(values[0]),"PocketOS %s",c.service_string("SYSINFO","version","--"));
+    snprintf(values[1],sizeof(values[1]),"Uptime %lu s | App %s",(unsigned long)(static_cast<uint32_t>(c.service_int("SYSINFO","uptime_ms"))/1000),c.service_string("SYSINFO","current_app","--"));
+    const int mhz=c.service_int("SYSINFO","cpu_mhz");
+    if(mhz>0)snprintf(values[2],sizeof(values[2]),"%d MHz | %d cores",mhz,c.service_int("SYSINFO","cpu_cores",1));
+    else snprintf(values[2],sizeof(values[2]),"CPU clock unknown");
+    const char* modes[]={"One tick","Sleepy core","No brakes"};
+    const int mode=clamp(c.service_int("SYSINFO","core_mode"),0,2);
+    snprintf(values[3],sizeof(values[3]),"%s | Animations %s",modes[mode],c.service_bool("SYSINFO","animations")?"ON":"OFF");
+    snprintf(values[4],sizeof(values[4]),"Owner: %s",c.service_string("IDENTITY","owner","--"));
+    snprintf(values[5],sizeof(values[5]),"Address: %s",c.service_string("IDENTITY","address","--"));
+    snprintf(values[6],sizeof(values[6]),"Registry errors: %d",c.service_int("SYSINFO","registry_rejected"));
+    for(int i=0;i<7;++i){
+        Rect r=row(l.body,i,7).inset(1);paint(c,r,l.scale(4),surface(c));
+        label(c,r.inset(l.scale(4)),values[i],l.font(11),ink(c),false);
     }
 }
 void memory(PocketOSAppContext& c,const Layout& l){
@@ -200,12 +223,18 @@ void memory(PocketOSAppContext& c,const Layout& l){
     if(used<0||capacity<=0)snprintf(text,sizeof(text),"PocketOS state unavailable");
     else snprintf(text,sizeof(text),"State %d/%d KiB | FB %d KiB",used/1024,capacity/1024,framebuffer/1024);
     meter(c,l,MeterKind::Chip,fraction_percent(used,capacity),text,accent(c));
+    const int heap_total=c.service_int("SYSINFO","heap_total_bytes",-1),heap_free=c.service_int("SYSINFO","heap_free_bytes",-1);
+    if(heap_total>0&&heap_free>=0&&heap_free<=heap_total){
+        snprintf(text,sizeof(text),"Allocatable heap: %d/%d KiB free",heap_free/1024,heap_total/1024);
+        label(c,l.ref(18,204,324,9),text,l.font(8),muted(c));
+    }
 }
 void power(PocketOSAppContext& c,const Layout& l){
     int pct=c.service_int("POWER","percent",-1);
     if(pct<0||pct>100)pct=-1;
     const int mv=c.service_int("POWER","mv",-1);
-    const char* source=c.service_bool("POWER","charging")?"Charging":c.service_bool("POWER","usb")?"USB":"Battery";
+    const char* source=c.service_bool("POWER","charging")?"Charging":c.service_string("POWER","source","Unknown");
+    if(strcmp(source,"UNKNOWN")==0)source="Unknown power source";
     char text[48];
     if(mv<0)snprintf(text,sizeof(text),"%s",source);
     else snprintf(text,sizeof(text),"%d.%02d V | %s",mv/1000,(mv%1000)/10,source);
@@ -229,7 +258,9 @@ void video(PocketOSAppContext& c,const Layout& l,const State& s){
     snprintf(value,sizeof(value),"%.1f ms | %d%% brightness",c.service_float("VIDEO","frame_ms"),
         c.service_int("VIDEO","brightness"));
     label(c,l.ref(18,99,324,19),value,l.font(13),muted(c));
-    const Rect graph=l.ref(18,126,324,77);
+    snprintf(value,sizeof(value),"%dx%d | %d DEG",c.service_int("VIDEO","width",c.width()),c.service_int("VIDEO","height",c.height()),c.service_int("VIDEO","orientation"));
+    label(c,l.ref(18,118,324,14),value,l.font(10),muted(c));
+    const Rect graph=l.ref(18,136,324,67);
     paint(c,graph,l.scale(6),surface(c));
     const Rect plot=graph.inset(l.scale(6));
     if(plot.w<4||plot.h<4)return;
@@ -306,7 +337,7 @@ void orientation(PocketOSAppContext& c,const Layout& l){
     else if(rotation==270)mark_x=device.x+border/2;
     else mark_y=device.y+border/2;
     c.ui_fill_circle(mark_x,mark_y,radius,bg(c));
-    char value[48];snprintf(value,sizeof(value),"%s | %d DEG",c.service_string("ORIENT","mode","--"),rotation);
+    char value[48];snprintf(value,sizeof(value),"%s | %d DEG | %s",c.service_string("ORIENT","mode","--"),rotation,c.service_bool("ORIENT","locked")?"Locked":"Auto");
     label(c,row(b,3,4),value,l.tokens.normal_font,ink(c));
 }
 void axes(PocketOSAppContext& c,const Layout& l,bool gyro){
@@ -331,6 +362,12 @@ void axes(PocketOSAppContext& c,const Layout& l,bool gyro){
     }
 }
 void network(PocketOSAppContext& c,const Layout& l){
+#if POCKET_OS_WEB_NETWORK
+    label(c,row(l.body,0,3),c.service_int("NETWORK","browser_online")==1?"Browser online":"Browser offline",l.tokens.large_font,ink(c));
+    label(c,row(l.body,1,3),"Internet reachability not verified",l.tokens.normal_font,muted(c));
+    label(c,row(l.body,2,3),"WiFi scan unavailable in browser",l.tokens.small_font,muted(c));
+    return;
+#endif
     const int count=c.service_int("NETWORK","count");
     const int rssi=c.service_int("NETWORK","rssi");
     const bool scanning=c.service_bool("NETWORK","scanning");
@@ -351,17 +388,17 @@ void network(PocketOSAppContext& c,const Layout& l){
 }
 void rtc(PocketOSAppContext& c,const Layout& l){
     label(c,l.ref(18,49,324,91),c.service_string("DATETIME","hhmmss","--:--:--"),l.font(55),ink(c));
-    label(c,l.ref(18,155,324,35),"Real-time clock",l.font(12),muted(c));
+    char date[32];const int year=c.service_int("DATETIME","year");
+    if(year>0)snprintf(date,sizeof(date),"%04d-%02d-%02d",year,c.service_int("DATETIME","month"),c.service_int("DATETIME","day"));
+    else snprintf(date,sizeof(date),"Date unavailable");
+    label(c,l.ref(18,155,324,35),date,l.font(12),muted(c));
 }
 unsigned bit_count(uint32_t x){unsigned n=0;for(;x;x&=x-1)++n;return n;}
 void hardware(PocketOSAppContext& c,const Layout& l){
-    namespace hw=pocketos_peripheral;
-    hw::Snapshot s{};
-    const auto result=c.peripheral(hw::read(hw::Op::Snapshot,s));
-    if(result.status!=hw::Status::Ok){label(c,l.body,"Peripheral status unavailable",l.tokens.normal_font,muted(c));return;}
-    char text[32];snprintf(text,sizeof(text),"%u / %u",bit_count(s.ready),bit_count(s.available));
+    if(!c.service_bool("HARDWARE","ready")){label(c,l.body,"Peripheral status unavailable",l.tokens.normal_font,muted(c));return;}
+    char text[32];snprintf(text,sizeof(text),"%u / %u",bit_count(c.service_int("HARDWARE","ready_mask")),bit_count(c.service_int("HARDWARE","available_mask")));
     metric(c,row(l.body,0,2),"READY PERIPHERALS",text,l.tokens.normal_font);
-    snprintf(text,sizeof(text),"%u active",bit_count(s.busy));
+    snprintf(text,sizeof(text),"%u active",bit_count(c.service_int("HARDWARE","busy_mask")));
     label(c,row(l.body,2,4),text,l.tokens.normal_font,ink(c));
     label(c,row(l.body,3,4),"Advanced for hardware controls",l.tokens.small_font,muted(c));
 }
@@ -374,29 +411,33 @@ void performance(PocketOSAppContext& c,const Layout& l){
         metric_card(c,l,column(l.ref(18,90,324,65),i,3).inset(l.scale(2)),names[i],value);
     }
 }
-int item_count(PocketOSAppContext& c,Page page){
-    switch(page){case Page::Registry:return c.service_int("SYSREG","count");
+int item_count(PocketOSAppContext& c,Page page,bool settings=false){
+    switch(page){case Page::Registry:return pocketos_registry_ui::count(c,settings);
     case Page::Log:return c.service_int("LOG","count");
     case Page::Applications:return c.service_int("APPMGR","count");default:return 0;}
 }
 int row_count(const Layout& l){return clamp(l.body.h/larger(1,l.tokens.normal_font*2+4),1,7);}
-void list(PocketOSAppContext& c,const Layout& l,Page page,int start,bool active){
-    const int count=item_count(c,page);
+void list(PocketOSAppContext& c,const Layout& l,Page page,int start,bool active,bool settings){
+    const int count=item_count(c,page,settings);
     if(count<=0){label(c,l.body,"No entries",l.tokens.normal_font,muted(c));return;}
     start=clamp(start,0,count-1);
-    if(active&&page==Page::Registry)c.service_set_int("SYSREG","view_start",start);
     if(active&&page==Page::Log)c.service_set_int("LOG","view_offset",start);
     const int rows=row_count(l);
     for(int i=0;i<rows&&i+start<count;++i){
         char key[24],main[48],detail[48];
         if(page==Page::Registry){
-            snprintf(key,sizeof(key),"row%d_path",i);snprintf(main,sizeof(main),"%s",c.service_string("SYSREG",key,""));
-            snprintf(key,sizeof(key),"row%d_value",i);snprintf(detail,sizeof(detail),"%s",c.service_string("SYSREG",key,""));
+            PocketOSRegistryRow r{};
+            if(!pocketos_registry_ui::read(c,settings,start+i,r))continue;
+            char value[40];pocketos_registry_ui::format(r.value,value,sizeof(value));
+            snprintf(main,sizeof(main),"%.8s %.37s",pocketos_registry_ui::group(r.layer),r.path);
+            snprintf(detail,sizeof(detail),"%s %s %.30s",pocketos_registry_ui::spec_index(r)>=0?"RW":"RO",pocketos_registry::type_name(r.value.type),value);
         }else if(page==Page::Log){
             snprintf(key,sizeof(key),"view%d",i);snprintf(main,sizeof(main),"%s",c.service_string("LOG",key,""));
             snprintf(key,sizeof(key),"view%d_meta",i);snprintf(detail,sizeof(detail),"%s",c.service_string("LOG",key,""));
         }else{
-            snprintf(key,sizeof(key),"item%d_id",start+i);snprintf(main,sizeof(main),"%s",c.service_string("APPMGR",key,""));
+            snprintf(key,sizeof(key),"item%d_name",start+i);snprintf(main,sizeof(main),"%s",c.service_string("APPMGR",key,""));
+            snprintf(key,sizeof(key),"item%d_id",start+i);const char* id=c.service_string("APPMGR",key,"");
+            if(strcmp(main,id)!=0){size_t n=strlen(main);snprintf(main+n,sizeof(main)-n," (%s)",id);}
             snprintf(key,sizeof(key),"item%d_desc",start+i);snprintf(detail,sizeof(detail),"%s",c.service_string("APPMGR",key,""));
         }
         Rect r=row(l.body,i,rows).inset(1);paint(c,r,smaller(r.h/5,8),surface(c));
@@ -423,23 +464,26 @@ void theme(PocketOSAppContext& c,const Layout& l){
 }
 const char* action(Page page){
     switch(page){
+    case Page::Core:return "Details";
     case Page::Audio:return (pocket_os_target_capabilities()&PocketOSCapabilityAudioOut)?"Test tone":nullptr;
     case Page::Orientation:return "Lock / Auto";
     case Page::Accelerometer:return POCKET_OS_APP_LEVEL?"Level":nullptr;
-    case Page::Network:return "Scan WiFi";
+    case Page::Network:return pocketos_registry::wifi_scan_supported?"Scan WiFi":nullptr;
     case Page::Hardware:return POCKET_OS_APP_HARDWARE?"Advanced":nullptr;
     case Page::Performance:return POCKET_OS_APP_PERF?"Benchmark":nullptr;
-    case Page::Registry:case Page::Log:case Page::Applications:return "More";
+    case Page::Registry:return "Settings";
+    case Page::Log:case Page::Applications:return "More";
     case Page::Theme:return POCKET_OS_APP_THEME?"Edit theme":"Toggle theme";
     default:return nullptr;
     }
 }
 void draw(PocketOSAppContext& c,const Layout& l,const Catalogue& pages,int index,const State& s,bool active){
     const Page p=pages.at(index);
+    if(p==Page::Registry&&active&&s.editor.spec>=0){pocketos_registry_ui::draw_editor(c,l,s.editor);return;}
     char heading[32];snprintf(heading,sizeof(heading),"%s  %d/%d",title(p),index+1,pages.count);
     label(c,l.header,heading,l.tokens.large_font,ink(c));
     switch(p){
-    case Page::Core:core(c,l);break;
+    case Page::Core:if(s.core_detail)core_details(c,l);else core(c,l);break;
     case Page::Memory:memory(c,l);break;
     case Page::Power:power(c,l);break;
     case Page::Storage:storage(c,l);break;
@@ -453,13 +497,13 @@ void draw(PocketOSAppContext& c,const Layout& l,const Catalogue& pages,int index
     case Page::RTC:rtc(c,l);break;
     case Page::Hardware:hardware(c,l);break;
     case Page::Performance:performance(c,l);break;
-    case Page::Registry:case Page::Log:case Page::Applications:list(c,l,p,s.list_start,active);break;
+    case Page::Registry:case Page::Log:case Page::Applications:list(c,l,p,s.list_start,active,s.registry_settings);break;
     case Page::Theme:theme(c,l);break;
     case Page::Count:break;
     }
     button(c,l.previous,"<",l.font(19),true);
     button(c,l.next,">",l.font(19),true);
-    if(const char* action_label=action(p)){
+    if(const char* action_label=p==Page::Registry&&s.registry_settings?"All keys":p==Page::Core&&s.core_detail?"Overview":action(p)){
         if(p==Page::Accelerometer)button(c,l.details,action_label,l.font(11),true);
         else label(c,l.details,action_label,l.font(11),ink(c));
     }
@@ -487,7 +531,7 @@ void move(PocketOSAppContext& c,State& s,const Catalogue& pages,int direction){
     const int previous=pages.index(s.page);
     const int next=(previous+direction+pages.count)%pages.count;
     const int old_list_start=s.list_start;
-    s.page=pages.at(next);s.list_start=0;
+    s.page=pages.at(next);s.list_start=0;s.editor={};s.registry_settings=false;s.core_detail=false;
     c.begin_page_slide(previous,next,old_list_start,direction,pages.count);
 #if POCKET_OS_SERVICE_AUDIO
     if(pocket_os_target_capabilities()&PocketOSCapabilityAudioOut)
@@ -497,14 +541,16 @@ void move(PocketOSAppContext& c,State& s,const Catalogue& pages,int direction){
 }
 bool activate(PocketOSAppContext& c,State& s,const Layout& l){
     switch(s.page){
+    case Page::Core:s.core_detail=!s.core_detail;return true;
     case Page::Audio:if(!(pocket_os_target_capabilities()&PocketOSCapabilityAudioOut))return false;c.beep(880,120);return true;
     case Page::Orientation:c.service_set_bool("ORIENT","locked",!c.service_bool("ORIENT","locked"));return true;
     case Page::Accelerometer:return POCKET_OS_APP_LEVEL&&c.launch_app("LEVEL");
-    case Page::Network:c.service_set_bool("NETWORK","scan_request",true);return true;
+    case Page::Network:if(!pocketos_registry::wifi_scan_supported)return false;c.service_set_bool("NETWORK","scan_request",true);return true;
     case Page::Hardware:return POCKET_OS_APP_HARDWARE&&c.launch_app("HARDWARE");
     case Page::Performance:return POCKET_OS_APP_PERF&&c.launch_app("PERF");
     case Page::Theme:if(POCKET_OS_APP_THEME)return c.launch_app("THEME");c.service_set_bool("THEME","toggle",true);return true;
-    case Page::Registry:case Page::Log:case Page::Applications:{
+    case Page::Registry:s.registry_settings=!s.registry_settings;s.list_start=0;return true;
+    case Page::Log:case Page::Applications:{
         const int count=item_count(c,s.page);if(count<=0)return true;
         s.list_start=larger(0,s.list_start)+row_count(l);if(s.list_start>=count)s.list_start=0;return true;
     }
@@ -516,15 +562,28 @@ bool event(PocketOSAppContext& c,const PocketOSEvent& e){
     const Catalogue pages=refresh(c,s.value);
     const int index=pages.index(s.value.page);
     if(index<0)return false;
+    const Layout l(c.width(),c.height());
+    if(s.value.page==Page::Registry&&s.value.editor.spec>=0)return pocketos_registry_ui::edit_event(c,l,s.value.editor,e);
     if(e.type==PocketOSEventType::SwipeLeft||e.type==PocketOSEventType::KeyRight||e.type==PocketOSEventType::KeyNextPage){move(c,s.value,pages,1);return true;}
     if(e.type==PocketOSEventType::SwipeRight||e.type==PocketOSEventType::KeyLeft||e.type==PocketOSEventType::KeyPreviousPage){move(c,s.value,pages,-1);return true;}
     // Input does not activate moving controls while a SILK slide is on screen.
     if(c.page_slide(index,pages.count).active())return false;
-    const Layout l(c.width(),c.height());
     if(e.type==PocketOSEventType::Tap){
         if(l.previous.contains(e.x,e.y)){move(c,s.value,pages,-1);return true;}
         if(l.next.contains(e.x,e.y)){move(c,s.value,pages,1);return true;}
         if(l.details.contains(e.x,e.y)){const bool handled=activate(c,s.value,l);if(handled)c.invalidate();return handled;}
+        if(s.value.page==Page::Registry&&l.body.contains(e.x,e.y)){
+            const int rows=row_count(l);const int n=item_count(c,Page::Registry,s.value.registry_settings);
+            const int start=clamp(s.value.list_start,0,larger(0,n-1));
+            const int index=start+clamp((e.y-l.body.y)*rows/l.body.h,0,rows-1);
+            PocketOSRegistryRow r{};
+            if(pocketos_registry_ui::read(c,s.value.registry_settings,index,r)&&pocketos_registry_ui::begin(s.value.editor,r)){c.invalidate();return true;}
+            return true;
+        }
+    }
+    if(e.type==PocketOSEventType::KeyActivate&&s.value.page==Page::Registry&&s.value.registry_settings){
+        PocketOSRegistryRow r{};
+        if(pocketos_registry_ui::read(c,true,s.value.list_start,r)&&pocketos_registry_ui::begin(s.value.editor,r)){c.invalidate();return true;}
     }
     if(e.type==PocketOSEventType::KeyActivate){const bool handled=activate(c,s.value,l);if(handled)c.invalidate();return handled;}
     if(s.value.page==Page::Audio&&(e.type==PocketOSEventType::Tap||e.type==PocketOSEventType::Drag)){
@@ -533,7 +592,7 @@ bool event(PocketOSAppContext& c,const PocketOSEvent& e){
         }
     }
     if(e.type==PocketOSEventType::SwipeUp||e.type==PocketOSEventType::SwipeDown){
-        const int count=item_count(c,s.value.page);
+        const int count=item_count(c,s.value.page,s.value.registry_settings);
         if(count>0&&l.body.contains(int(e.x)-e.dx,int(e.y)-e.dy)){
             const int rows=row_count(l);
             const int travel=e.dy<0?-int(e.dy):int(e.dy);
@@ -547,7 +606,7 @@ bool event(PocketOSAppContext& c,const PocketOSEvent& e){
             c.service_set_int("AUDIO","volume",clamp(c.service_int("AUDIO","volume")+(e.type==PocketOSEventType::KeyUp?5:-5),0,100));
             c.invalidate();return true;
         }
-        const int count=item_count(c,s.value.page);
+        const int count=item_count(c,s.value.page,s.value.registry_settings);
         if(count>0){s.value.list_start=clamp(s.value.list_start+(e.type==PocketOSEventType::KeyDown?1:-1),0,count-1);c.invalidate();return true;}
     }
     return false;
