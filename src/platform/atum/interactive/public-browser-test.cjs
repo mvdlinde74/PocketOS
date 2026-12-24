@@ -31,7 +31,16 @@ const server=http.createServer((req,res)=>{
    document.querySelector('#status').textContent.includes(' | '+id+' | 34 apps')&&
    !app.transitionActive(),id,{timeout:30000});
   const waitApp=id=>waitGuest(page,id);
+  const checkBuild=async(target,manifest,resolution)=>{
+   const identity=target.locator('#buildIdentity'),commit=target.locator('#buildCommit');
+   assert.ok(await identity.isVisible(),'Build identity must be visible outside diagnostics');
+   assert.equal(await commit.getAttribute('data-source-commit'),manifest.source_commit);
+   assert.equal(await commit.getAttribute('data-build-state'),'clean');
+   assert.equal(await commit.textContent(),manifest.source_commit.slice(0,12));
+   assert.equal(await identity.textContent(),'Build '+manifest.source_commit.slice(0,12)+' · '+resolution);
+  };
   await page.goto(url);await waitApp('LAUNCHER');
+  await checkBuild(page,manifest,'800×480');
   assert.match(await page.locator('#publicStatus').textContent(),/PocketOS is running/);
   assert.equal(await page.evaluate(()=>audio.ready()),false);
   assert.equal(await page.evaluate(()=>!!ac),false,'No audio context before gesture');
@@ -46,6 +55,7 @@ const server=http.createServer((req,res)=>{
   assert.equal(await page.locator('#sound').isVisible(),false,'Audio retry must not be a primary boot control');
   await page.waitForFunction(()=>audio.ready(),null,{timeout:10000});
   await page.reload();await waitApp('LAUNCHER');
+  await checkBuild(page,manifest,'800×480');
   assert.equal(await page.evaluate(()=>!!ac),false,'Reload remains gesture-safe');
   const reloadBox=await page.locator('#screen').boundingBox();
   if(engine==='webkit')await page.touchscreen.tap(reloadBox.x+76*reloadBox.width/800,reloadBox.y+92*reloadBox.height/480);
@@ -66,6 +76,7 @@ const server=http.createServer((req,res)=>{
   const hiErrors=[];hi.on('pageerror',e=>hiErrors.push(e.message));
   await hi.goto(url+'hidpi.html');
   await waitGuest(hi,'LAUNCHER');
+  await checkBuild(hi,hiManifest,'1600×960');
   assert.deepEqual(await hi.evaluate(()=>[screen.width,screen.height,app.nativePixels().length]),[1600,960,1536000]);
   assert.ok(await hi.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
   const hb=await hi.locator('#screen').boundingBox();
@@ -113,14 +124,20 @@ const server=http.createServer((req,res)=>{
   // Read actual native framebuffer, not DOM labels. No host API permission.
   await storePage.waitForFunction(()=>!app.alert());
   const storeBody=()=>storePage.evaluate(()=>{const d=screen.getContext('2d').getImageData(0,60,800,400).data;let h=2166136261;for(let i=0;i<d.length;i+=4)h=Math.imul(h^((d[i]<<16)|(d[i+1]<<8)|d[i+2]),16777619);return h>>>0;});
-  const storeTap=async(x,y)=>{const canvas=storePage.locator('#screen');await canvas.scrollIntoViewIfNeeded();const b=await canvas.boundingBox();const px=b.x+x*b.width/800,py=b.y+y*b.height/480;if(engine==='webkit')await storePage.touchscreen.tap(px,py);else await storePage.mouse.click(px,py,{delay:100});};
+  const storeTap=async(x,y)=>{
+   const canvas=storePage.locator('#screen');await canvas.scrollIntoViewIfNeeded();
+   const b=await canvas.boundingBox();assert.ok(b,'Public guest canvas is not visible');
+   const position={x:x*b.width/800,y:y*b.height/480};
+   if(engine==='webkit')await canvas.tap({position});else await canvas.click({position,delay:100});
+   await storePage.waitForFunction(()=>queue.length===0&&pointer===null);
+  };
   const storeChange=async(previous,message)=>{await storePage.waitForFunction(previous=>{const d=screen.getContext('2d').getImageData(0,60,800,400).data;let h=2166136261;for(let i=0;i<d.length;i+=4)h=Math.imul(h^((d[i]<<16)|(d[i+1]<<8)|d[i+2]),16777619);return h>>>0!==previous;},previous,{timeout:15000});const actual=await storeBody();assert.notEqual(actual,previous,message);return actual;};
   await storePage.waitForTimeout(350);const storeHome=await storeBody();
   await storeTap(208,343);await storePage.waitForTimeout(350);assert.equal(await storeBody(),storeHome,'Public Create must stay disabled');
   await storeTap(591,343);const chapter=await storeChange(storeHome,'Public Chronicles did not open');
   await storeTap(685,430);const nextChapterPage=await storeChange(chapter,'Public reader next page');
   await storeTap(115,430);assert.equal(await storeChange(nextChapterPage,'Public reader previous page'),chapter);
-  await storeTap(85,67);assert.equal(await storeChange(chapter,'Public reader Back'),storeHome);
+  await storeTap(87,64);assert.equal(await storeChange(chapter,'Public reader Back'),storeHome);
   assert.deepEqual(storeErrors,[]);
   await storePage.goto(url+'?app=CONSOLE');
   await waitGuest(storePage,'LAUNCHER');

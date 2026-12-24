@@ -151,12 +151,35 @@ const server=createServer({html,pkg,onRequest:url=>calls.push(url)});
  const storeDigest=()=>{const d=document.querySelector('#screen').getContext('2d').getImageData(0,60,800,400).data;let h=2166136261;for(let i=0;i<d.length;i+=4)h=Math.imul(h^((d[i]<<16)|(d[i+1]<<8)|d[i+2]),16777619);return h>>>0;};
  const storeBody=()=>page.evaluate(storeDigest);
  const storeWait=async()=>{await page.waitForTimeout(350);return storeBody();};
- const storeChange=async(previous,message)=>{await page.waitForFunction(previous=>{const d=document.querySelector('#screen').getContext('2d').getImageData(0,60,800,400).data;let h=2166136261;for(let i=0;i<d.length;i+=4)h=Math.imul(h^((d[i]<<16)|(d[i+1]<<8)|d[i+2]),16777619);return h>>>0!==previous;},previous,{timeout:15000});const actual=await storeBody();assert.notEqual(actual,previous,message);return actual;};
+ const storeChange=async(previous,message)=>{try{await page.waitForFunction(previous=>{const d=document.querySelector('#screen').getContext('2d').getImageData(0,60,800,400).data;let h=2166136261;for(let i=0;i<d.length;i+=4)h=Math.imul(h^((d[i]<<16)|(d[i+1]<<8)|d[i+2]),16777619);return h>>>0!==previous;},previous,{timeout:15000});}catch(error){
+  console.error(message,await page.evaluate(()=>({status:document.querySelector('#status').textContent,pointer,queue:queue.map(sample=>Array.from(sample)),active:app.active(),transition:app.transitionActive(),alert:app.alert()})),{previous,actual:await storeBody(),pageErrors:errors});
+  throw error;
+ }const actual=await storeBody();assert.notEqual(actual,previous,message);return actual;};
  const storeHome=await storeWait();await click(208,343);assert.equal(await storeWait(),storeHome,'Create is disabled');
  await click(591,343);const chapter=await storeChange(storeHome,'Chronicles did not open');
  await click(685,430);const nextChapterPage=await storeChange(chapter,'Reader next page');
  await click(115,430);assert.equal(await storeChange(nextChapterPage,'Reader previous page'),chapter);
- await click(85,67);assert.equal(await storeChange(chapter,'Reader returned to Store'),storeHome);
+ // A real tap must survive cancellation notifications for an unrelated
+ // pointer and capture loss after release. Inject only those notifications,
+ // never the tap or guest action itself. Keep the exact framebuffer oracle.
+ await page.evaluate(()=>{
+  window.storePointerRegression={};
+  screen.addEventListener('pointerdown',e=>{
+   const before=JSON.stringify(queue);
+   screen.dispatchEvent(new PointerEvent('pointercancel',{pointerId:e.pointerId+1}));
+   window.storePointerRegression.otherPointer=pointer===e.pointerId&&JSON.stringify(queue)===before;
+  },{once:true});
+  screen.addEventListener('pointerup',e=>{
+   const before=JSON.stringify(queue);
+   const completed=pointer===null&&queue.length>0&&queue[queue.length-1][0]===false;
+   screen.dispatchEvent(new PointerEvent('lostpointercapture',{pointerId:e.pointerId}));
+   screen.dispatchEvent(new PointerEvent('pointercancel',{pointerId:e.pointerId}));
+   window.storePointerRegression.completed=completed&&pointer===null&&JSON.stringify(queue)===before;
+  },{once:true});
+ });
+ await click(87,64); // centre of native 800x480 Back bounds (24,40 to 150,88)
+ assert.deepEqual(await page.evaluate(()=>window.storePointerRegression),{otherPointer:true,completed:true},'Completed guest release must survive unrelated or late cancellation');
+ assert.equal(await storeChange(chapter,'Reader returned to Store'),storeHome);
  assert.equal(calls.length,0,'No Store network without permission');
  await click(704,235);await storeChange(storeHome,'App details did not open');
  await click(400,340);await click(400,250);await page.waitForTimeout(500);
