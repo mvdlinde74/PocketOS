@@ -601,11 +601,13 @@ void Graphics::slide_up(int rows,uint16_t background) {
     if(rows>=height_){clear(background);return;}
     const size_t exposed=size_t(rows)*width_;
     const size_t remaining=size_t(height_-rows)*width_;
-    // On a page-flipping provider read directly from the displayed page. On
-    // a single buffer copy_pixels handles overlapping addresses safely.
+    // On a page-flipping provider read directly from the displayed page. On a
+    // single buffer the source lies exposed pixels further on, so parts of at
+    // most that size never overlap, and copy_pixels moves words, not bytes.
     const uint16_t* source=static_cast<const Graphics&>(*this).pixels();
     uint16_t* destination=overwrite_pixels();
-    copy_pixels(destination,source+exposed,remaining);
+    for(size_t at=0;at<remaining;at+=exposed)
+        copy_pixels(destination+at,source+exposed+at,remaining-at<exposed?remaining-at:exposed);
     span_fill(destination+remaining,static_cast<int>(exposed),background);
     damage(0,0,width_,height_);
 }
