@@ -363,6 +363,9 @@ bool run(Profile p,const std::string& directory){
     if(!check(os.init(),"init"))return false;
     for(int i=0;i<250&&os.state_->boot_active;++i){a.ms+=20;os.loop();}
     bool ok=check(!os.state_->boot_active,"boot finishes");
+    // Boot hands over with SILK's HOME motion: the pixel oracles need it settled.
+    for(int i=0;i<60&&os.state_->silk.transition_active();++i){a.ms+=20;os.loop();}
+    ok&=check(!os.state_->silk.transition_active(),"boot handoff settles");
     for(int i=0;i<12;++i){a.ms+=20;os.loop();}
     auto* s=os.state_;
     ok&=check(s->driver_count==7&&s->service_count==10&&s->app_count==32+POCKET_OS_APP_FENIX,"full desktop catalogue");
